@@ -186,8 +186,10 @@ def main():
 
 
 # ---------------------------------------------------------------- figures
-COLORS = ["k", "tab:red", "tab:orange", "tab:brown", "tab:purple", "tab:pink", "tab:gray",
-          "tab:blue", "tab:cyan", "tab:green", "olive", "navy", "teal", "gold"]
+# One distinct colour per candidate (21 candidates): black + the 20 tab20 colours + olive
+# 候補ごとに一意の色（21 候補）: 黒 + tab20 の 20 色 + olive
+import matplotlib as _mpl
+COLORS = ["k"] + [_mpl.colormaps["tab20"](i) for i in range(20)] + ["olive"]
 
 
 def make_figures(named, results, f, phi_n, per, noise):
