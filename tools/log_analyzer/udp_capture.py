@@ -870,6 +870,20 @@ class UDPTelemetryCapture:
         self._unified_seq_last_raw = None
         self._unified_seq_wrap_offset = 0
 
+        # Stream-stall recovery. The vehicle stops streaming after 5 s without a heartbeat
+        # (data_stream.cpp), and nothing else tells the client. If no datagram arrives for
+        # restart_after_s the start command is sent again (None = never; used by diagnostics).
+        # ストリーム途絶からの復帰。機体はハートビートが 5 s 無いと配信を止め、クライアントには
+        # 何も通知しない。restart_after_s の間データグラムが来なければ開始命令を再送する
+        # （None なら再送しない。診断用）。
+        self.restart_after_s = 2.0
+        self.restarts = 0
+        self.restart_times = []          # seconds since start / 開始からの秒数
+        self.heartbeat_errors = 0
+        self.last_heartbeat_error = None
+        self.heartbeat_max_gap_s = 0.0   # longest time between heartbeat sends (PC-side stall check) / ハートビート送信間隔の最大値
+        self.rx_max_gap_s = 0.0          # longest silence between received datagrams / 受信の最大無音時間
+
     def start(self):
         """Create socket, send start command, begin capture."""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -896,13 +910,22 @@ class UDPTelemetryCapture:
             self.end_time = time.time()
 
     def _heartbeat_thread(self):
-        """Send heartbeat every 2 seconds."""
+        """Send heartbeat every second (the vehicle's watchdog is 5 s, so one lost datagram
+        must not matter). Errors are counted, not hidden.
+        1 秒ごとにハートビートを送る（機体の監視は 5 s なので、1 個落ちても影響しない）。
+        エラーは隠さず数える。"""
+        last_sent = None
         while self.running:
+            now = time.time()
+            if last_sent is not None:
+                self.heartbeat_max_gap_s = max(self.heartbeat_max_gap_s, now - last_sent)
+            last_sent = now
             try:
                 self.sock.sendto(bytes([CMD_HEARTBEAT]), (self.vehicle_ip, self.port))
-            except Exception:
-                pass
-            time.sleep(2.0)
+            except Exception as exc:
+                self.heartbeat_errors += 1
+                self.last_heartbeat_error = repr(exc)
+            time.sleep(1.0)
 
     def capture(self, duration: float, progress_cb=None) -> bool:
         """Run capture for specified duration.
@@ -916,13 +939,26 @@ class UDPTelemetryCapture:
         hb_thread.start()
 
         deadline = time.time() + duration
+        last_rx = time.time()
 
         try:
             while time.time() < deadline and self.running:
                 try:
                     data, addr = self.sock.recvfrom(2048)
                 except socket.timeout:
+                    if (self.restart_after_s is not None and self.running
+                            and time.time() - last_rx > self.restart_after_s):
+                        try:
+                            self.sock.sendto(bytes([CMD_START_LOG]), (self.vehicle_ip, self.port))
+                        except Exception as exc:
+                            self.last_heartbeat_error = repr(exc)
+                        self.restarts += 1
+                        self.restart_times.append(time.time() - self.start_time)
+                        last_rx = time.time()
                     continue
+                now_rx = time.time()
+                self.rx_max_gap_s = max(self.rx_max_gap_s, now_rx - last_rx)
+                last_rx = now_rx
 
                 self._process_datagram(data)
 

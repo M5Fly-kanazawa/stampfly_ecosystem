@@ -255,34 +255,44 @@ def test_bench_end_to_end_against_a_fake_udp_vehicle(tmp_path, monkeypatch):
     import udp_capture
     sys.path.insert(0, str(Path(S.ROOT) / "tools" / "log_analyzer"))
     from test_udp_capture_attitude_loop import _fields, _trace_entry
+    import test_udp_capture_duty400 as duty
     from test_udp_capture_duty400 import build_unified
+    import math as _m
+    import struct as _st
+
+    def varying_imu(ts):                                   # quaternion changes with time / 姿勢が時間で変わる
+        a = ts * 1e-6 * 0.3
+        return _st.pack(udp_capture.FMT_IMU_ESKF, ts, *([0.0] * 12), _m.cos(a), _m.sin(a), 0.0, 0.0,
+                        *([0] * 6))
+
+    monkeypatch.setattr(duty, "_imu_bytes", varying_imu)
 
     server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     server.bind(("127.0.0.1", 0))
-    server.settimeout(0.2)
+    server.settimeout(0.01)
     port = server.getsockname()[1]
     stop = threading.Event()
 
     def vehicle():
         client = None
         n = 0
+        nxt = time.time()
         while not stop.is_set():
             try:
                 data, client = server.recvfrom(64)
             except socket.timeout:
-                if client is None:
-                    continue
-            if client is None:
+                pass
+            if client is None or time.time() < nxt:
                 continue
-            for _ in range(10):                      # 10 unified packets per wake-up / 起床ごとに 10 パケット
-                fields = _fields()
-                fields[2] = 100 + (n * 37) % 400          # tilt_roll varies / 傾きは変化する
-                pkt, _ = build_unified(n, base_ts_us=1_000_000 + n * 20000,
-                                       entries=_trace_entry(fields, 0), entry_count=1)
-                server.sendto(pkt, client)
-                n += 1
-            server.sendto(_status_packet(n, 3.95, 0), client)
-            time.sleep(0.05)
+            nxt += 0.02                                   # 50 packets/s like the real vehicle / 実機と同じ 50 パケット/秒
+            fields = _fields()
+            fields[2] = 100 + (n * 37) % 400              # tilt_roll varies / 傾きは変化する
+            pkt, _ = build_unified(n, base_ts_us=1_000_000 + n * 20000,
+                                   entries=_trace_entry(fields, 0), entry_count=1)
+            server.sendto(pkt, client)
+            n += 1
+            if n % 50 == 0:
+                server.sendto(_status_packet(n, 3.95, 0), client)
 
     thread = threading.Thread(target=vehicle, daemon=True)
     thread.start()
@@ -296,7 +306,7 @@ def test_bench_end_to_end_against_a_fake_udp_vehicle(tmp_path, monkeypatch):
         thread.join(2)
     report = (out / "bench_report.txt").read_text()
     assert (out / "solo.sflog.zip").exists()
-    assert "attitude_loop present" in report and "tilt_roll parses" in report
+    assert "attitude_loop present" in report and "capture coverage" in report
     assert code == 0, report
     assert not any(l.startswith("NG") for l in report.splitlines()), report
     import json
@@ -333,3 +343,87 @@ def test_lost_command_datagram_is_retried(tmp_path):
     runner.send_tilt = flaky
     assert runner.run() == "completed"
     assert len(calls) == 2
+
+
+def test_stall_recovery_with_a_fake_vehicle_that_goes_silent(tmp_path):
+    """
+    The vehicle stops streaming silently (heartbeat watchdog) and resumes on a new start command:
+    the capture must re-send start and keep covering the time.
+    機体が黙って配信を止め（ハートビート監視）、開始命令の再送で再開する場合の復帰を確かめる。
+    """
+    import socket
+    import threading
+    import udp_capture
+    sys.path.insert(0, str(Path(S.ROOT) / "tools" / "log_analyzer"))
+    from test_udp_capture_duty400 import build_unified
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.settimeout(0.01)
+    stop = threading.Event()
+    state = {"starts": 0}
+
+    def vehicle():
+        client, n, nxt, t_on = None, 0, time.time(), 0.0
+        while not stop.is_set():
+            try:
+                data, addr = srv.recvfrom(8)
+                if data[0] == 0xF0:
+                    client, t_on, nxt = addr, time.time(), time.time()
+                    state["starts"] += 1
+            except socket.timeout:
+                pass
+            if client and state["starts"] == 1 and time.time() - t_on > 0.6:
+                client = None                        # goes silent after 0.6 s / 0.6 s で無言になる
+            if client and time.time() >= nxt:
+                pkt, _ = build_unified(n, base_ts_us=1_000_000 + n * 20000)
+                srv.sendto(pkt, client)
+                n += 1
+                nxt += 0.02
+
+    th = threading.Thread(target=vehicle, daemon=True)
+    th.start()
+    cap = udp_capture.UDPTelemetryCapture("127.0.0.1", srv.getsockname()[1])
+    cap.restart_after_s = 0.4
+    t = threading.Thread(target=lambda: cap.capture(2.5), daemon=True)
+    t.start()
+    t.join()
+    stop.set()
+    assert cap.restarts >= 1 and state["starts"] >= 2
+    assert sum(cap.packet_count.values()) > 0.6 / 0.02 + 30      # kept receiving after the restart
+
+
+def test_coverage_check(tmp_path):
+    import json as _json
+    import solo_report
+    folder = tmp_path / "b"
+    solo_report.make_synthetic_bundle(str(folder), 0.5 + 0j, dur=120.0)
+    meta = {"streams": {"imu": {"rows": 3536, "nominal_rate_hz": 400}}, "capture": {"actual_duration_s": 32.3}}
+    (folder / "meta.json").write_text(_json.dumps(meta))
+    covered, wall = S.coverage(folder)
+    assert abs(covered - 8.84) < 0.01 and wall == 32.3
+    lines = S.verify_bundle(folder, expect_tones=0, in_flight=False)
+    assert any(l.startswith("NG") and "capture coverage" in l and "8.8" in l and "32.3" in l for l in lines), lines
+    meta["streams"]["imu"]["rows"] = 12000
+    (folder / "meta.json").write_text(_json.dumps(meta))
+    lines = S.verify_bundle(folder, expect_tones=0, in_flight=False)
+    assert any(l.startswith("OK") and "capture coverage" in l for l in lines), lines
+
+
+def test_ground_check_does_not_require_attitude_loop_contents(tmp_path):
+    import solo_report
+    folder = tmp_path / "b"
+    solo_report.make_synthetic_bundle(str(folder), 0.5 + 0j)
+    # zero the attitude_loop tilt column as on the real ground bench / 地上の実機のように 0 にする
+    import csv as _csv
+    p = folder / "attitude_loop.csv"
+    rows_ = list(_csv.reader(open(p)))
+    i = rows_[0].index("tilt_roll")
+    for r in rows_[1:]:
+        r[i] = "0"
+    _csv.writer(open(p, "w", newline="")).writerows(rows_)
+    lines = S.verify_bundle(folder, expect_tones=0, in_flight=False)
+    assert not any(l.startswith("NG") and "tilt_roll" in l for l in lines), lines
+    assert any("attitude stream (quaternion) varies" in l and l.startswith("OK") for l in lines), lines
+    lines = S.verify_bundle(folder, expect_tones=0, in_flight=True)
+    assert any(l.startswith("NG") and "tilt_roll" in l for l in lines), lines

@@ -464,6 +464,13 @@ class TelemetryView:
         volts = [s["voltage"] for s in self._samples()[-3:] if "voltage" in s]
         return statistics.median(volts) if volts else None
 
+    def loop_constant(self, window_s: float) -> bool:
+        """True if att_out_roll did not change over the last window_s of the 200 Hz 0x4E stream. / 直近 window_s で att_out_roll が不変なら True。"""
+        import udp_capture
+        rows = list(self.capture.samples.get(udp_capture.PKT_ATTITUDE_LOOP200, []))[-int(200 * window_s):]
+        vals = [r.get("att_out_roll", 0.0) for r in rows]
+        return len(vals) < 10 or max(vals) == min(vals)
+
     def flight_state(self) -> Optional[int]:
         s = self._samples()
         return s[-1].get("flight_state") if s else None
@@ -532,6 +539,37 @@ def cli_ground_steps(ip: str, folder: RunFolder, speaker, trim_off: bool = True)
             "mac_label": label.group(1) if label else None}
 
 
+COVERAGE_MIN = 0.9
+
+
+def read_bundle_meta(bundle: Path) -> dict:
+    import zipfile
+    try:
+        if Path(bundle).is_dir():
+            return json.loads((Path(bundle) / "meta.json").read_text())
+        with zipfile.ZipFile(bundle) as zf:
+            return json.loads(zf.read("meta.json"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def coverage(bundle: Path):
+    """
+    (covered vehicle seconds, capture wall seconds) from meta.json: imu rows / nominal rate vs
+    capture.actual_duration_s. Rows are counted (not last - first timestamp) so a gap in the
+    stream is not hidden. None if meta is unavailable.
+    meta.json から (機体時間で取れた秒数, 取得の実時間)。最後 - 最初の時刻でなく行数で数えるので、
+    途中の欠けが隠れない。meta が無ければ None。
+    """
+    meta = read_bundle_meta(bundle)
+    try:
+        imu = meta["streams"]["imu"]
+        wall = float(meta["capture"]["actual_duration_s"])
+        return imu["rows"] / float(imu.get("nominal_rate_hz", 400.0)), wall
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def verify_bundle(bundle: Path, expect_tones: int, in_flight: bool) -> List[str]:
     """
     Check that the 0x4E attitude_loop stream is present and parses with the analysis code.
@@ -558,6 +596,15 @@ def verify_bundle(bundle: Path, expect_tones: int, in_flight: bool) -> List[str]
     except Exception as exc:  # noqa: BLE001
         lines.append(f"NG  attitude_loop stream not found / unreadable: {exc}")
         return lines
+    cov = coverage(bundle)
+    if cov is None:
+        lines.append("INFO capture coverage unavailable (no meta.json capture.actual_duration_s)")
+    else:
+        covered, wall = cov
+        ok_cov = wall > 0 and covered >= COVERAGE_MIN * wall
+        lines.append(("OK  " if ok_cov else "NG  ") + f"capture coverage: vehicle time {covered:.1f} s of "
+                     f"capture time {wall:.1f} s ({100*covered/max(wall,1e-9):.0f}%, need >= {COVERAGE_MIN*100:.0f}%)"
+                     + ("" if ok_cov else "  -> the vehicle stopped streaming / 機体の配信が止まった"))
     d = ls.axes["roll"]
     lines.append(f"OK  attitude_loop present: {len(ls.t)} rows, ~{ls.fs:.0f} Hz (expect ~200), full={ls.full}, "
                  f"missing={ls.missing or 'none'}")
@@ -565,11 +612,24 @@ def verify_bundle(bundle: Path, expect_tones: int, in_flight: bool) -> List[str]
         lines.append("NG  some logical columns are missing (see field_map.py)")
     if not 150 <= ls.fs <= 250:
         lines.append(f"NG  sample rate {ls.fs:.0f} Hz is not ~200 Hz")
-    tilt = d.get("tilt")
-    if tilt is None or not np.isfinite(tilt).all() or np.nanstd(tilt) <= 0:
-        lines.append("NG  tilt_roll is missing, NaN or constant")
+    if in_flight:
+        tilt = d.get("tilt")
+        if tilt is None or not np.isfinite(tilt).all() or np.nanstd(tilt) <= 0:
+            lines.append("NG  tilt_roll is missing, NaN or constant")
+        else:
+            lines.append(f"OK  tilt_roll parses; std {np.degrees(np.nanstd(tilt)):.3f} deg")
     else:
-        lines.append(f"OK  tilt_roll parses; std {np.degrees(np.nanstd(tilt)):.3f} deg")
+        # On the ground the firmware leaves every attitude_loop column at 0 (the row is filled only
+        # while the attitude loop runs): require the stream (above) and a varying quaternion instead.
+        # 地上では attitude_loop の全列が 0（姿勢ループが動く間だけ埋まる）。代わりに quaternion の変動を見る。
+        try:
+            att = A.read_bundle_streams(str(bundle)).get("attitude", {})
+            varies = any(np.nanmax(att[c]) - np.nanmin(att[c]) > 0 for c in ("quat_w", "quat_x", "quat_y", "quat_z")
+                         if c in att and len(att[c]))
+        except Exception:  # noqa: BLE001
+            varies = False
+        lines.append(("OK  " if varies else "NG  ") + "attitude stream (quaternion) varies")
+        lines.append("INFO attitude_loop contents (tilt, setpoint, PID terms): checked in flight / 中身は飛行中に確認")
     sp_nonzero = float(np.mean(np.abs(d["setpoint"]) > 1e-9)) if "setpoint" in d else float("nan")
     # With a centred stick and zero trim att_sp can be exactly 0 in flight, so judge "the attitude loop
     # ran" by att_out_roll (= Kp*(sp - tilt)), which varies whenever the tilt varies.
@@ -798,6 +858,15 @@ def main(argv=None) -> int:
     finally:
         bundle = stop_and_save(capture, thread, folder)
         meta["ended"] = _now_iso()
+        meta["stream_restarts"] = capture.restarts
+        meta["stream_restart_times_s"] = capture.restart_times
+        meta["heartbeat_errors"] = capture.heartbeat_errors
+        meta["last_heartbeat_error"] = capture.last_heartbeat_error
+        meta["heartbeat_max_gap_s"] = capture.heartbeat_max_gap_s
+        meta["rx_max_gap_s"] = capture.rx_max_gap_s
+        if capture.restarts:
+            folder.event(f"WARNING: the vehicle stopped streaming {capture.restarts} time(s); start re-sent "
+                         f"at {capture.restart_times}")
         (folder.path / "run.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str))
     return finish_report(bundle, folder, tones, meta, speaker)
 
@@ -815,11 +884,20 @@ def run_hover(view: TelemetryView, speaker, folder: RunFolder, bat_min: float, t
     speaker.say(f"飛行を確認。{HOVER_RECORD_S:g} 秒間、ホバリングを記録します")
     folder.event(f"hover record start ({HOVER_RECORD_S:g} s)")
     t_end = time.monotonic() + HOVER_RECORD_S
+    t_loop_check = time.monotonic() + 5.0
+    loop_checked = False
     next_check = time.monotonic()
     while time.monotonic() < t_end:
         if view.flight_state() != FLIGHT_STATE_FLYING:
             speaker.say("着陸を確認。終了します", wait=True)
             return "landed"
+        if not loop_checked and time.monotonic() >= t_loop_check:
+            loop_checked = True
+            if view.loop_constant(5.0):
+                speaker.say("エヌジー。姿勢ループの記録が一定です")
+                folder.event("NG: att_out_roll constant for 5 s in flight")
+            else:
+                folder.event("attitude_loop varies in flight: OK")
         if time.monotonic() >= next_check:
             next_check += 5.0
             v = view.voltage(wait_s=1.5)
