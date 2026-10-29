@@ -31,6 +31,7 @@
 | `sweep_frf.py` | 手動スイープの周波数応答（H1/H2 推定量・コヒーレンス）。推定傾きとジャイロ積分傾きの両方 |
 | `sine_fit.py` | 既知周波数の最小二乗あてはめで比と位相を求める。`--selftest` で合成データ検証 |
 | `loop_signals_plot.py` | 新ストリームの時系列図とクランプ旗の割合。ストリームが無ければ明示して終了 |
+| `solo_report.py` | 一人実験（`tools/sysid/solo_tilt_run.py`）の実験フォルダを渡すと、トーンごとに T・S・L、旗「∠L > −90 度」、積分項の範囲、クランプ旗の割合、当てはめの寄与率を表示する。`--selftest` は T = 0.5（0 度）と T = 1（−10 度）の合成バンドルで検算する |
 | `test_bundle_loader.py` | バンドル読み出しが JSONL 読み出しと一致することの確認 |
 | `sils_tilt_sweep.py` | SILS で `sysid tilt` の正弦波試験を条件（トルクの効き、モータ遅れ、フロー倍率、雑音など）ごとに実行（`run`）し、比と位相・I 項の振幅・クランプの旗の割合を `out/sils/summary.csv` と `out/sils/bode_*.png` にまとめる（`analyze`）。生の記録は `/tmp/tilt_sweep/` に置き、リポジトリには入れない |
 | `duty_saturation_check.py` | モータのデューティ比の平均・標準偏差・上限（0.99 以上）に当たる割合を、実機の記録と SILS の記録で比べる |
