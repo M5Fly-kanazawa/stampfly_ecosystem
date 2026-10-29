@@ -18,9 +18,11 @@ that exists in the log wins. "{axis}" is replaced by "roll" / "pitch".
 # ---------------------------------------------------------------------------
 
 # Where the stream lives / ストリームの在り処
+# Real names fixed 2026-10-29 (protocol/spec/flight_log.yaml `attitude_loop`, AttitudeLoop200 0x4E).
+# 名前は 2026-10-29 に確定（flight_log.yaml の attitude_loop）。
 STREAM_SOURCES = {
-    "bundle_stream_names": ["att_loop", "attitude_loop", "loop_signals"],  # {name}.csv in .sflog.zip  (guess / 仮)
-    "jsonl_ids": ["att_loop", "attitude_loop", "loop_signals"],            # "id" value in legacy .jsonl (guess / 仮)
+    "bundle_stream_names": ["attitude_loop"],   # attitude_loop.csv in .sflog.zip
+    "jsonl_ids": ["attitude_loop"],             # "id" value in legacy .jsonl (unverified / 未確認)
 }
 
 # Time column candidates (microseconds) / 時刻列の候補（マイクロ秒）
@@ -29,27 +31,36 @@ TIME_COLUMNS = ["timestamp_us", "ts"]
 # Logical signal -> candidate column names (per axis). Units noted for the plots.
 # 論理信号 -> 列名候補（軸ごと）。単位は図用のメモ。
 FIELD_MAP = {
-    "setpoint":     ["att_{axis}_sp", "{axis}_sp", "{axis}_setpoint"],        # [rad] attitude setpoint actually used (after trim + test signal) / 実際に使われた姿勢目標
-    "tilt":         ["att_{axis}_meas", "{axis}_est", "{axis}_tilt"],         # [rad] estimator tilt / 推定器の傾き
-    "att_p":        ["att_{axis}_p", "{axis}_att_p"],                         # attitude PID P term / 姿勢PID P項
-    "att_i":        ["att_{axis}_i", "{axis}_att_i"],                         # attitude PID I term / 姿勢PID I項
-    "att_d":        ["att_{axis}_d", "{axis}_att_d"],                         # attitude PID D term / 姿勢PID D項
-    "rate_sp":      ["att_{axis}_out", "rate_{axis}_sp", "{axis}_rate_sp"],   # [rad/s] attitude PID output = rate setpoint / 姿勢PID出力=レート目標
-    "rate_i":       ["rate_{axis}_i", "{axis}_rate_i"],                       # rate PID I term / レートPID I項
-    "rate_out_pre": ["rate_{axis}_out_pre", "{axis}_rate_out_pre"],           # rate PID output before clamp / クランプ前出力
-    "rate_out_post":["rate_{axis}_out", "rate_{axis}_out_post"],              # rate PID output after clamp / クランプ後出力
-    "clamp_flags":  ["{axis}_clamp", "clamp_{axis}", "{axis}_clamp_flags"],   # integer bit field / 整数ビット列
-    "excitation":   ["{axis}_exc", "exc_{axis}", "{axis}_excitation"],        # [rad] excitation (test signal) value / 加振値
+    "setpoint":     ["att_sp_{axis}"],     # [rad] attitude setpoint actually used (after trim + test signal) / 実際に使われた姿勢目標
+    "tilt":         ["tilt_{axis}"],       # [rad] estimator tilt / 推定器の傾き
+    "att_p":        ["att_p_{axis}"],      # [rad/s] attitude PID P term / 姿勢PID P項
+    "att_i":        ["att_i_{axis}"],      # [rad/s] attitude PID I term / 姿勢PID I項
+    "att_d":        ["att_d_{axis}"],      # [rad/s] attitude PID D term / 姿勢PID D項
+    "rate_sp":      ["att_out_{axis}"],    # [rad/s] attitude PID output = rate setpoint / 姿勢PID出力=レート目標
+    "rate_i":       ["rate_i_{axis}"],     # [Nm] rate PID I term / レートPID I項
+    "rate_out_pre": ["rate_pre_{axis}"],   # [Nm] rate PID output before clamp / クランプ前出力
+    "rate_out_post":["rate_out_{axis}"],   # [Nm] rate PID output after clamp / クランプ後出力
+    "excitation":   ["tilt_excite"],       # [rad] excitation value (ONE column; axis given by excite_axis) / 加振値（1列。軸は excite_axis）
 }
 
-# Bit meaning of clamp_flags (PLACEHOLDER: confirm with the firmware author).
-# clamp_flags の各ビットの意味（仮置き: ファーム担当者に確認すること）。
-CLAMP_BITS = {
-    0: "att output (rate_sp) clamped",
-    1: "att I-term clamped (anti-windup)",
-    2: "rate output clamped (saturation)",
-    3: "rate I-term clamped (anti-windup)",
-    4: "setpoint (tilt limit) clamped",
+# The real stream stores each flag as its own 0/1 column; attlib packs them into the
+# logical "clamp_flags" integer using these bit positions (same order as data_types.hpp
+# trace_flag bits 0-3 per axis).
+# 実ストリームは各旗を 0/1 の別列で持つ。attlib が下のビット位置で整数 "clamp_flags" にまとめる
+# （data_types.hpp の trace_flag の軸ごと bit0-3 と同順）。
+FLAG_COLUMNS = {
+    0: "att_out_sat_{axis}",    # attitude PID output clamp active / 姿勢PID出力クランプ作動
+    1: "att_i_lim_{axis}",      # attitude integrator held/clamped / 姿勢積分器が抑制
+    2: "rate_out_sat_{axis}",   # rate PID output clamp active / レートPID出力クランプ作動
+    3: "rate_i_lim_{axis}",     # rate integrator held/clamped / レート積分器が抑制
 }
+CLAMP_BITS = {
+    0: "att output saturated",
+    1: "att integrator limited",
+    2: "rate output saturated",
+    3: "rate integrator limited",
+}
+# Global (not per-axis) columns / 軸に依らない列
+GLOBAL_COLUMNS = ["excite_active", "excite_axis", "integration_held", "excite_stop_reason"]
 
 AXES = ("roll", "pitch")

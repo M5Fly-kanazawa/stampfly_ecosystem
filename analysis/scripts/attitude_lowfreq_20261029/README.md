@@ -32,6 +32,8 @@
 | `sine_fit.py` | 既知周波数の最小二乗あてはめで比と位相を求める。`--selftest` で合成データ検証 |
 | `loop_signals_plot.py` | 新ストリームの時系列図とクランプ旗の割合。ストリームが無ければ明示して終了 |
 | `test_bundle_loader.py` | バンドル読み出しが JSONL 読み出しと一致することの確認 |
+| `sils_tilt_sweep.py` | SILS で `sysid tilt` の正弦波試験を条件（トルクの効き、モータ遅れ、フロー倍率、雑音など）ごとに実行（`run`）し、比と位相・I 項の振幅・クランプの旗の割合を `out/sils/summary.csv` と `out/sils/bode_*.png` にまとめる（`analyze`）。生の記録は `/tmp/tilt_sweep/` に置き、リポジトリには入れない |
+| `duty_saturation_check.py` | モータのデューティ比の平均・標準偏差・上限（0.99 以上）に当たる割合を、実機の記録と SILS の記録で比べる |
 
 ## 3. 実行方法
 
@@ -163,6 +165,8 @@ at various frequencies) and provide tools for the planned sine/multisine tilt te
 | `sine_fit.py` | Ratio and phase at known frequencies by least squares; `--selftest` on synthetic data |
 | `loop_signals_plot.py` | Time series of the new stream and clamp-flag fractions; clear message if the stream is absent |
 | `test_bundle_loader.py` | Checks the bundle reader against the JSONL reader |
+| `sils_tilt_sweep.py` | Runs SILS tilt sine tests per plant perturbation (`run`) and summarises ratio/phase, I-term amplitudes and clamp-flag fractions into `out/sils/` (`analyze`). Raw bundles stay in `/tmp/tilt_sweep/` |
+| `duty_saturation_check.py` | Compares motor-duty mean/std/fraction at the upper limit between real logs and SILS bundles |
 
 ## 3. How to run
 

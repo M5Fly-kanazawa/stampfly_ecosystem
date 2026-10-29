@@ -175,7 +175,7 @@ def synth_loop_stream(path_csv, fs=400.0, T=90.0, freqs=(0.125, 0.25, 0.5, 0.875
         trim = 0.005 * (axi + 1)
         tilt = rate = ui_rate = ui_att = 0.0
         prev_err = 0.0
-        out = {k: np.zeros(n) for k in field_map.FIELD_MAP}
+        out = {k: np.zeros(n) for k in (*field_map.FIELD_MAP, "clamp_flags")}
         kp_att, ki_att, kd_att = 6.0, 1.5, 0.05
         kp_r, ki_r = 0.05, 0.5
         for i in range(n):
@@ -204,14 +204,18 @@ def synth_loop_stream(path_csv, fs=400.0, T=90.0, freqs=(0.125, 0.25, 0.5, 0.875
             for k, v in rec.items():
                 out[k][i] = v
         for k, v in out.items():
-            cols[field_map.FIELD_MAP[k][0].format(axis=ax)] = v
+            if k == "clamp_flags":
+                # unpack to the real stream's per-flag 0/1 columns / 実ストリームの旗別 0/1 列へ展開
+                for bit, pat in field_map.FLAG_COLUMNS.items():
+                    cols[pat.format(axis=ax)] = ((v.astype(np.int64) >> bit) & 1).astype(float)
+            else:
+                cols[field_map.FIELD_MAP[k][0].format(axis=ax)] = v
+    flag_cols = {pat.format(axis=a) for pat in field_map.FLAG_COLUMNS.values() for a in field_map.AXES}
     names = list(cols)
     with open(path_csv, "w") as fh:
         fh.write(",".join(names) + "\n")
         for i in range(n):
-            fh.write(",".join(str(int(cols[c][i])) if c == field_map.TIME_COLUMNS[0] or
-                              c.endswith(tuple(field_map.FIELD_MAP["clamp_flags"][0].format(axis=a)
-                                               for a in field_map.AXES))
+            fh.write(",".join(str(int(cols[c][i])) if c == field_map.TIME_COLUMNS[0] or c in flag_cols
                               else f"{cols[c][i]:.7g}" for c in names) + "\n")
     return path_csv
 

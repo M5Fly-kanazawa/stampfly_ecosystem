@@ -350,6 +350,22 @@ def _stream_to_loop(cols: dict, t0_us, source: str) -> LoopStream:
                 missing.append(f"{ax}.{logical}")
             else:
                 axes[ax][logical] = arr
+    # Pack the per-axis 0/1 flag columns into one integer "clamp_flags" (bits: field_map.FLAG_COLUMNS)
+    # 軸ごとの 0/1 旗列を整数 "clamp_flags" にまとめる（ビット: field_map.FLAG_COLUMNS）
+    for ax in field_map.AXES:
+        packed, found = np.zeros(len(t)), False
+        for bit, pat in field_map.FLAG_COLUMNS.items():
+            c = cols.get(pat.format(axis=ax))
+            if c is not None:
+                packed = packed + np.nan_to_num(c).astype(np.int64) * (1 << bit)
+                found = True
+        if found:
+            axes[ax]["clamp_flags"] = packed
+    # Global columns are copied onto both axes / 軸に依らない列は両軸へ複写
+    for ax in field_map.AXES:
+        for g in field_map.GLOBAL_COLUMNS:
+            if g in cols:
+                axes[ax][g] = cols[g]
     fs = 1.0 / float(np.median(np.diff(t))) if len(t) > 2 else 0.0
     return LoopStream(t=t, axes=axes, source=source, full=True, missing=missing, fs=fs)
 
