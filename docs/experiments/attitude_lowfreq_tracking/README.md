@@ -38,10 +38,36 @@
 |----|------|------|
 | 1 | E1 | H7 の判別が最優先。結果で E2 以降の重みが変わる |
 | 2 | E2 | 同じ機体・同じ日に角速度ゲインの現状を押さえる |
-| 3 | E4 | E1 の短い版を残り 3 機で行う |
+| 3 | E4 | E1 の短い版を、E1 を行った機体を含む 4 機で行う |
 | 4 | E3 | E1 の結果と、解析スクリプトによる候補の評価（計画書 §6）の後に行う |
 
+本書の章の順（3 章 E1、4 章 E2、5 章 E4、6 章 E3）は、この実施順序と同じである。**4 機がそろわない場合は、使える機体だけで E4 を行い、どの機体で行ったかを E4 の対応表に記録する。**
+
 ## 2. 共通事項
+
+### 体制（2 人以上が必須）
+
+**飛行は少なくとも 2 人で行う。1 人で兼ねない。**
+
+| 役割 | 仕事 |
+|------|------|
+| 操縦者 | 試験中は常に送信機を持ち、機体と障害物を見る。異常があれば中止する（スティックを動かす） |
+| PC 係 | 端末でコマンドを入力する。機体の中央の目印からの距離と時計を見て、`index.csv` を記入する。操縦者の中止の判断を助ける |
+
+### 用語
+
+| 用語 | 一文での説明 |
+|------|--------------|
+| ARM / DISARM | モータを回せる状態にする操作 / 止める操作（送信機で行う）。ALT_HOLD・POS_HOLD で ARM すると自動で離陸する |
+| ALT_HOLD | 高度を保持する飛行モード。水平の位置は保持しない（流れる） |
+| POS_HOLD | 高度に加えて水平の位置も保持する飛行モード（光学フローセンサなどで位置を推定する） |
+| ESKF | 誤差状態カルマンフィルタ。センサの値から機体の傾き・位置を推定する計算（推定器） |
+| NVS | 機体の不揮発メモリ。ここに保存した値は電源を切っても残る。`param set` だけでは書かれず、`param save` で書かれる |
+| クランプ／クランプの旗 | 制御器の出力を上限・下限で打ち切ること／打ち切った瞬間に記録に立つ印（1 bit） |
+| 条件付き積分（アンチワインドアップ） | 出力が上限に当たっている間は積分を止め、積分値が溜まりすぎるのを防ぐ仕組み |
+| コヒーレンス | 入力と出力の周波数ごとの相関の強さ（0〜1）。小さいと、その周波数の同定結果は信用できない |
+| バンドル（`.sflog.zip`） | `sf log wifi` が作る飛行記録の一式。複数のストリームを zip にまとめたもの |
+| telnet | ネットワーク越しに機体の CLI（文字で操作する画面）へ入る昔ながらの方法。ポート 23 に接続する |
 
 ### 安全
 
@@ -49,10 +75,11 @@
 |------|------|
 | 飛行場所 | 床が柔らかいか、ネットを張った場所。人は飛行範囲の外に出る |
 | 広さ | E1 の 0.05 Hz の試験は 4 m × 4 m 以上、それ以外の E1・E4 は 3 m × 3 m 以上。E3 は 3 m × 3 m 以上 |
-| 中止の基準 | 障害物まで 1 m を切る、または水平のずれが 1.5 m を超えたら、送信機のスティックを動かして中止する（下記「中止の方法」） |
-| 電池電圧 | 各試験の開始時に **3.8 V 以上**（ホバー中の測定値）。**3.5 V に下がったら着陸**して電池を替える。根拠: 機体の低電圧警告のしきい値は `safety.battery.low_v` = 3.4 V（`firmware/vehicle/components/sf_core/params.cpp:1012`）で、LED（発光ダイオード）がシアンの低速点滅になる（`firmware/vehicle/docs/operation_manual.md:80`）。3.5 V はこれより 0.1 V 余裕を持たせた値。宙返りの下限は 3.6 V（`params.cpp:625`）で、本実験は宙返りを使わない |
+| 中止の基準 | 障害物まで 1 m を切る、または**床の中央の目印**（機材のテープ）からの水平距離が 1.5 m を超えたら、送信機のスティックを動かして中止する（下記「中止の方法」）。距離は PC 係が目印との位置関係で声に出して知らせる |
+| 電池電圧 | **離陸前に**（地上で、CLI の `status` または記録の `status` ストリームで）**3.8 V 以上**あることを確認する。試験中に **3.5 V** まで下がったら、スティックを動かして試験を中止し（中止の方法は下記）、着陸して電池を替える。その試験は `index.csv` で `aborted` と記録する。根拠: 機体の低電圧警告のしきい値は `safety.battery.low_v` = 3.4 V（`firmware/vehicle/components/sf_core/params.cpp:1012`）で、LED（発光ダイオード）がシアンの低速点滅になる（`firmware/vehicle/docs/operation_manual.md:80`）。3.5 V はこれより 0.1 V 余裕を持たせた値。宙返りの下限は 3.6 V（`params.cpp:625`）で、本実験は宙返りを使わない |
 | 電圧の読み方 | 機体の CLI（コマンドライン操作画面）の `status` で電池電圧を確認する（表示される行は未確認。電圧の時系列は記録の `status` ストリームからも取れる）。API（機体を UDP で操作する Tello 互換の命令群）の `battery?` は 3.3 V=0%、4.2 V=100% の線形換算の百分率（`docs/architecture/tello-api-reference.md:65`）なので、しきい値の判断には使わない |
 | 着陸 | 送信機で行う。試験中は API の命令が処理されないことがあるため（下記） |
+| 試験前の位置 | 各試験を始める前に、機体が中央の目印から **0.3 m 以内**にあり、**10 s 間、目で見て静止**していること |
 | 飛行しない条件 | 床のテクスチャが乏しい（光学フローセンサが効かない）、強い風や空調がある、プロペラの傷 |
 
 ### 中止の方法（重要）
@@ -67,6 +94,8 @@
 
 操縦者は試験中、送信機から手を離さず、スティックを中立のままにしておく。
 
+**中止した後の機体**: スティックを動かして中止すると通常の ALT_HOLD 飛行に戻るだけで、機体は動き続ける（水平には流れる）。操縦者は ALT_HOLD のまま送信機で中央の目印の上へ戻す、または着陸させる。戻したあと「試験前の位置」の条件（中央から 0.3 m 以内・10 s 静止）を満たしてから次の試験を始める。
+
 ### 離陸の方法
 
 API の離陸は POS_HOLD で行われるが、傾きの試験信号は ALT_HOLD でしか受理されない（そのため `sf sysid tilt-excite` に `--takeoff` は無い）。したがって E1・E4 では、操縦者が送信機で次のとおり離陸する。
@@ -75,7 +104,14 @@ API の離陸は POS_HOLD で行われるが、傾きの試験信号は ALT_HOLD
 2. ARM する。ALT_HOLD では ARM で自動離陸になり、高度 0.5 m まで上昇する（`operation_manual.md:169`）
 3. スロットルで高度 0.8 m（目標）に上げ、スティックを中立に戻してホバーを確認する。スロットル中央は現在高度の保持（`operation_manual.md:122`）
 
-E3 は POS_HOLD で行うため、API の `takeoff` でも送信機でもよい。
+E3 は POS_HOLD で行う。離陸の方法は次の 2 つのどちらでもよい（どちらも高度 0.5 m で止まる）。
+
+| 方法 | 手順 | 根拠 |
+|------|------|------|
+| `sf takeoff` | PC から `sf takeoff`（POS_HOLD で自動離陸。高度の引数は省略する） | `lib/sfcli/commands/flight.py:263-274`、`operation_manual.md:195,204` |
+| 送信機 | モード切替で POS_HOLD を選び、ARM する（ARM が自動離陸のきっかけになる） | `operation_manual.md:169` |
+
+`sf takeoff` に高度を渡したとき機体がそれを使うかは未確認（`api_task.cpp:94-98` は、離陸後はその高度を保持すると書いている）。E3 は離陸後の高度のままで行い、その値を `environment.md` に記録する。
 
 ### 試験が拒否されたとき
 
@@ -96,12 +132,12 @@ E3 は POS_HOLD で行うため、API の `takeoff` でも送信機でもよい�
 | `error tilt: stopped (stick moved)` など | 実行中に中止された。括弧内が理由（`stick moved`、`mode changed`、`flight phase changed`、`controller reset`、`flip started`、`link lost`） | 理由を試験記録に書き、必要なら再実行 | `api_task.cpp:1218`、`data_types.hpp:270-280` |
 | `ok`（コマンドは `tilt excitation done` を表示） | 最後まで実行された | — | `api_task.cpp:1213-1216` |
 
-中止された記録も保存しておく（理由は 200 Hz の `attitude_loop` ストリームの旗の 4 bit にも入る。`data_types.hpp:247-250`）。
+中止・拒否された記録も保存しておき、`index.csv` の result に `refused` / `aborted` と書く（理由は 200 Hz の `attitude_loop` ストリームの旗の 4 bit にも入る。`data_types.hpp:247-250`）。
 
 ### 飛行前の記録（機体ごとに 1 回）
 
 1. 機体の ID（MAC アドレスの下位 4 桁のラベル）を、USB 接続の CLI（`sf monitor` で開く）で `mac` を入力して読み、機体にシールを貼る（`operation_manual.md:537-549`）。
-2. 機体の CLI（Wi-Fi 経由なら TCP ポート 23 の telnet。例: `telnet 192.168.4.1 23`。アクセスポイントの IP アドレスは `docs/setup/wifi-sta.md:434-455` を参照）で、次を行い、出力をファイルに保存する。
+2. 機体の CLI（Wi-Fi 経由。後述の「接続」の端末 C で `telnet 192.168.10.1 23`）で、次を行い、出力をファイルに保存する。
 
 ```
 param list                    # 全パラメータ。出力を端末から保存する
@@ -144,7 +180,7 @@ param set attitude.trim.learn 0
 param get attitude.trim.learn      # 0 になったことを確認
 ```
 
-トリム学習（ALT_HOLD 等でスティックが中立のとき、水平加速度をドリフトとみなして傾きのトリムを自動修正する機能。`pid_controller.cpp` の `learnTrim()`）は、試験信号による傾きと、その結果の水平加速度を機体の偏りと誤認して打ち消してしまう。試験中はファームも自動で止めるが（`operation_manual.md:210`）、試験の間の飛行中に学習が進まないよう、飛行前に必ず 0 にする。`param save` は**しない**（電源を入れ直せば元の値に戻る）。実験が終わったら `param set attitude.trim.learn 1` で戻す。
+トリム学習（ALT_HOLD 等でスティックが中立のとき、水平加速度をドリフトとみなして傾きのトリムを自動修正する機能。`pid_controller.cpp` の `learnTrim()`）は、試験信号による傾きと、その結果の水平加速度を機体の偏りと誤認して打ち消してしまう。試験中はファームも自動で止めるが（`operation_manual.md:210`）、試験の間の飛行中に学習が進まないよう、飛行前に必ず 0 にする。`param save` は**しない**。したがって **0 は NVS に保存されず、電源を入れ直す（電池を替える）たびに 1 に戻る。電池交換・電源投入のたびに、離陸前にこの 2 行を毎回やり直す。**実験が終わったら `param set attitude.trim.learn 1` で戻す。
 
 ### 環境の記録
 
@@ -158,7 +194,24 @@ param get attitude.trim.learn      # 0 になったことを確認
 | 気温（℃）・空調・窓の開閉 | |
 | 機体ごとの ID と、機体に書いた通し番号（E4 の表参照） | |
 | 各試験の電池電圧（開始時・終了時）と電池の通し番号 | |
-| 操縦者・記録係 | |
+| 操縦者・PC 係 | |
+
+### 接続
+
+| 項目 | 内容 |
+|------|------|
+| PC の接続 | PC の Wi-Fi を機体のアクセスポイント（SSID `StampFly-<機体ID>`。機体 ID の意味は `operation_manual.md:253-265`）に接続する。telnet の接続方法は `docs/setup/wifi-sta.md` の「6. Telnet CLI接続」の「APモード経由」を参照 |
+| 機体の IP アドレス | **192.168.10.1**。ファームが SoftAP を Tello 互換のサブネットに設定する（`firmware/vehicle/components/sf_comm/comm.cpp:956-978`、`operation_manual.md:194`）。`sf log wifi`・`sf sysid` の既定値も 192.168.10.1 で、変えるときは `--ip` を付ける（`log.py:115-117`、`sysid.py:1768,1844`、`utils/vehicle_connection.py:20`） |
+| 食い違い | `docs/setup/wifi-sta.md` は AP の IP を 192.168.4.1 と書いているが、ファームのコードは 192.168.10.1 である。**現地で確認する**: 機体の Wi-Fi に接続した PC のネットワーク設定に表示される「ルータ」欄のアドレスが機体の IP である。192.168.10.1 に telnet がつながらなければ、このアドレスで試す |
+| STA モード（機体を既存の Wi-Fi ルータに接続した場合） | 機体の IP は DHCP で決まり、起動ログや CLI で確認する（`wifi-sta.md` 参照）。この場合は `--ip <その IP>` を付ける。本書は AP モードを前提とする |
+
+端末は 3 つ使う。それぞれ PC 係が操作する。
+
+| 端末 | 用途 | コマンド |
+|------|------|----------|
+| A | 記録の取得 | `sf log wifi -d <秒> -o <ファイル名>`（`--ip` 省略時は 192.168.10.1） |
+| B | 試験のコマンド | `sf sysid tilt-excite ...`、`sf sysid rate-excite ...`、`sf takeoff` |
+| C | 機体の CLI | `telnet 192.168.10.1 23`（`param set/get`、`status`。飛行中も開いたままにする） |
 
 ### ログの取得と命名
 
@@ -173,8 +226,12 @@ param get attitude.trim.learn      # 0 になったことを確認
 名前を指定できるので、次の規則で付ける（小数点は `p` で書き、名前の中のドットを避ける）。
 
 ```
-<日付>_<機体ID>_<実験>_<軸>_<周波数>Hz_<振幅>deg_<通し番号>
-例: 20261101_A1B2_E1_roll_0p1Hz_2deg_1
+E1・E4: <日付>_<機体ID>_<実験>_<軸>_<周波数>Hz_<振幅>deg_<通し番号>
+        例: 20261101_A1B2_E1_roll_0p1Hz_2deg_1
+E2:     <日付>_<機体ID>_E2_<軸>_<波形>_<振幅>dps_<通し番号>
+        例: 20261101_A1B2_E2_roll_chirp_25dps_1
+E3:     <日付>_<機体ID>_E3_<条件>_<通し番号>（条件は cur / E3-1 / E3-2）
+        例: 20261101_A1B2_E3_E3-1_1
 ```
 
 ```bash
@@ -191,7 +248,7 @@ sf log wifi -d 60 -o logs/20261101_A1B2_E1_roll_0p1Hz_2deg_1.sflog.zip
 | file | バンドルのファイル名 |
 | vehicle_id | `sf log info` の `Vehicle:` 行（下記） |
 | exp / axis / waveform / freq_hz / amp_deg / dur_s | 試験条件（コマンドに渡した値） |
-| result | `ok` / 拒否・中止の表示文（上の表） |
+| result | `ok` / `refused` / `aborted` と、拒否・中止の表示文（上の表）。電池電圧低下による中止も `aborted` |
 | vbat_start / vbat_end | 電池電圧［V］ |
 | note | 風、操縦者の所見、障害物までの最小距離 |
 
@@ -218,12 +275,14 @@ sf log check logs/20261101_A1B2_E1_roll_0p1Hz_2deg_1
 
 ### 1 回の試験の共通の流れ
 
-1. 電池電圧が 3.8 V 以上であることを確認する。
-2. 送信機で離陸し、ALT_HOLD、高度 0.8 m でスティックを中立にしてホバーさせる。
+0. **電源を入れた（電池を替えた）直後は、離陸前に端末 C で `param set attitude.trim.learn 0` を実行し、`param get attitude.trim.learn` が 0 であることを確認する。**
+1. 地上で電池電圧が 3.8 V 以上であることを確認する（端末 C の `status`）。
+2. 送信機で離陸し、ALT_HOLD、高度 0.8 m でスティックを中立にしてホバーさせる。中央の目印から 0.3 m 以内で、10 s 間静止して見えることを確認する。
 3. 端末 A: `sf log wifi -d ... -o ...` を起動する。約 5 s 待つ。
-4. 端末 B: 試験のコマンドを実行する。操縦者は送信機から手を離さず、機体と障害物の距離を見る。
+4. 端末 B: 試験のコマンドを実行する。試験中、コマンドは終了するまで何も表示しない。PC 係は機体の中央からの距離と時計を見る。操縦者は送信機から手を離さず、機体と障害物の距離を見る。
 5. コマンドが `tilt excitation done` を表示したら、`index.csv` に追記する。
-6. 次の試験の前に、スティックで位置を部屋の中央に戻し、ホバーが落ち着くのを 10 s 待つ。
+6. 次の試験の前に、スティックで位置を中央の目印の上に戻し、10 s 静止するのを待つ。
+7. 拒否・中止されたとき: 端末 A を Ctrl+C で止める。途中までのファイルは**消さずに残す**。`index.csv` の result に `refused`（試験が始まる前に拒否された）または `aborted`（実行中に中止された）と理由を書き、状態を直してから同じ条件をもう一度行う。
 
 ## 3. E1 傾きの正弦波試験
 
@@ -239,7 +298,8 @@ sf log check logs/20261101_A1B2_E1_roll_0p1Hz_2deg_1
 | 送信機（コントローラ） | 中止と着陸に使う |
 | PC（`sf` が使える環境。`source setup_env.sh` 済み） | 機体の Wi-Fi に接続 |
 | ネットまたは柔らかい床、距離の目印（床のテープ） | 障害物から 1 m の線を床に示しておく |
-| 記録係 | 距離の監視と `index.csv` の記入 |
+| 中央の目印（床のテープの十字） | 試験の開始位置。ここからの水平距離 1.5 m を中止の基準にする |
+| PC 係（操縦者とは別の人） | 距離の監視と `index.csv` の記入 |
 
 ### 水平移動の見積り
 
@@ -265,7 +325,7 @@ x = g·θ₀ / ( ω · √(ω² + k_d²) )     ω = 2π f   [rad/s]
 
 試験信号の両端には 2 s のレイズドコサイン（なめらかに 0 から立ち上がる形）の坂があり、振幅が本来の大きさになるのは継続時間から 4 s を引いた区間である（`sysid.py:1856-1857`）。継続時間は 4〜60 s、振幅は 6° 以下、周波数は 0.03〜3 Hz の範囲に限られる（`sysid.py:1815-1820`）。
 
-| No. | 波形 | 周波数 | ピーク振幅 | 継続時間 | 周期数（坂を除く） | 水平の両振幅の見積り | 必要な広さ | 取得時間 `-d` |
+| No. | 波形 | 周波数 | ピーク振幅 | 継続時間 | 周期数（平坦部） | 水平の両振幅の見積り | 必要な広さ | 取得時間 `-d` |
 |-----|------|--------|-----------|----------|----------------------|----------------------|------------|--------------|
 | 1 | sine | 0.05 Hz | 1.5° | 60 s | 約 2.8 | 約 2.4 m | 4 m × 4 m 以上 | 80 s |
 | 2 | sine | 0.1 Hz | 2° | 40 s | 約 3.6 | 約 1.25 m | 3 m × 3 m 以上 | 60 s |
@@ -274,7 +334,7 @@ x = g·θ₀ / ( ω · √(ω² + k_d²) )     ω = 2π f   [rad/s]
 | 5 | sine | 1 Hz | 3° | 9 s | 5 | 0.03 m 以下 | 3 m × 3 m 以上 | 30 s |
 | 6（任意） | multisine | 0.1, 0.2, 0.5, 1 Hz | 3°（和のピーク） | 60 s | 0.1 Hz で約 5.6 | 小 | 3 m × 3 m 以上 | 80 s |
 
-No. 1 の 60 s は坂を除いて約 2.8 周期である。3 周期以上にしたい場合は継続時間の上限 60 s に当たるので、周波数を 0.055 Hz（60 s で坂を除き約 3.1 周期）に上げるか、同じ条件を繰り返して平均する。本書は 0.05 Hz のまま 2 回以上繰り返す。
+「周期数」は、両端の 2 s の坂を除いた平坦部の秒数 × 周波数で数える（0.05 Hz なら (60 − 4) × 0.05 = 2.8）。計画書は各周波数 3 周期以上を求めるが、**0.05 Hz・1.5° は 2.8 周期のまま行う。これは計画書の「3 周期以上」の例外として受け入れる**（継続時間の上限 60 s がファームの制限であり、それ以上は延ばせないため）。その代わり、この条件を **2 回行う**（通し番号 `_1`、`_2`）。
 
 マルチサイン（複数の周波数の正弦波の和）は、各周波数の振幅が等しく、位相をシュレーダー位相でずらして、和のピークが指定の振幅を超えないように正規化される（`operation_manual.md:210`）。このため各周波数の振幅は 3° より小さい。正弦波の結果の確認用として、時間を節約するために使う。
 
@@ -282,7 +342,7 @@ No. 1 の 60 s は坂を除いて約 2.8 周期である。3 周期以上にし�
 
 ### 手順
 
-1. 「飛行前の記録」「トリム学習を止める」を済ませる。
+1. 「飛行前の記録」「トリム学習を止める」を済ませる（電源を入れ直したら毎回やり直す）。
 2. 「離陸の方法」で、送信機で ALT_HOLD・高度 0.8 m のホバーに入れ、スティックを中立にする。
 3. 端末 A で `sf log wifi` を起動する。
 4. 約 5 s 後、端末 B で試験のコマンドを実行する。
@@ -311,8 +371,8 @@ sf sysid tilt-excite --axis roll --waveform multisine --freq 0.1,0.2,0.5,1 --amp
 
 ピッチは `--axis pitch` に替え、ファイル名の `roll` を `pitch` に替える。`sf log wifi` と `sf sysid tilt-excite` は別の端末で実行する。`sf log wifi` は取得時間が過ぎるまで終了しない。
 
-5. 「共通の流れ」の 5〜6 に従う。障害物まで 1 m を切る、水平のずれが 1.5 m を超えるなどしたら、送信機のスティックを動かして中止する。中止したときは、その試験を `index.csv` に記録して、再実行する。
-6. 電池電圧が 3.5 V に下がったら着陸し、電池を替える。
+5. 「共通の流れ」の 5〜7 に従う。障害物まで 1 m を切る、中央の目印から 1.5 m を超えるなどしたら、送信機のスティックを動かして中止する。中止したときは、その試験を `index.csv` に記録して、再実行する。
+6. 試験中に電池電圧が 3.5 V に下がったらスティックを動かして中止し、着陸して電池を替える（その試験は `aborted` と記録）。**電池を替えたら（電源を入れ直したら）、離陸前に毎回、端末 C で `param set attitude.trim.learn 0` を再実行し、`param get attitude.trim.learn` が 0 であることを確認する。** 離陸前の電圧は 3.8 V 以上（地上、`status`）。
 
 ### 記録
 
@@ -323,8 +383,9 @@ sf sysid tilt-excite --axis roll --waveform multisine --freq 0.1,0.2,0.5,1 --amp
 解析のスクリプトは `analysis/scripts/attitude_lowfreq_20261029/` にある（使い方は同ディレクトリの `README.md`）。
 
 ```bash
+mkdir -p analysis/datasets/attitude_lowfreq_20261101/     # リポジトリ直下で。バンドル等を logs/ からここへコピーする
 cd analysis/scripts/attitude_lowfreq_20261029
-PY=/Users/kouhei/.pyenv/versions/3.12.12/bin/python3
+PY=python3    # numpy・scipy・matplotlib の入った Python 3
 
 # 試験の区間を時系列図で確認する（I 項、クランプ旗の割合も出る）
 $PY loop_signals_plot.py ../../datasets/attitude_lowfreq_20261101/20261101_A1B2_E1_roll_0p1Hz_2deg_1.sflog.zip
@@ -333,6 +394,8 @@ $PY loop_signals_plot.py ../../datasets/attitude_lowfreq_20261101/20261101_A1B2_
 $PY sine_fit.py ../../datasets/attitude_lowfreq_20261101/20261101_A1B2_E1_roll_0p1Hz_2deg_1.sflog.zip \
     --t0 22 --t1 58 --freqs 0.1 --axes roll
 ```
+
+**現地で行う確認は `sf log check` と `sf log info` だけ**（エラーが無く、`attitude_loop` ストリームが含まれていれば合格）。`sine_fit.py` と図の作成は**帰宅後**に行う。
 
 `--t0`、`--t1` の時刻は飛行区間の始点からの秒数なので、`loop_signals_plot.py` の図で試験信号の始まり（坂が終わる点）と終わりを読んで決める。上の `22`・`58` は例にすぎない。
 
@@ -363,16 +426,16 @@ $PY sine_fit.py ../../datasets/attitude_lowfreq_20261101/20261101_A1B2_E1_roll_0
 
 ### 機材
 
-E1 と同じ。ほかに、機体は API の離陸ができる状態であること（`rate-excite` は POS_HOLD で離陸する）。
+E1 と同じ。ほかに、機体は API の離陸ができる状態であること（`rate-excite` は POS_HOLD で離陸する）。場所と安全は E1 と同じ（同じ広さの場所で、人は範囲の外。中止は送信機で行う）。
 
 ### 手順
 
-1. 「飛行前の記録」を済ませる（E2 ではトリム学習を止めておいてよい）。
+1. 「飛行前の記録」を済ませる（E2 ではトリム学習を止めなくてもよい）。
 2. 軸ごとに次を行う（ロール、ピッチの順）。
 
 ```bash
-# 端末 A（取得。励振 5 s に離陸・着陸の時間を足す）
-sf log wifi -d 30 -o logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip
+# 端末 A（取得。励振 5 s に離陸・着陸と前後の余裕を足して 40 s）
+sf log wifi -d 40 -o logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip
 
 # 端末 B（励振。離陸 → 励振 → 着陸）
 sf sysid rate-excite --axis roll --takeoff --land
@@ -381,6 +444,8 @@ sf sysid rate-excite --axis roll --takeoff --land
 sf sysid rate-fit logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip --axis roll --plot \
     -o analysis/datasets/attitude_lowfreq_20261101/rate_fit_A1B2_roll.json
 ```
+
+`-d` は離陸 + 励振 + 着陸を覆う長さにする。`rate-excite` の既定の励振は 5 s で、離陸（0.3 m/s で 0.5 m まで上昇）と着陸（0.3 m/s の緩降下）に各数秒かかるので、既定のまま行うなら **40 s** で余裕がある（`--dur` を延ばしたら、その分を足す）。ファイル名は上の命名規則（`E2_<軸>_<波形>_<振幅>dps_<通し番号>`）に従う。
 
 ピッチは `--axis pitch` に替える。`rate-excite` の既定は振幅 25 deg/s、継続時間 5 s、波形はチャープ（周波数を連続的に変える信号）で、`--amp`、`--dur`、`--waveform chirp|doublet` で変えられる（`sysid.py:1758-1777`）。`rate-fit` は、400 Hz のモータ出力（デューティ比）から混合器を逆算して制御入力を復元する（`sysid.py:1582-1600`）。
 
@@ -413,72 +478,10 @@ sf sysid rate-fit logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip --axis roll
 
 ### 注意
 
-- 離陸と着陸は API（`--takeoff --land`）が行う。励振中に PC からの中止が効くかは未確認なので、異常があれば E1 と同じく送信機で中止（スティックを動かす、または DISARM）する。
+- 離陸と着陸は API（`--takeoff --land`）が行う。励振中に PC からの中止が効くかは未確認なので、異常があれば E1 と同じく送信機で中止（スティックを動かす、または DISARM）する。障害物まで 1 m、中央の目印から 1.5 m の基準も E1 と同じ。
 - 通常の API 離陸の飛行中は、送信機のスティックを中立に保つ（`sysid.py:1787`）。
 
-## 5. E3 POS_HOLD のゲイン・補償の候補の比較
-
-### 目的
-
-POS_HOLD の位置・速度ループの候補を、同じ条件で現行のゲインと比べる。解析（計画書 §6）が選んだ候補の効果を、実機で確かめる。
-
-### 候補
-
-| 名称 | 設定 | 備考 |
-|------|------|------|
-| 現行 | 飛行前に記録した実測値（既定は `position.pos.kp` 0.4、`position.pos.ti` 5.0、`position.vel.kp` 3.0、`position.vel.ti` 2.0） | |
-| 候補 B（位置 Ti 10 s、解析の N2） | `position.pos.ti 10` | パラメータだけ（`params.cpp:924` の範囲は 0.1〜100）。設計モデルで効き K=0.3g の位置の位相余裕 43.6°→54.8°。速度の雑音の増幅は変わらない |
-| 候補 C（解析の A\*） | `position.pos.kp 0.35`、`position.pos.ti 20`、`position.vel.kp 2.0`、`position.vel.ti 1.5` | パラメータだけ。3 つの基準をすべて満たす（位置の位相余裕 48.9〜79.9°、速度ループのゲイン余裕 16.2 dB、1 Hz の雑音→傾き指令 0.62 倍）。予測では 0.7〜2 Hz の傾き指令の RMS が約 35% 減るが、外乱に対する位置のずれは約 1.5 倍になる |
-| 参考（今回は飛ばさない） | 速度 PI の出力に遅れ補償を足す形（解析の B\*、Bb） | ファームの変更が要る。解析の README §6 を参照 |
-
-E3 は A（現行）→ B → A′（現行）の組と、A → C → A′ の組を別の電池で行う。候補 C は位置のずれが大きくなる予測なので、判定基準は下の「候補 C の判定」を使う。
-
-### 手順
-
-1. 「飛行前の記録」を済ませる。トリム学習を止めるのは E3 でも行ってよい（POS_HOLD ではトリム学習は働かないが、念のため揃える）。
-2. 送信機または API の `takeoff` で POS_HOLD のホバーに入れる。位置の目印を床に示し、毎回同じ場所で行う。
-3. 次の順で 3 回、各 60 s 以上の保持飛行を記録する（A: 現行 → B: 候補 → A′: 現行）。電池電圧の範囲を揃えるため、全体を 1 本の電池で行う。開始時に 3.8 V 未満なら、電池を替えて最初からやり直す。
-
-```bash
-# A（現行）。切替後に 15 s 待ち、60 s 以上を取得する（先頭 15 s は解析から除く）
-sf log wifi -d 90 -o logs/20261101_A1B2_E3_cur_1.sflog.zip
-
-# B（候補）。機体の CLI で切り替える。保存（param save）はしない
-#   param set position.pos.ti 10
-#   （候補 C のときは: param set position.pos.kp 0.35 / position.pos.ti 20 / position.vel.kp 2.0 / position.vel.ti 1.5。
-#    A′ では 4 つとも記録した現行値へ戻す）
-sf log wifi -d 90 -o logs/20261101_A1B2_E3_posTi10_1.sflog.zip
-
-# A′（現行へ戻す）
-#   param set position.pos.ti 5
-sf log wifi -d 90 -o logs/20261101_A1B2_E3_cur_2.sflog.zip
-```
-
-4. 切替直後は積分の状態などで過渡応答があるため、`param set` の後 15 s 待ってから 60 s 取得する（取得時間 `-d 90` のうち、先頭 15 s を除いて解析する）。
-5. `param set` は即時に反映され（`params.cpp` の表の通知関数 `notifyControllerReload`）、NVS には保存されない。電源を入れ直せば保存済みの値に戻る。着陸後、`param get position.pos.ti` で元の値に戻っていることを確認する。
-
-### 評価する量
-
-| 量 | 内容 |
-|----|------|
-| 位置の RMS（二乗平均平方根） | 保持点からのずれ。解析窓は先頭 15 s を除いた 60 s |
-| 傾き指令の RMS（1 Hz 付近） | 速度ループの雑音の増幅の指標 |
-| 持続振動の有無 | 0.2〜0.5 Hz の持続した振動が無いか |
-
-解析は `analysis/scripts/poshold_loopshape_20261029/` のスクリプト（主な入口は `run_analysis.py`。事前に `ident.py` を実行する。スクリプトは調整中で、最終の名前は同ディレクトリで確認する）か、`sf log convert <バンドル> --aligned` で作った CSV から行う。
-
-### 判定基準
-
-候補が、位置の揺れ（RMS）と傾き指令の RMS（1 Hz 付近）の**両方**で現行以下であり、かつ 0.2〜0.5 Hz の持続した振動が無ければ、候補を採用する価値がある。A と A′ の結果の差を、再現性（繰り返しのばらつき）の目安とする。候補の差が A と A′ の差より小さければ、差は有意とは言えない。
-
-**候補 C の判定**: 候補 C は位置のずれが大きくなる代わりに傾き指令の雑音が減る、という予測である。0.7〜2 Hz の傾き指令の RMS が A・A′ の平均より 25% 以上減り、位置の RMS の増加が 1.5 倍以内で、持続振動が無ければ、予測どおりと判断する。採用するかどうか（位置のずれの増加を受け入れるか）は著者が決める。
-
-### 注意
-
-- 候補の飛行中に揺れが次第に大きくなる、または持続振動が出たら、**送信機で直ちに ALT_HOLD に切り替える**（POS_HOLD の保持が外れる）。切替後、安定を確認して着陸する。
-- 揺れが障害物から 1 m に近づいたら、同様に ALT_HOLD に切り替える。
-
-## 6. E4 機体ごとの効き
+## 5. E4 機体ごとの効き
 
 ### 目的
 
@@ -490,8 +493,8 @@ H6 のうち機体の差を測る。機体 ID と記録を対応付ける。
 
 ### 手順
 
-1. 各機体について、「飛行前の記録」（`param list` の保存、ゲインの実測、トリム学習の停止）を行う。
-2. 各機体で、E1 の次の条件を各 1 回ずつ行う。
+1. 各機体について、「飛行前の記録」（`param list` の保存、ゲインの実測、トリム学習の停止）を行う。機体を替える（電源を入れ直す）たびに `param set attitude.trim.learn 0` をやり直し、`param get` で確認する。
+2. 各機体で、E1 の次の条件を各 1 回ずつ行う。**最初の機体だけは、同じ 4 条件をもう 1 回（通し番号 `_2`）行い、同じ機体の中のばらつきを測る**（判定基準で使う）。使える機体が 4 機未満なら、使える機体で行い、どの機体で行ったかを下の対応表に記録する。
 
 | No. | 軸 | 周波数 | ピーク振幅 | 継続時間 | 取得時間 |
 |-----|-----|--------|-----------|----------|---------|
@@ -523,11 +526,79 @@ sf sysid tilt-excite --axis pitch --waveform sine --freq 0.5 --amp 3 --dur 14
 
 ### 判定基準
 
-機体ごとの比の差が、同じ機体の繰り返し（E1 の通し番号 `_1`、`_2`）のばらつきより大きければ、機体差がある（H6 を支持する）。同じ機体の繰り返しは E1 で取る。ゲインが機体ごとに違う場合は、その差を考慮して比べる。
+機体ごとの比の差が、同じ機体の繰り返し（最初の機体の通し番号 `_1`、`_2` と、E1 の繰り返し）のばらつきより大きければ、機体差がある（H6 を支持する）。ゲインが機体ごとに違う場合は、その差を考慮して比べる。
 
 ### 注意
 
 E1 と同じ。機体を替えるたびに、トリム学習を止める手順と、ID の確認を行う。
+
+## 6. E3 POS_HOLD のゲイン・補償の候補の比較
+
+### 目的
+
+POS_HOLD の位置・速度ループの候補を、同じ条件で現行のゲインと比べる。解析（計画書 §6）が選んだ候補の効果を、実機で確かめる。
+
+### 候補
+
+| 名称 | 設定 | 備考 |
+|------|------|------|
+| 現行 | 飛行前に記録した実測値（既定は `position.pos.kp` 0.4、`position.pos.ti` 5.0、`position.vel.kp` 3.0、`position.vel.ti` 2.0） | |
+| 候補 E3-1（位置 Ti 10 s。解析の N2） | `position.pos.ti 10` | パラメータだけ（`params.cpp:924` の範囲は 0.1〜100）。設計モデルで効き K=0.3g の位置の位相余裕 43.6°→54.8°。速度の雑音の増幅は変わらない |
+| 候補 E3-2（解析の A\*） | `position.pos.kp 0.35`、`position.pos.ti 20`、`position.vel.kp 2.0`、`position.vel.ti 1.5` | パラメータだけ。3 つの基準をすべて満たす（位置の位相余裕 48.9〜79.9°、速度ループのゲイン余裕 16.2 dB、1 Hz の雑音→傾き指令 0.62 倍）。予測では 0.7〜2 Hz の傾き指令の RMS が約 35% 減るが、外乱に対する位置のずれは約 1.5 倍になる |
+| 参考（今回は飛ばさない） | 速度 PI の出力に遅れ補償を足す形（解析の B\*、Bb） | ファームの変更が要る。解析の README §6 を参照 |
+
+E3 は A（現行）→ E3-1 → A′（現行）の組と、A → E3-2 → A′ の組を行う。**1 つの組（A → 候補 → A′）は 1 本の電池で通して行い、2 つの組は 2 本の電池で行う。**（計画書の B\*（遅れ補償）は今回は飛ばさない。E3-1・E3-2 とは別物。）候補 E3-2 は位置のずれが大きくなる予測なので、判定基準は下の「候補 E3-2 の判定」を使う。
+
+### 手順
+
+1. 「飛行前の記録」を済ませる。トリム学習を止めるのは E3 でも行う（POS_HOLD ではトリム学習は働かないが、念のため揃える）。
+2. 中央の目印を使い、毎回同じ場所で行う。POS_HOLD への離陸は「離陸の方法」による。
+3. 1 つの組（A: 現行 → 候補 → A′: 現行）ごとに、**次の順序**で 3 つの条件を記録する。1 つの組は 1 本の電池で通す。組の開始時に 3.8 V 未満なら、電池を替えて最初からやり直す（電池を替えたら端末 C で `param set attitude.trim.learn 0` を再実行する）。
+
+   1. POS_HOLD のホバーに入り、中央の目印の上で静止させる（「離陸の方法」）
+   2. 端末 C: その条件の `param set ...` を実行する（A は何もしない。A′ は現行値へ戻す）
+   3. **15 s 待つ**（切替直後の過渡応答を待つ）
+   4. 端末 A: `sf log wifi -d 75 -o ...` を起動する（取得開始の約 5 s と終わりの余裕を除いた 60 s を解析に使う）
+   5. 次の条件へ進む（2 に戻る）
+
+```bash
+# A（現行）。param set は無し。15 s 待ってから起動する
+sf log wifi -d 75 -o logs/20261101_A1B2_E3_cur_1.sflog.zip
+
+# 候補 E3-1。端末 C で切り替え、15 s 待ってから起動する。保存（param save）はしない
+#   param set position.pos.ti 10
+#   （候補 E3-2 のときは: param set position.pos.kp 0.35 / position.pos.ti 20 / position.vel.kp 2.0 / position.vel.ti 1.5。
+#    A′ では 4 つとも記録した現行値へ戻す）
+sf log wifi -d 75 -o logs/20261101_A1B2_E3_E3-1_1.sflog.zip
+
+# A′（現行へ戻す）
+#   param set position.pos.ti 5
+sf log wifi -d 75 -o logs/20261101_A1B2_E3_cur_2.sflog.zip
+```
+
+4. 端末 A の起動は `param set` の 15 s 後なので、待ちの 15 s は記録に含まれない。取得時間 `-d 75` のうち、取得開始の約 5 s を除いた 60 s を解析に使う。
+5. `param set` は即時に反映され（`params.cpp` の表の通知関数 `notifyControllerReload`）、NVS には保存されない。電源を入れ直せば保存済みの値に戻る。着陸後、`param get position.pos.ti` で元の値に戻っていることを確認する。
+
+### 評価する量
+
+| 量 | 内容 |
+|----|------|
+| 位置の RMS（二乗平均平方根） | 保持点からのずれ。解析窓は端末 A の取得開始から 5〜65 s の 60 s |
+| 傾き指令の RMS（1 Hz 付近） | 速度ループの雑音の増幅の指標 |
+| 持続振動の有無 | 0.2〜0.5 Hz の持続した振動が無いか |
+
+解析は `analysis/scripts/poshold_loopshape_20261029/` のスクリプト（主な入口は `run_analysis.py`。事前に `ident.py` を実行する。スクリプトは調整中で、最終の名前は同ディレクトリで確認する）か、`sf log convert <バンドル> --aligned` で作った CSV から行う。
+
+### 判定基準
+
+候補（E3-1・E3-2）が、位置の揺れ（RMS）と傾き指令の RMS（1 Hz 付近）の**両方**で現行以下であり、かつ 0.2〜0.5 Hz の持続した振動が無ければ、候補を採用する価値がある。A と A′ の結果の差を、再現性（繰り返しのばらつき）の目安とする。候補と現行の差が A と A′ の差より小さければ、差は有意とは言えない。
+
+**候補 E3-2 の判定**: 候補 E3-2 は位置のずれが大きくなる代わりに傾き指令の雑音が減る、という予測である。0.7〜2 Hz の傾き指令の RMS が A・A′ の平均より 25% 以上減り、位置の RMS の増加が 1.5 倍以内で、持続振動が無ければ、予測どおりと判断する。採用するかどうか（位置のずれの増加を受け入れるか）は著者が決める。
+
+### 注意
+
+- 候補の飛行中に揺れが次第に大きくなる、または持続振動が出たら、**送信機で直ちに ALT_HOLD に切り替える**（POS_HOLD の保持が外れる）。切替後、安定を確認して着陸する。
+- 揺れが障害物から 1 m に近づいたら、同様に ALT_HOLD に切り替える。
 
 ## 7. 持ち帰るファイルと解析
 
@@ -541,7 +612,7 @@ E1 と同じ。機体を替えるたびに、トリム学習を止める手順�
 | `index.csv`、`environment.md` | 同上 | 試験条件と中止の有無の確認 |
 | 試験後の所見（風、操縦者の所見、中止の理由） | `index.csv` の `note` | 判定表に添える |
 
-実験後は、`attitude.trim.learn` を元に戻す（`param set attitude.trim.learn 1`、または電源の入れ直し）。結果は計画書 §8 に記入する。
+実験後は、`attitude.trim.learn` を元に戻す（`param set attitude.trim.learn 1`、または電源の入れ直し。保存していないので電源を入れ直せば 1 に戻る）。結果は計画書 §8 に記入する。
 
 ---
 
@@ -560,17 +631,18 @@ E1 と同じ。機体を替えるたびに、トリム学習を止める手順�
 | E3 | Compare current POS_HOLD gains with a candidate (default: position Ti 10 s), current - candidate - current, 60 s or more each | `param set` (CLI) |
 | E4 | Short E1 on each of the 4 vehicles (0.1 Hz 2 deg and 0.5 Hz 3 deg, roll and pitch) | `sf sysid tilt-excite` |
 
-Order: E1, E2, E4, E3.
+**Order: E1, E2, E4, E3** (chapters are in this order). If fewer than 4 vehicles are available, run E4 on those available and record which. At least 2 people are required: a pilot (holds the RC at all times, aborts) and a PC operator (types commands, watches the distance from the centre mark, fills `index.csv`).
 
 ## 2. Common items
 
 | Item | Procedure |
 |------|-----------|
-| Safety | Net or soft floor, people outside the area. Start each run at 3.8 V or more; land at 3.5 V (the firmware low-battery warning is `safety.battery.low_v` = 3.4 V, `params.cpp:1012`). Area at least 4 m x 4 m for the 0.05 Hz run, 3 m x 3 m otherwise. Abort by moving a stick if within 1 m of an obstacle or drifting more than 1.5 m |
+| Safety | Net or soft floor, people outside the area. Mark a centre tape cross on the floor; before each run the vehicle must be within 0.3 m of it and visibly still for 10 s. Check on the ground (CLI `status`) that the battery is 3.8 V or more before takeoff; if it falls to 3.5 V during a run, abort by moving a stick, land, and mark the run `aborted` in `index.csv` (the firmware low-battery warning is `safety.battery.low_v` = 3.4 V, `params.cpp:1012`). Area at least 4 m x 4 m for the 0.05 Hz run, 3 m x 3 m otherwise. Abort by moving a stick if within 1 m of an obstacle or more than 1.5 m from the centre mark. After a stick abort the vehicle keeps flying in ALT_HOLD: the pilot flies it back to the centre or lands |
 | Abort | `sysid tilt` blocks until the run ends, so UDP `emergency`/`land` are not processed. Move any RC stick (the signal fades out in 0.25 s and stops) or disarm. Keep the RC in hand |
+| Connection | Join the PC to the vehicle SSID `StampFly-<ID>`. Vehicle IP in AP mode: 192.168.10.1 (`comm.cpp:956-978`; also the `sf` default, override with `--ip`). `docs/setup/wifi-sta.md` says 192.168.4.1, which disagrees with the code: confirm on site (the PC gateway address is the vehicle IP). Three terminals: A `sf log wifi`, B the test command, C `telnet 192.168.10.1 23` (vehicle CLI) |
 | Takeoff | The API takeoff is POS_HOLD, which `tilt` refuses (`error tilt: ALT_HOLD only`). The pilot takes off with the RC in ALT_HOLD and hovers at 0.8 m with neutral sticks |
-| Before flight | Save `param list` (file name with date and vehicle ID); `param get` rate (roll/pitch kp, ti, td), attitude and position gains and record them (stored NVS values may differ from defaults: on 2026-07-17 roll Kp was 1.269e-3 and Td 0.02, defaults 1.0e-3 and 0.002); `param set attitude.trim.learn 0` (the trim learner would treat the commanded tilt and resulting acceleration as drift; do not `param save`); record vehicle ID (`mac` command, `sf log info` `Vehicle:` line), battery voltage at start and end, room size, floor texture, temperature |
-| Logging | Start `sf log wifi -d <seconds> -o logs/<name>.sflog.zip` before each test (duration = test length + about 20 s). Name: `<date>_<vehicleID>_<exp>_<axis>_<freq>Hz_<amp>deg_<n>` with `p` for the decimal point; keep an `index.csv` mapping file to condition and result |
+| Before flight | Save `param list` (file name with date and vehicle ID); `param get` rate (roll/pitch kp, ti, td), attitude and position gains and record them (stored NVS values may differ from defaults: on 2026-07-17 roll Kp was 1.269e-3 and Td 0.02, defaults 1.0e-3 and 0.002); `param set attitude.trim.learn 0` and confirm with `param get` (the trim learner would treat the commanded tilt and resulting acceleration as drift; do not `param save`, so the value reverts to 1 at every power cycle: **redo it after every battery change, before takeoff**); record vehicle ID (`mac` command, `sf log info` `Vehicle:` line), battery voltage at start and end, room size, floor texture, temperature |
+| Logging | Start `sf log wifi -d <seconds> -o logs/<name>.sflog.zip` before each test (duration = test length + about 20 s). Name: `<date>_<vehicleID>_<exp>_<axis>_<freq>Hz_<amp>deg_<n>` with `p` for the decimal point; keep an `index.csv` mapping file to condition and result. If a run is refused or aborted: stop terminal A with Ctrl+C, keep the partial file, record `refused`/`aborted`, then repeat. The test command prints nothing until it ends; the PC operator watches the vehicle and the clock |
 | Data location | `analysis/datasets/attitude_lowfreq_YYYYMMDD/` |
 
 ## 3. E1 tilt sine test
@@ -586,13 +658,15 @@ Horizontal travel (peak to peak) from `x = g*theta / (omega * sqrt(omega^2 + k_d
 | 5 | 1 Hz | 3 deg | 9 s | 30 s |
 | 6 (optional) | multisine 0.1, 0.2, 0.5, 1 Hz | 3 deg peak | 60 s | 80 s |
 
+Cycles are counted over the flat part (excluding the two 2 s tapers). 0.05 Hz at 1.5 deg / 60 s gives 2.8 cycles: an accepted exception to the plan's "3 cycles" because 60 s is the firmware limit; run it twice.
+
 ```bash
 sf log wifi -d 60 -o logs/20261101_A1B2_E1_roll_0p1Hz_2deg_1.sflog.zip     # terminal A
 sf sysid tilt-excite --axis roll --waveform sine --freq 0.1 --amp 2 --dur 40  # terminal B
 sf sysid tilt-excite --axis roll --waveform multisine --freq 0.1,0.2,0.5,1 --amp 3 --dur 60
 ```
 
-Roll first, then pitch; repeat each condition at least twice. Analysis: `sine_fit.py` (ratio and phase of estimator tilt over setpoint per frequency) and `loop_signals_plot.py` (I terms, clamp flags) in `analysis/scripts/attitude_lowfreq_20261029/`.
+Roll first, then pitch; repeat each condition at least twice. On site only `sf log check` and `sf log info` (pass if no errors and the `attitude_loop` stream is present); `mkdir -p analysis/datasets/attitude_lowfreq_<date>/` and run the analysis at home with a Python 3 that has numpy, scipy, matplotlib. Analysis: `sine_fit.py` (ratio and phase of estimator tilt over setpoint per frequency) and `loop_signals_plot.py` (I terms, clamp flags) in `analysis/scripts/attitude_lowfreq_20261029/`.
 
 | Result | Reading |
 |--------|---------|
@@ -602,20 +676,20 @@ Roll first, then pitch; repeat each condition at least twice. Analysis: `sine_fi
 ## 4. E2 rate-model re-identification
 
 ```bash
-sf log wifi -d 30 -o logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip
+sf log wifi -d 40 -o logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip   # 40 s covers takeoff + 5 s excitation + landing
 sf sysid rate-excite --axis roll --takeoff --land
 sf sysid rate-fit logs/20261101_A1B2_E2_roll_chirp_25dps_1.sflog.zip --axis roll --plot -o rate_fit_A1B2_roll.json
 ```
 
-Repeat for pitch. The BMI270 gyro is set to ODR 1600 Hz, performance filter mode (OSR4), +-2000 deg/s (`bmi270_wrapper.hpp:119-122`); the IMU task reads it at 400 Hz with no additional software low-pass found. The fitted dead time L includes the sensor delay (b, T and L are fitted together from a 5 ms initial value, `rate_sysid.py:248-250`); the sensor delay cannot be separated. Judgement: b dropping 20% or more from roll 65384 supports H4. Coherence below 0.6 means the excitation was too weak.
+Repeat for pitch. Same area and RC-abort rules as E1. The BMI270 gyro is set to ODR 1600 Hz, performance filter mode (OSR4), +-2000 deg/s (`bmi270_wrapper.hpp:119-122`); the IMU task reads it at 400 Hz with no additional software low-pass found. The fitted dead time L includes the sensor delay (b, T and L are fitted together from a 5 ms initial value, `rate_sysid.py:248-250`); the sensor delay cannot be separated. Judgement: b dropping 20% or more from roll 65384 supports H4. Coherence below 0.6 means the excitation was too weak.
 
-## 5. E3 POS_HOLD candidates
+## 5. E4 per-vehicle
 
-Sequence: current, candidate (`param set position.pos.ti 10`), current (`param set position.pos.ti 5`, or the recorded value). Do not `param save`. Wait 15 s after each switch, then hold 60 s or more at the same place and in the same battery range (restart with a fresh battery if a run would start below 3.8 V). Other candidates: see the loop-shaping README in `analysis/scripts/poshold_loopshape_20261029/`; the coordinator will list the final set. Metrics: position RMS, tilt-command RMS around 1 Hz, presence of a sustained 0.2-0.5 Hz oscillation. If oscillation grows, switch to ALT_HOLD with the RC at once. Log names: `<date>_<vehicleID>_E3_<cur|posTi10>_<n>`.
+On each of the 4 vehicles run E1 at 0.1 Hz 2 deg (40 s) and 0.5 Hz 3 deg (14 s) for roll and pitch, once each. Run the first vehicle's conditions twice to learn the within-vehicle scatter. With fewer than 4 vehicles use those available and record which. Write a serial number on each vehicle and fill in a table: serial number, vehicle ID label, `sf log info` `Vehicle:` value, notes.
 
-## 6. E4 per-vehicle
+## 6. E3 POS_HOLD candidates
 
-On each of the 4 vehicles run E1 at 0.1 Hz 2 deg (40 s) and 0.5 Hz 3 deg (14 s) for roll and pitch, once each. Write a serial number on each vehicle and fill in a table: serial number, vehicle ID label, `sf log info` `Vehicle:` value, notes.
+Candidates: E3-1 = position Ti 10 s (analysis N2, `param set position.pos.ti 10`); E3-2 = analysis A* (`position.pos.kp 0.35`, `position.pos.ti 20`, `position.vel.kp 2.0`, `position.vel.ti 1.5`). The lag compensator B* is not flown. Each set (current, candidate, current) is done on ONE battery; the two sets use two batteries. Sequence per condition: (1) take off into POS_HOLD at the centre mark (`sf takeoff`, or ARM on the RC in POS_HOLD; both give 0.5 m), (2) terminal C: `param set ...` (back to the recorded values for the second current run), (3) wait 15 s, (4) terminal A: `sf log wifi -d 75 -o ...` and use 60 s of it, (5) next condition. Do not `param save`. Metrics: position RMS, tilt-command RMS around 1 Hz, presence of a sustained 0.2-0.5 Hz oscillation. If oscillation grows, switch to ALT_HOLD with the RC at once. Log names: `<date>_<vehicleID>_E3_<cur|E3-1|E3-2>_<n>`.
 
 ## 7. What to bring back
 
