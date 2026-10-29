@@ -1,0 +1,100 @@
+{
+ "ref_n2t_1Hz_deg_per_mps": 22.177592255267776,
+ "search_stages": {
+  "all": 51156,
+  "level1": 16673,
+  "level2_cheap": 9017,
+  "level2_all": 352
+ },
+ "current_tilt_rms_deg": 1.6671191209110165,
+ "base_accstep_exc_m": [
+  0.2098390334941503,
+  0.051070605030529924
+ ],
+ "named": [
+  {
+   "name": "N0 current PI",
+   "params": "pos 0.4/5, vel 3/2"
+  },
+  {
+   "name": "N1 old gains",
+   "params": "pos 1/5, vel 0.8/2"
+  },
+  {
+   "name": "N2 pos Ti 10 s",
+   "params": "pos 0.4/10, vel 3/2"
+  },
+  {
+   "name": "N3 vel Kp 2.0",
+   "params": "pos 0.4/5, vel 2/2"
+  },
+  {
+   "name": "N4 LPF 2.5 Hz (current gains)",
+   "params": "pos 0.4/5, vel 3/2, LPF 2.5Hz"
+  },
+  {
+   "name": "N5 LPF 2.0 Hz (current gains)",
+   "params": "pos 0.4/5, vel 3/2, LPF 2Hz"
+  },
+  {
+   "name": "N6 vel Kp 2.0 + LPF 2.0 Hz",
+   "params": "pos 0.4/5, vel 2/2, LPF 2Hz"
+  },
+  {
+   "name": "N7 LPF 1.0 Hz (current gains)",
+   "params": "pos 0.4/5, vel 3/2, LPF 1Hz"
+  },
+  {
+   "name": "N8 LPF 0.8 Hz (current gains)",
+   "params": "pos 0.4/5, vel 3/2, LPF 0.8Hz"
+  },
+  {
+   "name": "N9 LPF 0.5 Hz (current gains)",
+   "params": "pos 0.4/5, vel 3/2, LPF 0.5Hz"
+  },
+  {
+   "name": "A* gain-only, stiffest level-1 passer",
+   "params": "pos 0.35/20, vel 2/1.5"
+  },
+  {
+   "name": "Cq C PI+LPF, quietest at 1 Hz",
+   "params": "pos 0.5/10, vel 3/4, LPF 0.8Hz"
+  },
+  {
+   "name": "Cf C PI+LPF, firmest hold",
+   "params": "pos 0.5/10, vel 3/3, LPF 0.8Hz"
+  },
+  {
+   "name": "Bq B PI+lag, quietest at 1 Hz",
+   "params": "pos 0.5/10, vel 1.25/4, lag b=3 fz=0.9Hz"
+  },
+  {
+   "name": "Bb B PI+lag, lowest broadband tilt noise",
+   "params": "pos 0.4/20, vel 2/1.5, lag b=1.25 fz=0.375Hz"
+  },
+  {
+   "name": "Bf B PI+lag, firmest hold",
+   "params": "pos 0.5/5, vel 1.75/4, lag b=3 fz=0.6Hz"
+  },
+  {
+   "name": "Dq D PI+lag+LPF, quietest at 1 Hz",
+   "params": "pos 0.5/10, vel 1.75/4, lag b=2 fz=0.6Hz, LPF 2.5Hz"
+  },
+  {
+   "name": "Db D PI+lag+LPF, lowest broadband tilt noise",
+   "params": "pos 0.35/5, vel 2/1.5, lag b=1.5 fz=0.3Hz, LPF 2.5Hz"
+  },
+  {
+   "name": "Df D PI+lag+LPF, firmest hold",
+   "params": "pos 0.5/10, vel 2/3, lag b=2 fz=0.4Hz, LPF 2.5Hz"
+  },
+  {
+   "name": "B* B-family balanced (largest worst-case margin)",
+   "params": "pos 0.5/20, vel 1.5/3, lag b=3 fz=0.6Hz"
+  },
+  {
+   "name": "D* D-family balanced (largest worst-case margin)",
+   "params": "pos 0.5/20, vel 1.75/3, lag b=2 fz=0.6Hz, LPF 2.5Hz"
+  }
+ ]
+}

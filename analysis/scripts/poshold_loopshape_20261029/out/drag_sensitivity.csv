@@ -1,0 +1,127 @@
+candidate,kd_1_per_s,K,posPM_deg,velPM_deg,velGM_db
+N0 current PI,0.0,0.3,43.6,54.9,21.0
+N0 current PI,0.0,1.0,62.8,54.5,10.6
+N0 current PI,0.5,0.3,38.9,82.3,21.3
+N0 current PI,0.5,1.0,57.1,64.2,10.9
+N0 current PI,0.9,0.3,32.0,100.8,21.5
+N0 current PI,0.9,1.0,53.1,72.4,11.1
+N1 old gains,0.0,0.3,-33.7,34.6,32.5
+N1 old gains,0.0,1.0,9.1,53.4,22.1
+N1 old gains,0.5,0.3,0.5,87.9,32.8
+N1 old gains,0.5,1.0,28.0,83.1,22.3
+N1 old gains,0.9,0.3,3.9,95.5,33.0
+N1 old gains,0.9,1.0,31.2,101.5,22.6
+N2 pos Ti 10 s,0.0,0.3,54.8,54.9,21.0
+N2 pos Ti 10 s,0.0,1.0,73.6,54.5,10.6
+N2 pos Ti 10 s,0.5,0.3,51.7,82.3,21.3
+N2 pos Ti 10 s,0.5,1.0,68.5,64.2,10.9
+N2 pos Ti 10 s,0.9,0.3,45.6,100.8,21.5
+N2 pos Ti 10 s,0.9,1.0,64.9,72.4,11.1
+N3 vel Kp 2.0,0.0,0.3,22.1,49.3,24.6
+N3 vel Kp 2.0,0.0,1.0,60.6,58.7,14.1
+N3 vel Kp 2.0,0.5,0.3,28.9,84.8,24.8
+N3 vel Kp 2.0,0.5,1.0,52.9,72.8,14.4
+N3 vel Kp 2.0,0.9,0.3,21.9,101.1,25.1
+N3 vel Kp 2.0,0.9,1.0,47.7,84.7,14.6
+N4 LPF 2.5 Hz (current gains),0.0,0.3,45.2,51.2,18.8
+N4 LPF 2.5 Hz (current gains),0.0,1.0,64.7,44.0,8.4
+N4 LPF 2.5 Hz (current gains),0.5,0.3,40.2,79.0,19.3
+N4 LPF 2.5 Hz (current gains),0.5,1.0,58.8,54.0,8.9
+N4 LPF 2.5 Hz (current gains),0.9,0.3,32.9,98.4,19.7
+N4 LPF 2.5 Hz (current gains),0.9,1.0,54.6,62.7,9.2
+N5 LPF 2.0 Hz (current gains),0.0,0.3,45.6,50.3,18.5
+N5 LPF 2.0 Hz (current gains),0.0,1.0,65.2,41.7,8.1
+N5 LPF 2.0 Hz (current gains),0.5,0.3,40.5,78.2,19.1
+N5 LPF 2.0 Hz (current gains),0.5,1.0,59.2,51.8,8.6
+N5 LPF 2.0 Hz (current gains),0.9,0.3,33.2,97.8,19.5
+N5 LPF 2.0 Hz (current gains),0.9,1.0,55.0,60.6,9.1
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.0,0.3,22.2,45.9,22.0
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.0,1.0,63.2,49.5,11.6
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.5,0.3,30.1,82.1,22.6
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.5,1.0,54.9,64.1,12.1
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.9,0.3,22.8,99.4,23.0
+N6 vel Kp 2.0 + LPF 2.0 Hz,0.9,1.0,49.4,76.7,12.6
+N7 LPF 1.0 Hz (current gains),0.0,0.3,47.3,45.8,17.5
+N7 LPF 1.0 Hz (current gains),0.0,1.0,67.6,32.0,7.0
+N7 LPF 1.0 Hz (current gains),0.5,0.3,42.1,74.3,18.4
+N7 LPF 1.0 Hz (current gains),0.5,1.0,61.3,42.8,8.0
+N7 LPF 1.0 Hz (current gains),0.9,0.3,34.4,94.8,19.1
+N7 LPF 1.0 Hz (current gains),0.9,1.0,56.8,52.2,8.7
+N8 LPF 0.8 Hz (current gains),0.0,0.3,47.9,43.6,17.1
+N8 LPF 0.8 Hz (current gains),0.0,1.0,68.8,28.2,6.7
+N8 LPF 0.8 Hz (current gains),0.5,0.3,42.9,72.4,18.3
+N8 LPF 0.8 Hz (current gains),0.5,1.0,62.3,39.4,7.8
+N8 LPF 0.8 Hz (current gains),0.9,0.3,35.0,93.4,19.1
+N8 LPF 0.8 Hz (current gains),0.9,1.0,57.8,49.2,8.6
+N9 LPF 0.5 Hz (current gains),0.0,0.3,47.8,37.2,16.2
+N9 LPF 0.5 Hz (current gains),0.0,1.0,72.6,19.8,5.7
+N9 LPF 0.5 Hz (current gains),0.5,0.3,45.3,67.1,18.0
+N9 LPF 0.5 Hz (current gains),0.5,1.0,65.5,32.2,7.5
+N9 LPF 0.5 Hz (current gains),0.9,0.3,36.7,89.3,19.2
+N9 LPF 0.5 Hz (current gains),0.9,1.0,60.7,43.0,8.7
+"A* gain-only, stiffest level-1 passer",0.0,0.3,48.9,43.0,24.4
+"A* gain-only, stiffest level-1 passer",0.0,1.0,79.9,54.3,14.0
+"A* gain-only, stiffest level-1 passer",0.5,0.3,55.2,76.1,24.7
+"A* gain-only, stiffest level-1 passer",0.5,1.0,73.7,68.1,14.3
+"A* gain-only, stiffest level-1 passer",0.9,0.3,48.9,93.6,25.0
+"A* gain-only, stiffest level-1 passer",0.9,1.0,69.5,79.5,14.5
+"Cq C PI+LPF, quietest at 1 Hz",0.0,0.3,48.3,56.5,17.7
+"Cq C PI+LPF, quietest at 1 Hz",0.0,1.0,77.4,33.8,7.3
+"Cq C PI+LPF, quietest at 1 Hz",0.5,0.3,52.6,89.1,18.8
+"Cq C PI+LPF, quietest at 1 Hz",0.5,1.0,72.7,45.2,8.3
+"Cq C PI+LPF, quietest at 1 Hz",0.9,0.3,47.9,115.0,19.5
+"Cq C PI+LPF, quietest at 1 Hz",0.9,1.0,69.2,55.3,9.1
+"Cf C PI+LPF, firmest hold",0.0,0.3,47.3,51.8,17.5
+"Cf C PI+LPF, firmest hold",0.0,1.0,78.6,32.0,7.1
+"Cf C PI+LPF, firmest hold",0.5,0.3,52.3,83.0,18.6
+"Cf C PI+LPF, firmest hold",0.5,1.0,73.3,43.3,8.2
+"Cf C PI+LPF, firmest hold",0.9,0.3,47.4,106.5,19.4
+"Cf C PI+LPF, firmest hold",0.9,1.0,69.5,53.3,8.9
+"Bq B PI+lag, quietest at 1 Hz",0.0,0.3,46.9,49.2,24.5
+"Bq B PI+lag, quietest at 1 Hz",0.0,1.0,73.0,33.8,14.0
+"Bq B PI+lag, quietest at 1 Hz",0.5,0.3,51.0,78.2,25.3
+"Bq B PI+lag, quietest at 1 Hz",0.5,1.0,69.0,45.6,14.8
+"Bq B PI+lag, quietest at 1 Hz",0.9,0.3,47.2,103.6,25.8
+"Bq B PI+lag, quietest at 1 Hz",0.9,1.0,66.0,55.5,15.3
+"Bb B PI+lag, lowest broadband tilt noise",0.0,0.3,48.6,41.1,24.1
+"Bb B PI+lag, lowest broadband tilt noise",0.0,1.0,80.7,47.7,13.6
+"Bb B PI+lag, lowest broadband tilt noise",0.5,0.3,57.0,71.0,24.4
+"Bb B PI+lag, lowest broadband tilt noise",0.5,1.0,75.2,60.3,13.9
+"Bb B PI+lag, lowest broadband tilt noise",0.9,0.3,51.4,89.6,24.7
+"Bb B PI+lag, lowest broadband tilt noise",0.9,1.0,71.4,70.6,14.2
+"Bf B PI+lag, firmest hold",0.0,0.3,47.8,41.8,23.5
+"Bf B PI+lag, firmest hold",0.0,1.0,65.9,32.0,13.0
+"Bf B PI+lag, firmest hold",0.5,0.3,45.0,66.1,24.0
+"Bf B PI+lag, firmest hold",0.5,1.0,61.6,42.6,13.5
+"Bf B PI+lag, firmest hold",0.9,0.3,40.1,86.6,24.4
+"Bf B PI+lag, firmest hold",0.9,1.0,58.6,51.4,13.9
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.0,0.3,46.9,50.7,20.8
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.0,1.0,74.5,34.3,10.3
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.5,0.3,51.4,81.0,21.6
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.5,1.0,70.2,46.1,11.2
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.9,0.3,47.4,107.2,22.2
+"Dq D PI+lag+LPF, quietest at 1 Hz",0.9,1.0,67.0,56.1,11.8
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.0,0.3,53.9,33.2,21.2
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.0,1.0,64.3,34.9,10.8
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.5,0.3,42.8,61.6,21.9
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.5,1.0,58.7,47.4,11.4
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.9,0.3,34.0,81.0,22.4
+"Db D PI+lag+LPF, lowest broadband tilt noise",0.9,1.0,54.6,57.8,11.9
+"Df D PI+lag+LPF, firmest hold",0.0,0.3,47.1,42.3,20.7
+"Df D PI+lag+LPF, firmest hold",0.0,1.0,76.6,33.3,10.2
+"Df D PI+lag+LPF, firmest hold",0.5,0.3,52.8,70.2,21.4
+"Df D PI+lag+LPF, firmest hold",0.5,1.0,71.7,44.9,10.9
+"Df D PI+lag+LPF, firmest hold",0.9,0.3,48.3,92.7,21.9
+"Df D PI+lag+LPF, firmest hold",0.9,1.0,68.3,54.7,11.5
+B* B-family balanced (largest worst-case margin),0.0,0.3,52.5,38.7,24.7
+B* B-family balanced (largest worst-case margin),0.0,1.0,80.4,31.3,14.2
+B* B-family balanced (largest worst-case margin),0.5,0.3,59.0,65.2,25.2
+B* B-family balanced (largest worst-case margin),0.5,1.0,76.2,43.1,14.8
+B* B-family balanced (largest worst-case margin),0.9,0.3,55.6,86.7,25.6
+B* B-family balanced (largest worst-case margin),0.9,1.0,73.4,52.7,15.2
+D* D-family balanced (largest worst-case margin),0.0,0.3,50.0,46.2,20.6
+D* D-family balanced (largest worst-case margin),0.0,1.0,80.7,32.3,10.2
+D* D-family balanced (largest worst-case margin),0.5,0.3,57.5,75.4,21.5
+D* D-family balanced (largest worst-case margin),0.5,1.0,76.3,44.1,11.1
+D* D-family balanced (largest worst-case margin),0.9,0.3,54.1,99.2,22.1
+D* D-family balanced (largest worst-case margin),0.9,1.0,73.2,54.0,11.7
