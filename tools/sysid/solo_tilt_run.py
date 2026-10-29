@@ -89,12 +89,20 @@ class Tone:
     dur_s: float
     axis: str = "roll"
     waveform: str = "sine"
+    pilot: bool = True      # `pilot` flag: small stick corrections pass through, only a big one aborts / 小さな操縦は通す
 
     def spoken(self) -> str:
         return f"{_num(self.freq_hz)} ヘルツ、{_num(self.amp_deg)} 度"
 
+    def announce(self) -> str:
+        """The sentence spoken before the tone. / トーンの前に言う文。"""
+        if self.pilot:
+            return f"{_num(self.freq_hz)} ヘルツ、始めます。操縦して位置を保ってください"
+        return f"{self.spoken()}、始めます"
+
     def api_line(self) -> str:
-        return f"sysid tilt {self.axis} {self.waveform} {self.amp_deg:g} {self.freq_hz:g} {self.dur_s:g}"
+        flag = " pilot" if self.pilot else ""
+        return f"sysid tilt {self.axis} {self.waveform} {self.amp_deg:g} {self.freq_hz:g} {self.dur_s:g}{flag}"
 
 
 def _num(x: float) -> str:
@@ -164,7 +172,7 @@ def classify(text: str) -> str:
         return OTHER_STOP            # mode changed / flip started / link lost
     if reason == "not flying":
         return RETRY                 # caller decides: before the first tone = not yet airborne
-    if any(s in reason for s in ("alt_hold only", "not airborne", "not alt_hold", "sticks not neutral",
+    if any(s in reason for s in ("alt_hold only", "hold only", "not airborne", "not alt_hold", "sticks not neutral",
                                  "busy")):
         return RETRY
     if "no response from controller" in reason:
@@ -215,7 +223,7 @@ class Speaker:
 # Run folder: index.csv and events.log / 実験フォルダ
 # ---------------------------------------------------------------------------
 INDEX_COLUMNS = ["tone_no", "attempt", "accepted", "axis", "waveform", "freq_hz", "amp_deg", "dur_s",
-                 "start_time", "end_time", "result", "reason", "vbat_start", "vbat_end", "note"]
+                 "start_time", "end_time", "result", "reason", "vbat_start", "vbat_end", "note", "stick_off_frac", "stick_max"]
 
 
 class RunFolder:
@@ -315,7 +323,7 @@ class SoloRunner:
         if "reply" in box:
             return box["reply"], time.monotonic() - t_sent
         if announce_on_accept:
-            self.speaker.say(f"{tone.spoken()}、始めます")
+            self.speaker.say(tone.announce())
         deadline = time.monotonic() + tone.dur_s + 20.0
         while thread.is_alive():
             try:
@@ -338,7 +346,7 @@ class SoloRunner:
         deadline = self.clock() + timeout_s
         refusals, first_refusal, last_battery_check = 0, "", self.clock()
         if pre_announce:
-            self.speaker.say(f"次、{tone.spoken()}、始めます", wait=True)
+            self.speaker.say(tone.announce(), wait=True)
         while True:
             v_start = self.latest_voltage()
             t_start = _now_iso()
@@ -426,8 +434,11 @@ class SoloRunner:
             if n < total:
                 nxt = self.tones[n]
                 t_done = self.clock()
-                self.speaker.say(f"終了。中央に戻して、手を離してください。{self.gap_s:g} 秒後に次、{nxt.spoken()}",
-                                 wait=True)
+                if tone.pilot:
+                    self.speaker.say("終了", wait=True)
+                else:
+                    self.speaker.say(f"終了。中央に戻して、手を離してください。{self.gap_s:g} 秒後に次、{nxt.spoken()}",
+                                     wait=True)
                 if not self._battery_ok():
                     return self.finish_reason
                 # Sleep so that the command goes out gap_s after the tone ended, leaving room for
@@ -675,10 +686,10 @@ def dry_run(tones: List[Tone], speaker, gap_s: float) -> int:
         speaker.say("記録終了。着陸してください", wait=True)
     else:
         first = tones[0]
-        speaker.say(f"{first.spoken()}、始めます", wait=True)
+        speaker.say(first.announce(), wait=True)
         if len(tones) > 1:
-            speaker.say(f"終了。中央に戻して、手を離してください。{gap_s:g} 秒後に次、{tones[1].spoken()}", wait=True)
-            speaker.say(f"次、{tones[1].spoken()}、始めます", wait=True)
+            speaker.say("終了" if first.pilot else f"終了。中央に戻して、手を離してください。{gap_s:g} 秒後に次、{tones[1].spoken()}", wait=True)
+            speaker.say(tones[1].announce(), wait=True)
         speaker.say("全て終了。着陸してください", wait=True)
     for text in ("中止を確認。中央に戻したら手を離してください", "着陸を確認。終了します",
                  "電池が低いので終了。着陸してください"):
@@ -692,6 +703,8 @@ def dry_run(tones: List[Tone], speaker, gap_s: float) -> int:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--preset", choices=sorted(PRESETS), help="hover | b2 | b3 | low")
+    ap.add_argument("--no-pilot", action="store_true",
+                    help="old behaviour: ANY stick movement aborts a tone (default: the `pilot` flag, small corrections allowed)")
     ap.add_argument("--tone", action="append", type=parse_tone_arg, metavar="FREQ_HZ,AMP_DEG,DUR_S",
                     help="add a roll sine tone (repeatable; appended after the preset)")
     ap.add_argument("--dry-run", action="store_true", help="print and speak the plan; no vehicle needed")
@@ -743,6 +756,8 @@ def main(argv=None) -> int:
     if not args.preset and not args.tone and not args.bench:
         print("ERROR: give --preset (hover|b2|b3|low), --tone, or --bench")
         return 2
+    if args.no_pilot:
+        tones = [Tone(t.freq_hz, t.amp_deg, t.dur_s, t.axis, t.waveform, pilot=False) for t in tones]
     for tone in tones:
         err = validate_tone(tone)
         if err:
@@ -910,10 +925,37 @@ def run_hover(view: TelemetryView, speaker, folder: RunFolder, bat_min: float, t
     return "completed"
 
 
+def add_stick_columns(bundle: Path, folder: RunFolder) -> None:
+    """Fill stick_off_frac / stick_max of the accepted index rows from the pilot stream (excite_active runs, in order). / 受理行にスティック操作量を書き足す。"""
+    import solo_report
+    try:
+        ls = A.load_loop_stream(str(bundle), allow_fallback=False)
+        streams = A.read_bundle_streams(str(bundle))
+        runs = solo_report.segment_runs(ls.axes["roll"]["excite_active"], ls.t)
+        with open(folder.index_path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        k = 0
+        for r in rows:
+            if r["accepted"] == "1" and k < len(runs):
+                i0, i1 = runs[k]
+                k += 1
+                st = solo_report.stick_stats(streams, float(ls.t[i0]), float(ls.t[i1 - 1]))
+                if st:
+                    r["stick_off_frac"], r["stick_max"] = f"{st[0]:.3f}", f"{st[1]:.2f}"
+        with open(folder.index_path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=INDEX_COLUMNS)
+            w.writeheader()
+            for r in rows:
+                w.writerow({c: r.get(c, "") for c in INDEX_COLUMNS})
+    except Exception as exc:  # noqa: BLE001
+        folder.event(f"stick columns not added: {exc!r}")
+
+
 def finish_report(bundle: Optional[Path], folder: RunFolder, tones: List[Tone], meta: dict, speaker) -> int:
     print(f"\nfinish: {meta.get('finish')}")
     ok = bundle is not None
     if bundle is not None:
+        add_stick_columns(bundle, folder)
         with open(folder.index_path, newline="") as fh:
             accepted = sum(1 for r in csv.DictReader(fh) if r["accepted"] == "1")
         report = verify_bundle(bundle, accepted, in_flight=True)

@@ -99,10 +99,13 @@ def test_classify():
 
 def test_api_line_matches_the_cli_builder():
     for tone in (T1, S.Tone(0.25, 2, 40), S.Tone(0.1, 1, 50), S.Tone(2.0, 2, 30)):
-        line, error = build_tilt_command(argparse.Namespace(
-            axis="roll", waveform="sine", freq=f"{tone.freq_hz:g}", amp=tone.amp_deg, dur=tone.dur_s))
-        assert error is None
-        assert tone.api_line() == line
+        for pilot in (True, False):
+            line, error = build_tilt_command(argparse.Namespace(
+                axis="roll", waveform="sine", freq=f"{tone.freq_hz:g}", amp=tone.amp_deg, dur=tone.dur_s,
+                allow_stick=pilot))
+            assert error is None
+            assert S.Tone(tone.freq_hz, tone.amp_deg, tone.dur_s, pilot=pilot).api_line() == line
+            assert line.endswith(" pilot") == pilot
 
 
 def test_presets_are_within_firmware_limits():
@@ -131,12 +134,12 @@ def test_silent_retries_then_run_and_announce_once(tmp_path):
                          ("run", "ok")])
     assert runner.run() == "completed"
     assert len(vehicle.lines) == 5
-    assert vehicle.lines[-1] == "sysid tilt roll sine 2 0.5 30"
+    assert vehicle.lines[-1] == "sysid tilt roll sine 2 0.5 30 pilot"
     r = rows(folder)
     assert len(r) == 1 and r[0]["result"] == "ok" and r[0]["accepted"] == "1"
     assert "refused x4" in r[0]["note"]
-    assert speaker.said[0] == "0.5 ヘルツ、2 度、始めます"          # announced on first acceptance only
-    assert speaker.said.count("0.5 ヘルツ、2 度、始めます") == 1
+    assert speaker.said[0] == "0.5 ヘルツ、始めます。操縦して位置を保ってください"   # announced on first acceptance only
+    assert speaker.said.count("0.5 ヘルツ、始めます。操縦して位置を保ってください") == 1
     assert speaker.said[-1] == "全て終了。着陸してください"
 
 
@@ -144,8 +147,8 @@ def test_two_tones_have_gap_prompt_and_pre_announcement(tmp_path):
     runner, folder, speaker, vehicle = make_runner(tmp_path, [T1, T2], [("run", "ok"), ("run", "ok")])
     assert runner.run() == "completed"
     assert [r["result"] for r in rows(folder)] == ["ok", "ok"]
-    assert "終了。中央に戻して、手を離してください。0.05 秒後に次、1 ヘルツ、2 度" in speaker.said
-    assert "次、1 ヘルツ、2 度、始めます" in speaker.said
+    assert "終了" in speaker.said
+    assert "1 ヘルツ、始めます。操縦して位置を保ってください" in speaker.said
 
 
 def test_stick_moved_retries_same_tone_at_most_twice(tmp_path):

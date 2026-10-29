@@ -1855,6 +1855,10 @@ def _register_tilt_excite(subparsers):
     parser.add_argument("--dur", type=float, default=20.0,
                         help=f"duration [s] incl. 2 s raised-cosine tapers at each end, "
                              f"{TILT_DUR_MIN_S:g}-{TILT_DUR_MAX_S:g} (default 20)")
+    parser.add_argument("--allow-stick", action="store_true",
+                        help="small pilot stick inputs pass through (att_sp = pilot + trim + sine) and "
+                             "do not abort; only a deflection > 60%% of full stick on any axis does. "
+                             "小さなスティック操作は通し中止しない（60%%超の操作のみ中止）")
     parser.set_defaults(func=run_tilt_excite)
 
 
@@ -1884,7 +1888,8 @@ def build_tilt_command(args):
     if not TILT_DUR_MIN_S <= args.dur <= TILT_DUR_MAX_S:
         return "", f"--dur must be {TILT_DUR_MIN_S:g}-{TILT_DUR_MAX_S:g} s"
     tone_text = ",".join(f"{tone:g}" for tone in tones)
-    return f"sysid tilt {args.axis} {args.waveform} {args.amp:g} {tone_text} {args.dur:g}", None
+    pilot = " pilot" if getattr(args, "allow_stick", False) else ""
+    return f"sysid tilt {args.axis} {args.waveform} {args.amp:g} {tone_text} {args.dur:g}{pilot}", None
 
 
 def run_tilt_excite(args) -> int:

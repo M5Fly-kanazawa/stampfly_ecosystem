@@ -337,6 +337,7 @@ private:
     // 加算する。superviseTiltExcitation() が毎周期、許可条件（ALT_HOLD・空中・宙返りなし・
     // スティック中立・リンク新鮮）を判定する。learnTrim() の停止条件でもある。
     tilt_excite::TiltTestSignal tilt_signal_;
+    bool tilt_allow_stick_ = false;                       // run started with the `pilot` flag / `pilot` 付きで開始した
     uint32_t tilt_event_seq_ = 0;                         // accepted/refused events / 受理・拒否の通し番号
     TiltExciteStop tilt_event_reason_ = TiltExciteStop::None;   // latest event / 直近の事象
     float tilt_signal_value_ = 0.0f;                      // [rad] value added this cycle / 今周期の加算値
@@ -423,6 +424,7 @@ private:
     static constexpr float kTrimMax            = 0.1f;   // [rad] trim clamp (= param range)
     static constexpr float kTrimLearnTau       = 20.0f;  // [s] learning time constant
     static constexpr float kTrimLearnAccelHz   = 0.3f;   // [Hz] accel EMA cutoff (rejects ~99% of the 400Hz differentiation noise, passes <0.1Hz drift)
+    static constexpr float kTiltPilotStickMax  = 0.6f;   // [-] with `pilot`: a deflection beyond this on any axis aborts / `pilot` 時: どの軸でもこれを超えたら中止
     static constexpr float kTrimLearnStickDead = 0.08f;  // [-] roll/pitch neutral band
     bool  trim_learn_enable_ = true;             // param attitude.trim.learn (0 = off, manual only)
     bool  trim_learn_init_   = false;            // first-hover-sample guard

@@ -1085,6 +1085,9 @@ struct TiltExciteCommand {
                                     // 全トーン共通の振幅（正規化後）
     float    peak_limit;            // [rad] requested peak amplitude (hard clip) / 要求ピーク振幅（ハードクリップ）
     float    duration;              // [s] total run time including both tapers / テーパを含む総時間
+    bool     allow_stick;           // true = small pilot stick inputs pass through and do NOT abort the run
+                                    // (only a large deflection does); false = any stick movement aborts
+                                    // true = 小さなスティック操作は通し、中止しない（大きな操作のみ中止）
     uint32_t timestamp;             // [us]
 };
 

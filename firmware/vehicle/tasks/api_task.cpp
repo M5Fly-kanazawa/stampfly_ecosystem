@@ -21,8 +21,8 @@
  *   stop                          halt: re-target the current position
  *   battery? / height? / attitude? / speed?     telemetry queries
  *   sysid <axis> <chirp|doublet> <amp_dps> <dur_s>   rate-loop excitation (hover)
- *   sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>
- *                                 attitude (tilt) test signal, ALT_HOLD only
+ *   sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s> [pilot]
+ *                                 attitude (tilt) test signal, ALT_HOLD or POS_HOLD
  *                                 姿勢（傾き）テスト信号（ALT_HOLD のみ）
  *
  * Authority split (architecture §2): this task PARSES and reports facts; the
@@ -1108,7 +1108,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
 // -----------------------------------------------------------------------------
 
 constexpr const char* kTiltUsage =
-    "error tilt: usage sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>";
+    "error tilt: usage sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s> [pilot]";
 constexpr uint32_t kTiltAcceptTimeoutMs = 1000;   // controller must answer within this / 制御器の応答期限
 constexpr uint32_t kTiltFinishMarginMs  = 5000;   // slack beyond the run time / 実行時間に足す余裕
 
@@ -1140,14 +1140,18 @@ const char* buildTiltCommand(const char* line, sf::TiltExciteCommand& cmd)
     char axis_token[16] = {};
     char wave_token[16] = {};
     char tone_token[64] = {};
+    char flag_token[16] = {};
     float amplitude_deg = 0.0f;
     float duration_s    = 0.0f;
-    if (std::sscanf(line, "sysid tilt %15s %15s %f %63s %f", axis_token, wave_token,
-                    &amplitude_deg, tone_token, &duration_s) != 5) {
+    const int fields = std::sscanf(line, "sysid tilt %15s %15s %f %63s %f %15s", axis_token, wave_token,
+                                   &amplitude_deg, tone_token, &duration_s, flag_token);
+    if (fields != 5 && fields != 6) {
         return kTiltUsage;
     }
+    if (fields == 6 && std::strcmp(flag_token, "pilot") != 0) return "error tilt: bad flag (pilot)";
 
     cmd = {};
+    cmd.allow_stick = (fields == 6);
     if      (std::strcmp(axis_token, "roll") == 0)  cmd.axis = 0;
     else if (std::strcmp(axis_token, "pitch") == 0) cmd.axis = 1;
     else return "error tilt: bad axis (roll|pitch)";
@@ -1173,7 +1177,7 @@ const char* buildTiltCommand(const char* line, sf::TiltExciteCommand& cmd)
 }
 
 /// sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>
-/// Adds the test signal to the ATTITUDE setpoint (ALT_HOLD only, sticks neutral). Blocks for
+/// Adds the test signal to the ATTITUDE setpoint (ALT_HOLD or POS_HOLD, sticks neutral). Blocks for
 /// the run so the caller's log capture brackets it; replies "ok" only if it ran to the end,
 /// otherwise "error tilt: <reason>" with the controller's stop reason.
 /// 姿勢目標へテスト信号を加算する（ALT_HOLD のみ・スティック中立）。実行中はブロックし、呼び出し側の
@@ -1183,7 +1187,10 @@ void cmdSysidTilt(const char* line)
 {
     if (currentState() != sf::FlightState::FLYING) { reply("error tilt: not flying"); return; }
     const auto mode = static_cast<sf::FlightMode>(sf::system_mode.latest().sub_mode);
-    if (mode != sf::FlightMode::ALT_HOLD) { reply("error tilt: ALT_HOLD only"); return; }
+    if (mode != sf::FlightMode::ALT_HOLD && mode != sf::FlightMode::POS_HOLD) {
+        reply("error tilt: ALT_HOLD or POS_HOLD only");
+        return;
+    }
 
     sf::TiltExciteCommand cmd;
     if (const char* error = buildTiltCommand(line, cmd)) { reply(error); return; }

@@ -94,6 +94,49 @@ def fit_ratio(t, ref, out, freq_hz, poly=1, min_ref_amp=MIN_REF_AMP_RAD):
     return res
 
 
+def h1_at(t, ref, out, freq_hz, nseg=3):
+    """
+    H1 = Sxy/Sxx (Welch, Hann, 50% overlap, ~nseg segments) at the bin nearest freq_hz, as in the
+    manual-sweep analysis (sweep_frf.py). Returns (|H1|, angle deg, coherence, bin Hz) or None.
+    freq_hz に最も近いビンの H1 = Sxy/Sxx（Welch 法）。手動スイープ解析（sweep_frf.py）と同じ流儀。
+    """
+    from scipy import signal
+    t = np.asarray(t, float)
+    if len(t) < 40:
+        return None
+    fs = 1.0 / float(np.median(np.diff(t)))
+    nper = max(16, int(len(t) / (1 + (nseg - 1) * 0.5)))
+    x = np.asarray(ref, float) - np.mean(ref)
+    y = np.asarray(out, float) - np.mean(out)
+    f, sxx = signal.welch(x, fs=fs, nperseg=nper, window="hann")
+    _, sxy = signal.csd(x, y, fs=fs, nperseg=nper, window="hann")
+    _, syy = signal.welch(y, fs=fs, nperseg=nper, window="hann")
+    k = int(np.argmin(np.abs(f - freq_hz)))
+    h1 = sxy[k] / sxx[k]
+    coh = float(abs(sxy[k]) ** 2 / (sxx[k] * syy[k]))
+    return float(abs(h1)), float(math.degrees(np.angle(h1))), coh, float(f[k])
+
+
+def stick_stats(streams, t_a, t_b, dead=0.08):
+    """
+    Pilot stick activity in [t_a, t_b] from the `pilot` stream: fraction of time any of roll/pitch/yaw
+    is outside +-dead, and the largest |stick|. None if the stream is absent.
+    pilot ストリームから [t_a, t_b] のスティック操作量: ロール・ピッチ・ヨーのどれかが ±dead の外にある
+    時間の割合と最大値。ストリームが無ければ None。
+    """
+    p = streams.get("pilot")
+    if not p or "timestamp_us" not in p:
+        return None
+    imu = streams.get("imu")
+    t0 = float(imu["timestamp_us"][0]) if imu else float(p["timestamp_us"][0])
+    tp = (p["timestamp_us"] - t0) * 1e-6
+    sel = (tp >= t_a) & (tp <= t_b)
+    if sel.sum() < 2:
+        return None
+    mag = np.max(np.abs(np.stack([p["roll"][sel], p["pitch"][sel], p["yaw"][sel]])), axis=0)
+    return float(np.mean(mag > dead)), float(np.max(mag))
+
+
 def derive_loop(T):
     """
     S = 1 - T, L = T/(1 - T), their magnitudes and phases [deg], and the flag.
@@ -211,6 +254,13 @@ def analyze_bundle(bundle, freqs=None, amps_deg=None, taper_s=TAPER_S):
                 fa = fit_ratio(tc[selc], ref[selc], est[selc], f)
                 row["a"] = fa
                 row["a_loop"] = derive_loop(fa["T"])
+        # H1 spectral estimate of the same window, for comparison with the manual-sweep analysis
+        # 同じ窓の H1 スペクトル推定（手動スイープ解析との比較用）
+        row["b_h1"] = h1_at(t[sel], d["setpoint"][sel], d["tilt"][sel], f)
+        if fl is not None:
+            st = stick_stats(fl.raw["streams"], t_start, t_end)
+            if st is not None:
+                row["stick_off_frac"], row["stick_max"] = st
         # integrator range and clamp fractions inside the window / 窓内の積分範囲とクランプ旗の割合
         if "att_i" in d:
             seg = d["att_i"][sel]
@@ -265,6 +315,12 @@ def print_report(results, source=""):
               + (f"   NOTE: {r['note']}" if r.get("note") else ""))
         print(_fmt_block("(a) angle_ref (logged, 50 Hz) -> tilt", r.get("a"), r.get("a_loop")))
         print(_fmt_block("(b) att_sp (used by PID, 200 Hz) -> tilt", r.get("b"), r.get("b_loop")))
+        if r.get("b_h1"):
+            h = r["b_h1"]
+            print(f"    H1 (Welch, same window, bin {h[3]:.3f} Hz): |H1|={h[0]:.3f} angle={h[1]:+.1f} deg coherence={h[2]:.2f}"
+                  "   (compare with (b); coarse bin for short windows)")
+        if "stick_off_frac" in r:
+            print(f"    pilot sticks during the tone: off-centre {r['stick_off_frac']*100:.0f}% of the time, max |stick| {r['stick_max']:.2f}")
         if "att_i_range" in r:
             print(f"    attitude integral term: range {r['att_i_range']:.4f} rad/s "
                   f"(min {r['att_i_min']:+.4f}, max {r['att_i_max']:+.4f})")

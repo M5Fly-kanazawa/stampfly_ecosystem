@@ -624,7 +624,7 @@ ControlOutput PidController::compute(
         //        same attitude setpoint, on the one chosen axis, right after the trim and right
         //        before the attitude PID. No parallel path, no separate law: the attitude PID,
         //        the rate PID and the mixer are untouched. Operator-started, finite duration,
-        //        ALT_HOLD + Airborne + sticks neutral only (superviseTiltExcitation aborts it
+        //        ALT_HOLD/POS_HOLD + Airborne + sticks neutral only (superviseTiltExcitation aborts it
         //        otherwise); the attitude setpoint source stays the Pilot.            [OK]
         // @design architecture.md INV-1/INV-2 — 傾きテスト信号: 同じ姿勢目標への純粋な「加算項」
         //        （選んだ 1 軸のみ、トリム加算の直後・姿勢PIDの直前）。並列経路も別制御則も
@@ -1838,7 +1838,9 @@ void PidController::startTiltExcitation(const TiltExciteCommand& cmd)
         refusal = TiltExciteStop::RejectedBusy;
     } else if (phase_ != VerticalPhase::Airborne) {
         refusal = TiltExciteStop::RejectedPhase;
-    } else if (current_mode_ != FlightMode::ALT_HOLD) {
+    } else if (current_mode_ != FlightMode::ALT_HOLD && current_mode_ != FlightMode::POS_HOLD) {
+        // ALT_HOLD or POS_HOLD (in POS_HOLD the signal is added AFTER the position loop's output)
+        // ALT_HOLD または POS_HOLD（POS_HOLD では位置ループ出力の「後」に加算される）
         refusal = TiltExciteStop::RejectedMode;
     } else if (!sticksNeutral(last_setpoint_, true)) {
         refusal = TiltExciteStop::RejectedSticks;
@@ -1846,6 +1848,7 @@ void PidController::startTiltExcitation(const TiltExciteCommand& cmd)
         refusal = TiltExciteStop::RejectedArgs;
     }
 
+    tilt_allow_stick_ = (refusal == TiltExciteStop::None) && cmd.allow_stick;
     tilt_event_reason_ = refusal;   // None = accepted and running / None = 受理して実行中
     if (refusal != TiltExciteStop::None) {
         ESP_LOGW(TAG, "Tilt excitation refused: %s", tiltExciteStopName(refusal));
@@ -1869,7 +1872,7 @@ bool PidController::tiltExciteStatus(TiltExciteStop& reason, uint32_t& seq) cons
 // superviseTiltExcitation — 傾きテスト信号の毎周期の許可判定と値
 //
 // Immediate (hard) stops: a flip took over, the phase left Airborne (landing, comm-loss
-// landing), the mode left ALT_HOLD, the pilot command went stale. The reset() path (disarm)
+// landing), the mode left ALT_HOLD/POS_HOLD, the pilot command went stale. The reset() path (disarm)
 // is also immediate. A stick leaving neutral fades the signal out over kAbortFadeS so the
 // attitude setpoint does not jump while the pilot is already steering.
 // 即時（ハード）停止: 宙返りが引き継いだ、フェーズが空中を外れた（着陸・通信途絶着陸）、
@@ -1888,11 +1891,18 @@ float PidController::superviseTiltExcitation(const StateEstimate& state,
             tilt_signal_.stop(TiltExciteStop::FlipStarted, false);
         } else if (phase_ != VerticalPhase::Airborne) {
             tilt_signal_.stop(TiltExciteStop::PhaseChanged, false);
-        } else if (current_mode_ != FlightMode::ALT_HOLD) {
+        } else if (current_mode_ != FlightMode::ALT_HOLD && current_mode_ != FlightMode::POS_HOLD) {
             tilt_signal_.stop(TiltExciteStop::ModeChanged, false);
         } else if (link_stale) {
             tilt_signal_.stop(TiltExciteStop::LinkLost, false);
-        } else if (!sticksNeutral(setpoint, true)) {
+        } else if (tilt_allow_stick_
+                       ? (fabsf(setpoint.roll) > kTiltPilotStickMax || fabsf(setpoint.pitch) > kTiltPilotStickMax ||
+                          fabsf(setpoint.yaw) > kTiltPilotStickMax || fabsf(setpoint.throttle_axis) > kTiltPilotStickMax)
+                       : !sticksNeutral(setpoint, true)) {
+            // `pilot` flag: small corrections pass through (att_sp = pilot + trim + sine); only a large
+            // deflection aborts. Without the flag any stick movement aborts, as before.
+            // `pilot` 付き: 小さな修正は通す（att_sp = 操縦 + トリム + 正弦波）。大きな操作のみ中止。
+            // フラグ無しは従来どおり、少しでも動かせば中止。
             tilt_signal_.stop(TiltExciteStop::StickMoved, true);
         }
     }
