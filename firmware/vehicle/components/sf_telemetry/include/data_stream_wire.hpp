@@ -24,7 +24,7 @@
  *       [Header 4B][ImuEskf 80B x8][PosVel 28B x8][RateRef 6B x8]
  *       [entry_count 1B][SensorEntry...][XOR checksum 1B]
  *     SensorEntry = [sensor_id 1B][data_size 1B][payload data_size B].
- *   - Status packet 0x4F (57B) at 1 Hz: battery (V+mA), state, rate-PID gains.
+ *   - Status packet 0x4F (60B) at 1 Hz: battery (V+mA), state, rate-PID gains, vehicle ID.
  *   - XOR checksum over every preceding byte of the datagram.
  *
  * This header is dependency-free (cstdint/cstring + LogStreamSample) so the
@@ -83,6 +83,8 @@ inline constexpr uint8_t kPktFlightPhase400 = 0x4C;  // 400Hz flight state + fli
                                                       // (8 samples/entry)
 inline constexpr uint8_t kPktFlightFlags    = 0x4D;  // 50Hz pilot buttons + pre-arm/flip readiness
                                                       // flags and block reasons
+inline constexpr uint8_t kPktAttitudeLoop200 = 0x4E;  // 200Hz attitude/rate cascade trace
+                                                       // (4 samples/entry, every 2nd control cycle)
 inline constexpr uint8_t kPktStatus    = 0x4F;  // standalone 1Hz packet
 inline constexpr uint8_t kPktUnified   = 0x50;  // 50Hz batched packet
 
@@ -93,6 +95,19 @@ inline constexpr uint8_t kPktUnified   = 0x50;  // 50Hz batched packet
 /// コストはサンプルレートでなく「パケットレート」— firmware/vehicle で実証済みの
 /// 帯域設計。
 inline constexpr int    kSamplesPerPacket = 8;
+
+/// The attitude-loop trace entry (kPktAttitudeLoop200) carries every 2nd control cycle:
+/// 200 Hz, 4 samples per packet. Sample k pairs with batch index kAttitudeLoopFirstIndex +
+/// k * kAttitudeLoopStride (1, 3, 5, 7), i.e. the SECOND cycle of each pair. 400 Hz would
+/// need 8 x 40 B = 320 B per packet, more than the headroom left under the datagram cap
+/// (see kUnifiedMaxSize), so 200 Hz is the highest rate that fits.
+/// 姿勢ループ・トレースのエントリ（kPktAttitudeLoop200）は制御 2 周期に 1 回: 200 Hz、
+/// パケットあたり 4 サンプル。サンプル k はバッチ index 1+2k（1, 3, 5, 7）= 各ペアの
+/// 「2 周期目」と対応する。400 Hz だと 8 x 40 B = 320 B/パケットでデータグラム上限の
+/// 余白（kUnifiedMaxSize 参照）を超えるため、収まる最高レートは 200 Hz。
+inline constexpr int    kAttitudeLoopSamplesPerPacket = 4;
+inline constexpr int    kAttitudeLoopStride           = 2;
+inline constexpr int    kAttitudeLoopFirstIndex       = 1;
 
 /// Datagram size cap. The legacy firmware used 1024, but delivering EVERY flow
 /// sample (2 entries/packet at 100Hz) pushed the typical payload to ~1040B and
@@ -118,7 +133,16 @@ inline constexpr int    kSamplesPerPacket = 8;
 /// 128B = float4 × 8サンプル）= 1237B、旧 1300B 上限に対して ~63B しか余白が
 /// 無かったため、WiFi MTU（1472）・PC 受信バッファ（2048）に対する余白を
 /// ~163B に戻す。
-inline constexpr size_t kUnifiedMaxSize   = 1400;
+/// Raised from 1400 to 1472 when the 200 Hz attitude-loop entry (kPktAttitudeLoop200) was
+/// added: the worst-case packet before it is 1285 B (host test wire_unified_worst_case_fits),
+/// the new entry adds 2 + 4 x 40 = 162 B -> 1447 B. 1472 = 1500 (Ethernet/WiFi MTU) - 20 (IP)
+/// - 8 (UDP): the largest datagram that is not IP-fragmented, and still under the PC capture
+/// buffer (2048). Headroom after the change: 25 B.
+/// 200 Hz 姿勢ループ・エントリ（kPktAttitudeLoop200）追加に伴い 1400 から 1472 へ引き上げ:
+/// 追加前の最悪ケースは 1285 B（ホスト試験 wire_unified_worst_case_fits）、新エントリは
+/// 2 + 4 x 40 = 162 B で合計 1447 B。1472 = 1500（MTU）- 20（IP）- 8（UDP）= IP 分割されない
+/// 最大データグラムで、PC 受信バッファ（2048）にも収まる。変更後の余白は 25 B。
+inline constexpr size_t kUnifiedMaxSize   = 1472;
 
 // Quantization scales (PC side divides by these to restore physical units)
 // 量子化スケール（PC 側はこれで割って物理量に復元する）
@@ -127,6 +151,8 @@ inline constexpr float kRateRefScale = 1000.0f;   // int16 = value × 1000
 inline constexpr float kAngleRefScale = 10000.0f; // int16 = value × 10000
 inline constexpr float kDutyScale     = 65535.0f; // uint16 = duty(0..1) × 65535
 inline constexpr float kFlipPhiScale  = 1000.0f;  // int16 = flip rotation angle [rad] × 1000
+inline constexpr float kTraceRateScale   = 5000.0f;     // int16 = attitude-PID term [rad/s] × 5000 (±6.55 rad/s, 0.2 mrad/s step)
+inline constexpr float kTraceTorqueScale = 4000000.0f;  // int16 = rate-PID torque [Nm] × 4e6 (±8.19 mNm, 0.25 µNm step)
 
 // WireFlightFlags::pilot_buttons bits (transmitter flags byte, mirrors PilotRequest)
 // WireFlightFlags::pilot_buttons のビット（送信機 flags バイト、PilotRequest を写す）
@@ -269,6 +295,31 @@ struct WireFlightPhase400 {
 };
 static_assert(sizeof(WireFlightPhase400) == 5, "wire drift");
 
+/// 200Hz attitude/rate cascade trace sample (roll, pitch) — what the tilt loops ACTUALLY did,
+/// for attitude-loop identification and tuning. One kPktAttitudeLoop200 ENTRY carries
+/// kAttitudeLoopSamplesPerPacket (4) of these (160 B payload), taken at batch indices 1,3,5,7
+/// (see kAttitudeLoopFirstIndex). All fields are int16 with the scales named per field;
+/// out-of-range values saturate (quantize()). Index 0 = roll, 1 = pitch.
+/// 200Hz 姿勢/レート・カスケードのトレース（ロール・ピッチ）— 傾きループが「実際に」何をしたか
+/// （姿勢ループの同定・調整用）。kPktAttitudeLoop200 の 1 エントリに
+/// kAttitudeLoopSamplesPerPacket（4）個分（payload 160 B）を積み、バッチ index 1,3,5,7 から
+/// 採る。全項目 int16 で、スケールは項目ごとに記載。範囲外は飽和する（quantize()）。
+/// 添字 0=ロール、1=ピッチ。
+struct WireAttitudeLoop200 {
+    int16_t att_setpoint[2];    // [rad] x kAngleRefScale  attitude PID setpoint used (after trim + test signal)
+    int16_t tilt_estimate[2];   // [rad] x kAngleRefScale  estimator tilt
+    int16_t att_p[2];           // [rad/s] x kTraceRateScale   attitude PID P term
+    int16_t att_i[2];           // [rad/s] x kTraceRateScale   attitude PID I term
+    int16_t att_d[2];           // [rad/s] x kTraceRateScale   attitude PID D term
+    int16_t att_output[2];      // [rad/s] x kTraceRateScale   attitude PID output (= rate setpoint)
+    int16_t rate_i[2];          // [Nm] x kTraceTorqueScale    rate PID I term
+    int16_t rate_unclamped[2];  // [Nm] x kTraceTorqueScale    rate PID output before the clamp
+    int16_t rate_output[2];     // [Nm] x kTraceTorqueScale    rate PID output after the clamp
+    int16_t tilt_excite;        // [rad] x kAngleRefScale  tilt test-signal value this cycle
+    uint16_t flags;             // trace_flag bits (data_types.hpp)
+};
+static_assert(sizeof(WireAttitudeLoop200) == 40, "wire drift");
+
 /// 50Hz flags entry — pilot buttons, controller flip readiness, pre-arm block
 /// reason and attitude-check verdicts. These are slow facts (a button press
 /// lasts >= 20 ms), so one record per unified packet (50 Hz, the pilot-record
@@ -334,18 +385,19 @@ struct WireMag {
 };
 static_assert(sizeof(WireMag) == 16, "wire drift");
 
-/// Standalone 1Hz status packet — 57B total (header 4B + payload 52B + checksum 1B).
+/// Standalone 1Hz status packet — 60B total (header 4B + payload 55B + checksum 1B).
 /// The 9 rate-PID gains let the PC-side tools reconstruct motor commands.
 /// current_ma was appended AFTER pid_gains (not inserted) so udp_capture.py can
 /// keep decoding older firmware images by TOTAL packet length alone: v1=17B
 /// (12B payload, no gains, no current), v2=53B (48B payload, +9 gains), v3=57B
-/// (52B payload, +current_ma) — see udp_capture.py's PKT_STATUS length dispatch.
-/// 単独 1Hz ステータスパケット（計 57B = header 4B + payload 52B + checksum 1B）。
+/// (52B payload, +current_ma), v4=60B (55B payload, +vehicle_id[3]) — see udp_capture.py's
+/// PKT_STATUS length dispatch.
+/// 単独 1Hz ステータスパケット（計 60B = header 4B + payload 55B + checksum 1B）。
 /// レート PID ゲイン 9 個は PC 側ツールのモータ指令再構成用。current_ma は pid_gains
 /// の後ろに追記した（挿入ではない）ので、udp_capture.py はパケット全長だけで旧ファーム
 /// も読み続けられる: v1=17B（payload12B, ゲイン無し・電流無し）、v2=53B（payload48B,
-/// +ゲイン9個）、v3=57B（payload52B, +current_ma）— udp_capture.py の PKT_STATUS
-/// 長分岐を参照。
+/// +ゲイン9個）、v3=57B（payload52B, +current_ma）、v4=60B（payload55B,
+/// +vehicle_id[3]）— udp_capture.py の PKT_STATUS 長分岐を参照。
 struct WireStatusPayload {
     uint32_t uptime_ms;
     float    voltage;          // [V]
@@ -363,8 +415,13 @@ struct WireStatusPayload {
                                // Appended last for wire compatibility (see struct comment).
                                // バッテリ電流。CW/CCW モータ非対称診断＋飛行中電流監視用。
                                // 電文互換のため末尾に追記（struct コメント参照）。
+    uint8_t  vehicle_id[3];    // Lower 3 bytes of the Wi-Fi STA MAC (big-endian, as printed:
+                               // MAC aa:bb:cc:dd:ee:ff -> dd, ee, ff). Separates logs of
+                               // different vehicles. v4 (60 B) and later only.
+                               // Wi-Fi STA MAC の下位 3 バイト（表記順: dd, ee, ff）。機体ごとの
+                               // ログを区別する。v4（60 B）以降のみ。
 };
-static_assert(sizeof(WireStatusPayload) == 52, "wire drift");
+static_assert(sizeof(WireStatusPayload) == 55, "wire drift");
 
 #pragma pack(pop)
 
@@ -406,6 +463,27 @@ inline uint16_t quantizeDuty(float duty)
 inline int16_t quantizeFlipPhi(float phi_rad)
 {
     return quantize(phi_rad, kFlipPhiScale);
+}
+
+/// Pack one AttitudeLoopTrace into the 40 B wire sample (roll/pitch quantized to int16).
+/// AttitudeLoopTrace を 40 B の電文サンプルへ詰める（ロール/ピッチを int16 に量子化）。
+inline WireAttitudeLoop200 packAttitudeLoop(const AttitudeLoopTrace& trace)
+{
+    WireAttitudeLoop200 wire = {};
+    for (int axis = 0; axis < 2; ++axis) {
+        wire.att_setpoint[axis]   = quantize(trace.att_setpoint[axis], kAngleRefScale);
+        wire.tilt_estimate[axis]  = quantize(trace.tilt_estimate[axis], kAngleRefScale);
+        wire.att_p[axis]          = quantize(trace.att_p[axis], kTraceRateScale);
+        wire.att_i[axis]          = quantize(trace.att_i[axis], kTraceRateScale);
+        wire.att_d[axis]          = quantize(trace.att_d[axis], kTraceRateScale);
+        wire.att_output[axis]     = quantize(trace.att_output[axis], kTraceRateScale);
+        wire.rate_i[axis]         = quantize(trace.rate_i[axis], kTraceTorqueScale);
+        wire.rate_unclamped[axis] = quantize(trace.rate_unclamped[axis], kTraceTorqueScale);
+        wire.rate_output[axis]    = quantize(trace.rate_output[axis], kTraceTorqueScale);
+    }
+    wire.tilt_excite = quantize(trace.tilt_excite, kAngleRefScale);
+    wire.flags       = trace.flags;
+    return wire;
 }
 
 /// XOR checksum over a byte range — matches udp_capture.py's verifier.
@@ -514,8 +592,8 @@ private:
     size_t  entry_count_offset_ = 0;
 };
 
-/// Build the standalone 1Hz status packet into `buffer` (≥ 57B); returns length.
-/// 単独 1Hz ステータスパケットを buffer（57B 以上）へ構築し、長さを返す。
+/// Build the standalone 1Hz status packet into `buffer` (≥ 60B); returns length.
+/// 単独 1Hz ステータスパケットを buffer（60B 以上）へ構築し、長さを返す。
 inline size_t buildStatusPacket(uint8_t* buffer, uint16_t sequence,
                                 const WireStatusPayload& payload)
 {

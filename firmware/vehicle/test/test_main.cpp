@@ -38,6 +38,7 @@
 #include "pid.hpp"
 #include "autotune.hpp"
 #include "data_stream_wire.hpp"   // Data Stream wire layout (vs udp_capture.py)
+#include "tilt_test_signal.hpp"   // tilt test signal: limits, peak normalisation, abort
 #include "tello_state.hpp"        // Tello UDP:8890 state-string builder
 #include "takeoff_landing.hpp"    // ground/airborne + touchdown detection
 #include <cstring>                // strstr for the Tello-state key check
@@ -408,6 +409,36 @@ TEST(pid_output_limit)
     ASSERT_NEAR(out, 5.0f, 1e-6f);  // Clamped to limit
 }
 
+TEST(pid_diagnostics_terms_and_flags)
+{
+    // The diagnostics must report the P/I/D terms, the pre-clamp sum and the saturation
+    // flags without changing the output.
+    // 診断値が P/I/D 項・クランプ前の合計・飽和フラグを、出力を変えずに報告すること。
+    sf::PID pid;
+    pid.kp = 2.0f;
+    pid.ti = 1.0f;
+    pid.td = 0.0f;
+    pid.output_limit = 100.0f;
+    const float out = pid.compute(1.0f, 0.0f, 0.01f);
+    ASSERT_NEAR(pid.last_p_term, 2.0f, 1e-6f);
+    ASSERT_NEAR(pid.last_i_term, pid.integral, 1e-9f);
+    ASSERT_NEAR(pid.last_unclamped, pid.last_p_term + pid.last_i_term + pid.last_d_term, 1e-6f);
+    ASSERT_NEAR(pid.last_output, out, 1e-9f);
+    ASSERT_TRUE(!pid.last_output_saturated);
+    ASSERT_TRUE(!pid.last_integral_limited);
+
+    pid.output_limit = 1.0f;   // now the P term alone saturates / P 項だけで飽和する
+    pid.compute(1.0f, 0.0f, 0.01f);
+    ASSERT_TRUE(pid.last_output_saturated);
+    ASSERT_NEAR(pid.last_output, 1.0f, 1e-6f);
+    ASSERT_TRUE(pid.last_unclamped > 1.0f);
+    ASSERT_TRUE(pid.last_integral_limited);   // anti-windup refused to integrate further
+
+    pid.integration_enabled = false;
+    pid.compute(0.0f, 0.0f, 0.01f);
+    ASSERT_TRUE(pid.last_integral_limited);   // held integrator is reported / 保持中も報告
+}
+
 TEST(pid_derivative_on_measurement)
 {
     // D-on-M: a setpoint step must NOT kick the derivative; a measurement step
@@ -755,12 +786,15 @@ TEST(wire_status_packet)
     payload.flight_state = 1;
     payload.pid_gains[0] = 1.83e-4f;
     payload.current_ma   = 612.5f;
+    payload.vehicle_id[0] = 0xA1;
+    payload.vehicle_id[1] = 0xB2;
+    payload.vehicle_id[2] = 0xC3;
 
     uint8_t buf[64];
     const size_t length = buildStatusPacket(buf, 3, payload);
 
-    // 57 bytes total — the size udp_capture.py expects for 0x4F with gains + current.
-    ASSERT_TRUE(length == 57);
+    // 60 bytes total — the size udp_capture.py expects for 0x4F v4 (gains + current + vehicle ID).
+    ASSERT_TRUE(length == 60);
     ASSERT_TRUE(buf[0] == kPktStatus);
     ASSERT_TRUE(xorChecksum(buf, length - 1) == buf[length - 1]);
 
@@ -773,6 +807,67 @@ TEST(wire_status_packet)
     float current;
     memcpy(&current, &buf[4 + 48], 4);
     ASSERT_NEAR(current, 612.5f, 1e-3f);
+
+    // vehicle_id is appended after current_ma (offset 4 + 52 = 56), printed order.
+    // vehicle_id は current_ma の後ろ（offset 56）に表記順で追記。
+    ASSERT_TRUE(buf[56] == 0xA1 && buf[57] == 0xB2 && buf[58] == 0xC3);
+}
+
+// kPktAttitudeLoop200 (0x4E): pack a trace, check the byte layout the PC side decodes and the
+// quantization scales (udp_capture.py FMT_ATTITUDE_LOOP200 '<18hH').
+// kPktAttitudeLoop200（0x4E）: トレースを詰め、PC 側が復号するバイト配置と量子化スケールを検査。
+TEST(wire_attitude_loop200_entry)
+{
+    using namespace sf::datastream;
+
+    sf::AttitudeLoopTrace trace = {};
+    trace.att_setpoint[0]  = 0.0349f;      // 2 deg roll
+    trace.att_setpoint[1]  = -0.0175f;
+    trace.tilt_estimate[1] = 0.01f;
+    trace.att_p[0]         = 0.2f;
+    trace.att_i[1]         = -0.05f;
+    trace.att_output[0]    = 3.0f;
+    trace.rate_i[0]        = 1.0e-3f;
+    trace.rate_unclamped[1] = 6.0e-3f;
+    trace.rate_output[1]   = 5.2e-3f;
+    trace.tilt_excite      = 0.0349f;
+    trace.flags            = sf::trace_flag::kExciteActive | sf::trace_flag::kRateOutputSaturated;
+
+    WireAttitudeLoop200 samples[kAttitudeLoopSamplesPerPacket] = {};
+    for (int k = 0; k < kAttitudeLoopSamplesPerPacket; ++k) {
+        samples[k] = packAttitudeLoop(trace);
+    }
+    static_assert(sizeof(samples) == 160, "wire drift");
+
+    sf::LogStreamSample batch[kSamplesPerPacket] = {};
+    UnifiedPacketBuilder builder;
+    builder.begin(0, batch);
+    ASSERT_TRUE(builder.addEntry(kPktAttitudeLoop200, samples, sizeof(samples)));
+    const size_t length = builder.finish();
+    const uint8_t* buf = builder.buffer();
+
+    ASSERT_TRUE(buf[917] == kPktAttitudeLoop200 && buf[918] == 160);
+    ASSERT_TRUE(length == 917 + 2 + 160 + 1);
+
+    int16_t field[20];
+    memcpy(field, &buf[919 + 2 * 40], sizeof(field));   // sample 2
+    // Field order = struct order: sp[2] tilt[2] p[2] i[2] d[2] out[2] rate_i[2] unclamped[2]
+    // rate_out[2] excite flags.
+    // 並びは構造体の順: sp[2] tilt[2] p[2] i[2] d[2] out[2] rate_i[2] unclamped[2] rate_out[2]
+    // excite flags。
+    ASSERT_TRUE(field[0] == 349 && field[1] == -175);   // att_setpoint x1e4
+    ASSERT_TRUE(field[3] == 100);                       // tilt_estimate[1]
+    ASSERT_TRUE(field[4] == 1000);                      // att_p[0] 0.2 x5000
+    ASSERT_TRUE(field[7] == -250);                      // att_i[1] -0.05 x5000
+    ASSERT_TRUE(field[10] == 15000);                    // att_output[0] 3.0 x5000
+    ASSERT_TRUE(field[12] == 4000);                     // rate_i[0] 1e-3 x4e6
+    ASSERT_TRUE(field[15] == 24000);                    // rate_unclamped[1] 6e-3 x4e6
+    ASSERT_TRUE(field[17] == 20800);                    // rate_output[1] 5.2e-3 x4e6
+    ASSERT_TRUE(field[18] == 349);                      // tilt_excite
+    uint16_t flags;
+    memcpy(&flags, &field[19], 2);
+    ASSERT_TRUE(flags == (sf::trace_flag::kExciteActive | sf::trace_flag::kRateOutputSaturated));
+    ASSERT_TRUE(xorChecksum(buf, length - 1) == buf[length - 1]);
 }
 
 TEST(wire_quantize_saturation)
@@ -962,6 +1057,127 @@ TEST(wire_flight_phase_and_flags_entries)
     ASSERT_TRUE(xorChecksum(buf, length - 1) == buf[length - 1]);
 }
 
+// Tilt test signal (tilt_test_signal.hpp): limits, peak normalisation, taper, abort.
+// 傾きテスト信号: 上限・ピーク正規化・テーパ・中止。
+TEST(tilt_signal_limits)
+{
+    using namespace sf::tilt_excite;
+    const float tones[2] = {0.1f, 0.5f};
+    const float peak = 6.0f * kDegToRad;
+    ASSERT_TRUE(requestWithinLimits(0, 2, tones, peak, 30.0f));
+    ASSERT_TRUE(requestWithinLimits(1, 1, tones, peak, kDurationMaxS));
+    ASSERT_TRUE(!requestWithinLimits(2, 2, tones, peak, 30.0f));               // axis / 軸
+    ASSERT_TRUE(!requestWithinLimits(0, 2, tones, 6.5f * kDegToRad, 30.0f));   // amplitude / 振幅
+    ASSERT_TRUE(!requestWithinLimits(0, 2, tones, peak, 61.0f));               // duration / 時間
+    ASSERT_TRUE(!requestWithinLimits(0, 2, tones, peak, 3.0f));                // shorter than 2 tapers
+    const float slow[2] = {0.02f, 0.5f};
+    const float fast[2] = {0.5f, 3.5f};
+    ASSERT_TRUE(!requestWithinLimits(0, 2, slow, peak, 30.0f));                // below 0.03 Hz
+    ASSERT_TRUE(!requestWithinLimits(0, 2, fast, peak, 30.0f));                // above 3 Hz
+    ASSERT_TRUE(!requestWithinLimits(0, 0, tones, peak, 30.0f));               // no tone
+    ASSERT_TRUE(!requestWithinLimits(0, 9, tones, peak, 30.0f));               // too many
+}
+
+TEST(tilt_signal_multisine_peak_and_crest)
+{
+    using namespace sf::tilt_excite;
+    // 5 non-harmonic tones inside 0.05-1.5 Hz, 60 s. / 0.05〜1.5 Hz の非調和 5 トーン、60 s。
+    const float tones[5] = {0.05f, 0.13f, 0.31f, 0.67f, 1.43f};
+    const float peak = 4.0f * kDegToRad;
+    const float tone_amp = normalizedToneAmplitude(tones, 5, peak, 60.0f);
+    ASSERT_TRUE(tone_amp > 0.0f && tone_amp < peak);
+
+    // Dense scan (1 kHz) of the REAL waveform: the peak must stay within the request.
+    // 実波形の密な走査（1 kHz）: ピークが要求内に収まること。
+    float max_abs = 0.0f;
+    double sum_sq = 0.0;
+    int n = 0;
+    for (float t = 0.0f; t <= 60.0f; t += 0.001f) {
+        const float v = tone_amp * unitToneSum(tones, 5, t);
+        max_abs = fmaxf(max_abs, fabsf(v));
+        sum_sq += static_cast<double>(v) * v;
+        ++n;
+    }
+    ASSERT_TRUE(max_abs <= peak);
+    ASSERT_TRUE(max_abs >= 0.9f * peak);   // not needlessly conservative / 過度に保守的でない
+    const float rms = static_cast<float>(sqrt(sum_sq / n));
+    const float crest = max_abs / rms;
+    printf("    crest factor (5 tones, Schroeder) = %.2f\n", static_cast<double>(crest));
+    ASSERT_TRUE(crest < 2.8f);             // in-phase worst case would be sqrt(2*5) = 3.16
+
+    // Harmonic set (the case Schroeder phases are designed for): much lower crest factor.
+    // 調和セット（シュレーダー位相の本来の想定）: 波高率ははるかに低い。
+    const float harmonic[5] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f};
+    const float harmonic_amp = normalizedToneAmplitude(harmonic, 5, peak, 60.0f);
+    float harmonic_max = 0.0f;
+    double harmonic_sq = 0.0;
+    int harmonic_n = 0;
+    for (float t = 0.0f; t <= 60.0f; t += 0.001f) {
+        const float v = harmonic_amp * unitToneSum(harmonic, 5, t);
+        harmonic_max = fmaxf(harmonic_max, fabsf(v));
+        harmonic_sq += static_cast<double>(v) * v;
+        ++harmonic_n;
+    }
+    ASSERT_TRUE(harmonic_max <= peak);
+    const float harmonic_crest = harmonic_max / static_cast<float>(sqrt(harmonic_sq / harmonic_n));
+    printf("    crest factor (5 harmonic tones, Schroeder) = %.2f\n", static_cast<double>(harmonic_crest));
+    ASSERT_TRUE(harmonic_crest < 2.0f);
+}
+
+TEST(tilt_signal_taper_complete_and_abort)
+{
+    using namespace sf::tilt_excite;
+    sf::TiltExciteCommand cmd = {};
+    cmd.axis = 1;
+    cmd.tone_count = 1;
+    cmd.frequency_hz[0] = 0.5f;
+    cmd.peak_limit = 3.0f * kDegToRad;
+    cmd.tone_amplitude = cmd.peak_limit;
+    cmd.duration = 10.0f;
+
+    TiltTestSignal signal;
+    ASSERT_TRUE(signal.start(cmd));
+    ASSERT_TRUE(signal.active() && signal.axis() == 1);
+
+    const float dt = 0.0025f;
+    float previous = 0.0f;
+    float max_step = 0.0f;
+    float max_abs = 0.0f;
+    int cycles = 0;
+    while (signal.active() && cycles < 10000) {
+        const float v = signal.step(dt);
+        max_step = fmaxf(max_step, fabsf(v - previous));
+        max_abs = fmaxf(max_abs, fabsf(v));
+        previous = v;
+        ++cycles;
+    }
+    ASSERT_TRUE(!signal.active());
+    ASSERT_TRUE(signal.lastReason() == sf::TiltExciteStop::Completed);
+    ASSERT_NEAR(static_cast<float>(cycles) * dt, 10.0f, 0.02f);
+    ASSERT_TRUE(max_abs <= cmd.peak_limit);
+    // No step: one 2.5 ms sample can move at most (2*pi*f*A) * dt = 0.0003 rad (0.017 deg).
+    // 段差なし: 2.5 ms で動ける量は高々 (2*pi*f*A)*dt。
+    ASSERT_TRUE(max_step < 2.0f * 3.14159f * 0.5f * cmd.peak_limit * dt * 1.5f);
+    ASSERT_NEAR(previous, 0.0f, 1e-3f);   // ends at zero / 0 で終わる
+
+    // Hard stop clears at once; fade stop reaches zero within kAbortFadeS.
+    // ハード停止は即時クリア、フェード停止は kAbortFadeS 以内に 0。
+    ASSERT_TRUE(signal.start(cmd));
+    for (int i = 0; i < 2000; ++i) signal.step(dt);   // 5 s in
+    signal.stop(sf::TiltExciteStop::PhaseChanged, false);
+    ASSERT_TRUE(!signal.active() && signal.lastReason() == sf::TiltExciteStop::PhaseChanged);
+    ASSERT_TRUE(signal.step(dt) == 0.0f);
+
+    ASSERT_TRUE(signal.start(cmd));
+    for (int i = 0; i < 2000; ++i) signal.step(dt);
+    signal.stop(sf::TiltExciteStop::StickMoved, true);
+    ASSERT_TRUE(signal.active());   // still fading / フェード中
+    int fade_cycles = 0;
+    while (signal.active() && fade_cycles < 1000) { signal.step(dt); ++fade_cycles; }
+    ASSERT_TRUE(!signal.active() && signal.lastReason() == sf::TiltExciteStop::StickMoved);
+    ASSERT_TRUE(static_cast<float>(fade_cycles) * dt <= kAbortFadeS + 0.01f);
+}
+
 TEST(wire_quantize_flip_phi_saturation)
 {
     using namespace sf::datastream;
@@ -991,10 +1207,13 @@ TEST(wire_unified_worst_case_fits)
     constexpr size_t kTof         = kEntryHeader + sizeof(WireTof);
     constexpr size_t kBaro        = kEntryHeader + sizeof(WireBaro);
     constexpr size_t kMag         = kEntryHeader + sizeof(WireMag);
+    constexpr size_t kAttitude    = kEntryHeader + sizeof(WireAttitudeLoop200) * kAttitudeLoopSamplesPerPacket;
     constexpr size_t kChecksum    = 1;
     constexpr size_t kTotal = kFixedPart + kDuty + kCtrlOutput + kPhase + kFlags + kControl +
-                              kCtrlRef + kFlow + kTof + kBaro + kMag + kChecksum;
+                              kCtrlRef + kFlow + kTof + kBaro + kMag + kAttitude + kChecksum;
+    ASSERT_TRUE(kTotal == 1447);                 // documented in the kUnifiedMaxSize comment
     ASSERT_TRUE(kTotal <= kUnifiedMaxSize);
+    ASSERT_TRUE(kUnifiedMaxSize <= 1472);        // never IP-fragmented on a 1500-byte MTU
 }
 
 // =============================================================================
@@ -1152,6 +1371,12 @@ int main()
     run_pid_integration_hold_from_reset();
     run_pid_output_limit();
     run_pid_derivative_on_measurement();
+    run_pid_diagnostics_terms_and_flags();
+
+    printf("\n[Tilt test signal]\n");
+    run_tilt_signal_limits();
+    run_tilt_signal_multisine_peak_and_crest();
+    run_tilt_signal_taper_complete_and_abort();
 
     printf("\n[DataStream wire]\n");
     run_wire_unified_layout();
@@ -1162,6 +1387,7 @@ int main()
     run_wire_quantize_duty_saturation();
     run_wire_ctrl_output400_entry();
     run_wire_flight_phase_and_flags_entries();
+    run_wire_attitude_loop200_entry();
     run_wire_quantize_flip_phi_saturation();
     run_wire_unified_worst_case_fits();
 

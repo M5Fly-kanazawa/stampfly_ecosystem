@@ -19,7 +19,7 @@
  * コマンドセットポイントを読み取り、アクティブなコントローラで
  * 制御出力を計算し、モーターdutyを発行する。
  *
- * @subscriber estimate_state, command_setpoint, controller_command, system_mode
+ * @subscriber estimate_state, command_setpoint, controller_command, system_mode, sysid_command, tilt_excite_command
  * @publisher control_output, controller_status, actuator_motor, log_stream
  * @design architecture.md §5 — Main pipeline: Control + Actuation     [OK]
  * @design architecture.md §6 — ControlTask: Control + Actuation       [OK]
@@ -93,6 +93,7 @@ static void publishLogStream(const sf::ControlOutput& control, uint8_t state,
     }
     sample.angle_ref[0]  = control.angle_ref[0];
     sample.angle_ref[1]  = control.angle_ref[1];
+    sample.attitude_trace = control.attitude_trace;   // cascade trace (200 Hz wire entry) / カスケードトレース
     sample.thrust        = control.thrust;
     sample.flight_mode   = sub_mode;
     sample.flight_state  = state;
@@ -390,6 +391,17 @@ void ControlTask(void* pvParameters)
             }
         }
 
+        // Tilt test-signal commands (API `sysid tilt` → attitude setpoint, ALT_HOLD only).
+        // The controller gates, accepts or refuses each one and latches the outcome.
+        // 傾きテスト信号の指令（API `sysid tilt` → 姿勢目標、ALT_HOLD のみ）。制御器が
+        // 許可判定して受理または拒否し、結果を保持する。
+        {
+            sf::TiltExciteCommand tilt_command;
+            while (sf::tilt_excite_command.read(tilt_command)) {
+                controller.startTiltExcitation(tilt_command);
+            }
+        }
+
         sf::ControlOutput control = controller.compute(state, setpoint, config::IMU_DT);
 
         // Publish a completed stepped-sine point (autotune): the controller is a
@@ -449,6 +461,9 @@ void ControlTask(void* pvParameters)
         status.flip_result = static_cast<uint8_t>(flip_result);
         status.flip_phase = static_cast<uint8_t>(controller.flipPhase());
         status.flip_phi_rad = controller.flipRotationRad();
+        sf::TiltExciteStop tilt_reason = sf::TiltExciteStop::None;
+        status.tilt_excite_active = controller.tiltExciteStatus(tilt_reason, status.tilt_excite_seq);
+        status.tilt_excite_stop_reason = static_cast<uint8_t>(tilt_reason);
         status.timestamp = static_cast<uint32_t>(esp_timer_get_time());
         sf::controller_status.publish(status);
 

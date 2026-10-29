@@ -26,7 +26,11 @@ Packet IDs:
           kPktFlightPhase400)
     0x4D  Flight flags (50Hz, unified-packet entry -- pilot ARM/FLIP buttons,
           flip readiness, ArmBlock, attitude verdicts, see kPktFlightFlags)
-    0x4F  Status / Heartbeat (1Hz)
+    0x4E  Attitude-loop trace (200Hz, unified-packet entry, 4 samples/entry --
+          attitude setpoint actually used, tilt estimate, attitude PID P/I/D/out,
+          rate PID I/out before+after clamp, saturation flags and the tilt
+          test-signal value, see data_stream_wire.hpp kPktAttitudeLoop200)
+    0x4F  Status / Heartbeat (1Hz; v4 = 60B also carries the vehicle ID)
     0x50  Unified packet: header carries a 16-bit `sequence`, unwrapped here
           and combined with each sub-sample's in-packet index to form the
           v1 flight-log `seq` column (protocol/spec/flight_log.yaml; see
@@ -87,6 +91,7 @@ PKT_DUTY400   = 0x4A  # 400Hz motor duty (unified-packet entry, 8 samples/entry)
 PKT_CTRL_OUTPUT400 = 0x4B  # 400Hz pre-mixer commanded thrust+torque (8 samples/entry)
 PKT_FLIGHT_PHASE400 = 0x4C  # 400Hz flight_state + flip phase/result/angle (8 samples/entry)
 PKT_FLIGHT_FLAGS    = 0x4D  # 50Hz pilot buttons + flip/arm readiness flags and block reasons
+PKT_ATTITUDE_LOOP200 = 0x4E  # 200Hz attitude/rate cascade trace (4 samples/entry, every 2nd cycle)
 PKT_RATE_REF  = 0x99  # virtual ID for 400Hz rate_ref (fixed part of unified packet)
 PKT_STATUS    = 0x4F
 PKT_UNIFIED   = 0x50  # 8x IMU+ESKF + 8x PosVel + 8x RateRef + variable entries
@@ -103,7 +108,7 @@ PKT_UNIFIED   = 0x50  # 8x IMU+ESKF + 8x PosVel + 8x RateRef + variable entries
 # posvel/rate_ref/motor/ctrl_output は1対1）--
 # UDPTelemetryCapture._process_datagram() 参照。
 UNIFIED_SEQ_PACKET_TYPES = (PKT_IMU_ESKF, PKT_POS_VEL, PKT_RATE_REF, PKT_DUTY400,
-                            PKT_CTRL_OUTPUT400, PKT_FLIGHT_PHASE400)
+                            PKT_CTRL_OUTPUT400, PKT_FLIGHT_PHASE400, PKT_ATTITUDE_LOOP200)
 
 CMD_START_LOG  = 0xF0
 CMD_STOP_LOG   = 0xF1
@@ -215,6 +220,41 @@ assert struct.calcsize(FMT_CTRL_OUTPUT400) == 16
 #   flight_state(B) + flip_phase(B) + flip_result(B) + flip_phi(h, rad x 1000)
 FMT_FLIGHT_PHASE400 = '<3Bh'
 assert struct.calcsize(FMT_FLIGHT_PHASE400) == 5
+
+# AttitudeLoop200Sample: 40 bytes (one of 4 packed into a 160B kPktAttitudeLoop200
+# entry) -- mirrors WireAttitudeLoop200 in data_stream_wire.hpp. 19 int16 + uint16 flags.
+# Sample k of an entry pairs with IMU index ATTITUDE_LOOP_FIRST_INDEX + k*ATTITUDE_LOOP_STRIDE
+# (1, 3, 5, 7), so its `seq` is the seq of that imu row (200 Hz subset of the 400 Hz rows).
+FMT_ATTITUDE_LOOP200 = '<19hH'
+assert struct.calcsize(FMT_ATTITUDE_LOOP200) == 40
+ATTITUDE_LOOP_SAMPLES = 4
+ATTITUDE_LOOP_FIRST_INDEX = 1
+ATTITUDE_LOOP_STRIDE = 2
+# Field name, wire scale (value = int16 / scale), in struct order. [rad]/[rad/s]/[Nm].
+# 項目名と電文スケール（値 = int16 / scale）。構造体の並び順。
+ATTITUDE_LOOP_FIELDS = (
+    ('att_sp_roll', 10000.0), ('att_sp_pitch', 10000.0),
+    ('tilt_roll', 10000.0), ('tilt_pitch', 10000.0),
+    ('att_p_roll', 5000.0), ('att_p_pitch', 5000.0),
+    ('att_i_roll', 5000.0), ('att_i_pitch', 5000.0),
+    ('att_d_roll', 5000.0), ('att_d_pitch', 5000.0),
+    ('att_out_roll', 5000.0), ('att_out_pitch', 5000.0),
+    ('rate_i_roll', 4.0e6), ('rate_i_pitch', 4.0e6),
+    ('rate_pre_roll', 4.0e6), ('rate_pre_pitch', 4.0e6),
+    ('rate_out_roll', 4.0e6), ('rate_out_pitch', 4.0e6),
+    ('tilt_excite', 10000.0),
+)
+# trace_flag bits (data_types.hpp): per axis (roll = bits 0-3, pitch = bits 4-7)
+TRACE_FLAG_ATT_OUT_SAT = 0x0001
+TRACE_FLAG_ATT_I_LIM = 0x0002
+TRACE_FLAG_RATE_OUT_SAT = 0x0004
+TRACE_FLAG_RATE_I_LIM = 0x0008
+TRACE_FLAG_PITCH_SHIFT = 4
+TRACE_FLAG_EXCITE_ACTIVE = 0x0100
+TRACE_FLAG_EXCITE_AXIS_PITCH = 0x0200
+TRACE_FLAG_INTEGRATION_HELD = 0x0400
+TRACE_FLAG_STOP_REASON_SHIFT = 11
+TRACE_FLAG_STOP_REASON_MASK = 0x0F
 
 # FlightFlags: 8 bytes (one kPktFlightFlags entry) -- mirrors WireFlightFlags.
 #   timestamp_us(I) + pilot_buttons(B) + status_flags(B) + flip_block_reason(B)
@@ -448,6 +488,20 @@ def parse_packet(data: bytes) -> list:
                         'flip_phi': phi / FLIP_PHI_WIRE_SCALE,
                         '_idx': j,
                     }))
+            # Attitude-loop trace (0x4E): 4 samples per entry, taken at IMU indices
+            # 1,3,5,7 of the packet (200 Hz).
+            # 姿勢ループ・トレース（0x4E）: 1エントリ4サンプル。パケットの IMU index
+            # 1,3,5,7 に対応（200 Hz）。
+            elif (sensor_id == PKT_ATTITUDE_LOOP200 and data_size == 160
+                    and offset + data_size <= len(data) - 1):
+                for k in range(ATTITUDE_LOOP_SAMPLES):
+                    values = struct.unpack_from(FMT_ATTITUDE_LOOP200, data, offset + k * 40)
+                    idx = ATTITUDE_LOOP_FIRST_INDEX + k * ATTITUDE_LOOP_STRIDE
+                    sample = {'timestamp_us': imu_timestamps[idx], '_idx': idx,
+                              'flags': values[-1]}
+                    for (name, scale), raw in zip(ATTITUDE_LOOP_FIELDS, values):
+                        sample[name] = raw / scale
+                    results.append((PKT_ATTITUDE_LOOP200, sample))
             # Flight flags (0x4D): one 50Hz record per packet.
             # 飛行フラグ（0x4D）: パケットあたり 50Hz で1件。
             elif (sensor_id == PKT_FLIGHT_FLAGS and data_size == 8
@@ -503,7 +557,8 @@ def parse_packet(data: bytes) -> list:
         # StatusPacket v3: v2 + [current_ma 4B][checksum 1B] = 57B (battery current,
         #   appended AFTER pid_gains — see data_stream_wire.hpp WireStatusPayload)
         # Legacy (17B) also supported for backward compatibility
-        if pkt_id == PKT_STATUS and len(data) in (17, 53, 57):
+        # StatusPacket v4: v3 + [vehicle_id 3B] (lower 3 bytes of the STA MAC) = 60B
+        if pkt_id == PKT_STATUS and len(data) in (17, 53, 57, 60):
             uptime_ms, voltage, flight_state, sensor_health, eskf_status, reset_reason = \
                 struct.unpack_from('<IfBBBB', data, 4)
             # esp_reset_reason() names — read a crash cause over WiFi (no serial).
@@ -520,8 +575,8 @@ def parse_packet(data: bytes) -> list:
                 'reset_reason': reset_reason,
                 'reset_reason_name': _RST.get(reset_reason, str(reset_reason)),
             }
-            # Parse PID gains if present (v2/v3, 53B or 57B)
-            if len(data) in (53, 57):
+            # Parse PID gains if present (v2/v3/v4, 53B, 57B or 60B)
+            if len(data) in (53, 57, 60):
                 pid_vals = struct.unpack_from('<9f', data, 16)
                 sample['pid_roll_kp']  = pid_vals[0]
                 sample['pid_roll_ti']  = pid_vals[1]
@@ -532,10 +587,14 @@ def parse_packet(data: bytes) -> list:
                 sample['pid_yaw_kp']   = pid_vals[6]
                 sample['pid_yaw_ti']   = pid_vals[7]
                 sample['pid_yaw_td']   = pid_vals[8]
-            # Parse battery current if present (v3, 57B) — appended after pid_gains
+            # Parse battery current if present (v3/v4, 57B or 60B) — appended after pid_gains
             # at payload offset 48 (buffer offset 4 + 48 = 52).
-            if len(data) == 57:
+            if len(data) in (57, 60):
                 sample['current_ma'] = struct.unpack_from('<f', data, 52)[0]
+            # Vehicle ID (v4, 60B): lower 3 STA-MAC bytes, as printed (hex, lower case).
+            # 機体 ID（v4, 60B）: STA MAC の下位 3 バイト（表記順、小文字 16 進）。
+            if len(data) == 60:
+                sample['vehicle_id'] = data[56:59].hex()
             return [(PKT_STATUS, sample)]
         return []
 
@@ -601,6 +660,29 @@ _POSVEL_KEYS = ('timestamp_us', 'seq', 'pos_x', 'pos_y', 'pos_z', 'vel_x', 'vel_
 _MOTOR_KEYS = ('timestamp_us', 'seq', 'duty_FR', 'duty_RR', 'duty_RL', 'duty_FL')
 _FLIGHT_PHASE_KEYS = ('timestamp_us', 'seq', 'flight_state', 'flip_phase',
                       'flip_result', 'flip_phi')
+
+def _attitude_loop_row(sample: dict) -> dict:
+    """Attitude-loop trace (0x4E) -> v1 attitude_loop.csv row: the scaled fields
+    plus the trace flags unpacked into 0/1 columns and the stop-reason enum.
+    姿勢ループ・トレース（0x4E）-> v1 attitude_loop.csv の行: 物理量に戻した項目と、
+    flags を 0/1 列と停止理由 enum に展開したもの。
+    """
+    flags = sample['flags']
+    row = {'timestamp_us': sample['timestamp_us'], 'seq': sample.get('seq')}
+    for name, _scale in ATTITUDE_LOOP_FIELDS:
+        row[name] = sample[name]
+    row['excite_active'] = int(bool(flags & TRACE_FLAG_EXCITE_ACTIVE))
+    row['excite_axis'] = int(bool(flags & TRACE_FLAG_EXCITE_AXIS_PITCH))
+    for axis, shift in (('roll', 0), ('pitch', TRACE_FLAG_PITCH_SHIFT)):
+        row[f'att_out_sat_{axis}'] = int(bool(flags & (TRACE_FLAG_ATT_OUT_SAT << shift)))
+        row[f'att_i_lim_{axis}'] = int(bool(flags & (TRACE_FLAG_ATT_I_LIM << shift)))
+        row[f'rate_out_sat_{axis}'] = int(bool(flags & (TRACE_FLAG_RATE_OUT_SAT << shift)))
+        row[f'rate_i_lim_{axis}'] = int(bool(flags & (TRACE_FLAG_RATE_I_LIM << shift)))
+    row['integration_held'] = int(bool(flags & TRACE_FLAG_INTEGRATION_HELD))
+    row['excite_stop_reason'] = (flags >> TRACE_FLAG_STOP_REASON_SHIFT) & TRACE_FLAG_STOP_REASON_MASK
+    return row
+
+
 _FLIGHT_FLAGS_KEYS = ('timestamp_us', 'pilot_arm', 'pilot_flip', 'flip_ready',
                       'flip_block_reason', 'arm_block', 'attitude_mismatch',
                       'attitude_verified')
@@ -724,12 +806,12 @@ def _mag_row(sample: dict) -> dict:
 
 def _status_row(sample: dict) -> dict:
     """Status (0x4F) -> v1 status.csv row. `sensor_health`/`reset_reason`
-    are decoded for every wire length (17/53/57B, see parse_packet()) so
-    are read directly; `current_ma` (57B only) and the 9 PID gains (53/57B
+    are decoded for every wire length (17/53/57/60B, see parse_packet()) so
+    are read directly; `current_ma` (57/60B only) and the 9 PID gains (53/57/60B
     only) fall back to None -- absent, not invented (plan section 2.2).
     Status (0x4F) -> v1 status.csv の行。`sensor_health`/`reset_reason` は
-    電文長(17/53/57B、parse_packet() 参照)に関わらず常にデコードされるため
-    直接読む。`current_ma`（57Bのみ）とPIDゲイン9個（53/57Bのみ）は
+    電文長(17/53/57/60B、parse_packet() 参照)に関わらず常にデコードされるため
+    直接読む。`current_ma`（57/60Bのみ）とPIDゲイン9個（53/57/60Bのみ）は
     無ければ None（無いものは無い、計画書2.2節）。
     """
     row = {
@@ -1089,7 +1171,8 @@ class UDPTelemetryCapture:
         # 400Hz 飛行フェーズ（0x4C）/ 50Hz 飛行フラグ（0x4D）: フリップ解析用。
         # 2026-10-02 より古いファームには無い（情報表示のみ）。
         for label, pkt in (('flight phase', PKT_FLIGHT_PHASE400),
-                           ('flight flags', PKT_FLIGHT_FLAGS)):
+                           ('flight flags', PKT_FLIGHT_FLAGS),
+                           ('attitude-loop trace 200Hz', PKT_ATTITUDE_LOOP200)):
             n = self.sample_count.get(pkt, 0)
             state = f'present ({n} samples)' if n else 'NOT present (older firmware)'
             print(f"  {label} (0x{pkt:02X}): {state}")
@@ -1112,7 +1195,21 @@ class UDPTelemetryCapture:
         else:
             print("  1Hz Status (0x4F): NOT present -- "
                   "`sf sysid fit --mixer vehicle` falls back to nominal battery voltage")
+        vehicle_id = self.vehicle_id()
+        print(f"  Vehicle ID: {vehicle_id if vehicle_id else 'unknown (firmware older than status v4)'}")
         print()
+
+    def vehicle_id(self):
+        """Vehicle ID (lower 3 STA-MAC bytes, hex) from the 1Hz status packets, or None
+        when the firmware is older than status v4. If several distinct IDs were seen
+        (a capture that mixed vehicles), the most recent one is returned.
+        1Hz ステータスから機体 ID（STA MAC 下位 3 バイトの 16 進）。status v4 より古い
+        ファームなら None。複数の ID を見た場合（機体が混ざった取得）は最新を返す。
+        """
+        for sample in reversed(self.samples.get(PKT_STATUS, [])):
+            if sample.get('vehicle_id'):
+                return sample['vehicle_id']
+        return None
 
     def save_bundle(
         self,
@@ -1196,6 +1293,9 @@ class UDPTelemetryCapture:
         if self.samples.get(PKT_FLIGHT_PHASE400):
             streams['flight_phase'] = self._build_stream(
                 [_select(s, _FLIGHT_PHASE_KEYS) for s in self.samples[PKT_FLIGHT_PHASE400]], 'seq')
+        if self.samples.get(PKT_ATTITUDE_LOOP200):
+            streams['attitude_loop'] = self._build_stream(
+                [_attitude_loop_row(s) for s in self.samples[PKT_ATTITUDE_LOOP200]], 'seq')
         if self.samples.get(PKT_FLIGHT_FLAGS):
             streams['flight_flags'] = self._build_stream(
                 [_select(s, _FLIGHT_FLAGS_KEYS) for s in self.samples[PKT_FLIGHT_FLAGS]], 'timestamp_us')
@@ -1247,6 +1347,7 @@ class UDPTelemetryCapture:
             capture=merged_capture,
             notes=combined_notes,
             streams=streams,
+            vehicle_id=self.vehicle_id(),
         )
         schema_json = sflog.schema.schema_for(streams.keys())
         log = sflog.FlightLog(meta=meta, schema=schema_json, streams=streams)

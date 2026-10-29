@@ -417,6 +417,7 @@ def make_meta(
     firmware: Optional[dict] = None,
     notes: Optional[str] = None,
     streams: Optional[dict] = None,
+    vehicle_id: Optional[str] = None,
 ) -> dict:
     """Build a meta.json-compatible dict (protocol/spec/flight_log.yaml
     `meta_fields`).
@@ -429,6 +430,9 @@ def make_meta(
             capture session; None for SILS/sim.
         firmware: optional {"version", "git_hash"} when known.
         notes: optional free-form string.
+        vehicle_id: optional short vehicle-unique ID (lower 3 bytes of the Wi-Fi STA MAC
+            as 6 lower-case hex digits) to tell logs of different vehicles apart; None
+            when unknown (older firmware, simulators without one).
         streams: stream name -> DataFrame, used to compute each stream's
             summary stats (rows, first/last timestamp_us, nominal_rate_hz
             from schema.py, measured_rate_hz derived from row count and
@@ -459,6 +463,7 @@ def make_meta(
             "git_hash": _tool_git_hash(),
         },
         "firmware": firmware,
+        "vehicle_id": vehicle_id,
         "capture": capture,
         "streams": stream_stats,
         "derived": False,

@@ -73,6 +73,21 @@ struct PID {
     float prev_measurement = 0; // Previous measurement (D-on-M) / 前回測定値（測定値微分用）
     bool  first_run = true;   // Primes the D input after reset / リセット後の微分入力初期化
 
+    // Last-cycle diagnostics (read-only for the Data Stream; never fed back into the
+    // control law, so they cannot change behaviour). Written by compute() every call.
+    // 直近周期の診断値（Data Stream 用の読み取り専用。制御則へは戻さないので挙動を
+    // 変えない）。compute() が呼ばれるたびに更新する。
+    float last_p_term = 0;          // P term / 比例項
+    float last_i_term = 0;          // I term (= integral state, kp/ti folded in) / 積分項
+    float last_d_term = 0;          // D term / 微分項
+    float last_unclamped = 0;       // P+I+D before the output clamp / 出力クランプ前の合計
+    float last_output = 0;          // output after the clamp / クランプ後の出力
+    bool  last_output_saturated = false;   // clamp was active / 出力クランプが作動
+    bool  last_integral_limited = false;   // integrator held by anti-windup, backstop clamp,
+                                           // or integration_enabled=false
+                                           // 積分器がアンチワインドアップ・保険クランプ・
+                                           // 積分停止のいずれかで抑えられた
+
     /// Compute PID output / PID出力を計算
     /// @param setpoint     Target value / 目標値
     /// @param measurement  Measured value (D-on-M input) / 測定値（測定値微分の入力）
@@ -134,6 +149,7 @@ struct PID {
         // prev_error below still tracks, so the trapezoid has no stale term on resume.
         // integration_enabled == false なら積分器を保持（メンバのコメント参照）。下の
         // prev_error は更新し続けるので、再開時に台形則へ古い項が残らない。
+        bool integral_limited = !integration_enabled;
         if (integration_enabled && ti >= 0.01f) {
             float i_next = integral + (kp / ti) * (error + prev_error) * (dt * 0.5f);
             float out_test = p_term + i_next + d_term;
@@ -142,16 +158,28 @@ struct PID {
             if (!push_high && !push_low) {
                 integral = i_next;
             }
-            if (integral >  output_limit) integral =  output_limit;   // backstop
-            if (integral < -output_limit) integral = -output_limit;
+            integral_limited = push_high || push_low;
+            if (integral >  output_limit) { integral =  output_limit; integral_limited = true; }   // backstop
+            if (integral < -output_limit) { integral = -output_limit; integral_limited = true; }
         }
 
         prev_error = error;
 
         // Total output with limit / 制限付き合計出力
         float output = p_term + integral + d_term;
+        const float unclamped = output;
         if (output > output_limit) output = output_limit;
         if (output < -output_limit) output = -output_limit;
+
+        // Record the diagnostics (see the member comment).
+        // 診断値を記録（メンバのコメント参照）。
+        last_p_term = p_term;
+        last_i_term = integral;
+        last_d_term = d_term;
+        last_unclamped = unclamped;
+        last_output = output;
+        last_output_saturated = (unclamped != output);
+        last_integral_limited = integral_limited;
 
         return output;
     }

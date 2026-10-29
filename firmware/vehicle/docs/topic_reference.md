@@ -103,7 +103,7 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | 7 | `estimate_state` | `StateEstimate` | Latest | 1 | ImuTask | ControlTask, TelemetryTask | 400Hz | 姿勢・位置・速度 |
 | 8 | `command_setpoint` | `CommandSetpoint` | Latest | 1 | CommTask (ESP-NOW recv) | ControlTask | 50Hz | パイロット指令 |
 | 9 | `control_output` | `ControlOutput` | Latest | 1 | ControlTask | TelemetryTask | 400Hz | 推力・トルク出力 |
-| 9b | `controller_status` | `ControllerStatus` | Latest | 1 | ControlTask | ApiTask | 400Hz | guidance_active の事実（誘導解除を API へ同期, M-3）。フリップ関連は `flip_ready`/`flip_block_reason`/`flip_active`/`flip_done`/`flip_result` に加え、フライトログ用の `flip_phase`（`FlipPhase`: Idle/Boost/Spin/Brake/Recover/Done）と `flip_phi_rad`（積算回転角）。ControlTask が armed 中のみ発行（disarm 中は最後の値のまま）。Data Stream が 400Hz `flight_phase`・50Hz `flight_flags` として記録（`protocol/spec/flight_log.yaml`） |
+| 9b | `controller_status` | `ControllerStatus` | Latest | 1 | ControlTask | ApiTask | 400Hz | guidance_active の事実（誘導解除を API へ同期, M-3）。フリップ関連は `flip_ready`/`flip_block_reason`/`flip_active`/`flip_done`/`flip_result` に加え、フライトログ用の `flip_phase`（`FlipPhase`: Idle/Boost/Spin/Brake/Recover/Done）と `flip_phi_rad`（積算回転角）。ControlTask が armed 中のみ発行（disarm 中は最後の値のまま）。Data Stream が 400Hz `flight_phase`・50Hz `flight_flags` として記録（`protocol/spec/flight_log.yaml`）。傾きテスト信号の事実として `tilt_excite_active`（実行中）・`tilt_excite_stop_reason`（`TiltExciteStop`）・`tilt_excite_seq`（受理/拒否のたびに増加。API が自分の指令の処理完了を判別する）を運ぶ |
 | 10 | `actuator_motor` | `MotorOutput` | Latest | 1 | ControlTask | (motor driver) | 400Hz | モータ duty |
 | 11 | `system_mode` | `SystemMode` | Latest | 1 | StateTask | ControlTask, NotifyTask, CLI | event | ARM 状態・フライトモード・`arm_block`（ARM が今拒否される理由 `ArmBlock`: None/Pairing/Battery/Calibrating/BenchRelevel/TiltPending/TiltMismatch。StateManager が ARM 前判定を1か所で評価し、変化時のみ再発行。NotifyTask の LED と CLI `status` が読む。detailed_design §3 注10）|
 | 12 | `system_alert` | `SystemAlert` | Queue | 4 | FailsafeTask | TelemetryTask, NotifyTask | event | 警告・エラー |
@@ -128,6 +128,7 @@ vehicle v3 設計で予約した将来 Topic。`command_target` / `nav_path` は
 | 24 | `command_target` | `GuidanceTarget` | Latest | 1 | (Navigator / Guidance) | ControlTask, NotifyTask | 10Hz | 位置 + yaw target、ウェイポイント | 実体定義済 (M4+ 配線) |
 | 25 | `nav_path` | `NavigationPath` | Queue | 4 | (Navigator) | (Guidance) | 1Hz | 経路シーケンス | 実体定義済 (Phase 6 配線) |
 | 26 | `sensor_imu_raw` | `ImuRawData` | RingBuffer | 8 | ImuTask | (学習者・SILS 検証) | 400Hz | キャリブ前の生 IMU。教育用、L2 学習者向け | 未定義 (M2) |
+| 27 | `tilt_excite_command` | `TiltExciteCommand` | Queue | 2 | ApiTask | ControlTask | event | 傾き（姿勢）テスト信号の指令（API `sysid tilt ...`）。軸・トーン数・周波数・トーン振幅（API が正規化済み）・ピーク上限・継続時間。制御器が ALT_HOLD・空中・スティック中立を再検査して受理/拒否し、結果は `controller_status.tilt_excite_*` で返す。波形・上限は `sf_core/include/tilt_test_signal.hpp` | 実装済 |
 
 **新規 Topic の根拠（横断ルール対応）:**
 - `sensor_imu_raw` — L2 学習者が「キャリブ前の生 IMU を見たい」「自分でキャリブを学びたい」シナリオに対応
@@ -361,6 +362,7 @@ struct SensorHealth {
 | 2026-06-07 | 実体定義 | sensor_health（予約→実体, publish は Phase 6）, command_target, nav_path | 予約 Topic の実体を定義（producer は将来配線） |
 | 2026-06-07 | 全 Topic | overflow_count 内蔵（R14） | TopicRing/TopicQueue に overflow_count_ + getter を追加 |
 | 2026-06-14 | 追加 | controller_status | 誘導解除（パイロット介入/モード変更）を API へ同期する guidance_active 事実（ControlTask → ApiTask, code-review M-3） |
+| 2026-10-29 | 追加 | tilt_excite_command | 傾き（姿勢）テスト信号の指令（ApiTask → ControlTask）。`controller_status` に `tilt_excite_active`/`tilt_excite_stop_reason`/`tilt_excite_seq` を追加 |
 
 ---
 

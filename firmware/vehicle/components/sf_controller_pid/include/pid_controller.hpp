@@ -28,6 +28,7 @@
 #include "flip_sequencer.hpp"
 #include "pid.hpp"
 #include "sf_math.hpp"
+#include "tilt_test_signal.hpp"
 
 namespace sf {
 
@@ -50,6 +51,8 @@ public:
                            const CommandSetpoint& current_sticks) override;
     bool isGuidanceActive() const override { return guidance_active_; }
     void startExcitation(const SysidCommand& cmd) override;
+    void startTiltExcitation(const TiltExciteCommand& cmd) override;
+    bool tiltExciteStatus(TiltExciteStop& reason, uint32_t& seq) const override;
 
     // Flip maneuver (docs/plans/flip-maneuver-plan.md §4.1) / 宙返りマニューバ
     void onFlip(FlipDirection dir) override;
@@ -326,6 +329,19 @@ private:
     static constexpr float kChirpF1      = 25.0f;  // [Hz] chirp end
     static constexpr float kDoubletHalfS = 0.3f;   // [s] doublet half period
 
+    // Attitude (tilt) test signal (see tilt_test_signal.hpp, IController::startTiltExcitation).
+    // Added to ONE axis' attitude setpoint at the single confluence (after the trim, before
+    // the attitude PID). Gated every cycle by superviseTiltExcitation(): ALT_HOLD, Airborne,
+    // no flip, sticks neutral, link fresh; it is also the learnTrim() freeze condition.
+    // 姿勢（傾き）テスト信号。単一の合流点（トリム加算後・姿勢PIDの前）で 1 軸の姿勢目標へ
+    // 加算する。superviseTiltExcitation() が毎周期、許可条件（ALT_HOLD・空中・宙返りなし・
+    // スティック中立・リンク新鮮）を判定する。learnTrim() の停止条件でもある。
+    tilt_excite::TiltTestSignal tilt_signal_;
+    uint32_t tilt_event_seq_ = 0;                         // accepted/refused events / 受理・拒否の通し番号
+    TiltExciteStop tilt_event_reason_ = TiltExciteStop::None;   // latest event / 直近の事象
+    float tilt_signal_value_ = 0.0f;                      // [rad] value added this cycle / 今周期の加算値
+    CommandSetpoint last_setpoint_{};                     // sticks seen this cycle / 今周期のスティック
+
     bool  guidance_active_   = false;
     uint8_t guide_mode_      = 0;          // 1=position seek, 2=velocity(rc) / 1=位置シーク,2=速度
     float guide_pos_[3]      = {0, 0, 0};  // [m] NED target (mode 1) / NED 目標
@@ -415,6 +431,27 @@ private:
     VerticalPhase trim_prev_phase_ = VerticalPhase::Grounded;  // landing-edge detect
     void learnTrim(const StateEstimate& state, const CommandSetpoint& setpoint,
                    float yaw, float dt);
+
+    /// True when the pilot sticks are in the hands-near-neutral band used by trim learning
+    /// and by the tilt test signal (one definition). The throttle stick counts only when
+    /// include_throttle is set (ALT_HOLD: an active climb/descent tilts the craft).
+    /// パイロットのスティックが、トリム学習と傾きテスト信号が共用する「ほぼ中立」の帯域に
+    /// あるか（定義は 1 箇所）。スロットルスティックは include_throttle のときだけ数える
+    /// （ALT_HOLD: 上昇/下降中は機体が傾くため）。
+    bool sticksNeutral(const CommandSetpoint& setpoint, bool include_throttle) const;
+
+    /// Gate the tilt test signal for this cycle and return the value [rad] to add to the
+    /// attitude setpoint (0 when idle). Runs every cycle, before the attitude block.
+    /// 今周期の傾きテスト信号の許可判定を行い、姿勢目標へ加える値 [rad] を返す（待機中は 0）。
+    /// 毎周期、姿勢ブロックの前に実行する。
+    float superviseTiltExcitation(const StateEstimate& state, const CommandSetpoint& setpoint,
+                                  bool flip_active, float dt);
+
+    /// Fill the attitude/rate cascade trace exported on ControlOutput (Data Stream).
+    /// ControlOutput（Data Stream）へ出す姿勢/レートカスケードのトレースを埋める。
+    void fillAttitudeLoopTrace(AttitudeLoopTrace& trace, const math::Vec3& euler,
+                               float roll_setpoint, float pitch_setpoint,
+                               bool attitude_loop_ran) const;
 
     // --- Always-on onboard hover-thrust learning (steady-hover-gated) ---
     // Robustness to thrust variation (motor wear over flight time, battery sag): hover

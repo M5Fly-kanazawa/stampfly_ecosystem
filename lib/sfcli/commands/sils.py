@@ -59,6 +59,14 @@ except ImportError:
     _HAS_TERMIOS = False
 
 COMMAND_NAME = "sils"
+
+# Vehicle ID recorded in the meta.json of every SILS bundle: the lower 3 bytes of the host
+# shim's fixed MAC (02:00:00:00:00:01, simulator/sils/esp_idf_host/esp_mac.h). A real
+# Espressif MAC never ends in 00:00:01, so a SILS bundle is recognisable at a glance.
+# 全 SILS 一式の meta.json に記録する機体 ID: ホストシムの固定 MAC（02:00:00:00:00:01、
+# simulator/sils/esp_idf_host/esp_mac.h）の下位 3 バイト。実機の Espressif MAC が
+# 00:00:01 で終わることはないので、SILS の一式は一目で判別できる。
+SILS_VEHICLE_ID = "000001"
 COMMAND_HELP = "Software-in-the-Loop bench (closed-loop hover, review video, gate)"
 
 # Transition alias: "sil" was renamed to "sils" on 2026-08-07 (SILS
@@ -944,7 +952,7 @@ def _finalize_flightlog(flightlog_dir: Path, zip_path: Path, *, notes: str,
     log = sflog.FlightLog.load(flightlog_dir)
     log.meta = sflog.make_meta(source="sils", tool_name="sf sils",
                                tool_version=sflog.__version__, notes=notes,
-                               streams=log.streams)
+                               streams=log.streams, vehicle_id=SILS_VEHICLE_ID)
     log.schema = sflog.schema.schema_for(log.streams.keys())
     log.save(zip_path)
 

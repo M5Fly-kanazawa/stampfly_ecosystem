@@ -16,6 +16,7 @@ Subcommands:
     rate-fit   - Rate controller closed-loop identification (ETFE + fit)
     rate-tune  - PID gain design from an identified rate-loop model
     rate-excite - Rate-loop excitation signal generation (chirp/doublet)
+    tilt-excite - Attitude (tilt) test signal in ALT_HOLD (sine/multisine)
 """
 
 import argparse
@@ -78,6 +79,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     _register_rate_fit(sysid_subparsers)
     _register_rate_tune(sysid_subparsers)
     _register_rate_excite(sysid_subparsers)
+    _register_tilt_excite(sysid_subparsers)
 
     parser.set_defaults(func=run_help)
 
@@ -589,6 +591,7 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("  rate-fit   Identify rate-loop plant G(s)=b*e^(-Ls)/(s(Ts+1)) (ETFE + fit)")
     console.print("  rate-tune  Auto-tune rate PID for a gain-crossover + phase-margin spec")
     console.print("  rate-excite Fly rate-loop excitation (chirp/doublet) via the API")
+    console.print("  tilt-excite Fly an attitude (tilt) test signal (sine/multisine, ALT_HOLD) via the API")
     console.print()
     console.print("Run 'sf sysid <subcommand> --help' for details.")
     console.print()
@@ -601,6 +604,7 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("  sf sysid rate-fit flight.sflog.zip --axis roll --plot   # duty-based, no --kp needed")
     console.print("  sf sysid rate-tune --fit fit.json --wc 25 --pm 60")
     console.print("  sf sysid rate-excite --axis roll --takeoff --land")
+    console.print("  sf sysid tilt-excite --axis roll --waveform multisine --freq 0.1,0.2,0.4 --amp 3 --dur 30")
     return 0
 
 
@@ -1796,6 +1800,114 @@ def run_rate_excite(args) -> int:
         if args.land:
             console.info("landing ...")
             fly.land()
+        return 0
+    except StampFlyError as exc:
+        console.error(str(exc))
+        return 1
+    finally:
+        fly.close()
+
+
+# Limits mirror firmware/vehicle/components/sf_core/include/tilt_test_signal.hpp
+# (tilt_excite::k*). The vehicle re-checks everything; these only give a fast, clear error.
+# 上限は tilt_test_signal.hpp（tilt_excite::k*）と同じ。機体側が全て再検査する。ここは
+# 早く分かりやすいエラーを返すためだけに持つ。
+TILT_AMP_MAX_DEG = 6.0
+TILT_FREQ_MIN_HZ = 0.03
+TILT_FREQ_MAX_HZ = 3.0
+TILT_DUR_MIN_S = 4.0
+TILT_DUR_MAX_S = 60.0
+TILT_MAX_TONES = 8
+
+
+def _register_tilt_excite(subparsers):
+    parser = subparsers.add_parser(
+        "tilt-excite",
+        help="Fly an attitude (tilt) test signal via the Tello-style API / 姿勢（傾き）テスト信号を API で飛ばす",
+        description=(
+            "Connects to the vehicle API (UDP :8889) and adds a sine or multisine to the roll "
+            "or pitch ATTITUDE setpoint (after the trim, before the attitude PID) for --dur "
+            "seconds. The pilot must already be flying in ALT_HOLD with the sticks neutral "
+            "(the API takeoff is POS_HOLD, which the vehicle refuses, so there is no "
+            "--takeoff/--land here). The vehicle aborts on stick movement, mode/phase change, "
+            "flip or link loss and reports why. Start `sf log wifi` in another terminal FIRST: "
+            "the 200Hz attitude_loop stream (setpoint actually used, tilt estimate, PID terms) "
+            "is what the analysis needs.\n\n"
+            "機体 API（UDP :8889）に接続し、ロールまたはピッチの「姿勢」目標（トリム加算後・"
+            "姿勢PIDの前）へ正弦波またはマルチサインを --dur 秒加算する。操縦者は事前に "
+            "ALT_HOLD・スティック中立で飛行させておくこと（API の離陸は POS_HOLD で機体が"
+            "拒否するため --takeoff/--land は無い）。スティック操作・モード/フェーズ変更・"
+            "宙返り・リンク途絶で機体が中止し、理由を返す。先に別端末で `sf log wifi` を起動すること"
+            "（解析には 200Hz の attitude_loop ストリーム = 実際に使われた目標・推定傾き・PID 各項が要る）。"),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--ip", default="192.168.10.1", help="vehicle IP")
+    parser.add_argument("--axis", choices=["roll", "pitch"], default="roll",
+                        help="axis to excite (default: roll)")
+    parser.add_argument("--waveform", choices=["sine", "multisine"], default="sine",
+                        help="waveform (default: sine)")
+    parser.add_argument("--freq", default="0.5",
+                        help="frequency [Hz]: one value for sine, comma-separated list "
+                             f"(2-{TILT_MAX_TONES}) for multisine; each "
+                             f"{TILT_FREQ_MIN_HZ}-{TILT_FREQ_MAX_HZ} Hz (default 0.5)")
+    parser.add_argument("--amp", type=float, default=2.0,
+                        help=f"peak attitude amplitude [deg], <= {TILT_AMP_MAX_DEG:g} (default 2)")
+    parser.add_argument("--dur", type=float, default=20.0,
+                        help=f"duration [s] incl. 2 s raised-cosine tapers at each end, "
+                             f"{TILT_DUR_MIN_S:g}-{TILT_DUR_MAX_S:g} (default 20)")
+    parser.set_defaults(func=run_tilt_excite)
+
+
+def _parse_tilt_frequencies(text: str, waveform: str):
+    """Parse --freq into a list of floats; return (list, error message or None)."""
+    try:
+        tones = [float(item) for item in text.split(",") if item.strip()]
+    except ValueError:
+        return [], f"bad --freq {text!r}: expected numbers separated by commas"
+    if waveform == "sine" and len(tones) != 1:
+        return [], "sine needs exactly one --freq value"
+    if waveform == "multisine" and not 2 <= len(tones) <= TILT_MAX_TONES:
+        return [], f"multisine needs 2-{TILT_MAX_TONES} frequencies in --freq"
+    for tone in tones:
+        if not TILT_FREQ_MIN_HZ <= tone <= TILT_FREQ_MAX_HZ:
+            return [], f"frequency {tone:g} Hz outside {TILT_FREQ_MIN_HZ}-{TILT_FREQ_MAX_HZ} Hz"
+    return tones, None
+
+
+def build_tilt_command(args):
+    """Return (api line, error message or None) for the `sysid tilt` verb."""
+    tones, error = _parse_tilt_frequencies(args.freq, args.waveform)
+    if error:
+        return "", error
+    if not 0.0 < args.amp <= TILT_AMP_MAX_DEG:
+        return "", f"--amp must be in (0, {TILT_AMP_MAX_DEG:g}] deg"
+    if not TILT_DUR_MIN_S <= args.dur <= TILT_DUR_MAX_S:
+        return "", f"--dur must be {TILT_DUR_MIN_S:g}-{TILT_DUR_MAX_S:g} s"
+    tone_text = ",".join(f"{tone:g}" for tone in tones)
+    return f"sysid tilt {args.axis} {args.waveform} {args.amp:g} {tone_text} {args.dur:g}", None
+
+
+def run_tilt_excite(args) -> int:
+    import sys as _sys
+    command, error = build_tilt_command(args)
+    if error:
+        console.error(error)
+        return 1
+
+    sdk_dir = paths.root() / "tools" / "stampfly_py"
+    if str(sdk_dir) not in _sys.path:
+        _sys.path.insert(0, str(sdk_dir))
+    from stampfly import StampFly, StampFlyError
+
+    console.info(f"connecting to {args.ip} ... (keep the RC sticks neutral and the "
+                 "vehicle in ALT_HOLD; start `sf log wifi` first to capture)")
+    fly = StampFly(args.ip)
+    try:
+        fly.connect()
+        console.info(f"tilt excitation: {args.axis} {args.waveform} {args.freq} Hz "
+                     f"peak {args.amp:g} deg for {args.dur:g}s ...")
+        fly.send(command, timeout=args.dur + 15.0)
+        console.info("tilt excitation done")
         return 0
     except StampFlyError as exc:
         console.error(str(exc))

@@ -244,6 +244,92 @@ struct ButtonEvent {
 // 制御データ型
 // =============================================================================
 
+/// Why a tilt test-signal run ended (or was refused). Latched by the controller and
+/// carried on ControllerStatus.tilt_excite_stop_reason; also packed into the
+/// attitude-loop trace flags (4 bits) so the log says why a run stopped.
+/// 傾きテスト信号の実行が終わった（または拒否された）理由。制御器が保持し
+/// ControllerStatus.tilt_excite_stop_reason で運ぶ。姿勢ループ・トレースの flags
+/// （4 bit）にも入れるので、ログから停止理由が読める。
+enum class TiltExciteStop : uint8_t {
+    None          = 0,   // no run yet                                    / まだ実行なし
+    Completed     = 1,   // ran to the end of its duration                / 設定時間を完走
+    StickMoved    = 2,   // pilot stick left neutral (fade-out)           / スティックが中立を外れた
+    ModeChanged   = 3,   // flight mode is no longer ALT_HOLD             / ALT_HOLD でなくなった
+    PhaseChanged  = 4,   // not Airborne any more (landing, ...)          / 空中でなくなった
+    Reset         = 5,   // controller reset (disarm)                     / 制御器リセット（disarm）
+    FlipStarted   = 6,   // a flip took over the attitude channel         / 宙返りが姿勢を引き継いだ
+    LinkLost      = 7,   // pilot command went stale                      / 操縦指令が途絶
+    RejectedPhase = 8,   // refused: not Airborne                         / 拒否: 空中でない
+    RejectedMode  = 9,   // refused: not ALT_HOLD                         / 拒否: ALT_HOLD でない
+    RejectedSticks = 10, // refused: sticks not neutral                   / 拒否: スティックが中立でない
+    RejectedBusy  = 11,  // refused: flip active or a run already active  / 拒否: 宙返り中または実行中
+    RejectedArgs  = 12,  // refused: amplitude/frequency/duration invalid / 拒否: 引数が範囲外
+};
+
+/// Get a human-readable name of a TiltExciteStop value
+/// TiltExciteStop の名前を取得する
+inline const char* tiltExciteStopName(TiltExciteStop reason)
+{
+    switch (reason) {
+        case TiltExciteStop::None:           return "none";
+        case TiltExciteStop::Completed:      return "completed";
+        case TiltExciteStop::StickMoved:     return "stick moved";
+        case TiltExciteStop::ModeChanged:    return "mode changed";
+        case TiltExciteStop::PhaseChanged:   return "flight phase changed";
+        case TiltExciteStop::Reset:          return "controller reset";
+        case TiltExciteStop::FlipStarted:    return "flip started";
+        case TiltExciteStop::LinkLost:       return "link lost";
+        case TiltExciteStop::RejectedPhase:  return "rejected: not airborne";
+        case TiltExciteStop::RejectedMode:   return "rejected: not ALT_HOLD";
+        case TiltExciteStop::RejectedSticks: return "rejected: sticks not neutral";
+        case TiltExciteStop::RejectedBusy:   return "rejected: busy";
+        case TiltExciteStop::RejectedArgs:   return "rejected: bad arguments";
+    }
+    return "unknown";
+}
+
+/// Bit layout of AttitudeLoopTrace.flags (roll uses bits 0-3, pitch bits 4-7).
+/// AttitudeLoopTrace.flags のビット配置（ロールは bit0-3、ピッチは bit4-7）。
+namespace trace_flag {
+inline constexpr uint16_t kAttOutputSaturated  = 0x0001;  // attitude PID output clamp active / 姿勢PID出力クランプ作動
+inline constexpr uint16_t kAttIntegralLimited  = 0x0002;  // attitude integrator held/clamped / 姿勢積分器が抑制された
+inline constexpr uint16_t kRateOutputSaturated = 0x0004;  // rate PID output clamp active     / レートPID出力クランプ作動
+inline constexpr uint16_t kRateIntegralLimited = 0x0008;  // rate integrator held/clamped     / レート積分器が抑制された
+inline constexpr int      kPitchShift          = 4;       // pitch bits = roll bits << 4      / ピッチのビット = ロール << 4
+inline constexpr uint16_t kExciteActive        = 0x0100;  // tilt test signal running         / 傾きテスト信号が実行中
+inline constexpr uint16_t kExciteAxisPitch     = 0x0200;  // test-signal axis: 0=roll, 1=pitch / テスト信号の軸
+inline constexpr uint16_t kIntegrationHeld     = 0x0400;  // Grounded integrator hold (INV-1 note) / 接地中の積分保持
+inline constexpr int      kStopReasonShift     = 11;      // bits 11-14: last TiltExciteStop    / 直近の停止理由
+inline constexpr uint16_t kStopReasonMask      = 0x0F;
+}  // namespace trace_flag
+
+/// Attitude(angle)->rate cascade trace for roll and pitch, exported for the Data
+/// Stream so a tilt-loop identification can see exactly what the loops did: the
+/// setpoint ACTUALLY used by the attitude PID (after trim and the test signal),
+/// the estimator tilt, the attitude PID terms, the rate PID I term and its output
+/// before/after the clamp, plus saturation flags. Index 0 = roll, 1 = pitch.
+/// All zero when the cascade does not run (ACRO, FLIP) or for a non-PID controller.
+/// ロール・ピッチの姿勢（角度）->レート・カスケードのトレース。Data Stream 用に公開し、
+/// 傾きループ同定で各ループが実際に何をしたか（トリムとテスト信号を足した後に姿勢PIDが
+/// 「実際に」使った目標、推定傾き、姿勢PIDの各項、レートPIDの I 項と出力のクランプ前後、
+/// 飽和フラグ）を見られるようにする。添字 0=ロール、1=ピッチ。カスケードが動かない間
+/// （ACRO、FLIP）や PID 以外の制御器ではすべて 0。
+struct AttitudeLoopTrace {
+    float att_setpoint[2];    // [rad]   attitude PID setpoint actually used / 姿勢PIDが実際に使った目標
+    float tilt_estimate[2];   // [rad]   estimator tilt (Euler roll, pitch)  / 推定傾き
+    float att_p[2];           // [rad/s] attitude PID P term                 / 姿勢PID P項
+    float att_i[2];           // [rad/s] attitude PID I term                 / 姿勢PID I項
+    float att_d[2];           // [rad/s] attitude PID D term                 / 姿勢PID D項
+    float att_output[2];      // [rad/s] attitude PID output = rate setpoint before any rate test signal
+                              //                                             / 姿勢PID出力（= レート目標）
+    float rate_i[2];          // [Nm]    rate PID I term                     / レートPID I項
+    float rate_unclamped[2];  // [Nm]    rate PID output before the clamp    / レートPID出力（クランプ前）
+    float rate_output[2];     // [Nm]    rate PID output after the clamp     / レートPID出力（クランプ後）
+    float tilt_excite;        // [rad]   tilt test-signal value added this cycle (axis in flags)
+                              //                                             / 今周期に加えた傾きテスト信号値
+    uint16_t flags;           // trace_flag bits                             / trace_flag のビット
+};
+
 /// Control output: thrust and torque in body frame
 /// 制御出力: 機体座標系での推力とトルク
 struct ControlOutput {
@@ -255,6 +341,7 @@ struct ControlOutput {
     // ループを机上で閉じるのに必要）。
     float rate_ref[3];    // Inner-loop rate setpoint [rad/s] R,P,Y / 内側ループ角速度目標
     float angle_ref[2];   // Outer-loop tilt setpoint [rad] R,P (0 in ACRO) / 外側ループ傾き目標
+    AttitudeLoopTrace attitude_trace;   // cascade trace for the Data Stream / Data Stream 用カスケードトレース
     uint32_t timestamp;   // [us]
 };
 
@@ -294,6 +381,8 @@ struct LogStreamSample {
     uint8_t flip_result;    // FlipResult value              / フリップの結果
     float   flip_phi_rad;   // [rad] flip rotation angle accumulated so far
                             //                               / フリップの積算回転角
+    AttitudeLoopTrace attitude_trace;   // attitude/rate cascade trace (control_output copy)
+                                        // 姿勢/レートカスケードのトレース（control_output のコピー）
 };
 
 // =============================================================================
@@ -441,6 +530,15 @@ struct ControllerStatus {
                                 // flight log / シーケンサのフェーズ（未係合は Idle）。フライトログ用
     float    flip_phi_rad;      // [rad] rotation accumulated since the flip started (0 when
                                 // Idle) / フリップ開始からの積算回転角（Idle では 0）
+    // Tilt test-signal run facts (API `sysid tilt ...`), carried by the task layer like
+    // the flip facts above. seq increments once per accepted start OR refusal, so the
+    // API can tell "my command was handled" from a stale previous result.
+    // 傾きテスト信号の実行状態（API `sysid tilt ...`）。上のフリップの事実と同様に
+    // タスク層が運ぶ。seq は開始受理または拒否のたびに 1 増えるので、API は
+    // 「自分の指令が処理された」ことを前回の古い結果と区別できる。
+    bool     tilt_excite_active;       // a run is in progress (incl. fade-out) / 実行中（フェード中を含む）
+    uint8_t  tilt_excite_stop_reason;  // TiltExciteStop of the latest event    / 直近の事象の TiltExciteStop
+    uint32_t tilt_excite_seq;          // increments per accepted start / refusal / 受理・拒否ごとに増加
 };
 
 // =============================================================================
@@ -965,6 +1063,29 @@ struct SysidCommand {
     float    duration;    // [s]
     float    frequency;   // [Hz] for waveform=2 / waveform=2 用周波数
     uint32_t timestamp;   // [us]
+};
+
+/// Attitude (tilt) test-signal command (API `sysid tilt ...` → controller). A sum of
+/// sines ADDED to one axis' attitude setpoint after the trim and just before the
+/// attitude PID, only in ALT_HOLD while airborne with the sticks neutral (see
+/// tilt_test_signal.hpp for the waveform, limits and abort rules). The API task
+/// normalises the per-tone amplitude so the peak of the sum stays within
+/// peak_limit; the controller re-checks the limits and clips as a backstop.
+/// 姿勢（傾き）テスト信号の指令（API `sysid tilt ...` → 制御器）。トリム加算後・
+/// 姿勢PIDの直前で、1軸の姿勢目標に正弦波の和を「加算」する。ALT_HOLD・空中・
+/// スティック中立のときだけ（波形・上限・中止規則は tilt_test_signal.hpp）。API タスクが
+/// 和のピークが peak_limit 以内になるようトーン毎の振幅を正規化し、制御器は上限を
+/// 再検査して保険のクリップを掛ける。
+struct TiltExciteCommand {
+    static constexpr int kMaxTones = 8;   // maximum number of sine tones / 正弦波トーンの最大数
+    uint8_t  axis;                  // 0=roll, 1=pitch / 0=ロール, 1=ピッチ
+    uint8_t  tone_count;            // 1 = sine, >=2 = multisine / 1=単一正弦, 2以上=マルチサイン
+    float    frequency_hz[kMaxTones];   // [Hz] tone frequencies / トーン周波数
+    float    tone_amplitude;        // [rad] equal amplitude of every tone (after normalisation)
+                                    // 全トーン共通の振幅（正規化後）
+    float    peak_limit;            // [rad] requested peak amplitude (hard clip) / 要求ピーク振幅（ハードクリップ）
+    float    duration;              // [s] total run time including both tapers / テーパを含む総時間
+    uint32_t timestamp;             // [us]
 };
 
 /// One stepped-sine measurement result (controller → autotune orchestrator).

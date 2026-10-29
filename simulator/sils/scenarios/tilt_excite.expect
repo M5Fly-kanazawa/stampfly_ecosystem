@@ -1,0 +1,18 @@
+# tilt_excite.expect — tilt test signal: starts, completes, shapes the roll attitude, and a
+# non-neutral-stick request is refused with its reason.
+# 傾きテスト信号: 開始・完走し、ロール姿勢を動かし、スティック非中立の要求は理由付きで拒否される。
+exit 0
+log_contains any "Mode change: STABILIZE → ALT_HOLD"
+log_contains any "cmd: sysid tilt roll multisine 2 0.2,0.5,1.0 10"
+log_contains any "Tilt excitation start: axis=0 tones=3"
+log_contains any "Tilt excitation end: completed"
+log_contains any "Tilt excitation refused: rejected: sticks not neutral"
+log_absent  any "Tilt excitation end: stick moved"
+order "Tilt excitation start: axis=0 tones=3" "Tilt excitation end: completed"
+order "Tilt excitation end: completed" "Tilt excitation refused: rejected: sticks not neutral"
+# The multisine moves the craft but stays small (peak 2 deg = 0.0349 rad) and bounded.
+# マルチサインは機体を動かすが小さく有界(ピーク 2 deg = 0.0349 rad)。
+metric tilt_max > 0.0087 in 20.0 27.0   # > 0.5 deg: the setpoint wiggle reaches the craft
+metric tilt_max < 0.1745 in 18.0 29.0   # < 10 deg
+metric alt_band < 0.35 in 20.0 28.0
+metric duty_max < 0.92 in 18.0 29.0

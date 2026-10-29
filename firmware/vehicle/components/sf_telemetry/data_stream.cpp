@@ -40,6 +40,8 @@
 #include "data_stream.hpp"
 
 #include <cstring>
+
+#include "esp_mac.h"   // esp_read_mac: vehicle ID in the status packet / ステータスの機体 ID
 // NOTE: do NOT also #include <fcntl.h> here. fcntl()/F_GETFL/F_SETFL/
 // O_NONBLOCK below are already supplied transitively via data_stream.hpp ->
 // lwip/sockets.h (its inert socket shim declares its own fixed-arity
@@ -428,6 +430,36 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
         }
         countDrop(builder.addEntry(datastream::kPktMag, &mag, sizeof(mag)));
     }
+
+    // 200Hz attitude/rate cascade trace (roll, pitch): batch indices 1,3,5,7 (the 2nd cycle
+    // of each pair), quantized to int16. Appended LAST so that, if
+    // a packet is ever full, only this entry is rejected (loudly, see countDrop()) and never
+    // an entry the older tools rely on. Worst-case size: host test wire_unified_worst_case_fits.
+    // 200Hz 姿勢/レート・カスケードのトレース（ロール・ピッチ）: バッチ index 1,3,5,7
+    // （各ペアの 2 周期目）を int16 に量子化。「最後」に追加するので、パケットが満杯でも
+    // 落ちるのはこのエントリだけ（countDrop() で警告）で、従来ツールが頼るエントリは落ちない。
+    // 最悪サイズはホスト試験 wire_unified_worst_case_fits で確認。
+    datastream::WireAttitudeLoop200 attitude200[datastream::kAttitudeLoopSamplesPerPacket] = {};
+    for (int k = 0; k < datastream::kAttitudeLoopSamplesPerPacket; ++k) {
+        const int batch_index = datastream::kAttitudeLoopFirstIndex + k * datastream::kAttitudeLoopStride;
+        attitude200[k] = datastream::packAttitudeLoop(batch_[batch_index].attitude_trace);
+    }
+    countDrop(builder.addEntry(datastream::kPktAttitudeLoop200, attitude200, sizeof(attitude200)));
+}
+
+// -----------------------------------------------------------------------------
+// readVehicleId — lower 3 bytes of the Wi-Fi STA MAC, in printed order.
+// readVehicleId — Wi-Fi STA MAC の下位 3 バイト（表記順）。
+// -----------------------------------------------------------------------------
+static void readVehicleId(uint8_t vehicle_id[3])
+{
+    constexpr int kMacBytes      = 6;   // MAC address length / MAC アドレス長
+    constexpr int kVehicleIdFrom = 3;   // first byte of the device-specific half / 機体固有側の先頭バイト
+    uint8_t mac[kMacBytes] = {};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    for (int i = 0; i < 3; ++i) {
+        vehicle_id[i] = mac[kVehicleIdFrom + i];
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -464,6 +496,8 @@ void DataStream::sendStatus()
     for (int i = 0; i < 9; ++i) {
         params::get_float(names[i], payload.pid_gains[i]);
     }
+
+    readVehicleId(payload.vehicle_id);
 
     uint8_t buffer[64];
     const size_t length =

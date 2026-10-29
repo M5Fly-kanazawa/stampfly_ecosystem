@@ -58,6 +58,8 @@ namespace {
 
 constexpr int kCtrlRefDecimation = 8;    // 400Hz / 8 = 50Hz, matches CtrlRef's real rate
 constexpr int kFlightFlagsDecimation = 8;   // 400Hz / 8 = 50Hz, matches FlightFlags' real rate
+constexpr int kAttitudeLoopStride = 2;   // 400Hz / 2 = 200Hz, matches AttitudeLoop200's real rate
+constexpr int kAttitudeLoopPhase  = 1;   // odd seq = IMU index 1,3,5,7 of a packet
 constexpr int kStatusDecimation  = 400;  // 400Hz / 400 = 1Hz, matches Status's real rate
 
 // eskf_status bitmask literal. Not a live topic -- the real firmware's own
@@ -252,6 +254,49 @@ void write_flight_flags_row(int64_t ts)
         (int)sys.attitude_mismatch, (int)sys.attitude_verified);
 }
 
+// --- attitude_loop.csv (200Hz = odd control cycles, decimated at the call site) ---
+// Mirrors the firmware Data Stream's AttitudeLoop200 (0x4E) entry, which carries IMU
+// indices 1,3,5,7 of every packet, i.e. odd `seq`. SILS keeps full float precision
+// (the wire quantizes to int16), otherwise the columns are identical.
+// ファームの Data Stream の AttitudeLoop200（0x4E）エントリを写す。実機はパケットの
+// IMU index 1,3,5,7（= 奇数 `seq`）を運ぶ。SILS は float の精度を保つ（電文は int16 に
+// 量子化する）。それ以外の列は同一。
+
+void write_attitude_loop_row(int64_t ts, int64_t seq, const sf::ControlOutput& ctrl)
+{
+    std::FILE* f = sils_emu_flightlog_stream("attitude_loop",
+        "timestamp_us,seq,att_sp_roll,att_sp_pitch,tilt_roll,tilt_pitch,"
+        "att_p_roll,att_p_pitch,att_i_roll,att_i_pitch,att_d_roll,att_d_pitch,"
+        "att_out_roll,att_out_pitch,rate_i_roll,rate_i_pitch,rate_pre_roll,rate_pre_pitch,"
+        "rate_out_roll,rate_out_pitch,tilt_excite,excite_active,excite_axis,"
+        "att_out_sat_roll,att_i_lim_roll,rate_out_sat_roll,rate_i_lim_roll,"
+        "att_out_sat_pitch,att_i_lim_pitch,rate_out_sat_pitch,rate_i_lim_pitch,"
+        "integration_held,excite_stop_reason");
+    if (f == nullptr) return;
+
+    const sf::AttitudeLoopTrace& t = ctrl.attitude_trace;
+    const auto flag = [&t](uint16_t mask) { return (t.flags & mask) ? 1 : 0; };
+    namespace tf = sf::trace_flag;
+    std::fprintf(f, "%lld,%lld", (long long)ts, (long long)seq);
+    const float* pairs[] = {t.att_setpoint, t.tilt_estimate, t.att_p, t.att_i, t.att_d,
+                            t.att_output, t.rate_i, t.rate_unclamped, t.rate_output};
+    for (const float* pair : pairs) {
+        std::fprintf(f, ",%.7g,%.7g", (double)pair[0], (double)pair[1]);
+    }
+    std::fprintf(f, ",%.7g,%d,%d", (double)t.tilt_excite, flag(tf::kExciteActive),
+                 flag(tf::kExciteAxisPitch));
+    for (int axis = 0; axis < 2; ++axis) {
+        const int shift = axis * tf::kPitchShift;
+        std::fprintf(f, ",%d,%d,%d,%d",
+            flag(static_cast<uint16_t>(tf::kAttOutputSaturated << shift)),
+            flag(static_cast<uint16_t>(tf::kAttIntegralLimited << shift)),
+            flag(static_cast<uint16_t>(tf::kRateOutputSaturated << shift)),
+            flag(static_cast<uint16_t>(tf::kRateIntegralLimited << shift)));
+    }
+    std::fprintf(f, ",%d,%d\n", flag(tf::kIntegrationHeld),
+                 (t.flags >> tf::kStopReasonShift) & tf::kStopReasonMask);
+}
+
 // --- ctrl_ref.csv (50Hz, decimated at the call site) ---
 
 void write_ctrl_ref_row(const sf::ControlOutput& ctrl, const sf::MotorOutput& motor)
@@ -420,6 +465,7 @@ extern "C" void sils_emu_flightlog_firmware_sample(int64_t now_us)
     // 動き続ける限り凍結行を50Hzで出し続けてしまう。
     if (write_rate_ref_and_ctrl_output_rows(seq, ctrl)) {
         if (g_ctrl_ref_edge % kCtrlRefDecimation == 0) write_ctrl_ref_row(ctrl, motor);
+        if (seq % kAttitudeLoopStride == kAttitudeLoopPhase) write_attitude_loop_row(ts, seq, ctrl);
         ++g_ctrl_ref_edge;
     }
 

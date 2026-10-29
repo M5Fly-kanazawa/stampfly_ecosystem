@@ -1,0 +1,31 @@
+# tilt_excite.scn — attitude (tilt) test signal in ALT_HOLD via the API
+#                   ALT_HOLD での姿勢（傾き）テスト信号（API 経由）
+#
+# Chain: RC takeoff (STABILIZE) -> switch to ALT_HOLD (as alt_flight.scn) -> settle -> API
+# "sysid tilt roll multisine 2 0.2,0.5,1.0 10" adds a 3-tone multisine (peak <= 2 deg, 10 s
+# including 2 s raised-cosine tapers) to the ROLL attitude setpoint while the pilot sticks stay
+# neutral -> the run completes -> a second command with NON-neutral sticks is refused -> disarm.
+# Verifies: the signal moves the craft (tilt), stays under the requested peak, the attitude_loop
+# stream (200 Hz) carries tilt_excite / att_sp, and refusals report their reason.
+# 連鎖: RC 離陸(STABILIZE) -> ALT_HOLD へ切替(alt_flight.scn と同じ) -> 整定 -> API
+# "sysid tilt roll multisine 2 0.2,0.5,1.0 10" がロール姿勢目標へ 3 トーンのマルチサイン
+# (ピーク<=2 deg、テーパ込み 10 s)を加算(スティックは中立) -> 完走 -> スティック非中立での
+# 2 回目は拒否 -> disarm。検証: 信号が機体を動かし、要求ピーク以内で、attitude_loop
+# ストリーム(200 Hz)に tilt_excite / att_sp が乗り、拒否は理由を返す。
+#
+# Run: sf sils scenario simulator/sils/scenarios/tilt_excite.scn --target vehicle --duration 45000000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc   2048  2048   2048    2048  0     4000      50              # A: disarmed 4 s (boot to IDLE_GROUND)
+   +    rc   2048  2048   2048    2048  1     1000      50              # B: ARM rising edge
+   +    rc   3243  2048   2048    2048  1     1300      50              # C: STABILIZE take-off
+   +    rc   2048  2048   2048    2048  1     12000     50        1     # D: ALT_HOLD, neutral sticks: settle 12 s (t=6.3-18.3)
+   +    api  "command"                                                   # E: SDK mode
+   +    api  "sysid tilt roll multisine 2 0.2,0.5,1.0 10"               # F: tilt test signal (t=18.3-28.3)
+   +    rc   2048  2048   2048    2048  1     11000     50        1     # G: neutral sticks through the run + settle
+   +    rc   2048  3500   2048    2048  1     300       50        1     # H: roll stick out of neutral
+   +    api  "sysid tilt pitch sine 2 0.5 6"                             # I: must be REFUSED (sticks not neutral)
+   +    rc   2048  2048   2048    2048  1     1500      50        1     # J: neutral again
+   +    rc   2048  2048   2048    2048  0     200       50              # K: release ARM button
+   +    rc   2048  2048   2048    2048  1     200       50              # L: press again -> DISARM
+   +    rc   2048  2048   2048    2048  0     800       50              # M: settle disarmed

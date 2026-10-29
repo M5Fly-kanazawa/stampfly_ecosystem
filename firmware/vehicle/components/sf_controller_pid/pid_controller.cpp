@@ -364,6 +364,13 @@ ControlOutput PidController::compute(
     }
     const bool flip_settling = !flip_active && flip_settle_remaining_s_ > 0.0f;
 
+    // Tilt test signal (API `sysid tilt`): gate it for this cycle and get the value to add at
+    // the attitude confluence below. Runs here so a FLIP start also aborts it.
+    // 傾きテスト信号（API `sysid tilt`）: 今周期の許可判定を行い、下の姿勢合流点で加算する
+    // 値を得る。宙返り開始でも中止できるようここで実行する。
+    const float tilt_signal = superviseTiltExcitation(state, setpoint, flip_active, dt);
+    bool attitude_loop_ran = false;
+
     // Attitude-loop output cap: the flip's own (Config::recover_rate_limit_dps)
     // while a flip is active, normal flight's otherwise. Assigned every cycle, so
     // there is no state to forget to restore on any exit from FLIP.
@@ -613,8 +620,26 @@ ControlOutput PidController::compute(
         roll_sp  += roll_trim_;
         pitch_sp += pitch_trim_;
 
+        // @design architecture.md INV-1/INV-2 — tilt test signal: a purely ADDITIVE term on the
+        //        same attitude setpoint, on the one chosen axis, right after the trim and right
+        //        before the attitude PID. No parallel path, no separate law: the attitude PID,
+        //        the rate PID and the mixer are untouched. Operator-started, finite duration,
+        //        ALT_HOLD + Airborne + sticks neutral only (superviseTiltExcitation aborts it
+        //        otherwise); the attitude setpoint source stays the Pilot.            [OK]
+        // @design architecture.md INV-1/INV-2 — 傾きテスト信号: 同じ姿勢目標への純粋な「加算項」
+        //        （選んだ 1 軸のみ、トリム加算の直後・姿勢PIDの直前）。並列経路も別制御則も
+        //        なく、姿勢PID・レートPID・ミキサーは無改変。操縦者が起動し、有限時間、
+        //        ALT_HOLD・空中・スティック中立のときだけ（それ以外は
+        //        superviseTiltExcitation が中止）。姿勢目標の出所はパイロットのまま。
+        if (tilt_signal_.axis() == 0) {
+            roll_sp += tilt_signal;
+        } else {
+            pitch_sp += tilt_signal;
+        }
+
         rate_sp_roll  = att_roll_.compute(roll_sp, euler.x, dt);
         rate_sp_pitch = att_pitch_.compute(pitch_sp, euler.y, dt);
+        attitude_loop_ran = true;
     }
 
     // =========================================================================
@@ -1053,7 +1078,8 @@ ControlOutput PidController::compute(
     output.rate_ref[1] = rate_sp_pitch;
     output.rate_ref[2] = rate_sp_yaw;
     output.angle_ref[0] = roll_sp;    // POS_HOLD: cascade output / ACRO: 0
-    output.angle_ref[1] = pitch_sp;
+    output.angle_ref[1] = pitch_sp;   // (trim and tilt test signal included / トリム・傾きテスト信号込み)
+    fillAttitudeLoopTrace(output.attitude_trace, euler, roll_sp, pitch_sp, attitude_loop_ran);
 
     // Persist the learned hover thrust on the landing edge (every cycle, all phases — the
     // learn step above runs only in Airborne, but touchdown is seen as Grounded here).
@@ -1125,15 +1151,15 @@ void PidController::learnTrim(const StateEstimate& state, const CommandSetpoint&
     // 架空のドリフトとして積分してしまう。ここで止めると trim_learn_init_ も落ちるので、
     // 速度基準は宙返りをまたいで差分せず、窓の後で取り直される。
     const bool flip_or_settling = flip_.active() || flip_settle_remaining_s_ > 0.0f;
+    // A running tilt test signal is a commanded tilt, not drift: freeze learning (and drop
+    // trim_learn_init_ so the velocity reference is re-seeded afterwards).
+    // 実行中の傾きテスト信号は指令された傾きでありドリフトではない: 学習を止める
+    // （trim_learn_init_ も落とし、終了後に速度基準を取り直す）。
     const bool hovering =
         (current_mode_ == FlightMode::STABILIZE || current_mode_ == FlightMode::ALT_HOLD) &&
         phase_ == VerticalPhase::Airborne &&
-        !guidance_active_ && !flip_or_settling &&
-        fabsf(setpoint.roll)  < kTrimLearnStickDead &&
-        fabsf(setpoint.pitch) < kTrimLearnStickDead &&
-        fabsf(setpoint.yaw)   < kYawHoldStickDeadband &&
-        (current_mode_ != FlightMode::ALT_HOLD ||
-         fabsf(setpoint.throttle_axis) < kTrimLearnStickDead);
+        !guidance_active_ && !flip_or_settling && !tilt_signal_.active() &&
+        sticksNeutral(setpoint, current_mode_ == FlightMode::ALT_HOLD);
     if (!hovering) { trim_learn_init_ = false; return; }
 
     // First hover sample: seed the velocity reference and skip one step (no accel yet).
@@ -1783,6 +1809,146 @@ void PidController::setGuidanceTarget(const GuidanceTarget& target,
     }
 }
 
+// -----------------------------------------------------------------------------
+// sticksNeutral — the shared "hands near neutral" test
+// sticksNeutral — 共用の「ほぼ中立」判定
+// -----------------------------------------------------------------------------
+bool PidController::sticksNeutral(const CommandSetpoint& setpoint, bool include_throttle) const
+{
+    return fabsf(setpoint.roll)  < kTrimLearnStickDead &&
+           fabsf(setpoint.pitch) < kTrimLearnStickDead &&
+           fabsf(setpoint.yaw)   < kYawHoldStickDeadband &&
+           (!include_throttle || fabsf(setpoint.throttle_axis) < kTrimLearnStickDead);
+}
+
+// -----------------------------------------------------------------------------
+// startTiltExcitation — accept or refuse a tilt test-signal command
+// startTiltExcitation — 傾きテスト信号の指令を受理または拒否する
+//
+// Every refusal is latched with its reason (tiltExciteStatus) so the API can tell
+// the operator why. The start gate mirrors the run gate in superviseTiltExcitation().
+// 拒否はすべて理由付きで保持する（tiltExciteStatus）ので、API が操縦者へ理由を伝えられる。
+// 開始条件は superviseTiltExcitation() の実行中条件と同じ。
+// -----------------------------------------------------------------------------
+void PidController::startTiltExcitation(const TiltExciteCommand& cmd)
+{
+    ++tilt_event_seq_;
+    TiltExciteStop refusal = TiltExciteStop::None;
+    if (flip_.active() || tilt_signal_.active()) {
+        refusal = TiltExciteStop::RejectedBusy;
+    } else if (phase_ != VerticalPhase::Airborne) {
+        refusal = TiltExciteStop::RejectedPhase;
+    } else if (current_mode_ != FlightMode::ALT_HOLD) {
+        refusal = TiltExciteStop::RejectedMode;
+    } else if (!sticksNeutral(last_setpoint_, true)) {
+        refusal = TiltExciteStop::RejectedSticks;
+    } else if (!tilt_signal_.start(cmd)) {
+        refusal = TiltExciteStop::RejectedArgs;
+    }
+
+    tilt_event_reason_ = refusal;   // None = accepted and running / None = 受理して実行中
+    if (refusal != TiltExciteStop::None) {
+        ESP_LOGW(TAG, "Tilt excitation refused: %s", tiltExciteStopName(refusal));
+        return;
+    }
+    ESP_LOGI(TAG, "Tilt excitation start: axis=%u tones=%u tone_amp=%.4f rad peak<=%.4f rad dur=%.1f s",
+             static_cast<unsigned>(cmd.axis), static_cast<unsigned>(cmd.tone_count),
+             static_cast<double>(cmd.tone_amplitude), static_cast<double>(cmd.peak_limit),
+             static_cast<double>(cmd.duration));
+}
+
+bool PidController::tiltExciteStatus(TiltExciteStop& reason, uint32_t& seq) const
+{
+    reason = tilt_event_reason_;
+    seq    = tilt_event_seq_;
+    return tilt_signal_.active();
+}
+
+// -----------------------------------------------------------------------------
+// superviseTiltExcitation — per-cycle gate + value of the tilt test signal
+// superviseTiltExcitation — 傾きテスト信号の毎周期の許可判定と値
+//
+// Immediate (hard) stops: a flip took over, the phase left Airborne (landing, comm-loss
+// landing), the mode left ALT_HOLD, the pilot command went stale. The reset() path (disarm)
+// is also immediate. A stick leaving neutral fades the signal out over kAbortFadeS so the
+// attitude setpoint does not jump while the pilot is already steering.
+// 即時（ハード）停止: 宙返りが引き継いだ、フェーズが空中を外れた（着陸・通信途絶着陸）、
+// モードが ALT_HOLD を外れた、操縦指令が途絶。reset()（disarm）経路も即時。スティックが中立を
+// 外れたときは、操縦者が既に操舵中なので kAbortFadeS でフェードアウトし、姿勢目標を飛ばさない。
+// -----------------------------------------------------------------------------
+float PidController::superviseTiltExcitation(const StateEstimate& state,
+                                             const CommandSetpoint& setpoint,
+                                             bool flip_active, float dt)
+{
+    last_setpoint_ = setpoint;   // lets startTiltExcitation() test the sticks / 開始時のスティック判定用
+    const bool was_active = tilt_signal_.active();
+    if (was_active) {
+        const bool link_stale = (state.timestamp - setpoint.timestamp) >= kLandingLinkStaleUs;
+        if (flip_active) {
+            tilt_signal_.stop(TiltExciteStop::FlipStarted, false);
+        } else if (phase_ != VerticalPhase::Airborne) {
+            tilt_signal_.stop(TiltExciteStop::PhaseChanged, false);
+        } else if (current_mode_ != FlightMode::ALT_HOLD) {
+            tilt_signal_.stop(TiltExciteStop::ModeChanged, false);
+        } else if (link_stale) {
+            tilt_signal_.stop(TiltExciteStop::LinkLost, false);
+        } else if (!sticksNeutral(setpoint, true)) {
+            tilt_signal_.stop(TiltExciteStop::StickMoved, true);
+        }
+    }
+
+    const float value = tilt_signal_.step(dt);
+    if (was_active && !tilt_signal_.active()) {
+        tilt_event_reason_ = tilt_signal_.lastReason();
+        ESP_LOGI(TAG, "Tilt excitation end: %s", tiltExciteStopName(tilt_event_reason_));
+    }
+    tilt_signal_value_ = value;
+    return value;
+}
+
+// -----------------------------------------------------------------------------
+// fillAttitudeLoopTrace — pack the cascade diagnostics for the Data Stream
+// fillAttitudeLoopTrace — Data Stream 向けにカスケードの診断値を詰める
+// -----------------------------------------------------------------------------
+void PidController::fillAttitudeLoopTrace(AttitudeLoopTrace& trace, const math::Vec3& euler,
+                                          float roll_setpoint, float pitch_setpoint,
+                                          bool attitude_loop_ran) const
+{
+    trace = {};
+    const PID* att[2]  = {&att_roll_, &att_pitch_};
+    const PID* rate[2] = {&rate_roll_, &rate_pitch_};
+    const float tilt[2] = {euler.x, euler.y};
+    const float setpoint[2] = {roll_setpoint, pitch_setpoint};
+    uint16_t flags = 0;
+    for (int axis = 0; axis < 2; ++axis) {
+        const int shift = axis * trace_flag::kPitchShift;
+        trace.tilt_estimate[axis]  = tilt[axis];
+        trace.rate_i[axis]         = rate[axis]->last_i_term;
+        trace.rate_unclamped[axis] = rate[axis]->last_unclamped;
+        trace.rate_output[axis]    = rate[axis]->last_output;
+        flags |= static_cast<uint16_t>((rate[axis]->last_output_saturated ? trace_flag::kRateOutputSaturated : 0) << shift);
+        flags |= static_cast<uint16_t>((rate[axis]->last_integral_limited ? trace_flag::kRateIntegralLimited : 0) << shift);
+        if (!attitude_loop_ran) continue;
+        trace.att_setpoint[axis] = setpoint[axis];
+        trace.att_p[axis]        = att[axis]->last_p_term;
+        trace.att_i[axis]        = att[axis]->last_i_term;
+        trace.att_d[axis]        = att[axis]->last_d_term;
+        trace.att_output[axis]   = att[axis]->last_output;
+        flags |= static_cast<uint16_t>((att[axis]->last_output_saturated ? trace_flag::kAttOutputSaturated : 0) << shift);
+        flags |= static_cast<uint16_t>((att[axis]->last_integral_limited ? trace_flag::kAttIntegralLimited : 0) << shift);
+    }
+
+    trace.tilt_excite = tilt_signal_value_;
+    if (tilt_signal_.active()) {
+        flags |= trace_flag::kExciteActive;
+        if (tilt_signal_.axis() == 1) flags |= trace_flag::kExciteAxisPitch;
+    }
+    if (!rate_roll_.integration_enabled) flags |= trace_flag::kIntegrationHeld;
+    flags |= static_cast<uint16_t>((static_cast<uint16_t>(tilt_event_reason_) & trace_flag::kStopReasonMask)
+                                   << trace_flag::kStopReasonShift);
+    trace.flags = flags;
+}
+
 void PidController::startExcitation(const SysidCommand& cmd)
 {
     // Same FLIP-owns-every-channel rejection as setGuidanceTarget() above —
@@ -1857,6 +2023,11 @@ void PidController::reset()
     guidance_active_ = false;            // guidance dies with the flight / 誘導も飛行と共に終了
     reposition_active_ = false;          // stick repositioning state clears / スティック再配置状態クリア
     excite_active_   = false;            // so does the excitation / 励振も同様
+    if (tilt_signal_.active()) {                       // and the tilt test signal / 傾きテスト信号も
+        tilt_signal_.stop(TiltExciteStop::Reset, false);
+        tilt_event_reason_ = TiltExciteStop::Reset;
+    }
+    tilt_signal_value_ = 0.0f;
     yaw_hold_active_ = false;            // heading hold too / ヘディングホールドも同様
     throttle_recentered_    = false;     // re-center gate re-arms for the next takeoff / 次の離陸用にロックを再び掛ける
     takeoff_reached_        = false;      // takeoff-complete signal clears / 離陸完了信号クリア

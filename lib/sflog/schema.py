@@ -116,6 +116,43 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
                                        ('arm_block', 'int', 'enum'),
                                        ('attitude_mismatch', 'int', '0/1'),
                                        ('attitude_verified', 'int', '0/1'))},
+    'attitude_loop': {   'file': 'attitude_loop.csv',
+                         'source': 'AttitudeLoop200 (0x4E)',
+                         'nominal_rate_hz': 200,
+                         'required': False,
+                         'columns': (   ('timestamp_us', 'int', 'us'),
+                                        ('seq', 'int', 'n/a'),
+                                        ('att_sp_roll', 'float', 'rad'),
+                                        ('att_sp_pitch', 'float', 'rad'),
+                                        ('tilt_roll', 'float', 'rad'),
+                                        ('tilt_pitch', 'float', 'rad'),
+                                        ('att_p_roll', 'float', 'rad/s'),
+                                        ('att_p_pitch', 'float', 'rad/s'),
+                                        ('att_i_roll', 'float', 'rad/s'),
+                                        ('att_i_pitch', 'float', 'rad/s'),
+                                        ('att_d_roll', 'float', 'rad/s'),
+                                        ('att_d_pitch', 'float', 'rad/s'),
+                                        ('att_out_roll', 'float', 'rad/s'),
+                                        ('att_out_pitch', 'float', 'rad/s'),
+                                        ('rate_i_roll', 'float', 'Nm'),
+                                        ('rate_i_pitch', 'float', 'Nm'),
+                                        ('rate_pre_roll', 'float', 'Nm'),
+                                        ('rate_pre_pitch', 'float', 'Nm'),
+                                        ('rate_out_roll', 'float', 'Nm'),
+                                        ('rate_out_pitch', 'float', 'Nm'),
+                                        ('tilt_excite', 'float', 'rad'),
+                                        ('excite_active', 'int', '0/1'),
+                                        ('excite_axis', 'int', '0/1'),
+                                        ('att_out_sat_roll', 'int', '0/1'),
+                                        ('att_i_lim_roll', 'int', '0/1'),
+                                        ('rate_out_sat_roll', 'int', '0/1'),
+                                        ('rate_i_lim_roll', 'int', '0/1'),
+                                        ('att_out_sat_pitch', 'int', '0/1'),
+                                        ('att_i_lim_pitch', 'int', '0/1'),
+                                        ('rate_out_sat_pitch', 'int', '0/1'),
+                                        ('rate_i_lim_pitch', 'int', '0/1'),
+                                        ('integration_held', 'int', '0/1'),
+                                        ('excite_stop_reason', 'int', 'enum'))},
     'pilot': {   'file': 'pilot.csv',
                  'source': 'Control (0x42)',
                  'nominal_rate_hz': 50,
@@ -281,7 +318,14 @@ REQUIRED_STREAMS_BY_SOURCE = {'vehicle': ['imu'], 'sils': ['imu', 'truth'], 'sim
 # なかった周期は時刻を再利用する。各ストリームの timestamp_us/seq
 # の説明を参照）。"'seq' 列を持つ" として導出するため、YAML との
 # 乖離が起こらない。
-LOCKSTEP_STREAMS = ['imu', 'attitude', 'posvel', 'rate_ref', 'motor', 'ctrl_output', 'flight_phase']
+LOCKSTEP_STREAMS = [   'imu',
+    'attitude',
+    'posvel',
+    'rate_ref',
+    'motor',
+    'ctrl_output',
+    'flight_phase',
+    'attitude_loop']
 
 # Full per-column metadata (name/type/unit/description in both
 # languages). Keyed by stream name; used by schema_for() to build the
@@ -867,6 +911,236 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                                               'judged and agrees '
                                               '(SystemStatus.attitude_verified). '
                                               'Required for ARM.'}],
+    'attitude_loop': [   {   'name': 'timestamp_us',
+                             'type': 'int',
+                             'unit': 'us',
+                             'description_ja': '機体起動基準のマイクロ秒タイムスタンプ。imu.csv の同じ `seq` '
+                                               'の行と 同じ値（IMU 標本の再利用で重複し得る。行の識別は `seq`）。',
+                             'description_en': 'Vehicle boot-relative microsecond '
+                                               'timestamp; equal to the imu.csv row '
+                                               'with the same `seq` (may repeat; '
+                                               'identify rows by `seq`).'},
+                         {   'name': 'seq',
+                             'type': 'int',
+                             'unit': 'n/a',
+                             'description_ja': '制御周期の通し番号。実機取得では統合パケット 0x50 のヘッダ '
+                                               'sequence（16bit、巻き戻りを取得側で展開）× 8 + パケット内 '
+                                               'インデックス。SILS では制御周期カウンタ。旧 JSONL からの変換 '
+                                               'では、imu ストリームの (timestamp_us, '
+                                               '同一時刻内の出現順) に 対応付けた imu '
+                                               '側の行番号を使う。対応が取れない行は空欄。',
+                             'description_en': 'Control-cycle sequential number. For a '
+                                               'real vehicle capture: the unified '
+                                               'packet (0x50) header sequence (16-bit, '
+                                               'unwrapped by the capture tool) x 8 + '
+                                               'the in-packet sub-index. For SILS: the '
+                                               'control-cycle counter. When converted '
+                                               "from legacy JSONL: the imu stream's "
+                                               'row number, matched by (timestamp_us, '
+                                               'occurrence order within that '
+                                               'timestamp). Empty when no match is '
+                                               'found.'},
+                         {   'name': 'att_sp_roll',
+                             'type': 'float',
+                             'unit': 'rad',
+                             'description_ja': 'ロール: 姿勢PIDが「実際に」使った目標（トリムとテスト信号を足した後）。',
+                             'description_en': 'Roll: attitude-PID setpoint ACTUALLY '
+                                               'used (after trim and test signal).'},
+                         {   'name': 'att_sp_pitch',
+                             'type': 'float',
+                             'unit': 'rad',
+                             'description_ja': 'ピッチ: 姿勢PIDが「実際に」使った目標（トリムとテスト信号を足した後）。',
+                             'description_en': 'Pitch: attitude-PID setpoint ACTUALLY '
+                                               'used (after trim and test signal).'},
+                         {   'name': 'tilt_roll',
+                             'type': 'float',
+                             'unit': 'rad',
+                             'description_ja': 'ロール: 推定器の傾き（オイラー角）。',
+                             'description_en': 'Roll: estimator tilt (Euler angle).'},
+                         {   'name': 'tilt_pitch',
+                             'type': 'float',
+                             'unit': 'rad',
+                             'description_ja': 'ピッチ: 推定器の傾き（オイラー角）。',
+                             'description_en': 'Pitch: estimator tilt (Euler angle).'},
+                         {   'name': 'att_p_roll',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ロール: 姿勢PIDの比例項。',
+                             'description_en': 'Roll: attitude-PID proportional term.'},
+                         {   'name': 'att_p_pitch',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ピッチ: 姿勢PIDの比例項。',
+                             'description_en': 'Pitch: attitude-PID proportional '
+                                               'term.'},
+                         {   'name': 'att_i_roll',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ロール: 姿勢PIDの積分項。',
+                             'description_en': 'Roll: attitude-PID integral term.'},
+                         {   'name': 'att_i_pitch',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ピッチ: 姿勢PIDの積分項。',
+                             'description_en': 'Pitch: attitude-PID integral term.'},
+                         {   'name': 'att_d_roll',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ロール: 姿勢PIDの微分項（測定値微分）。',
+                             'description_en': 'Roll: attitude-PID derivative term '
+                                               '(derivative on measurement).'},
+                         {   'name': 'att_d_pitch',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ピッチ: 姿勢PIDの微分項（測定値微分）。',
+                             'description_en': 'Pitch: attitude-PID derivative term '
+                                               '(derivative on measurement).'},
+                         {   'name': 'att_out_roll',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ロール: 姿勢PIDの出力 = レート目標（レート側の試験信号を足す前）。',
+                             'description_en': 'Roll: attitude-PID output = rate '
+                                               'setpoint (before any rate test '
+                                               'signal).'},
+                         {   'name': 'att_out_pitch',
+                             'type': 'float',
+                             'unit': 'rad/s',
+                             'description_ja': 'ピッチ: 姿勢PIDの出力 = レート目標（レート側の試験信号を足す前）。',
+                             'description_en': 'Pitch: attitude-PID output = rate '
+                                               'setpoint (before any rate test '
+                                               'signal).'},
+                         {   'name': 'rate_i_roll',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ロール: レートPIDの積分項。',
+                             'description_en': 'Roll: rate-PID integral term.'},
+                         {   'name': 'rate_i_pitch',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ピッチ: レートPIDの積分項。',
+                             'description_en': 'Pitch: rate-PID integral term.'},
+                         {   'name': 'rate_pre_roll',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ロール: レートPIDの出力（クランプ前、P+I+D）。',
+                             'description_en': 'Roll: rate-PID output before the clamp '
+                                               '(P+I+D).'},
+                         {   'name': 'rate_pre_pitch',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ピッチ: レートPIDの出力（クランプ前、P+I+D）。',
+                             'description_en': 'Pitch: rate-PID output before the '
+                                               'clamp (P+I+D).'},
+                         {   'name': 'rate_out_roll',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ロール: レートPIDの出力（クランプ後）。',
+                             'description_en': 'Roll: rate-PID output after the '
+                                               'clamp.'},
+                         {   'name': 'rate_out_pitch',
+                             'type': 'float',
+                             'unit': 'Nm',
+                             'description_ja': 'ピッチ: レートPIDの出力（クランプ後）。',
+                             'description_en': 'Pitch: rate-PID output after the '
+                                               'clamp.'},
+                         {   'name': 'tilt_excite',
+                             'type': 'float',
+                             'unit': 'rad',
+                             'description_ja': '今周期に姿勢目標へ加えた傾きテスト信号の値（軸は '
+                                               'excite_axis）。テスト信号が無いときは 0。',
+                             'description_en': 'Tilt test-signal value added to the '
+                                               'attitude setpoint this cycle (axis = '
+                                               'excite_axis); 0 when no test signal '
+                                               'runs.'},
+                         {   'name': 'excite_active',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': '傾きテスト信号が実行中（フェードアウト中を含む）。',
+                             'description_en': 'Tilt test signal running (including '
+                                               'fade-out).'},
+                         {   'name': 'excite_axis',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'テスト信号の軸。0=ロール, 1=ピッチ（excite_active=1 '
+                                               'のときのみ意味を持つ）。',
+                             'description_en': 'Test-signal axis. 0=roll, 1=pitch '
+                                               '(meaningful only when '
+                                               'excite_active=1).'},
+                         {   'name': 'att_out_sat_roll',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ロール: 姿勢PIDの出力クランプが作動。',
+                             'description_en': 'Roll: attitude-PID output clamp '
+                                               'active.'},
+                         {   'name': 'att_i_lim_roll',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ロール: '
+                                               '姿勢PIDの積分器が抑制された（アンチワインドアップ・保険クランプ・積分停止）。',
+                             'description_en': 'Roll: attitude-PID integrator held '
+                                               '(anti-windup, backstop clamp, or '
+                                               'integration disabled).'},
+                         {   'name': 'rate_out_sat_roll',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ロール: レートPIDの出力クランプが作動。',
+                             'description_en': 'Roll: rate-PID output clamp active.'},
+                         {   'name': 'rate_i_lim_roll',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ロール: レートPIDの積分器が抑制された。',
+                             'description_en': 'Roll: rate-PID integrator held.'},
+                         {   'name': 'att_out_sat_pitch',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ピッチ: 姿勢PIDの出力クランプが作動。',
+                             'description_en': 'Pitch: attitude-PID output clamp '
+                                               'active.'},
+                         {   'name': 'att_i_lim_pitch',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ピッチ: '
+                                               '姿勢PIDの積分器が抑制された（アンチワインドアップ・保険クランプ・積分停止）。',
+                             'description_en': 'Pitch: attitude-PID integrator held '
+                                               '(anti-windup, backstop clamp, or '
+                                               'integration disabled).'},
+                         {   'name': 'rate_out_sat_pitch',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ピッチ: レートPIDの出力クランプが作動。',
+                             'description_en': 'Pitch: rate-PID output clamp active.'},
+                         {   'name': 'rate_i_lim_pitch',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': 'ピッチ: レートPIDの積分器が抑制された。',
+                             'description_en': 'Pitch: rate-PID integrator held.'},
+                         {   'name': 'integration_held',
+                             'type': 'int',
+                             'unit': '0/1',
+                             'description_ja': '接地中の積分保持（INV-1 '
+                                               '付記）が有効。レートPIDの積分器が更新されていない。',
+                             'description_en': 'Grounded integrator hold (INV-1 note) '
+                                               'active: the rate-PID integrator is not '
+                                               'updating.'},
+                         {   'name': 'excite_stop_reason',
+                             'type': 'int',
+                             'unit': 'enum',
+                             'description_ja': '傾きテスト信号の直近の停止/拒否理由（TiltExciteStop）。0=なし, '
+                                               '1=完走, 2=スティック操作, 3=モード変更, 4=飛行フェーズ変更, '
+                                               '5=制御器リセット, 6=宙返り開始, 7=リンク途絶, '
+                                               '8=拒否:空中でない, 9=拒否:ALT_HOLD でない, '
+                                               '10=拒否:スティック非中立, 11=拒否:実行中/宙返り中, '
+                                               '12=拒否:引数が範囲外。最後の事象を保持する。',
+                             'description_en': 'Latest tilt test-signal stop/refusal '
+                                               'reason (TiltExciteStop). 0=none, '
+                                               '1=completed, 2=stick moved, 3=mode '
+                                               'changed, 4=flight phase changed, '
+                                               '5=controller reset, 6=flip started, '
+                                               '7=link lost, 8=rejected: not airborne, '
+                                               '9=rejected: not ALT_HOLD, 10=rejected: '
+                                               'sticks not neutral, 11=rejected: '
+                                               'busy/flip, 12=rejected: bad arguments. '
+                                               'Holds the latest event.'}],
     'pilot': [   {   'name': 'timestamp_us',
                      'type': 'int',
                      'unit': 'us',

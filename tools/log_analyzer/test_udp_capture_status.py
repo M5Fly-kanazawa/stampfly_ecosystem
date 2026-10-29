@@ -55,12 +55,13 @@ def _xor_checksum(data: bytes) -> int:
 
 def build_status_packet(uptime_ms, voltage, flight_state, sensor_health,
                          eskf_status, reset_reason, gains=None, current_ma=None,
-                         sequence=1):
+                         sequence=1, vehicle_id=None):
     """Build a raw 0x4F datagram; mirrors buildStatusPacket()'s byte layout.
 
     `gains=None` reproduces the legacy 17B packet (no PID gains, no current);
     `current_ma=None` (with gains set) reproduces the 53B v2 packet; both set
-    reproduces the 57B v3 packet (current_ma appended AFTER pid_gains).
+    reproduces the 57B v3 packet (current_ma appended AFTER pid_gains);
+    `vehicle_id` (3 bytes, with gains and current_ma set) adds the 60B v4 tail.
     生の 0x4F 電文を組み立てる。buildStatusPacket() のバイトレイアウトを写す。
     """
     header = struct.pack('<BHB', PKT_STATUS, sequence, 1)
@@ -70,6 +71,8 @@ def build_status_packet(uptime_ms, voltage, flight_state, sensor_health,
         payload += struct.pack(_GAINS_FMT, *gains)
     if current_ma is not None:
         payload += struct.pack(_CURRENT_FMT, current_ma)
+    if vehicle_id is not None:
+        payload += bytes(vehicle_id)
     body = header + payload
     return body + bytes([_xor_checksum(body)])
 
@@ -113,6 +116,42 @@ def test_v3_57b_decodes_gains_and_current():
     assert pkt_id == PKT_STATUS
     assert abs(sample['pid_roll_kp'] - gains[0]) < 1e-6
     assert abs(sample['current_ma'] - 612.5) < 1e-3
+
+
+def test_v4_60b_decodes_vehicle_id():
+    """60B firmware (v4) appends vehicle_id[3] after current_ma; older packets have none."""
+    gains = [float(i) * 0.01 for i in range(9)]
+    pkt = build_status_packet(8000, 4.0, 3, 0x3F, 1, 0, gains=gains, current_ma=300.0,
+                               vehicle_id=(0xA1, 0xB2, 0x0C))
+    assert len(pkt) == 60
+    pkt_id, sample = udp_capture.parse_packet(pkt)[0]
+    assert pkt_id == PKT_STATUS
+    assert sample['vehicle_id'] == 'a1b20c'          # printed order, lower-case hex
+    assert abs(sample['current_ma'] - 300.0) < 1e-3   # v3 fields still decode
+    assert abs(sample['pid_yaw_td'] - gains[8]) < 1e-6
+
+    v3 = build_status_packet(8000, 4.0, 3, 0x3F, 1, 0, gains=gains, current_ma=300.0)
+    assert 'vehicle_id' not in udp_capture.parse_packet(v3)[0][1]
+
+
+def test_vehicle_id_reaches_bundle_meta():
+    """The ID seen in the status packets is recorded in meta.json (and None for old firmware)."""
+    gains = [0.0] * 9
+    pkt = build_status_packet(8000, 4.0, 3, 0x3F, 1, 0, gains=gains, current_ma=1.0,
+                               vehicle_id=(0x3B, 0x4E, 0x5F))
+    cap = udp_capture.UDPTelemetryCapture()
+    cap._process_datagram(pkt)
+    assert cap.vehicle_id() == '3b4e5f'
+    with tempfile.TemporaryDirectory() as td:
+        bundle_path = Path(td) / "test.sflog.zip"
+        cap.start_time, cap.end_time = 0, 1.0
+        log = cap.save_bundle(str(bundle_path))
+        assert log.meta['vehicle_id'] == '3b4e5f'
+        assert sflog.load(bundle_path).meta['vehicle_id'] == '3b4e5f'
+
+    old = udp_capture.UDPTelemetryCapture()
+    old._process_datagram(build_status_packet(1, 4.0, 0, 0, 0, 0, gains=gains, current_ma=1.0))
+    assert old.vehicle_id() is None
 
 
 def test_bad_checksum_is_rejected():
@@ -200,6 +239,8 @@ def _run_all():
         test_legacy_17b_decodes_without_current,
         test_v2_53b_decodes_gains_without_current,
         test_v3_57b_decodes_gains_and_current,
+        test_v4_60b_decodes_vehicle_id,
+        test_vehicle_id_reaches_bundle_meta,
         test_bad_checksum_is_rejected,
         test_save_bundle_status_csv_fields,
         test_save_bundle_status_csv_omits_optional_fields_when_legacy_packet,

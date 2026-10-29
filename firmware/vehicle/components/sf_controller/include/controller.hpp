@@ -181,6 +181,25 @@ public:
     /// ダブレットを加算する。既定 no-op。
     virtual void startExcitation(const SysidCommand& cmd) {}
 
+    /// Attitude (tilt) test signal (API `sysid tilt ...`): add a sine/multisine to one
+    /// axis' ATTITUDE setpoint after the trim, ALT_HOLD only. The controller re-checks the
+    /// limits and the gating and latches the outcome (see tiltExciteStatus). Default no-op.
+    /// 姿勢（傾き）テスト信号（API `sysid tilt ...`）: トリム加算後に 1 軸の「姿勢」目標へ
+    /// 正弦波/マルチサインを加算する（ALT_HOLD のみ）。制御器が上限と許可条件を再検査し、
+    /// 結果を保持する（tiltExciteStatus 参照）。既定 no-op。
+    virtual void startTiltExcitation(const TiltExciteCommand& cmd) {}
+
+    /// Tilt test-signal facts for controller_status: running?, latest TiltExciteStop,
+    /// and the event sequence number. Default: idle.
+    /// controller_status 用の傾きテスト信号の事実: 実行中か、直近の TiltExciteStop、
+    /// 事象の通し番号。既定: 待機。
+    virtual bool tiltExciteStatus(TiltExciteStop& reason, uint32_t& seq) const
+    {
+        reason = TiltExciteStop::None;
+        seq    = 0;
+        return false;
+    }
+
     /// One-shot fetch of a completed stepped-sine point (see startExcitation).
     /// The task layer publishes it. Default: none.
     /// 完了ステップドサイン点の一回限り取得。publish はタスク層。既定: なし。

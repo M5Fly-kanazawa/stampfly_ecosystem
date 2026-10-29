@@ -582,6 +582,8 @@ def run_info(args: argparse.Namespace) -> int:
     console.print(f"  Source:  {meta.get('source', '?')}")
     console.print(f"  Created: {_format_created_at(meta.get('created_at'))}")
     console.print(f"  Tool:    {tool.get('name', '?')} {tool.get('version', '')}".rstrip())
+    if meta.get("vehicle_id"):
+        console.print(f"  Vehicle: {meta['vehicle_id']}  (lower 3 bytes of the Wi-Fi MAC)")
     if capture:
         console.print(
             f"  Capture: {capture.get('ip', '?')}:{capture.get('port', '?')} "

@@ -41,6 +41,7 @@ sf log convert logs/flight_20260911T121243.sflog.zip --aligned
 | `sf sysid rate-fit` | レートループの伝達関数 $G(s)=b\,e^{-Ls}/(s(Ts+1))$ をETFE（経験伝達関数推定）＋非線形フィットで同定 | `tools/log_analyzer/rate_sysid.py` |
 | `sf sysid rate-tune` | 同定済みモデルからゲイン交差周波数・位相余裕仕様を満たすPIDゲインを設計 | `tools/log_analyzer/rate_sysid.py` |
 | `sf sysid rate-excite` | Tello風APIで励振信号（チャープ・ダブレット）を飛行させる | `tools/log_analyzer/rate_sysid.py` |
+| `sf sysid tilt-excite` | Tello風APIで姿勢（傾き）目標への正弦波/マルチサインを飛行させる（ALT_HOLD 中・操縦者が離陸） | `lib/sfcli/commands/sysid.py`（機体側 `tilt_test_signal.hpp`） |
 | `sf sysid noise` | センサノイズ特性（Allan分散：静止データからノイズ密度・バイアス不安定性を求める手法） | `noise.py` |
 | `sf sysid inertia` | ステップ応答から慣性モーメント $I_{xx}/I_{yy}/I_{zz}$ を同定 | `inertia.py` |
 | `sf sysid motor` | 推力係数 $C_T$・トルク係数 $C_Q$・時定数 $\tau_m$ を同定 | `motor.py`、`steady_state.py` |
@@ -49,7 +50,7 @@ sf log convert logs/flight_20260911T121243.sflog.zip --aligned
 | `sf sysid validate` | 同定結果の物理的整合性検査（ホバー推力釣り合い・慣性の大小関係・κ=Cq/Ct 等） | `validation.py` |
 | `sf sysid plan` | フライト試験計画の生成（一式ではなく試験手順の文書を出力） | - |
 
-`params`／`validate`／`plan`／`rate-tune`／`rate-excite` は一式を直接読まない（既に同定済みの
+`params`／`validate`／`plan`／`rate-tune`／`rate-excite`／`tilt-excite` は一式を直接読まない（既に同定済みの
 パラメータファイル、または試験計画・励振信号そのものを扱う）。
 
 ## モジュール一覧

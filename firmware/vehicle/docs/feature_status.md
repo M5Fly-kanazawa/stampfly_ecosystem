@@ -65,6 +65,9 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | Telemetry | UDP 50Hz 状態モニタ。受信は `sf telemetry`（ターミナル、`--web` でブラウザ。UDP→SSE プロキシ — requirements §7 の WebSocket は stdlib 等価の SSE で実現） | 実機＋ループバック E2E |
 | Data Stream | 制御周期 400Hz の解析ログ。**旧 vehicle 電文完全互換**（UDP 8890 / 0x50 統合パケット）で `sf log wifi` → `sf log viz` が無改造で動く | 実機 E2E（全センサ設計レート、欠損ゼロ） |
 | Data Stream のフリップ解析用エントリ | 0x4C（400Hz: `flight_state`・フリップのフェーズ/結果/積算角、40B）と 0x4D（50Hz: 操縦 ARM/FLIP ボタン・`flip_ready`/`flip_block_reason`・`arm_block`・姿勢判定、8B）。計約 +2.6 KB/s。旧ファームのログには無い（`sf log` 各コマンドは両方を読める） | ホスト単体試験＋SILS（`api_flip_roll`） |
+| Data Stream の姿勢ループ・トレース | 0x4E（200Hz = 制御 2 周期に 1 回、4 サンプル/パケット × 40B）: 姿勢PIDが実際に使った目標（トリム＋テスト信号込み）・推定傾き・姿勢PIDの P/I/D/出力・レートPIDの I/出力（クランプ前後）・飽和フラグ・テスト信号値。+8.1 KB/s、`kUnifiedMaxSize` を 1400→1472 B（IP 分割なしの上限）へ。旧ファームのログには無い | ホスト単体試験＋SILS（`tilt_excite`） |
+| Status パケット v4 の機体 ID | 1Hz Status（0x4F）を 57→60B にし、Wi-Fi STA MAC の下位 3 バイト（`vehicle_id`）を追記。`meta.json` の `vehicle_id` に記録（複数機体のログを区別）。SILS は固定 `000001` | ホスト単体試験＋pytest |
+| 傾き（姿勢）テスト信号 | API `sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>`（ALT_HOLD・空中・スティック中立のみ、ピーク≤6°・0.03〜3Hz・≤60s）。トリム加算後・姿勢PIDの前に加算。スティック操作・モード/フェーズ変更・宙返り・リンク途絶・disarm で中止（理由を応答とログに記録）。PC 側は `sf sysid tilt-excite` | ホスト単体試験＋SILS（`tilt_excite`, `tilt_excite_abort`）。実機は未飛行 |
 | Blackbox | SPIFFS バイナリ記録、ARM→DISARM で1セッション | 実装済（SPIFFS 無しはグレースフル無効） |
 | CLI（USB＋TCP） | esp_console レジストリ（R6）。USB Serial/JTAG REPL＋**TCP ポート23**（電池駆動ベンチ用） | 実機（モータテストで使用） |
 | WiFi STA/AP 両対応 | `wifi.mode` パラメータ＋CLI `wifi`、ESP-NOW チャネル共存 | 実機 |

@@ -1,0 +1,25 @@
+# tilt_excite_abort.scn — the tilt test signal aborts when the pilot moves a stick
+#                         パイロットがスティックを動かすと傾きテスト信号は中止する
+#
+# Same take-off / ALT_HOLD settle as tilt_excite.scn, then a 20 s pitch sine is started and the
+# pilot pushes the ROLL stick out of neutral 4 s in: the controller must fade the signal out
+# (kAbortFadeS = 0.25 s), report "stick moved", and the API must answer with an error reply.
+# tilt_excite.scn と同じ離陸・ALT_HOLD 整定の後、20 s のピッチ正弦を開始し、4 s 後に
+# パイロットがロールスティックを中立から外す: 制御器は信号をフェードアウト(0.25 s)させて
+# "stick moved" を報告し、API はエラー応答を返さなければならない。
+#
+# Run: sf sils scenario simulator/sils/scenarios/tilt_excite_abort.scn --target vehicle --duration 40000000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc   2048  2048   2048    2048  0     4000      50              # A: disarmed 4 s
+   +    rc   2048  2048   2048    2048  1     1000      50              # B: ARM
+   +    rc   3243  2048   2048    2048  1     1300      50              # C: STABILIZE take-off
+   +    rc   2048  2048   2048    2048  1     12000     50        1     # D: ALT_HOLD settle (t=6.3-18.3)
+   +    api  "command"                                                   # E: SDK mode
+   +    api  "sysid tilt pitch sine 3 0.4 20"                            # F: 20 s pitch sine (t=18.3-)
+   +    rc   2048  2048   2048    2048  1     4000      50        1     # G: neutral for 4 s of the run
+   +    rc   2048  2600   2048    2048  1     3000      50        1     # H: roll stick out of neutral -> abort
+   +    rc   2048  2048   2048    2048  1     3000      50        1     # I: neutral again
+   +    rc   2048  2048   2048    2048  0     200       50              # J: release ARM button
+   +    rc   2048  2048   2048    2048  1     200       50              # K: press again -> DISARM
+   +    rc   2048  2048   2048    2048  0     800       50              # L: settle disarmed

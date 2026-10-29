@@ -135,6 +135,24 @@ def test_seq_gap_is_a_warning():
     assert "2 missing" in warnings_found[0].message
 
 
+def test_decimated_stream_stride_is_not_a_gap():
+    """A 200 Hz lockstep stream (attitude_loop) steps `seq` by 2 every row; that stride is
+    NOT a gap, but a skipped row still is.
+    200 Hz のロックステップ系ストリーム（attitude_loop）は `seq` が毎行 2 ずつ進む。この
+    歩幅は欠落ではないが、1 行飛ぶと欠落になる。
+    """
+    from sflog.check import _check_seq
+    import pandas as pd
+
+    clean = pd.DataFrame({"seq": [1, 3, 5, 7, 9, 11]})
+    assert _check_seq("attitude_loop", clean) == []
+    skipped = pd.DataFrame({"seq": [1, 3, 5, 9, 11, 13]})   # row for seq 7 is missing
+    found = _check_seq("attitude_loop", skipped)
+    assert found and "1 missing" in found[0].message
+    # the same steps on a 400 Hz stream are real gaps
+    assert "5 missing" in _check_seq("imu", clean)[0].message
+
+
 def test_seq_non_increasing_is_an_error():
     """Unlike timestamp_us, `seq` uniquely identifies a control cycle --
     a repeat or decrease is always a structural error.

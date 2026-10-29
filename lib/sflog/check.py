@@ -296,6 +296,22 @@ def _check_timestamp(name: str, df: pd.DataFrame) -> list:
     return []
 
 
+LOCKSTEP_BASE_RATE_HZ = 400  # imu / control-cycle rate that `seq` counts / `seq` が数える制御周期のレート
+
+
+def _expected_seq_stride(name: str) -> int:
+    """Steps of `seq` between consecutive rows of a lockstep stream: 1 for the 400 Hz streams,
+    2 for a 200 Hz stream (attitude_loop), from the schema's nominal_rate_hz.
+    ロックステップ系ストリームの連続行間の `seq` の歩幅: 400 Hz なら 1、200 Hz
+    （attitude_loop）なら 2。schema の nominal_rate_hz から決める。
+    """
+    info = schema.STREAMS.get(name)
+    rate = info.get("nominal_rate_hz") if info else None
+    if not rate or rate >= LOCKSTEP_BASE_RATE_HZ:
+        return 1
+    return max(1, int(round(LOCKSTEP_BASE_RATE_HZ / rate)))
+
+
 def _check_seq(name: str, df: pd.DataFrame) -> list:
     """`seq` (present only on the lockstep streams, protocol/spec/
     flight_log.yaml `seq` column) must be integer and STRICTLY increasing
@@ -345,7 +361,12 @@ def _check_seq(name: str, df: pd.DataFrame) -> list:
             )
         ]
 
-    missing = int((diffs - 1).sum())  # sum of (gap size - 1) over every step
+    # A decimated lockstep stream (e.g. attitude_loop at 200 Hz = every 2nd imu seq) steps by a
+    # constant stride; only steps beyond one stride are gaps.
+    # 間引いたロックステップ系ストリーム（例: 200 Hz の attitude_loop = imu seq の 1 つおき）は
+    # 一定の歩幅で進む。1 歩幅を超える分だけが欠落。
+    stride = _expected_seq_stride(name)
+    missing = int(((diffs / stride) - 1).clip(lower=0).round().sum())  # sum of (steps - 1)
     if missing > 0:
         return [
             Finding(

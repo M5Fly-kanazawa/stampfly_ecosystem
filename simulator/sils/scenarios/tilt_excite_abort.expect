@@ -1,0 +1,7 @@
+# tilt_excite_abort.expect — stick movement aborts the tilt test signal (with a reported reason)
+# スティック操作が傾きテスト信号を中止する(理由を報告)
+exit 0
+log_contains any "Tilt excitation start: axis=1 tones=1"
+log_contains any "Tilt excitation end: stick moved"
+log_absent  any "Tilt excitation end: completed"
+order "Tilt excitation start: axis=1 tones=1" "Tilt excitation end: stick moved"

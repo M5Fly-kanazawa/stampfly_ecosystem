@@ -58,6 +58,7 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `ctrl_output` | `ctrl_output.csv` | ControlOutput400 (0x4B) | 400 Hz | - |
 | `flight_phase` | `flight_phase.csv` | FlightPhase400 (0x4C) | 400 Hz | - |
 | `flight_flags` | `flight_flags.csv` | FlightFlags (0x4D) | 50 Hz | - |
+| `attitude_loop` | `attitude_loop.csv` | AttitudeLoop200 (0x4E) | 200 Hz | - |
 | `pilot` | `pilot.csv` | Control (0x42) | 50 Hz | - |
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
@@ -202,6 +203,46 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `arm_block` | int | enum | ARM 前判定の阻害理由（ArmBlock、SystemMode.arm_block）。0=None（判定を通る）, 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch。 |
 | `attitude_mismatch` | int | 0/1 | 地上で推定姿勢が重力方向と不一致（SystemStatus.attitude_mismatch）。 |
 | `attitude_verified` | int | 0/1 | 地上で姿勢チェックが判定済みかつ一致（SystemStatus.attitude_verified）。ARM に必須。 |
+
+#### attitude_loop（`attitude_loop.csv`）
+
+由来: AttitudeLoop200 (0x4E) ／ 公称レート: 200 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。imu.csv の同じ `seq` の行と 同じ値（IMU 標本の再利用で重複し得る。行の識別は `seq`）。 |
+| `seq` | int | n/a | 制御周期の通し番号。実機取得では統合パケット 0x50 のヘッダ sequence（16bit、巻き戻りを取得側で展開）× 8 + パケット内 インデックス。SILS では制御周期カウンタ。旧 JSONL からの変換 では、imu ストリームの (timestamp_us, 同一時刻内の出現順) に 対応付けた imu 側の行番号を使う。対応が取れない行は空欄。 |
+| `att_sp_roll` | float | rad | ロール: 姿勢PIDが「実際に」使った目標（トリムとテスト信号を足した後）。 |
+| `att_sp_pitch` | float | rad | ピッチ: 姿勢PIDが「実際に」使った目標（トリムとテスト信号を足した後）。 |
+| `tilt_roll` | float | rad | ロール: 推定器の傾き（オイラー角）。 |
+| `tilt_pitch` | float | rad | ピッチ: 推定器の傾き（オイラー角）。 |
+| `att_p_roll` | float | rad/s | ロール: 姿勢PIDの比例項。 |
+| `att_p_pitch` | float | rad/s | ピッチ: 姿勢PIDの比例項。 |
+| `att_i_roll` | float | rad/s | ロール: 姿勢PIDの積分項。 |
+| `att_i_pitch` | float | rad/s | ピッチ: 姿勢PIDの積分項。 |
+| `att_d_roll` | float | rad/s | ロール: 姿勢PIDの微分項（測定値微分）。 |
+| `att_d_pitch` | float | rad/s | ピッチ: 姿勢PIDの微分項（測定値微分）。 |
+| `att_out_roll` | float | rad/s | ロール: 姿勢PIDの出力 = レート目標（レート側の試験信号を足す前）。 |
+| `att_out_pitch` | float | rad/s | ピッチ: 姿勢PIDの出力 = レート目標（レート側の試験信号を足す前）。 |
+| `rate_i_roll` | float | Nm | ロール: レートPIDの積分項。 |
+| `rate_i_pitch` | float | Nm | ピッチ: レートPIDの積分項。 |
+| `rate_pre_roll` | float | Nm | ロール: レートPIDの出力（クランプ前、P+I+D）。 |
+| `rate_pre_pitch` | float | Nm | ピッチ: レートPIDの出力（クランプ前、P+I+D）。 |
+| `rate_out_roll` | float | Nm | ロール: レートPIDの出力（クランプ後）。 |
+| `rate_out_pitch` | float | Nm | ピッチ: レートPIDの出力（クランプ後）。 |
+| `tilt_excite` | float | rad | 今周期に姿勢目標へ加えた傾きテスト信号の値（軸は excite_axis）。テスト信号が無いときは 0。 |
+| `excite_active` | int | 0/1 | 傾きテスト信号が実行中（フェードアウト中を含む）。 |
+| `excite_axis` | int | 0/1 | テスト信号の軸。0=ロール, 1=ピッチ（excite_active=1 のときのみ意味を持つ）。 |
+| `att_out_sat_roll` | int | 0/1 | ロール: 姿勢PIDの出力クランプが作動。 |
+| `att_i_lim_roll` | int | 0/1 | ロール: 姿勢PIDの積分器が抑制された（アンチワインドアップ・保険クランプ・積分停止）。 |
+| `rate_out_sat_roll` | int | 0/1 | ロール: レートPIDの出力クランプが作動。 |
+| `rate_i_lim_roll` | int | 0/1 | ロール: レートPIDの積分器が抑制された。 |
+| `att_out_sat_pitch` | int | 0/1 | ピッチ: 姿勢PIDの出力クランプが作動。 |
+| `att_i_lim_pitch` | int | 0/1 | ピッチ: 姿勢PIDの積分器が抑制された（アンチワインドアップ・保険クランプ・積分停止）。 |
+| `rate_out_sat_pitch` | int | 0/1 | ピッチ: レートPIDの出力クランプが作動。 |
+| `rate_i_lim_pitch` | int | 0/1 | ピッチ: レートPIDの積分器が抑制された。 |
+| `integration_held` | int | 0/1 | 接地中の積分保持（INV-1 付記）が有効。レートPIDの積分器が更新されていない。 |
+| `excite_stop_reason` | int | enum | 傾きテスト信号の直近の停止/拒否理由（TiltExciteStop）。0=なし, 1=完走, 2=スティック操作, 3=モード変更, 4=飛行フェーズ変更, 5=制御器リセット, 6=宙返り開始, 7=リンク途絶, 8=拒否:空中でない, 9=拒否:ALT_HOLD でない, 10=拒否:スティック非中立, 11=拒否:実行中/宙返り中, 12=拒否:引数が範囲外。最後の事象を保持する。 |
 
 #### pilot（`pilot.csv`）
 
@@ -376,6 +417,7 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `created_at` | str | バンドル生成日時。タイムゾーン付き ISO 8601 形式。 |
 | `tool` | object | 生成ツールの情報。{name, version, git_hash} を持つ。git_hash は リポジトリルートで `git rev-parse --short HEAD` が取得できたときのみ 値が入り、それ以外は null。 |
 | `firmware` | object\|null | 分かる場合のみのファーム情報 {version, git_hash}。不明なら null。 |
+| `vehicle_id` | str\|null | 機体固有の短い ID。Wi-Fi STA MAC アドレスの下位 3 バイトを小文字 16 進 6 桁で 表記したもの（例: MAC 7c:df:a1:3b:4e:5f -> "3b4e5f"）。複数の機体のログを区別する。 実機取得では Status パケット v4（60B）以降から取得し、旧ファームでは null。 SILS はホストシムの固定 MAC に由来する固定値 "000001"。任意フィールド （旧一式には無い）。 |
 | `capture` | object\|null | 実機取得時の接続情報 {ip, port, duration_s}。SILS・シミュレータでは null。 |
 | `streams` | object | ストリーム名 -> 要約統計の辞書。各要約は {rows, first_timestamp_us, last_timestamp_us, nominal_rate_hz, measured_rate_hz} を持つ。 measured_rate_hz は先頭・末尾のタイムスタンプと行数から計算した 実測レート。 |
 | `derived` | bool | 一次記録は false。整列表など解析時に作った派生物は true。 |
@@ -439,6 +481,7 @@ Encoding utf-8, header row, no comment rows. Column 1 is always `timestamp_us` (
 | `ctrl_output` | `ctrl_output.csv` | ControlOutput400 (0x4B) | 400 Hz | - |
 | `flight_phase` | `flight_phase.csv` | FlightPhase400 (0x4C) | 400 Hz | - |
 | `flight_flags` | `flight_flags.csv` | FlightFlags (0x4D) | 50 Hz | - |
+| `attitude_loop` | `attitude_loop.csv` | AttitudeLoop200 (0x4E) | 200 Hz | - |
 | `pilot` | `pilot.csv` | Control (0x42) | 50 Hz | - |
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
@@ -583,6 +626,46 @@ Source: FlightFlags (0x4D) / Nominal rate: 50 Hz / Required: no
 | `arm_block` | int | enum | Pre-arm gate block reason (ArmBlock, SystemMode.arm_block). 0=None (gates pass), 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch. |
 | `attitude_mismatch` | int | 0/1 | On the ground the estimated attitude disagrees with gravity (SystemStatus.attitude_mismatch). |
 | `attitude_verified` | int | 0/1 | On the ground the attitude check has judged and agrees (SystemStatus.attitude_verified). Required for ARM. |
+
+#### attitude_loop (`attitude_loop.csv`)
+
+Source: AttitudeLoop200 (0x4E) / Nominal rate: 200 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp; equal to the imu.csv row with the same `seq` (may repeat; identify rows by `seq`). |
+| `seq` | int | n/a | Control-cycle sequential number. For a real vehicle capture: the unified packet (0x50) header sequence (16-bit, unwrapped by the capture tool) x 8 + the in-packet sub-index. For SILS: the control-cycle counter. When converted from legacy JSONL: the imu stream's row number, matched by (timestamp_us, occurrence order within that timestamp). Empty when no match is found. |
+| `att_sp_roll` | float | rad | Roll: attitude-PID setpoint ACTUALLY used (after trim and test signal). |
+| `att_sp_pitch` | float | rad | Pitch: attitude-PID setpoint ACTUALLY used (after trim and test signal). |
+| `tilt_roll` | float | rad | Roll: estimator tilt (Euler angle). |
+| `tilt_pitch` | float | rad | Pitch: estimator tilt (Euler angle). |
+| `att_p_roll` | float | rad/s | Roll: attitude-PID proportional term. |
+| `att_p_pitch` | float | rad/s | Pitch: attitude-PID proportional term. |
+| `att_i_roll` | float | rad/s | Roll: attitude-PID integral term. |
+| `att_i_pitch` | float | rad/s | Pitch: attitude-PID integral term. |
+| `att_d_roll` | float | rad/s | Roll: attitude-PID derivative term (derivative on measurement). |
+| `att_d_pitch` | float | rad/s | Pitch: attitude-PID derivative term (derivative on measurement). |
+| `att_out_roll` | float | rad/s | Roll: attitude-PID output = rate setpoint (before any rate test signal). |
+| `att_out_pitch` | float | rad/s | Pitch: attitude-PID output = rate setpoint (before any rate test signal). |
+| `rate_i_roll` | float | Nm | Roll: rate-PID integral term. |
+| `rate_i_pitch` | float | Nm | Pitch: rate-PID integral term. |
+| `rate_pre_roll` | float | Nm | Roll: rate-PID output before the clamp (P+I+D). |
+| `rate_pre_pitch` | float | Nm | Pitch: rate-PID output before the clamp (P+I+D). |
+| `rate_out_roll` | float | Nm | Roll: rate-PID output after the clamp. |
+| `rate_out_pitch` | float | Nm | Pitch: rate-PID output after the clamp. |
+| `tilt_excite` | float | rad | Tilt test-signal value added to the attitude setpoint this cycle (axis = excite_axis); 0 when no test signal runs. |
+| `excite_active` | int | 0/1 | Tilt test signal running (including fade-out). |
+| `excite_axis` | int | 0/1 | Test-signal axis. 0=roll, 1=pitch (meaningful only when excite_active=1). |
+| `att_out_sat_roll` | int | 0/1 | Roll: attitude-PID output clamp active. |
+| `att_i_lim_roll` | int | 0/1 | Roll: attitude-PID integrator held (anti-windup, backstop clamp, or integration disabled). |
+| `rate_out_sat_roll` | int | 0/1 | Roll: rate-PID output clamp active. |
+| `rate_i_lim_roll` | int | 0/1 | Roll: rate-PID integrator held. |
+| `att_out_sat_pitch` | int | 0/1 | Pitch: attitude-PID output clamp active. |
+| `att_i_lim_pitch` | int | 0/1 | Pitch: attitude-PID integrator held (anti-windup, backstop clamp, or integration disabled). |
+| `rate_out_sat_pitch` | int | 0/1 | Pitch: rate-PID output clamp active. |
+| `rate_i_lim_pitch` | int | 0/1 | Pitch: rate-PID integrator held. |
+| `integration_held` | int | 0/1 | Grounded integrator hold (INV-1 note) active: the rate-PID integrator is not updating. |
+| `excite_stop_reason` | int | enum | Latest tilt test-signal stop/refusal reason (TiltExciteStop). 0=none, 1=completed, 2=stick moved, 3=mode changed, 4=flight phase changed, 5=controller reset, 6=flip started, 7=link lost, 8=rejected: not airborne, 9=rejected: not ALT_HOLD, 10=rejected: sticks not neutral, 11=rejected: busy/flip, 12=rejected: bad arguments. Holds the latest event. |
 
 #### pilot (`pilot.csv`)
 
@@ -757,6 +840,7 @@ Source: sils / Nominal rate: (variable / event-driven) / Required: no
 | `created_at` | str | Bundle creation timestamp, ISO 8601 with timezone. |
 | `tool` | object | Generating tool info: {name, version, git_hash}. git_hash is set only when `git rev-parse --short HEAD` succeeds at the repository root, otherwise null. |
 | `firmware` | object\|null | Firmware info {version, git_hash} when known, otherwise null. |
+| `vehicle_id` | str\|null | Short vehicle-unique ID: the lower 3 bytes of the Wi-Fi STA MAC address as 6 lower-case hex digits (e.g. MAC 7c:df:a1:3b:4e:5f -> "3b4e5f"), to tell the logs of different vehicles apart. For a real capture it comes from the Status packet v4 (60B) or later and is null for older firmware. SILS reports the fixed value "000001" (from the host shim's fixed MAC). Optional field (absent from older bundles). |
 | `capture` | object\|null | Vehicle capture connection info {ip, port, duration_s}. Null for SILS/sim sources. |
 | `streams` | object | Dict of stream name -> summary stats {rows, first_timestamp_us, last_timestamp_us, nominal_rate_hz, measured_rate_hz}. measured_rate_hz is computed from row count and the first/last timestamps. |
 | `derived` | bool | false for a primary record; true for a derived product such as an aligned table. |

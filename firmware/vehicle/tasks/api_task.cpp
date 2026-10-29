@@ -20,6 +20,10 @@
  *                                 relative moves → command_target → controller
  *   stop                          halt: re-target the current position
  *   battery? / height? / attitude? / speed?     telemetry queries
+ *   sysid <axis> <chirp|doublet> <amp_dps> <dur_s>   rate-loop excitation (hover)
+ *   sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>
+ *                                 attitude (tilt) test signal, ALT_HOLD only
+ *                                 姿勢（傾き）テスト信号（ALT_HOLD のみ）
  *
  * Authority split (architecture §2): this task PARSES and reports facts; the
  * StateManager executes flight verbs (with all pre-arm gates), and the
@@ -42,7 +46,7 @@
  * でコマンド行を注入する — パーサ/実行系は「同一コード」が動き（Code Identity）、
  * バイト輸送だけを迂回する。応答は常にログにも出す（expect 判定と実機デバッグ用）。
  *
- * @publisher  api_command (flight verbs), command_target (guidance)
+ * @publisher  api_command (flight verbs), command_target (guidance), sysid_command (rate excitation), tilt_excite_command (attitude test signal)
  * @subscriber system_mode, system_status, estimate_state, sensor_power, controller_status
  * @design requirements.md §7 — コマンド受信 (RC入力、API) / TelloAPI      [OK]
  * @design architecture.md §5 — コマンドフロー UDP/API                    [OK]
@@ -70,6 +74,7 @@
 #include "params.hpp"        // autotune applies gains live / 自動チューンのライブ適用
 #include "autotune.hpp"      // onboard fit + tune / オンボード同定＋設計
 #include "tello_state.hpp"   // UDP:8890 state-string builder / 状態文字列ビルダ
+#include "tilt_test_signal.hpp"   // tilt test-signal limits + peak normalisation / 傾きテスト信号の上限とピーク正規化
 
 static const char* TAG = "ApiTask";
 
@@ -1098,6 +1103,124 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
 }
 
 // -----------------------------------------------------------------------------
+// sysid tilt — attitude (tilt) test signal
+// sysid tilt — 姿勢（傾き）テスト信号
+// -----------------------------------------------------------------------------
+
+constexpr const char* kTiltUsage =
+    "error tilt: usage sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>";
+constexpr uint32_t kTiltAcceptTimeoutMs = 1000;   // controller must answer within this / 制御器の応答期限
+constexpr uint32_t kTiltFinishMarginMs  = 5000;   // slack beyond the run time / 実行時間に足す余裕
+
+/// Parse "f1,f2,..." into `tones`. Returns the tone count, 0 if malformed or too many.
+/// "f1,f2,..." を `tones` へ解析。トーン数を返す。不正または多すぎれば 0。
+int parseToneList(const char* text, float* tones, int max_tones)
+{
+    int count = 0;
+    const char* cursor = text;
+    while (*cursor != '\0') {
+        char* end = nullptr;
+        const float value = std::strtof(cursor, &end);
+        if (end == cursor || count >= max_tones) return 0;
+        tones[count++] = value;
+        cursor = end;
+        if (*cursor == ',') ++cursor;
+        else if (*cursor != '\0') return 0;
+    }
+    return count;
+}
+
+/// Parse and validate a `sysid tilt` line into a command (the per-tone amplitude is
+/// normalised here so the peak of the sum stays within the requested amplitude).
+/// Returns nullptr on success, otherwise the error text to reply.
+/// `sysid tilt` 行を解析・検証して指令にする（トーン毎の振幅はここで正規化し、和のピークが
+/// 要求振幅以内に収まる）。成功なら nullptr、失敗なら返信するエラー文。
+const char* buildTiltCommand(const char* line, sf::TiltExciteCommand& cmd)
+{
+    char axis_token[16] = {};
+    char wave_token[16] = {};
+    char tone_token[64] = {};
+    float amplitude_deg = 0.0f;
+    float duration_s    = 0.0f;
+    if (std::sscanf(line, "sysid tilt %15s %15s %f %63s %f", axis_token, wave_token,
+                    &amplitude_deg, tone_token, &duration_s) != 5) {
+        return kTiltUsage;
+    }
+
+    cmd = {};
+    if      (std::strcmp(axis_token, "roll") == 0)  cmd.axis = 0;
+    else if (std::strcmp(axis_token, "pitch") == 0) cmd.axis = 1;
+    else return "error tilt: bad axis (roll|pitch)";
+
+    const bool multisine = (std::strcmp(wave_token, "multisine") == 0);
+    if (!multisine && std::strcmp(wave_token, "sine") != 0) return "error tilt: bad waveform (sine|multisine)";
+
+    const int tone_count = parseToneList(tone_token, cmd.frequency_hz, sf::TiltExciteCommand::kMaxTones);
+    if (tone_count == 0) return "error tilt: bad frequency list";
+    if (multisine ? (tone_count < 2) : (tone_count != 1)) return "error tilt: sine needs 1 frequency, multisine 2-8";
+
+    cmd.tone_count = static_cast<uint8_t>(tone_count);
+    cmd.peak_limit = amplitude_deg * sf::tilt_excite::kDegToRad;
+    cmd.duration   = duration_s;
+    if (!sf::tilt_excite::requestWithinLimits(cmd.axis, tone_count, cmd.frequency_hz,
+                                              cmd.peak_limit, cmd.duration)) {
+        return "error tilt: out of range (amp<=6 deg, 0.03-3 Hz, 4-60 s)";
+    }
+    cmd.tone_amplitude = sf::tilt_excite::normalizedToneAmplitude(
+        cmd.frequency_hz, tone_count, cmd.peak_limit, cmd.duration);
+    cmd.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    return nullptr;
+}
+
+/// sysid tilt <roll|pitch> <sine|multisine> <amp_deg> <f_hz|f1,f2,...> <dur_s>
+/// Adds the test signal to the ATTITUDE setpoint (ALT_HOLD only, sticks neutral). Blocks for
+/// the run so the caller's log capture brackets it; replies "ok" only if it ran to the end,
+/// otherwise "error tilt: <reason>" with the controller's stop reason.
+/// 姿勢目標へテスト信号を加算する（ALT_HOLD のみ・スティック中立）。実行中はブロックし、呼び出し側の
+/// ログ取得区間と揃う。最後まで走ったときだけ "ok"、それ以外は制御器の停止理由付きの
+/// "error tilt: <reason>" を返す。
+void cmdSysidTilt(const char* line)
+{
+    if (currentState() != sf::FlightState::FLYING) { reply("error tilt: not flying"); return; }
+    const auto mode = static_cast<sf::FlightMode>(sf::system_mode.latest().sub_mode);
+    if (mode != sf::FlightMode::ALT_HOLD) { reply("error tilt: ALT_HOLD only"); return; }
+
+    sf::TiltExciteCommand cmd;
+    if (const char* error = buildTiltCommand(line, cmd)) { reply(error); return; }
+
+    // The controller answers every command by bumping tilt_excite_seq (accept or refusal).
+    // 制御器は受理・拒否のどちらでも tilt_excite_seq を進めて応答する。
+    const uint32_t seq_before = sf::controller_status.latest().tilt_excite_seq;
+    sf::tilt_excite_command.publish(cmd);
+    if (!waitUntil(kTiltAcceptTimeoutMs,
+                   [seq_before] { return sf::controller_status.latest().tilt_excite_seq != seq_before; })) {
+        reply("error tilt: no response from controller");
+        return;
+    }
+    if (!sf::controller_status.latest().tilt_excite_active) {
+        const auto reason = static_cast<sf::TiltExciteStop>(sf::controller_status.latest().tilt_excite_stop_reason);
+        char text[64];
+        std::snprintf(text, sizeof(text), "error tilt: %s", sf::tiltExciteStopName(reason));
+        reply(text);
+        return;
+    }
+
+    waitUntil(static_cast<uint32_t>(cmd.duration * 1000.0f) + kTiltFinishMarginMs, [] {
+        return !sf::controller_status.latest().tilt_excite_active ||
+               currentState() != sf::FlightState::FLYING;
+    });
+    const auto stop = static_cast<sf::TiltExciteStop>(sf::controller_status.latest().tilt_excite_stop_reason);
+    if (currentState() == sf::FlightState::FLYING && stop == sf::TiltExciteStop::Completed) {
+        reply("ok");
+        return;
+    }
+    char text[64];
+    std::snprintf(text, sizeof(text), "error tilt: stopped (%s)",
+                  currentState() == sf::FlightState::FLYING ? sf::tiltExciteStopName(stop) : "not flying");
+    reply(text);
+}
+
+// -----------------------------------------------------------------------------
 // processLine — parse + execute one command line (shared HW / SILS path).
 // processLine — 1 コマンド行の解析＋実行（実機 / SILS 共通経路）。
 // -----------------------------------------------------------------------------
@@ -1187,6 +1310,15 @@ void processLine(char* line)
             cmdRc(ra, rb, rc_, rd);
             return;
         }
+    }
+
+    // sysid tilt … — attitude test signal. Must be routed BEFORE the generic `sysid` parse
+    // below (its "%s %s %f %f" pattern would mis-read the tilt arguments).
+    // sysid tilt … — 姿勢テスト信号。下の汎用 `sysid` 解析より「前」で振り分ける
+    // （"%s %s %f %f" が傾きテスト信号の引数を誤読するため）。
+    if (std::strncmp(line, "sysid tilt", 10) == 0) {
+        cmdSysidTilt(line);
+        return;
     }
 
     // Moves: <verb> <cm> / 移動: <verb> <cm>
