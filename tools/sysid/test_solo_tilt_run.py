@@ -107,8 +107,8 @@ def test_api_line_matches_the_cli_builder():
 
 def test_presets_are_within_firmware_limits():
     assert S.PRESETS["hover"] == []
-    assert [(t.freq_hz, t.amp_deg, t.dur_s) for t in S.PRESETS["b2"]] == [(0.25, 2, 40), (0.5, 2, 30), (1.0, 2, 30)]
-    assert [(t.freq_hz, t.amp_deg, t.dur_s) for t in S.PRESETS["b3"]] == [(2.0, 2, 30), (0.5, 4, 30)]
+    assert [(t.freq_hz, t.amp_deg, t.dur_s) for t in S.PRESETS["b2"]] == [(0.25, 2, 20), (0.5, 2, 20), (1.0, 2, 15)]
+    assert [(t.freq_hz, t.amp_deg, t.dur_s) for t in S.PRESETS["b3"]] == [(2.0, 2, 15), (0.5, 4, 15)]
     assert [(t.freq_hz, t.amp_deg, t.dur_s) for t in S.PRESETS["low"]] == [(0.1, 1, 50)]
     for tones in S.PRESETS.values():
         for tone in tones:
@@ -303,3 +303,33 @@ def test_bench_end_to_end_against_a_fake_udp_vehicle(tmp_path, monkeypatch):
     meta = json.loads((out / "run.json").read_text())
     assert meta["vehicle_id"] == "a1b2c3" and meta["bench"] is True
     assert all(v.startswith(str(S.ROOT)) for v in meta["modules"].values())
+
+
+def test_low_preset_needs_an_explicit_flag(capsys):
+    assert S.main(["--dry-run", "--preset", "low", "--no-voice"]) == 2
+    assert S.main(["--dry-run", "--preset", "low", "--allow-low", "--no-voice"]) == 0
+
+
+def test_late_refusal_is_still_a_refusal(tmp_path):
+    # refusal arrives after accept_wait_s (0.03): must be retried, not treated as an accepted tone
+    # accept_wait_s より遅れて届いた拒否も拒否として再試行する
+    runner, folder, speaker, vehicle = make_runner(tmp_path, [T1], [("run", "rejected: busy"), ("run", "ok")])
+    assert runner.run() == "completed"
+    r = rows(folder)
+    assert len(r) == 1 and r[0]["result"] == "ok"
+
+
+def test_lost_command_datagram_is_retried(tmp_path):
+    runner, folder, speaker, vehicle = make_runner(tmp_path, [T1], [])
+    calls = []
+
+    def flaky(line, timeout):
+        calls.append(line)
+        if len(calls) == 1:
+            raise RuntimeError("no reply to 'command' within 3s (same WiFi? vehicle powered?)")
+        time.sleep(0.12)
+        return "ok"
+
+    runner.send_tilt = flaky
+    assert runner.run() == "completed"
+    assert len(calls) == 2

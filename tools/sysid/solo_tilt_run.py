@@ -11,7 +11,7 @@ Typical use / 使い方（リポジトリ直下で）
   python3 tools/sysid/solo_tilt_run.py --preset hover      # 1st battery: logging only / 1 本目: 記録のみ
   python3 tools/sysid/solo_tilt_run.py --preset b2         # 2nd battery
   python3 tools/sysid/solo_tilt_run.py --preset b3         # 3rd battery
-  python3 tools/sysid/solo_tilt_run.py --preset low        # only with 4 m of clear space
+  python3 tools/sysid/solo_tilt_run.py --preset low --allow-low   # 0.1 Hz, only with ~4 m of clear space
   python3 tools/sysid/solo_tilt_run.py --dry-run --preset b2   # print + speak the plan, no vehicle
   python3 tools/sysid/solo_tilt_run.py --bench             # on the ground: logging check, 30 s
 
@@ -73,10 +73,11 @@ RETRY_INTERVAL_S = 2.0      # silent retry period / 黙って再試行する間�
 FIRST_TONE_TIMEOUT_S = 300.0
 LATER_TONE_TIMEOUT_S = 120.0
 MAX_STICK_RETRIES = 2
+SILENT_RAN_S = 10.0        # no reply for this long = the tone ran, outcome unknown / これ以上無応答なら信号は走った
 ACCEPT_WAIT_S = 1.6         # firmware answers a refusal within 1 s; later = accepted / 拒否は 1 s 以内に返る
 PREANNOUNCE_S = 3.5         # length of the spoken pre-announcement / 次トーン予告の音声の長さ
 HOVER_SETTLE_S = 10.0       # hover preset: settle after FLYING is seen / FLYING 検知後の落ち着き待ち
-HOVER_RECORD_S = 40.0
+HOVER_RECORD_S = 60.0
 BENCH_S = 30.0
 FLIGHT_STATE_FLYING = 5     # sf_state/flight_state.hpp
 
@@ -103,8 +104,10 @@ def _num(x: float) -> str:
 # Presets (roll only). hover = logging only. / プリセット（ロールのみ）。hover は記録のみ。
 PRESETS = {
     "hover": [],
-    "b2": [Tone(0.25, 2, 40), Tone(0.5, 2, 30), Tone(1.0, 2, 30)],
-    "b3": [Tone(2.0, 2, 30), Tone(0.5, 4, 30)],
+    # Short tones for a ~2 m x 2 m room (2026-10-29). / 約 2 m 四方の部屋向けの短いトーン。
+    "b2": [Tone(0.25, 2, 20), Tone(0.5, 2, 20), Tone(1.0, 2, 15)],
+    "b3": [Tone(2.0, 2, 15), Tone(0.5, 4, 15)],
+    # 0.1 Hz moves the vehicle ~0.6 m peak-to-peak: only with --allow-low. / 水平に約 0.6 m 動くので --allow-low のときだけ。
     "low": [Tone(0.1, 1, 50)],
 }
 
@@ -290,9 +293,12 @@ class SoloRunner:
         """
         Send the tilt command in a worker thread. A refusal comes back within ~1 s; no reply
         by accept_wait_s means the tone is running -> announce, then wait for the end.
-        Returns (reply text, accepted).
+        The timing is used ONLY for the spoken announcement; whether the tone was accepted is
+        decided from the reply text (a late refusal or a lost datagram must not end the run).
+        Returns (reply text, elapsed seconds).
         tilt 命令を別スレッドで送る。拒否は約 1 s 以内に返る。accept_wait_s までに返らなければ
-        実行中とみなして知らせ、終了を待つ。
+        実行中とみなして音声で知らせ、終了を待つ。受理かどうかは応答文で決める（遅れた拒否や
+        落ちたデータグラムで実験全体を終わらせないため）。戻り値は (応答文, 経過秒)。
         """
         box = {}
 
@@ -302,11 +308,12 @@ class SoloRunner:
             except Exception as exc:  # noqa: BLE001 - StampFlyError and socket errors alike
                 box["reply"] = str(exc)
 
+        t_sent = time.monotonic()
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
         thread.join(self.accept_wait_s)
         if "reply" in box:
-            return box["reply"], False
+            return box["reply"], time.monotonic() - t_sent
         if announce_on_accept:
             self.speaker.say(f"{tone.spoken()}、始めます")
         deadline = time.monotonic() + tone.dur_s + 20.0
@@ -323,7 +330,7 @@ class SoloRunner:
                 self.finish_reason = "interrupted"
             if time.monotonic() > deadline:
                 break
-        return box.get("reply", "error tilt: no reply (worker timeout)"), True
+        return box.get("reply", "no reply (worker timeout)"), time.monotonic() - t_sent
 
     # -- one tone (with silent retries) ------------------------------------
     def _do_tone(self, number: int, tone: Tone, attempt: int, pre_announce: bool, timeout_s: float):
@@ -335,14 +342,21 @@ class SoloRunner:
         while True:
             v_start = self.latest_voltage()
             t_start = _now_iso()
-            reply, accepted = self._run_command(tone, announce_on_accept=not pre_announce)
+            reply, elapsed = self._run_command(tone, announce_on_accept=not pre_announce)
             kind = classify(reply)
             reason = re.sub(r"^.*error tilt:\s*", "", reply).strip() if "error tilt:" in reply else reply
+            # The reply text decides acceptance. A tone ran if it ended OK or was stopped; a
+            # reply-less run longer than the handshake time also means it ran (outcome unknown).
+            # 受理は応答文で決める。OK か中止なら信号は走った。握手より長く無応答なら走ったが結果は不明。
+            accepted = kind in (OK, STICK, LANDED, OTHER_STOP) or (kind == SILENT and elapsed >= SILENT_RAN_S)
             if not accepted:
-                if kind == RETRY and not (self.sequence_started and reason.lower() == "not flying"):
+                transient = kind in (NO_RESPONSE, SILENT)
+                if transient and refusals >= 5:
+                    pass                                      # give up: falls through as a failure / 諦めて失敗扱い
+                elif kind == RETRY and not (self.sequence_started and reason.lower() == "not flying") or transient:
                     refusals += 1
                     first_refusal = first_refusal or reason
-                    self.folder.event(f"refused ({reason}) -> retry in {self.retry_interval_s:g}s")
+                    self.folder.event(f"refused/lost ({reason}) -> retry in {self.retry_interval_s:g}s")
                     if self.clock() > deadline:
                         self.folder.add_index(
                             tone_no=number, attempt=attempt, accepted=0, axis=tone.axis, waveform=tone.waveform,
@@ -359,11 +373,6 @@ class SoloRunner:
                 if kind == RETRY:    # "not flying" after the sequence started = landed
                     kind = LANDED
                     reason = "not flying"
-                if kind == NO_RESPONSE and refusals < 5:
-                    refusals += 1
-                    self.folder.event("no response from controller -> retry")
-                    self.sleep(self.retry_interval_s)
-                    continue
             t_end = _now_iso()
             v_end = self.latest_voltage()
             note = f"refused x{refusals} first='{first_refusal}'" if refusals else ""
@@ -483,7 +492,7 @@ def git_head() -> str:
         return ""
 
 
-def cli_ground_steps(ip: str, folder: RunFolder, speaker) -> dict:
+def cli_ground_steps(ip: str, folder: RunFolder, speaker, trim_off: bool = True) -> dict:
     """
     On the ground, over the vehicle CLI (TCP 23): turn trim learning off (RAM only, NO save),
     save param list / status / mac, then disconnect. Returns facts for run.json.
@@ -499,7 +508,10 @@ def cli_ground_steps(ip: str, folder: RunFolder, speaker) -> dict:
         out = {}
         try:
             out["learn_before"] = await cli.send_command("param get attitude.trim.learn", timeout=5.0)
-            out["learn_set"] = await cli.send_command("param set attitude.trim.learn 0", timeout=5.0)
+            if trim_off:
+                out["learn_set"] = await cli.send_command("param set attitude.trim.learn 0", timeout=5.0)
+            else:   # hover preset: leave the learner running / hover では学習を動かしたままにする
+                out["learn_set"] = "(not changed: hover preset keeps trim learning on)"
             out["learn_after"] = await cli.send_command("param get attitude.trim.learn", timeout=5.0)
             out["param_list"] = await cli.send_command("param list", timeout=20.0)
             out["status"] = await cli.send_command("status", timeout=5.0)
@@ -514,7 +526,7 @@ def cli_ground_steps(ip: str, folder: RunFolder, speaker) -> dict:
     (folder.path / "mac.txt").write_text(out["mac"] + "\n")
     (folder.path / "trim_learn.txt").write_text(
         "before: " + out["learn_before"] + "\nset   : " + out["learn_set"] + "\nafter : " + out["learn_after"] + "\n")
-    confirmed = re.search(r"attitude\.trim\.learn\s*=\s*0\b", out["learn_after"]) is not None
+    confirmed = (re.search(r"attitude\.trim\.learn\s*=\s*0\b", out["learn_after"]) is not None) if trim_off else True
     label = re.search(r"Label:\s*([0-9A-Fa-f]{4})", out["mac"])
     return {"trim_learn_confirmed_zero": confirmed, "trim_learn_reply": out["learn_after"].strip(),
             "mac_label": label.group(1) if label else None}
@@ -559,14 +571,21 @@ def verify_bundle(bundle: Path, expect_tones: int, in_flight: bool) -> List[str]
     else:
         lines.append(f"OK  tilt_roll parses; std {np.degrees(np.nanstd(tilt)):.3f} deg")
     sp_nonzero = float(np.mean(np.abs(d["setpoint"]) > 1e-9)) if "setpoint" in d else float("nan")
+    # With a centred stick and zero trim att_sp can be exactly 0 in flight, so judge "the attitude loop
+    # ran" by att_out_roll (= Kp*(sp - tilt)), which varies whenever the tilt varies.
+    # スティック中立・トリム 0 だと飛行中も att_sp が厳密に 0 になり得る。姿勢ループが動いたかは
+    # att_out_roll（傾きが変われば変わる）で判定する。
+    out = d.get("rate_sp")
+    out_std = float(np.nanstd(out)) if out is not None else 0.0
     if in_flight:
-        lines.append(("OK " if sp_nonzero > 0.3 else "NG ") +
-                     f" att_sp_roll non-zero in {sp_nonzero*100:.0f}% of rows (flight: must be populated)")
+        lines.append(("OK " if out_std > 0 else "NG ") +
+                     f" att_out_roll varies (std {out_std:.3g} rad/s): the attitude loop ran and is logged"
+                     f" (att_sp_roll non-zero in {sp_nonzero*100:.0f}% of rows, informational)")
         runs = solo_report.segment_runs(d.get("excite_active", np.zeros(len(ls.t))), ls.t)
         lines.append(("OK " if len(runs) == expect_tones else "NG ") +
                      f" excite_active runs: {len(runs)} (accepted tones expected: {expect_tones})")
     else:
-        lines.append(f"INFO att_sp_roll non-zero in {sp_nonzero*100:.0f}% of rows on the ground "
+        lines.append(f"INFO att_sp_roll non-zero in {sp_nonzero*100:.0f}% / att_out_roll std {out_std:.3g} on the ground "
                      "(the firmware fills it only while the attitude loop runs; check again in flight)")
     return lines
 
@@ -583,7 +602,7 @@ def plan_lines(tones: List[Tone], gap_s: float) -> List[str]:
     if tones:
         lines.append(f"  total about {t - gap_s:.0f} s of tones + {gap_s:g} s gaps, plus waiting for the first acceptance")
     else:
-        lines.append(f"  no tones: logging only (hover {HOVER_RECORD_S:g} s after {HOVER_SETTLE_S:g} s settle)")
+        lines.append(f"  no tones: logging only (hover {HOVER_RECORD_S:g} s, trim learning left ON, after {HOVER_SETTLE_S:g} s settle)")
     return lines
 
 
@@ -622,6 +641,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--gap", type=float, default=GAP_S, help=f"seconds between tones (default {GAP_S:g})")
     ap.add_argument("--bat-min", type=float, default=BATTERY_MIN_V, help="stop below this voltage (default 3.55)")
     ap.add_argument("--first-timeout", type=float, default=FIRST_TONE_TIMEOUT_S)
+    ap.add_argument("--allow-low", action="store_true",
+                    help="allow --preset low (0.1 Hz, ~0.6 m horizontal travel; needs ~4 m of clear space)")
     ap.add_argument("--no-voice", action="store_true")
     ap.add_argument("--skip-cli", action="store_true",
                     help="do NOT turn trim learning off over the CLI (only if telnet is unavailable)")
@@ -667,6 +688,11 @@ def main(argv=None) -> int:
         if err:
             print(f"ERROR: tone {tone}: {err}")
             return 2
+    if args.preset == "low" and not args.allow_low:
+        print("ERROR: --preset low moves the vehicle ~0.6 m peak-to-peak horizontally (needs ~4 m of clear "
+              "space); in a small room add --allow-low if you really want it.\n"
+              "--preset low は水平に約 0.6 m 動く。狭い部屋では使わない。使うなら --allow-low を付ける。")
+        return 2
     speaker = Speaker(enabled=not args.no_voice)
     if args.dry_run:
         return dry_run(tones, speaker, args.gap)
@@ -723,11 +749,14 @@ def main(argv=None) -> int:
             return 1
 
         # --- CLI on the ground: trim learning off, record parameters / 地上の CLI 手順 ---------
+        if not tones:
+            print("hover preset: trim learning is LEFT ON (the learner trims the vehicle; saved at touchdown) / "
+                  "hover ではトリム学習を止めない（着陸時に保存される）")
         if args.skip_cli:
             print("WARNING: --skip-cli: trim learning NOT turned off / トリム学習を止めていません")
         else:
             try:
-                facts = cli_ground_steps(args.ip, folder, speaker)
+                facts = cli_ground_steps(args.ip, folder, speaker, trim_off=bool(tones))
             except Exception as exc:  # noqa: BLE001
                 speaker.say("機体の CLI に接続できません。中止します", wait=True)
                 print(f"ERROR: vehicle CLI step failed: {exc!r}\n"
