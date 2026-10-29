@@ -1,5 +1,13 @@
 # 一人で行う飛行手順（傾き試験信号・ロール軸のみ）
 
+> **飛行禁止（2026-10-29 20:13 の飛行で判明）/ DO NOT FLY this branch's firmware.**
+> この枝のファーム（7c7d6465 版と 3da95453 版）は、地上と飛行中の両方で異常終了（`esp_reset_reason()` = 4、PANIC）して再起動する。
+> 2026-10-29 20:13 のホバー中（高度 0.5 m、姿勢・モータ出力は正常）に再起動し、モータが止まって落下した。
+> 地上でも 19:09 ごろと 20:12 の電源投入直後に同じ再起動が起きている。`solo_tilt_run.py` の「配信の途絶と自動復帰」（7c216e1f）は、この再起動を途絶として扱い、見えなくしていた。
+> 原因箇所は未特定（この枝で足した 200 Hz の `attitude_loop` 記録の送信などが疑わしい）。USB の出力を見ながら地上で再現し、パニックのバックトレースを取ってから直すこと。機体は main（a3341c2e）に書き戻し済み。
+> The firmware of this branch panics (reset reason 4) on the ground and in flight; it rebooted in a 0.5 m hover on 2026-10-29 20:13 and the vehicle fell. The stream-stall recovery hid these reboots. Reproduce on the bench with the USB console to get the backtrace before any flight. The vehicle was re-flashed with main (a3341c2e).
+
+
 印刷して手元に置く。PC は機体の Wi-Fi につなぐため、飛行中はインターネットにつながらない。本書だけで実施できるように書いてある。
 背景と二人体制の手順は [`README.md`](README.md)、仮説の根拠は [`../../plans/attitude-lowfreq-tracking-plan.md`](../../plans/attitude-lowfreq-tracking-plan.md) を基準とする。
 
