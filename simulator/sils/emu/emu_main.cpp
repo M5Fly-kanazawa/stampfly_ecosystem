@@ -60,6 +60,11 @@ int64_t    g_last_step_us = 0;
 
 constexpr float kGroundZ = 0.013f;   // body rest height on the ground (ENU up)
 
+// Period of the realtime output lines (STATE / TRUTH) and of the READY check,
+// in virtual time: ~30 Hz.
+// 実時間モードの出力行（STATE / TRUTH）と READY 判定の周期（仮想時間）: 約 30 Hz。
+constexpr int64_t kRealtimeLinePeriodUs = 33'000;
+
 // P6 stage 1 (keyboard-piloted SILS): print a one-line HUD state row at ~30Hz,
 // ONLY in realtime mode (a non-realtime batch run would flood stdout with
 // lines nobody reads, and the log-anchored *.scn `.expect` assertions never
@@ -73,15 +78,8 @@ constexpr float kGroundZ = 0.013f;   // body rest height on the ground (ENU up)
 // 通常/再確認試験のコンソール出力を本機能追加前と完全に同じに保つ）。
 // 実ファーム自身が発行する推定/モード/電源トピックを読む — `sf sils fly` の HUD や
 // 実テレメトリクライアントが見るのと同じ数値。
-void print_state_line_if_due(int64_t now_us)
+void print_state_line(int64_t now_us)
 {
-    if (!sils_realtime_enabled()) return;
-
-    static int64_t next_us = 0;
-    if (now_us < next_us) return;
-    constexpr int64_t kStatePeriodUs = 33'000;   // ~30 Hz
-    next_us = now_us + kStatePeriodUs;
-
     const sf::StateEstimate est  = sf::estimate_state.latest();
     const sf::SystemMode    mode = sf::system_mode.latest();
     const sf::PowerData     pwr  = sf::sensor_power.latest();
@@ -104,6 +102,89 @@ void print_state_line_if_due(int64_t now_us)
     std::printf("STATE t=%.3f alt=%.3f roll=%.2f pitch=%.2f yaw=%.2f mode=%s:%s%s vbatt=%.2f\n",
                 (double)now_us * 1e-6, alt, e.x * kRad2Deg, e.y * kRad2Deg, e.z * kRad2Deg,
                 state_name, mode_name, mode.armed ? "*" : "", pwr.voltage);
+}
+
+// TRUTH line (realtime mode, ~30 Hz, right after STATE): the PLANT's ground truth,
+// NOT the firmware's estimate — position/velocity in the NED world [m], [m/s] and
+// the attitude quaternion body(FRD) -> NED (w,x,y,z). Plant::truth() already
+// converts MuJoCo's ENU/FLU to NED/FRD through the frames module (frames.hpp, the
+// only place a coordinate transform is written), so nothing is converted here.
+// `t` is the virtual time in seconds, the same clock as STATE and READY. The pose is
+// the ABSOLUTE world pose: the vehicle starts facing east (yaw +90 deg in NED), so a
+// consumer that wants "x = the start heading" rotates by the first sample's yaw.
+// TRUTH 行（実時間モード、約 30 Hz、STATE の直後）: ファームの推定値ではなく「プラント
+// （物理モデル）の真値」— NED 世界の位置・速度 [m], [m/s] と、姿勢クォータニオン
+// 機体(FRD)→NED（w,x,y,z）。Plant::truth() が MuJoCo の ENU/FLU から NED/FRD への変換を
+// frames モジュール（座標変換を書く唯一の場所）経由で済ませているので、ここでは変換しない。
+// `t` は仮想時刻[s]（STATE・READY と同じ時計）。姿勢は世界座標の絶対値: 機体は東向き
+// （NED で yaw +90°）で起動するので、「起動時の向きを x 軸」にしたい読み手は最初の
+// サンプルの yaw で回して使う。
+void print_truth_line(int64_t now_us)
+{
+    const sils::Plant::Truth tr = g_plant.truth();
+    std::printf("TRUTH t=%.3f n=%.4f e=%.4f d=%.4f qw=%.6f qx=%.6f qy=%.6f qz=%.6f "
+                "vn=%.4f ve=%.4f vd=%.4f\n",
+                (double)now_us * 1e-6,
+                (double)tr.pos_ned.x, (double)tr.pos_ned.y, (double)tr.pos_ned.z,
+                (double)tr.q_nb.w, (double)tr.q_nb.x, (double)tr.q_nb.y, (double)tr.q_nb.z,
+                (double)tr.vel_ned.x, (double)tr.vel_ned.y, (double)tr.vel_ned.z);
+}
+
+// The vehicle can accept a takeoff: the boot calibration is no longer pending
+// (system_status.calibrated — the SAME flag ApiTask's cmdTakeoff and the ARM
+// pre-check read) AND the state machine has left INIT to rest on the ground.
+// 機体が離陸を受け付けられる状態: 起動校正が保留中でない（system_status.calibrated —
+// ApiTask の cmdTakeoff と ARM 事前判定が読むのと「同じ」フラグ）かつ、状態機械が INIT を
+// 出て地上で待機している。
+bool vehicle_ready_for_takeoff()
+{
+    const sf::SystemStatus status = sf::system_status.latest();
+    const sf::SystemMode   mode   = sf::system_mode.latest();
+    return status.calibrated &&
+           mode.state == static_cast<uint8_t>(sf::FlightState::IDLE_GROUND);
+}
+
+// Print "READY t=<s>" ONCE, the first time vehicle_ready_for_takeoff() holds (a
+// client that drives the API waits for this line before its first command), and
+// tell the pacer, which under SILS_EMU_REALTIME_AFTER_READY starts pacing now.
+// "READY t=<s>" を、vehicle_ready_for_takeoff() が最初に成り立った時に 1 回だけ出す（API を
+// 駆動するクライアントは最初のコマンドの前にこの行を待つ）。あわせてペーサへ伝える
+// （SILS_EMU_REALTIME_AFTER_READY 指定時はここからペーシングを始める）。
+void announce_ready_once(int64_t now_us)
+{
+    static bool announced = false;
+    if (announced || !vehicle_ready_for_takeoff()) return;
+    announced = true;
+    std::printf("READY t=%.3f\n", (double)now_us * 1e-6);
+    sils_realtime_ready_reached(now_us);
+}
+
+// Realtime-mode output, once per kRealtimeLinePeriodUs of virtual time: READY (once),
+// then STATE and TRUTH. A complete no-op unless SILS_EMU_REALTIME is set, so the
+// default/regression stdout stays byte-identical.
+// 実時間モードの出力。仮想時間で kRealtimeLinePeriodUs ごとに: READY（1 回だけ）、続いて
+// STATE と TRUTH。SILS_EMU_REALTIME 未設定なら完全な no-op で、既定／再確認試験の標準出力は
+// byte-identical のまま。
+void print_realtime_lines_if_due(int64_t now_us)
+{
+    if (!sils_realtime_enabled()) return;
+
+    static int64_t next_us = 0;
+    if (now_us < next_us) return;
+    next_us = now_us + kRealtimeLinePeriodUs;
+
+    announce_ready_once(now_us);
+    print_state_line(now_us);
+    print_truth_line(now_us);
+}
+
+// Armed-state report for `kill` (rc_stdin.cpp): true while the firmware's state
+// machine is ARMED_GROUND / TAKEOFF / FLYING / LANDING.
+// `kill` 用の ARM 状態の報告（rc_stdin.cpp）: ファームの状態機械が ARMED_GROUND /
+// TAKEOFF / FLYING / LANDING の間 true。
+bool vehicle_is_armed()
+{
+    return sf::system_mode.latest().armed;
 }
 
 // Scheduler advance hook: step the physics by the elapsed virtual time, pushing
@@ -152,7 +233,7 @@ void on_advance(int64_t now_us)
         // 長いコメント参照）。
         std::_Exit(0);
     }
-    print_state_line_if_due(now_us);
+    print_realtime_lines_if_due(now_us);
 }
 
 // Build the Plant config from the environment. Sensor noise stays OFF unless
@@ -390,6 +471,12 @@ int main(int argc, char** argv)
     // （rc_stdin.hpp 参照）。
     sils_rc_stdin_init();
 
+    // Let `kill` (RC-over-stdin emergency stop) ask the firmware whether it is armed.
+    // A plain pointer store: nothing runs, nothing is printed, on the default path.
+    // `kill`（RC-over-stdin の非常停止）がファームの ARM 状態を問い合わせられるようにする。
+    // 単なるポインタ代入で、既定経路では何も実行・出力しない。
+    sils_rc_stdin_set_armed_query(&vehicle_is_armed);
+
     const char* model_path =
         (argc > 1) ? argv[1] : "simulator/sils/models/stampfly.xml";
     const int64_t duration_us =
@@ -398,6 +485,9 @@ int main(int argc, char** argv)
     std::setvbuf(stdout, nullptr, _IONBF, 0);   // unbuffered: keep logs across _Exit
     std::setvbuf(stderr, nullptr, _IONBF, 0);
     std::printf("[emu] === StampFly emulator: vehicle app_main on host ===\n");
+    if (sils_realtime_enabled()) {   // realtime mode only: the default output is untouched
+        std::printf("[emu] realtime pacing ON (speed=%.3gx)\n", sils_realtime_speed_factor());
+    }
 
     // Non-blocking, never-written pipe as stdin so the firmware's CLI read() gets
     // EAGAIN (not block, not EOF). A scenario "key" event writes scripted bytes here

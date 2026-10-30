@@ -7,9 +7,10 @@
 /**
  * @file emu_vehicle_glue.cpp
  * @brief Host glue for the vehicle emulator target — registers the ApiTask
- *        scripted-input injection entry point with the scenario engine.
- *        vehicle エミュレータ用 host glue — ApiTask のシナリオ注入入口を
- *        シナリオエンジンへ登録する。
+ *        injection entry point with the scenario engine and with the live
+ *        RC-over-stdin injector (`api <text>`).
+ *        vehicle エミュレータ用 host glue — ApiTask の注入入口を、シナリオエンジンと
+ *        ライブの RC-over-stdin 注入器（`api <text>`）へ登録する。
  *
  * The estimate-vs-truth overlay this file used to provide (a STRONG
  * `sils_emu_estimate` override reading sf::estimate_state for
@@ -38,6 +39,7 @@
 // リンクを壊す）。
 
 extern "C" void sils_scenario_register_api_inject(void (*fn)(const char*));
+extern "C" void sils_rc_stdin_register_api_inject(void (*fn)(const char*));
 extern "C" void sf_api_inject_line(const char* line);
 
 namespace {
@@ -45,6 +47,11 @@ struct ApiInjectRegistrar {
     ApiInjectRegistrar()
     {
         sils_scenario_register_api_inject(&sf_api_inject_line);
+        // The live `api <text>` stdin command (rc_stdin.cpp) feeds the SAME entry
+        // point the scenario `api` channel does.
+        // ライブの stdin コマンド `api <text>`（rc_stdin.cpp）も、シナリオの `api`
+        // チャネルと「同じ」入口へ流す。
+        sils_rc_stdin_register_api_inject(&sf_api_inject_line);
     }
 };
 ApiInjectRegistrar g_api_inject_registrar;

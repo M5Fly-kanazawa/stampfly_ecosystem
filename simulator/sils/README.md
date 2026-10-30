@@ -143,6 +143,98 @@ sf sils fly
 
 **第2段の予告:** ブラウザ UI（`sf sils gui` 相当のライブ操縦版）とゲームパッド入力。
 
+### 標準入出力プロトコル（ライブ API・真値・READY）
+
+プログラム（`sf blocks --sils` など）が `emu_vehicle` を子プロセスとして起動し、**標準入力**（プログラムへ文字列を送る流れ）へ 1 行ずつコマンドを書き、**標準出力・標準エラー出力**（プログラムが文字列を出す流れ）から状態と応答を読むための約束事。実機ファームは無改変で、送った API 行は UDP:8889 で受けた Tello 互換コマンドと同じ構文解析・実行系（`sf_api_inject_line()`、`firmware/vehicle/tasks/api_task.cpp`）を通る（Code Identity は保たれる）。試験は `simulator/tests/test_realtime_api.py`。
+
+**起動の例:**
+
+```bash
+SILS_EMU_RC_STDIN=1 SILS_EMU_REALTIME=8 SILS_EMU_REALTIME_AFTER_READY=1 \
+  simulator/sils/build/emu_vehicle simulator/sils/models/stampfly.xml 3600000000
+```
+
+引数は `<モデルの xml> <実行する仮想時間 [µs]>`（上の例は仮想 3600 秒。終わりは `quit` で決める）。
+
+**環境変数:**
+
+| 変数 | 値 | 意味 |
+|------|----|------|
+| `SILS_EMU_RC_STDIN` | 設定する（例 `1`） | 標準入力の読み取りを有効にする。同時に、中立位置のスティックを 50 Hz で送り続ける（中立のままの送信機がつながっている状態を再現する。これがないと、通信途絶を検出する安全装置が働く）。未設定なら入力行はすべて無視される |
+| `SILS_EMU_REALTIME` | 0 より大きい数値 | 仮想時計を壁時計に対する倍率で進める（`1` = 実時間、`8` = 実時間の 8 倍、`0.5` = 半分の速さ）。C 言語の `strtod` で読める形式（`8`・`0.5`・`1e1`）。**数値として読めない値（`0`・`-3`・`abc`・`inf`・空など）は従来どおり等倍（1.0）で有効**（「設定されていれば有効」という従来の動作を保つ）。`STATE`・`TRUTH`・`READY` の出力はこの変数を設定したときだけ出る |
+| `SILS_EMU_REALTIME_AFTER_READY` | `1`（`0`・空は無効） | 早送り起動: `READY` を出すまでは待たずに全速で走り、その瞬間から `SILS_EMU_REALTIME` のペーシングを始める。起動＋校正が壁時計で 1 秒未満になる（実測: 仮想 3.5 秒が壁時計約 0.2〜0.3 秒）。仮想 30 秒までに `READY` が出なければ、仮想 30 秒からペーシングを始める。`SILS_EMU_REALTIME` が未設定なら無視。未設定の既定は、仮想 t=0 から壁時計に同期 |
+
+どの変数も設定しない通常の実行（`sf sils scenario`・`sf sils regression` など）は、以下の入出力の追加による影響を一切受けない。未設定のときに増えるのは環境変数の判定だけで、標準出力・標準エラー出力・フライトログは変更前と byte-identical のまま（既存の決定論試験 `test_realtime_fly.py` と、新しい行が出ないことを確かめる `test_realtime_api.py` の試験が守っている）。
+
+**入力（標準入力、1 行 1 コマンド、改行で終わる）:**
+
+| 行 | 意味 |
+|----|------|
+| `api <text>` | `<text>` を Tello 互換 API のコマンドとして実行する（例: `api command`、`api takeoff`、`api forward 100`）。`<text>` は **63 文字以内**で、そのままファームへ渡る。応答は標準エラー出力に出る（下の「API の応答の読み方」）。63 文字を超える行は、切り詰めずに警告して捨てる |
+| `rc <roll> <pitch> <yaw> <throttle>` | 送信機のスティック（ADC 生値 0〜4095、中央 2048）。次の `rc` 行まで保持する（既存） |
+| `arm` / `land` / `disarm` | 送信機の ARM ボタンを 1 回押す（3 語とも同じ動作。押すたびに ARM／DISARM が切り替わる）。**飛行中の ALT_HOLD／POS_HOLD（API 飛行はすべて POS_HOLD）では、DISARM は自動着陸の開始にしかならず、モータは止まらない**（既存の動作。下の「非常停止」参照） |
+| `kill` | **非常停止**。ファームが ARM 済みと報告している間、ARM ボタンを（間に 100 ms の解放を挟んで）押し続け、DISARM の報告が出たらやめる。飛行中は 2 回押し（1 回目で自動着陸の開始、2 回目でモータ停止）で、約 0.2 秒後にモータが止まる。地上では 1 回だけ押し、すでに DISARM なら何も押さない（再 ARM しない）。結果は標準出力に `[rc_stdin] kill: …` と出る |
+| `quit` | 終了する（終了コード 0） |
+
+**出力（標準出力）。** 実時間モード（`SILS_EMU_REALTIME` 設定時）だけ出る。仮想時間で約 30 Hz。`t` はどの行も同じ仮想時刻 [s]。
+
+| 行 | 内容 |
+|----|------|
+| `READY t=<s>` | 起動処理と校正が終わり、離陸を受け付けられる状態になった時に **1 回だけ**。条件は `system_status.calibrated`（`takeoff` の事前確認が読むのと同じ旗）かつ状態が `IDLE_GROUND`。実測では仮想 t≈3.5 秒。この行を待ってから最初のコマンドを送る |
+| `STATE t= alt= roll= pitch= yaw= mode= vbatt=` | ファームの**推定値**（既存。位置 x・y は含まない） |
+| `TRUTH t= n= e= d= qw= qx= qy= qz= vn= ve= vd=` | プラント（物理モデル）の**真値**。位置 `n e d` [m] と速度 `vn ve vd` [m/s] は NED（北・東・下）、姿勢 `qw qx qy qz` は機体（FRD）から NED へのクォータニオン。世界座標の**絶対値**で、機体は起動時に**東向き**（NED の yaw = +90°、実測で確認）なので、`forward` は東へ進む。「起動時の向きを x 軸」にしたい読み手は、最初のサンプルの yaw で回して使う。座標変換は `frames` モジュール（`plant.truth()`）が済ませてある |
+| `[emu] …`・`[rc_stdin] …` | 起動の案内、`kill` の結果、警告。先頭の文字列で区別する |
+
+**API の応答の読み方（標準エラー出力）。** ファームは応答のたびに次の形式のログ行を 1 行出す（`ESP_LOGI` の書式）。
+
+```text
+[INFO] ApiTask: reply: ok
+[INFO] ApiTask: reply: error not flying
+[INFO] ApiTask: reply: 37
+```
+
+- `ApiTask: reply: ` より後ろが応答の本文。`ok` は成功、`error …` は失敗（例: `error not flying`・`error takeoff timeout`・`error move timeout`・`error unknown command`）、`battery?` などの問い合わせは値（電池残量の百分率など）。
+- コマンドは 1 つずつ順に実行され、**応答は 1 コマンドにつき 1 行**（`rc a b c d` だけは応答なし）。`command`（SDK モードに入る）を最初に送らないと、以降は `error not in command mode` になる。
+- `takeoff`・`land`・移動・回頭は、目標に到達するまで（または時間切れまで）応答が返らない。時間切れは**仮想時間**で決まる: 離陸 12 秒、着陸 20 秒、回頭 8 秒、移動は「距離÷速度＋6 秒」。壁時計では倍率で割った時間になる（倍率 8 なら離陸は最長 1.5 秒）。実測（倍率 8、仮想時間）: `takeoff` 約 1.9 秒、`forward 100` 約 4.6 秒、`up 70` 約 5.4 秒、`cw 90` 約 1.9 秒、`land`（高度 0.5 m から）約 0.9 秒。
+- 応答を待つクライアントは、標準エラー出力の各行から `ApiTask: reply: ` を含む行だけを拾えばよい（他のログ行は混ざる）。
+
+**非常停止（飛行中にモータを止める入力）。** 実機ファーム＋SILS で確認した結果（POS_HOLD で高度 0.5 m にホバリングしている機体に送った。真値の下向き速度 `vd` で見る）:
+
+| 入力 | 結果 | 真値での観測 |
+|------|------|--------------|
+| `disarm`（`arm`・`land` も同じ） | **止まらない**。自動着陸を始めるだけ（`DISARM in POS_HOLD → auto-land`）。モータは回り続ける | `vd` は 0.5 m/s 以下、約 1.7 秒かけて接地 |
+| `kill` | **約 0.2 秒後に止まる**（`DISARM accepted (LANDING → IDLE_GROUND)`、`Actuator disarmed (all duties = 0)`） | 下向きの加速度が約 9.8 m/s²（自由落下＝推力ゼロ）、約 0.6 秒で接地 |
+| `api emergency` | ApiTask が別のコマンドを待っていなければ止まる。**`takeoff`・`land`・移動の待機中は効かない**（実測: `forward 300` の実行中に送ると、1.5 秒後も機体は 0.47 m で飛び続けた） | — |
+
+したがって、ブロック環境などの「緊急停止」ボタンは標準入力の `kill` を使う。`disarm` は「その場で降りる」ボタンに向く。
+
+**制約:**
+
+| 項目 | 内容 |
+|------|------|
+| 1 行の長さ | `api` の本文は 63 文字まで（ファームの待ち行列の 1 スロットが終端を含め 64 バイト）。超過は警告して捨てる（切り詰めない: 切り詰めた Tello コマンドは別の意味になり得る） |
+| 待ち行列 | ファーム側の注入用待ち行列は **8 行**。ApiTask が `takeoff` などの待機中は、後続の行が行列に溜まり、**9 行目以降は何の通知もなく消える**（実測: 待機中に 12 行送ると 8 行だけ応答が返った）。行列の状態はファームの中にあり、エミュレータからは読めない。**クライアントは 1 行送るたびに応答を待ってから次の行を送る**こと。エミュレータが検出して警告するのは「1 回の書き込み（1 tick）に 8 行を超えて詰めた」場合だけ（超過分は警告して捨てる） |
+| 標準出力を読み続ける | 実時間モードは約 30 Hz で `STATE`・`TRUTH` を出す。読まないとパイプが満杯になり、エミュレータが書き込みで止まる |
+| 終了 | `quit` で終了する。標準入力を閉じただけでは止まらない（`duration` の仮想時間まで走る）。親プロセスが標準出力を閉じると、次の出力で SIGPIPE によりエミュレータも終了する |
+| 速度 | 倍率は目標値で、保証ではない。PC が遅くて仮想時計が壁時計より遅れても、遅れは追いつくだけ（倍率を超えて速くはしない）。全速の実測は実時間の約 33 倍（macOS、飛行中）で、それより大きい倍率は全速と同じになる |
+| 実機との差 | SILS の位置制御は実機より理想的。回頭（`cw`・`ccw`）は高度 0.5 m だと沈下して地面に届く場合がある（`up 70` などで先に 1.2 m へ上げてから回頭する。`scenarios/api_flight.scn` の注記と同じ現象） |
+| 動作確認 | macOS のみ。Windows（MinGW）は未確認 |
+
+**Python からの最小例:**
+
+```python
+import os, subprocess
+
+env = dict(os.environ, SILS_EMU_RC_STDIN="1", SILS_EMU_REALTIME="8",
+           SILS_EMU_REALTIME_AFTER_READY="1")
+emu = subprocess.Popen(
+    ["simulator/sils/build/emu_vehicle", "simulator/sils/models/stampfly.xml", "3600000000"],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    text=True, bufsize=1, env=env)
+# stdout と stderr は別スレッドで読み続ける（TRUTH を溜める／ApiTask: reply: を拾う）。
+# READY を待ってから emu.stdin.write("api command\n") → 応答を待つ → 次の行、と 1 行ずつ進める。
+```
+
 ### Python バインディング（pybind11・`stampfly_control`、P5 stage 1）
 
 **目的:** ファームの C++ 制御則（`firmware/vehicle/components/sf_controller_pid/include/pid.hpp` の `sf::PID`）と、その Python 再実装（`tools/log_analyzer/rate_sysid.py` の `replay_pid()` 等）は、これまで「手で同期を保つ」運用だった ── pid.hpp が変わっても両者が一致し続ける保証が構造的になく、同期ドリフトのリスクがあった。本バインディングは pid.hpp を**無改変**でコンパイルし `stampfly_control.PID` として Python から直接呼べるようにすることで、翻訳ではなく本物の C++ 実装そのものを実行し、この手動同期リスクを解消する。
@@ -278,6 +370,98 @@ Matches `sf rc`'s keyboard-mode conventions (`lib/sfcli/commands/rc.py`) as clos
 **`--param NAME=VALUE`:** same mechanism as `sf sils scenario --param` (temporary override, never touches the SSOT).
 
 **Coming in stage 2:** a browser UI (a live-piloting counterpart to `sf sils gui`) and gamepad input.
+
+### Stdin/stdout protocol (live API, truth, READY)
+
+The contract for a program (such as `sf blocks --sils`) that launches `emu_vehicle` as a child process, writes one command per line to its **stdin**, and reads state and replies from its **stdout/stderr**. The real firmware runs unmodified, and each `api` line goes through the same parser and executor as a Tello-compatible command received on UDP:8889 (`sf_api_inject_line()`, `firmware/vehicle/tasks/api_task.cpp`), so Code Identity is kept. Tested by `simulator/tests/test_realtime_api.py`.
+
+**Example launch:**
+
+```bash
+SILS_EMU_RC_STDIN=1 SILS_EMU_REALTIME=8 SILS_EMU_REALTIME_AFTER_READY=1 \
+  simulator/sils/build/emu_vehicle simulator/sils/models/stampfly.xml 3600000000
+```
+
+Arguments: `<model xml> <virtual time to run [us]>` (3600 virtual seconds above; end the run with `quit`).
+
+**Environment variables:**
+
+| Variable | Value | Meaning |
+|----------|-------|---------|
+| `SILS_EMU_RC_STDIN` | set (e.g. `1`) | Enables reading stdin. It also keeps sending centred sticks at 50 Hz (emulating a transmitter that stays connected at neutral; without it the comm-loss failsafe would trigger). Unset: every input line is ignored |
+| `SILS_EMU_REALTIME` | number > 0 | Runs the virtual clock at this factor against the wall clock (`1` = real time, `8` = 8x, `0.5` = half speed). C `strtod` syntax (`8`, `0.5`, `1e1`). **A value that is not a positive finite number (`0`, `-3`, `abc`, `inf`, empty, ...) still enables pacing at 1.0x** (the pre-factor behaviour, "set = enabled"). `STATE`, `TRUTH` and `READY` are printed only when this variable is set |
+| `SILS_EMU_REALTIME_AFTER_READY` | `1` (`0`/empty = off) | Fast boot: runs flat out until `READY` is printed, then starts the `SILS_EMU_REALTIME` pacing at that instant. Boot + calibration cost under a second of wall clock (measured: 3.5 virtual seconds in about 0.2-0.3 s). If `READY` has not appeared by virtual t=30 s, pacing starts at t=30 s. Ignored unless `SILS_EMU_REALTIME` is set. Default (unset): paced from virtual t=0 |
+
+A normal run with none of these variables (`sf sils scenario`, `sf sils regression`, ...) is untouched by the inputs and outputs below. When unset, the only added work is the environment-variable check, and stdout, stderr and the flight-log CSVs stay byte-identical to before (guarded by the existing determinism test `test_realtime_fly.py` and by a test in `test_realtime_api.py` that checks none of the new lines appear).
+
+**Input (stdin, one command per line, newline-terminated):**
+
+| Line | Meaning |
+|------|---------|
+| `api <text>` | Runs `<text>` as a Tello-compatible API command (e.g. `api command`, `api takeoff`, `api forward 100`). `<text>` is at most **63 characters** and is passed verbatim. The reply appears on stderr (see "Reading the API replies" below). A longer line is dropped with a warning, never truncated |
+| `rc <roll> <pitch> <yaw> <throttle>` | Transmitter sticks (raw ADC 0-4095, centre 2048), held until the next `rc` line (existing) |
+| `arm` / `land` / `disarm` | One press of the transmitter's ARM button (the three words do the same thing; each press toggles ARM/DISARM). **In ALT_HOLD/POS_HOLD flight (every API flight is POS_HOLD), DISARM only starts an auto-landing and does NOT stop the motors** (existing behaviour; see "Emergency stop") |
+| `kill` | **Emergency stop.** While the firmware reports armed, presses the ARM button (with a 100 ms release in between) and stops as soon as it reports disarmed. In flight that is a double press (the first starts the auto-landing, the second cuts the motors), so the motors stop about 0.2 s later. On the ground it presses once, and if already disarmed it presses nothing (never re-ARMs). The outcome is printed on stdout as `[rc_stdin] kill: ...` |
+| `quit` | Exits (exit code 0) |
+
+**Output (stdout).** Realtime mode only (`SILS_EMU_REALTIME` set). About 30 Hz in virtual time. `t` is the same virtual time [s] on every line.
+
+| Line | Content |
+|------|---------|
+| `READY t=<s>` | Printed **once**, when boot and calibration are done and the vehicle can accept a takeoff. Condition: `system_status.calibrated` (the same flag `takeoff`'s pre-check reads) and state `IDLE_GROUND`. Measured at virtual t≈3.5 s. Wait for this line before the first command |
+| `STATE t= alt= roll= pitch= yaw= mode= vbatt=` | The firmware's **estimate** (existing; no x/y position) |
+| `TRUTH t= n= e= d= qw= qx= qy= qz= vn= ve= vd=` | The plant's (physics model's) **ground truth**. Position `n e d` [m] and velocity `vn ve vd` [m/s] in NED (north, east, down); attitude `qw qx qy qz` is the body(FRD)-to-NED quaternion. It is the **absolute** world pose: the vehicle starts facing **east** (NED yaw = +90 deg, confirmed by measurement), so `forward` moves east. A reader that wants "start heading = x axis" rotates by the first sample's yaw. The coordinate conversion is already done by the `frames` module (`plant.truth()`) |
+| `[emu] ...`, `[rc_stdin] ...` | Start-up notices, the outcome of `kill`, warnings; tell them apart by their prefix |
+
+**Reading the API replies (stderr).** For every reply the firmware logs one line in this format (`ESP_LOGI`):
+
+```text
+[INFO] ApiTask: reply: ok
+[INFO] ApiTask: reply: error not flying
+[INFO] ApiTask: reply: 37
+```
+
+- The text after `ApiTask: reply: ` is the reply. `ok` = success, `error ...` = failure (e.g. `error not flying`, `error takeoff timeout`, `error move timeout`, `error unknown command`), and a query such as `battery?` returns its value (e.g. the battery percentage).
+- Commands run one at a time, in order, and give **one reply line per command** (only `rc a b c d` gives none). Send `command` (enters SDK mode) first, or everything else answers `error not in command mode`.
+- `takeoff`, `land`, moves and turns reply only when the target is reached (or on timeout). The timeouts are in **virtual time**: takeoff 12 s, land 20 s, turn 8 s, move "distance / speed + 6 s". In wall-clock terms divide by the factor (at factor 8 a takeoff waits at most 1.5 s). Measured (factor 8, virtual time): `takeoff` about 1.9 s, `forward 100` about 4.6 s, `up 70` about 5.4 s, `cw 90` about 1.9 s, `land` (from 0.5 m) about 0.9 s.
+- A client waiting for a reply only needs the stderr lines that contain `ApiTask: reply: ` (other log lines are mixed in).
+
+**Emergency stop (input that stops the motors in flight).** Result of checking on the real firmware in SILS (sent to a vehicle hovering at 0.5 m in POS_HOLD; observed as the truth's downward speed `vd`):
+
+| Input | Result | Observed in the truth |
+|-------|--------|-----------------------|
+| `disarm` (`arm`, `land` too) | **Does not stop.** It only starts an auto-landing (`DISARM in POS_HOLD -> auto-land`); the motors keep running | `vd` stays at or below 0.5 m/s; touchdown after about 1.7 s |
+| `kill` | **Stops after about 0.2 s** (`DISARM accepted (LANDING -> IDLE_GROUND)`, `Actuator disarmed (all duties = 0)`) | Downward acceleration about 9.8 m/s^2 (free fall = zero thrust); touchdown after about 0.6 s |
+| `api emergency` | Stops the motors if ApiTask is not busy with another command. **It has no effect while `takeoff`, `land` or a move is waiting** (measured: sent during `forward 300`, the vehicle was still flying at 0.47 m 1.5 s later) | - |
+
+So an "emergency stop" button (for example in the block environment) should send `kill` on stdin. `disarm` suits a "land right here" button.
+
+**Limits:**
+
+| Item | Detail |
+|------|--------|
+| Line length | An `api` text is at most 63 characters (a slot of the firmware's queue is 64 bytes including the terminator). Longer is dropped with a warning (never truncated: a truncated Tello command can mean a different command) |
+| Queue | The firmware's injection queue holds **8 lines**. While ApiTask waits inside `takeoff` and the like, later lines pile up, and **the 9th and later vanish with no message** (measured: 12 lines sent during the wait, only 8 answered). The queue lives inside the firmware, so the emulator cannot read its fill level. **A client must wait for each reply before sending the next line.** The emulator itself only detects and warns about packing more than 8 lines into one write (one tick); the excess is dropped with a warning |
+| Keep reading stdout | Realtime mode prints `STATE` and `TRUTH` at about 30 Hz. If nobody reads, the pipe fills and the emulator blocks on its write |
+| Exit | Ends on `quit`. Closing stdin alone does not stop it (it runs to the given virtual duration). If the parent closes stdout, the next output kills the emulator with SIGPIPE |
+| Speed | The factor is a target, not a guarantee: on a slow PC the virtual clock lags and only catches up (it never runs faster than the factor). Flat-out speed measured about 33x real time (macOS, during a flight); a larger factor simply runs flat out |
+| Difference from hardware | SILS position control is more ideal than the real vehicle. A turn (`cw`, `ccw`) at 0.5 m can sink to the ground (climb to 1.2 m first, e.g. `up 70`; the same phenomenon as the note in `scenarios/api_flight.scn`) |
+| Verified on | macOS only. Windows (MinGW) is unverified |
+
+**Minimal Python example:**
+
+```python
+import os, subprocess
+
+env = dict(os.environ, SILS_EMU_RC_STDIN="1", SILS_EMU_REALTIME="8",
+           SILS_EMU_REALTIME_AFTER_READY="1")
+emu = subprocess.Popen(
+    ["simulator/sils/build/emu_vehicle", "simulator/sils/models/stampfly.xml", "3600000000"],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    text=True, bufsize=1, env=env)
+# Keep reading stdout and stderr in separate threads (collect TRUTH / pick up "ApiTask: reply:").
+# Wait for READY, then go one line at a time: emu.stdin.write("api command\n"), wait for the reply, next line.
+```
 
 ### Python bindings (pybind11, `stampfly_control`, P5 stage 1)
 

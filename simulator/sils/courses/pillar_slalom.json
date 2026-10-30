@@ -1,0 +1,18 @@
+{
+  "id": "pillar_slalom",
+  "title": "はしらをよけよう",
+  "summary": "3本のはしらにぶつからないように、パッドまで行こう",
+  "level": 2,
+  "field": {"x_min": -0.5, "x_max": 3.0, "y_min": -1.0, "y_max": 1.0, "z_max": 2.0},
+  "rings": [],
+  "obstacles": [
+    {"id": "p1", "type": "cylinder", "x": 0.8, "y": 0.0, "radius": 0.1, "height": 2.0},
+    {"id": "p2", "type": "cylinder", "x": 1.5, "y": 0.0, "radius": 0.1, "height": 2.0},
+    {"id": "p3", "type": "cylinder", "x": 2.2, "y": 0.0, "radius": 0.1, "height": 2.0}
+  ],
+  "goal": {"type": "land_on_pad", "x": 2.6, "y": 0.0, "radius": 0.3},
+  "rules": {"ordered_rings": true, "time_limit_s": 90, "drone_radius": 0.07},
+  "stars": {"time_s": 45},
+  "hint": "まっすぐ行くとぶつかるよ。左か右によけて、しっかり通りぬけよう。",
+  "reference_solution": ["takeoff", "left 40", "forward 115", "right 80", "forward 145", "left 40", "land"]
+}

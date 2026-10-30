@@ -1,0 +1,14 @@
+{
+  "id": "first_flight",
+  "title": "はじめてのひこう",
+  "summary": "とびあがって、前へ 1m すすんで、パッドにおりよう",
+  "level": 1,
+  "field": {"x_min": -0.5, "x_max": 2.0, "y_min": -1.0, "y_max": 1.0, "z_max": 2.0},
+  "rings": [],
+  "obstacles": [],
+  "goal": {"type": "land_on_pad", "x": 1.0, "y": 0.0, "radius": 0.3},
+  "rules": {"ordered_rings": true, "time_limit_s": 60, "drone_radius": 0.07},
+  "stars": {"time_s": 25},
+  "hint": "まず takeoff。前へ 100cm すすんだら land でおりよう。",
+  "reference_solution": ["takeoff", "forward 100", "land"]
+}

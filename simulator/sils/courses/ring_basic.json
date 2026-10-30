@@ -1,0 +1,66 @@
+{
+  "id": "ring_basic",
+  "title": "リングをくぐろう",
+  "summary": "3つのリングをくぐって、パッドにおりよう",
+  "level": 1,
+  "field": {
+    "x_min": -0.3,
+    "x_max": 3.2,
+    "y_min": -1.2,
+    "y_max": 1.2,
+    "z_max": 2.0
+  },
+  "rings": [
+    {
+      "id": "r1",
+      "x": 0.6,
+      "y": 0.0,
+      "z": 0.5,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    },
+    {
+      "id": "r2",
+      "x": 1.2,
+      "y": 0.0,
+      "z": 0.5,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    },
+    {
+      "id": "r3",
+      "x": 1.8,
+      "y": 0.0,
+      "z": 0.5,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    }
+  ],
+  "obstacles": [],
+  "goal": {
+    "type": "land_on_pad",
+    "x": 2.5,
+    "y": 0.0,
+    "radius": 0.45
+  },
+  "rules": {
+    "ordered_rings": true,
+    "time_limit_s": 90,
+    "drone_radius": 0.07
+  },
+  "stars": {
+    "time_s": 30
+  },
+  "hint": "リングの高さは 50cm。とびあがったら、まっすぐ前へ。くり返しブロックが使えるよ。",
+  "reference_solution": [
+    "takeoff",
+    "forward 100",
+    "forward 100",
+    "forward 30",
+    "wait 3",
+    "land"
+  ]
+}

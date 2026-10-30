@@ -1,0 +1,71 @@
+{
+  "id": "ring_zigzag",
+  "title": "ジグザグリング",
+  "summary": "左右にずれたリングを、高さもかえながらくぐろう",
+  "level": 2,
+  "field": {
+    "x_min": -0.3,
+    "x_max": 3.2,
+    "y_min": -1.2,
+    "y_max": 1.2,
+    "z_max": 2.0
+  },
+  "rings": [
+    {
+      "id": "r1",
+      "x": 0.7,
+      "y": 0.4,
+      "z": 0.5,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    },
+    {
+      "id": "r2",
+      "x": 1.3,
+      "y": -0.4,
+      "z": 0.9,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    },
+    {
+      "id": "r3",
+      "x": 2.0,
+      "y": 0.4,
+      "z": 0.5,
+      "yaw_deg": 0,
+      "inner_radius": 0.35,
+      "frame_width": 0.03
+    }
+  ],
+  "obstacles": [],
+  "goal": {
+    "type": "land_on_pad",
+    "x": 2.6,
+    "y": 0.4,
+    "radius": 0.45
+  },
+  "rules": {
+    "ordered_rings": true,
+    "time_limit_s": 120,
+    "drone_radius": 0.07
+  },
+  "stars": {
+    "time_s": 60
+  },
+  "hint": "左右に動く left / right と、高さを変える up / down を使おう。",
+  "reference_solution": [
+    "takeoff",
+    "left 40",
+    "forward 100",
+    "right 80",
+    "up 40",
+    "forward 60",
+    "left 80",
+    "down 40",
+    "forward 60",
+    "wait 3",
+    "land"
+  ]
+}
