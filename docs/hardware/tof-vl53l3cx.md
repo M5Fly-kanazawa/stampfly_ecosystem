@@ -363,7 +363,13 @@ MEDIUM の有効の上限の計算（約 1.78 m）は、(c) の実測（1.5 m �
 | 較正の成否 | ドライバの戻り値は成否を表さないので、成否は `cal_status` と代替値の特徴で判断する。今回は 2 回とも成功の側 | 事実 |
 | 飛行中の 1.9〜2.2 m での有効率の低下への効果 | 補正が効くかは飛行では試していない | 未確認 |
 
+### ファームウェアへの取り込み
+
+実験用のパッチ（`logs/checkout/tof_xtalk.patch`）のうち、命令 `tofcal xtalk [mm] | off | on | show` と、補正の状態を飛行ログの text_log に出す `TOFCAL` 行だけを、ブランチ `exp/tof-xtalk-20261122` に規則に沿った形で実装した（設計は `firmware/vehicle/docs/detailed_design.md` 注15）。診断（`TOFDIAG`・`TOFCFG`）・測距モードのビルド切り替え・`refspad` は入れていない。既定の動作は変えない。飛行後の集計は `sf log stats tofheight`。実機では未確認。
+
 ## 6. 未確認の事項と次に確かめること
+
+命令はブランチ `exp/tof-xtalk-20261122` に実装した（5 章末の「ファームウェアへの取り込み」）。実機での動作は未確認で、下表の「ファームウェアに取り込む場合の課題」のうち NVS への保存は未実装（RAM だけ）。
 
 | 項目 | 状態 | 次に確かめること |
 |------|------|------------------|
@@ -752,7 +758,13 @@ There were 203-208 lines per point. "A target under 30 mm" is the fraction of li
 | Success of the calibration | The return value of the driver does not show success, so success is judged from `cal_status` and the signature of the substitute values. Both times it was on the success side | Fact |
 | Effect on the drop of the valid rate at 1.9-2.2 m in flight | Whether the correction helps was not tried in flight | Unconfirmed |
 
+### Taking it into the firmware
+
+Of the experimental patch (`logs/checkout/tof_xtalk.patch`), only the commands `tofcal xtalk [mm] | off | on | show` and the `TOFCAL` line that puts the correction state into the flight log's text_log are implemented in the rule-conforming form on the branch `exp/tof-xtalk-20261122` (design: `firmware/vehicle/docs/detailed_design.md` Note 15). The diagnostics (`TOFDIAG`, `TOFCFG`), the ranging-mode build switch and `refspad` are not included. The default behaviour is unchanged. The post-flight summary is `sf log stats tofheight`. Not yet run on the vehicle.
+
 ## 6. Unconfirmed Items and What to Check Next
+
+The commands are implemented on the branch `exp/tof-xtalk-20261122` (see "Taking it into the firmware" at the end of chapter 5). They have not been run on the vehicle; of the "issues when taking it into the firmware" in the table below, saving to NVS is not implemented (RAM only).
 
 | Item | Status | What to check next |
 |------|--------|--------------------|

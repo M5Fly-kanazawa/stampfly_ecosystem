@@ -468,6 +468,16 @@ bool VL53LX_FilterIsValidRangeStatus(uint8_t range_status);
 
 ---
 
+## クロストーク較正API（ラッパー、実験の段階）
+
+`VL53L3CXWrapper`（`include/vl53l3cx_wrapper.hpp`）が、ST のドライバの `VL53LX_PerformXTalkCalibration()` と `VL53LX_SetXTalkCompensationEnable()` を包む。測距を止めてから呼び、あとで再開すること。結果は RAM だけにあり、再初期化で消える。目標は 0.6 m 以上離し、視野を覆う面に正対させる。命令と制約は [README.md](../README.md) の「クロストーク較正（実験の段階）」を参照。
+
+| 関数 | 説明 |
+|------|------|
+| `performXTalkCalibration(int32_t target_distance_mm)` | 目標までの距離を渡して較正する（約 1.5 秒、ブロック）。終了時に補正が有効になる。戻り値は成否を表さない |
+| `setXTalkCompensationEnable(bool)` | 補正の有効・無効（較正値は保持） |
+| `getXTalkState()` | `enabled`・`plane_offset_kcps`・`cal_status`・`fallback`（ドライバのメモリだけ。I2C 通信なし） |
+
 ## 使用例
 
 ### 基本的なポーリング測定

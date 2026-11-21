@@ -361,6 +361,59 @@ esp_err_t VL53L3CXWrapper::getDistance(uint16_t& distance_mm, uint8_t& status)
     return ESP_OK;
 }
 
+// ---------------------------------------------------------------------------
+// Crosstalk calibration (experimental)
+// クロストーク較正（実験の段階）
+// ---------------------------------------------------------------------------
+
+/// Plane offset and shape the driver installs when the extraction fails (vl53lx_api.c, VL53LX_PerformXTalkCalibration:
+/// TUNING_XTALK_FULL_ROI_DEFAULT_OFFSET = 50 and bins 307/410/410/307). Seeing them means the calibration FELL BACK.
+/// 抽出が失敗したときドライバが入れる平面オフセットと形（vl53lx_api.c の VL53LX_PerformXTalkCalibration:
+/// TUNING_XTALK_FULL_ROI_DEFAULT_OFFSET = 50、ビン 307/410/410/307）。これが見えたら較正は「代替値に落ちた」。
+static constexpr uint32_t kXTalkFallbackPlaneOffset = 50;
+static constexpr uint32_t kXTalkFallbackBins[4] = {307, 410, 410, 307};
+
+VL53LX_Error VL53L3CXWrapper::performXTalkCalibration(int32_t target_distance_mm)
+{
+    // The driver learns where the target is from its tuning table (default 600 mm; the CHM says the target must be at
+    // least 60 cm away and its real location is to be passed this way).
+    // ドライバは目標の位置を tuning テーブルから知る（既定 600 mm。CHM は「60 cm 以上離すこと、実際の位置は
+    // この方法で渡すこと」と書く）。
+    VL53LX_Error status = VL53LX_SetTuningParameter(&device_, VL53LX_TUNING_XTALK_FULL_ROI_TARGET_DISTANCE_MM,
+                                                    target_distance_mm);
+    if (status != VL53LX_ERROR_NONE) {
+        return status;
+    }
+    return VL53LX_PerformXTalkCalibration(&device_);
+}
+
+VL53LX_Error VL53L3CXWrapper::setXTalkCompensationEnable(bool enable)
+{
+    return VL53LX_SetXTalkCompensationEnable(&device_, enable ? 1 : 0);
+}
+
+VL53L3CXWrapper::XTalkState VL53L3CXWrapper::getXTalkState() const
+{
+    const VL53LX_LLDriverData_t* ll = &device_.Data.LLData;
+    const VL53LX_xtalk_config_t& config = ll->xtalk_cfg;
+    const VL53LX_xtalk_histogram_shape_t& shape = ll->xtalk_shapes.xtalk_shape;
+    const int32_t cal_status = static_cast<int32_t>(ll->xtalk_results.cal_status);
+
+    // Fallback: the extraction failed (cal_status) or the driver replaced the result by its default values.
+    // 代替値: 抽出が失敗した（cal_status）か、ドライバが結果を既定値に置き換えた。
+    const bool default_signature =
+        (config.algo__crosstalk_compensation_plane_offset_kcps == kXTalkFallbackPlaneOffset) &&
+        (shape.bin_data[0] == kXTalkFallbackBins[0]) && (shape.bin_data[1] == kXTalkFallbackBins[1]) &&
+        (shape.bin_data[2] == kXTalkFallbackBins[2]) && (shape.bin_data[3] == kXTalkFallbackBins[3]);
+
+    XTalkState state{};
+    state.enabled = (config.global_crosstalk_compensation_enable != 0);
+    state.plane_offset_kcps = config.algo__crosstalk_compensation_plane_offset_kcps;
+    state.cal_status = cal_status;
+    state.fallback = default_signature || (cal_status != VL53LX_ERROR_NONE);
+    return state;
+}
+
 esp_err_t VL53L3CXWrapper::clearInterruptAndStartMeasurement()
 {
     if (!initialized_) {

@@ -1140,6 +1140,59 @@ struct MagCalStatus {
     uint32_t timestamp;      // [us]
 };
 
+/// Downward-ToF crosstalk calibration verb (CLI `tofcal` → TofTask, the owner of the sensor). The CLI decides WHEN
+/// and refuses it while armed; TofTask executes HOW (stops the ranging, calibrates, restarts it) and refuses it again
+/// while armed. EXPERIMENTAL: the result lives in the sensor driver's RAM only (see tof-vl53l3cx.md chapter 5).
+/// 下向き ToF のクロストーク較正 verb（CLI `tofcal` → センサを所有する TofTask）。CLI が「いつ」を決めて ARM 中は
+/// 拒否し、TofTask が「どう」を実行し（測距を止め、較正し、再開する）、ARM 中なら再度拒否する。
+/// 実験の段階: 結果はセンサのドライバの RAM だけにある（tof-vl53l3cx.md 5 章）。
+enum class ToFCalCmd : uint8_t {
+    None     = 0,
+    XTalk    = 1,   // calibrate (target_mm away) and enable the correction / 較正して補正を有効にする
+    XTalkOff = 2,   // disable the correction, keep the values              / 補正を無効に（較正値は保持）
+    XTalkOn  = 3,   // enable the correction with the kept values           / 保持した較正値で補正を有効に
+};
+
+/// Range of the calibration target distance [mm]: the driver needs the target at least 600 mm away; the upper bound
+/// is the practical reach with a surface filling the field of view. The default is the driver's own default.
+/// 較正の目標までの距離の範囲 [mm]: ドライバは目標が 600 mm 以上先にあることを求める。上限は、視野を覆う面を
+/// 使うときの実用的な届く距離。既定はドライバ自身の既定。
+inline constexpr int32_t kToFCalTargetMinMm     = 600;
+inline constexpr int32_t kToFCalTargetMaxMm     = 4000;
+inline constexpr int32_t kToFCalTargetDefaultMm = 600;
+
+/// CLI → TofTask command / CLI → TofTask コマンド
+struct ToFCalCommand {
+    uint8_t  command;      // ToFCalCmd value / ToFCalCmd の値
+    int32_t  target_mm;    // XTalk only: distance to the target [mm] / XTalk のみ: 目標までの距離 [mm]
+    uint32_t timestamp;    // [us]
+};
+
+/// Outcome of the last ToFCalCmd. / 直近の ToFCalCmd の結果。
+enum class ToFCalOutcome : uint8_t {
+    None    = 0,   // no command since boot or re-initialisation / 起動・再初期化から命令なし
+    Done    = 1,   // executed (xtalk: a measured result, not the fallback values) / 実行した（xtalk: 測定した結果。代替値でない）
+    Failed  = 2,   // xtalk fell back to default values or the driver call failed; the correction was switched off / 代替値に落ちた、またはドライバ呼び出しが失敗。補正は無効に戻した
+    Refused = 3,   // refused: armed, or no sensor / 拒否した: ARM 中、またはセンサなし
+    Unsupported = 4,   // this build cannot calibrate (SILS) / このビルドでは較正できない（SILS）
+};
+
+/// TofTask → CLI calibration state (Latest). Mirrors the driver's memory so the CLI never touches the sensor object
+/// across tasks (R5). Published at every (re-)initialisation and at the start and end of every command.
+/// TofTask → CLI 較正の状態（Latest）。ドライバのメモリの写しで、CLI がタスクを跨いでセンサのオブジェクトに触れない
+/// ようにする（R5）。（再）初期化のたびと、命令の開始・終了のたびに発行する。
+struct ToFCalStatus {
+    bool     busy;                 // a command is running (the ToF output is paused) / 命令の実行中（ToF の出力は停止中）
+    bool     enabled;              // the correction is applied / 補正が適用されている
+    bool     fallback;             // default values instead of a measured result / 測定結果でなく代替値
+    uint8_t  last_command;         // ToFCalCmd of the last command / 直近の命令
+    uint8_t  last_outcome;         // ToFCalOutcome of the last command / 直近の命令の結果
+    int32_t  cal_status;           // driver cal_status of the last extraction (0 = no error) / 直近の抽出の状態
+    uint32_t plane_offset_kcps;    // plane offset [kcps] (/512 = Mcps) / 平面オフセット [kcps]
+    uint32_t sequence;             // counts finished commands (the CLI waits for it to change) / 終えた命令の数（CLI が変化を待つ）
+    uint32_t timestamp;            // [us]
+};
+
 struct MotorTest {
     bool     active;      // test running                  / テスト実行中
     uint8_t  motor_id;    // 0..3 = one motor, 0xFF = all  / 0..3=単体, 0xFF=全部

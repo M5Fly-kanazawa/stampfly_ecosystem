@@ -124,6 +124,8 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | 21 | `sensor_snapshot` | `SensorSnapshot` | Latest | 1 | ImuTask (processAsyncSensors) | CLI (`sensor`), Telemetry（Data Stream のステータスパケット v4 は ToF の診断値も読む）, Failsafe（`tof_timestamp` で ToF 出力停止を判定、注12） | 400Hz | mag/baro/tof/flow の最新生値ミラー（baro は絶対の気圧高度に加え、観測専用の床基準の高さ `baro_height`・`baro_offset`・`baro_height_flags`・`baro_offset_age_decis`）（ToF は距離・status のほか診断値 `*_signal_rate`・`*_ambient_rate`・`*_sigma_mm`）（SPSC キューを奪わず監視できるよう ImuTask が複製）|
 | 22 | `ui_command` | `UiCommand` | Queue | 4 | CLI (`sound`/`led`) | NotifyTask | event | UI 設定指令（ブザー mute / LED 輝度）。将来 WiFi/UDP からも注入可 |
 | 23 | `motor_test` | `MotorTest` | Latest | 1 | CLI (`motor`) | ControlTask, StateTask（テスト後の再水平化）, StateManager(pre-arm) | event | ベンチ用モータ単体テスト（**disarmed 限定**、active/motor_id/duty/expiry_us、既定 inactive）|
+| 24 | `tof_cal_command` | `ToFCalCommand` | Queue | 2 | CLI (`tofcal`) | TofTask | event | 下向き ToF のクロストーク較正の verb（xtalk / off / on。**disarmed 限定**、実験の段階。`detailed_design.md` 注15）|
+| 25 | `tof_cal_status` | `ToFCalStatus` | Latest | 1 | TofTask | CLI (`tofcal`) | event | 補正の有効・無効、平面オフセット、cal_status、代替値かどうか、直近の命令と結果。（再）初期化と命令の開始・終了のたびに発行 |
 
 ### 3.2 予約 Topic（実体定義済み・producer 未配線、または未定義）
 
@@ -379,6 +381,7 @@ struct SensorHealth {
 | 2026-11-10 | 追加 | tof_health | 床の積極的な証拠。`tof_health.floor_stays`（ImuTask → StateTask。健全な ToF が床の近くの有効な高さを読み続ける間 true。自動離陸の中止の判断に読む）を追加。加速度計だけの「床を離れた」は、状態機械の安全判断の判定条件にしない（制御器の内部の `SupportThrustFilter::leftFloor()` は、支持推力の窓を開く内部の判定で、推力の上限の基準値（較正した値、早い推定、低くしたホバー推力の見積もりのどれか）の選択にだけ使う。制御器の中だけにあり、判断の条件ではない。blind_landing.hpp） |
 | 2026-11-10 | 追加 | imu_loop_timing, control_loop_timing | 400Hz タスクの周期の監視（ImuTask・ControlTask が毎秒発行、CLI の `status` が表示）。型 `LoopTiming`（`data_types.hpp`）を追加。ARM の遷移で ESP_LOG が 400Hz の周期を 5〜50 ms 止めた原因（USB コンソールの待ち）への対策（ログシンク）の効果を、実機で数で確かめるため |
 
+| 2026-11-22 | 追加 | tof_cal_command, tof_cal_status | 下向き ToF のクロストーク較正（CLI `tofcal`、実験の段階）。CLI → TofTask の verb と、TofTask → CLI の状態（magcal と同じ形、R5）。ブランチ `exp/tof-xtalk-20261122` |
 ---
 
 <a id="english"></a>
@@ -400,3 +403,4 @@ See the Japanese section above for full content.
 
 > **Non-topic service (log sink):** `ESP_LOG` lines are not carried by a Topic. The log sink (`sf_core/log_sink.hpp`, `sf::log_sink`) is a shared facility of `sf_core` like `sf::params`: one entry (the `ESP_LOG` output function) and two exits (console: LogTask; WiFi capture: the Data Stream in TelemetryTask). Variable-length text does not fit a fixed-size Topic type and callers may only copy within a few microseconds, so it uses fixed-size rings (`sf::LogRing`) guarded by a critical section (`detailed_design.md` §8).
 > **Added fields:** `TofData` carries `signal_rate`, `ambient_rate` [Mcps] and `sigma_mm` [mm] besides `distance` and `status` (the VL53LX range status); `SensorSnapshot` mirrors them for both ToF sensors; `imu_loop_timing`, `control_loop_timing` and `nonfinite_status` are also read by TelemetryTask for the status packet v4.
+> **Added topics (2026-11-22):** `tof_cal_command` (Queue 2, CLI `tofcal` → TofTask: xtalk / off / on, disarmed only) and `tof_cal_status` (Latest, TofTask → CLI: correction enabled, plane offset, cal_status, default-values flag, last command and outcome). Experimental downward-ToF crosstalk calibration, the same form as magcal (`detailed_design.md` Note 15).

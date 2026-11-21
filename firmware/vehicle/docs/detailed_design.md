@@ -523,6 +523,20 @@ IDLE_GROUND 限定なので安全性に影響しない）。
 
 電圧が閾値まわりでばたつく場合の EMERGENCY は、最短間隔（2 s）に 1 回までなので、深さ 4 の `system_alert` キューを溢れさせない。繰り返し届いた EMERGENCY の扱い: LANDING・地上では `handleAlert()` の 1 行と `handleLowBatteryAlert()` の 1 行のログだけで状態は変わらず、TAKEOFF で DISARM した後の再発報も同じ（地上では状態を変えない。危険電圧では ARM 前判定1が ARM を拒否する）、FLIP の保留フラグ（`battery_emergency_pending_`）は冪等、StateTask がブザー用に転送する通知（`NotifyEvent::LowBattery`）は約 5 s ごとの警告音になる。検証: ホスト試験 `test_battery_alert_policy`（最初の突入、危険領域に留まる間の再発報の周期、警告帯へ回復してから再び下がる場合、ばたつきの頻度の上限、完全な回復）。実機は未確認。
 
+**注15（下向き ToF のクロストーク較正 `tofcal` — 実験の段階。既定の動作は変えない）:** CLI の命令 `tofcal xtalk [mm]`・`off`・`on`・`show`（USB と WiFi の CLI で共通）で、下向きセンサ VL53L3CX のクロストーク較正（センサの内部や窓から直接受光部に入る光の量を測り、測距の結果から差し引く値を作る操作）を行い、補正を有効・無効にする。飛行で補正なし・ありを比べるための最小の機能で、命令を使わない限り、ToF の初期化・測距・発行・出力停止の判定の経路は変わらない（較正なし・補正無効のまま）。
+
+| 項目 | 内容 |
+|------|------|
+| 受け渡し | magcal と同じ形（R5・R9）。CLI が `tof_cal_command`（Queue 2）に verb を発行し、センサを所有する TofTask が実行して `tof_cal_status`（Latest）に状態を出す。CLI はセンサに触れない。`show` は `tof_cal_status` の読み出しだけ |
+| 拒否 | ARM 中は xtalk・off・on を拒否する（CLI が `sf::isArmed`、TofTask が `sf::toFReinitAllowedInState` で二重に）。`show` はいつでも可。SILS のビルドは「使えない」と答える（`SF_TOF_XTALK_CALIBRATION_UNSUPPORTED`） |
+| 実行 | TofTask が周期の頭で測距を止め、ドライバの `VL53LX_PerformXTalkCalibration` を呼び（約 1.5 s、ToF の出力が止まる）、測距を再開する。終了後に出力停止の時計を数え直す（地上の再初期化〔XSHUT、無出力 2 s〕で較正値が消えないように）。その後数秒は、ToF の出力停止のエピソードとして ARM が拒否される（注12） |
+| 成否の判定 | ドライバの戻り値は成否を表さない（最後の手順の結果だけ）。`cal_status` と、決め打ちの代替値（平面オフセット 50、波形 307/410/410/307）の検出で判定する。失敗なら補正を無効に戻し、失敗と表示する。代替値のままの `on` も拒否する |
+| 保存 | RAM 上だけ（NVS に保存しない）。電源断とセンサの再初期化で消える |
+| 較正の姿勢 | 機体を静止させ、下向き ToF を視野を覆う面に 0.6 m 以上離して正対させる。mm は目標までの距離（600〜4000、既定 600） |
+| ログ | 低頻度に 1 行 `TOFCAL event=<arm\|init\|cmd> cmd=<xtalk\|off\|on\|none> result=<ok\|failed\|refused\|unsupported\|none> en= plane= cal_status= fallback=` を ESP_LOGI で出す。`cmd` の終了時、ToF の（再）初期化の完了時（補正が消えるので en=0）、ARM の時点（その飛行の状態）。飛行中は WiFi 取得の text_log だけが頼りなので、`sf log stats tofheight` が拾う |
+
+前方センサには触らない。不変条件との照合: INV-3（検出と実行は TofTask、「今、実行してよいか」は `toFReinitAllowedInState`）に沿う。状態機械・制御則・離着陸の経路に変更はないので INV-1・2・4・5 に関係しない。docs/hardware/tof-vl53l3cx.md 5 章の実験の結果と、ブランチ `exp/tof-xtalk-20261122` の実装による。
+
 ## 4. 制御インターフェース定義
 
 PID/MPC/LQRを差し替え可能にするための統一インターフェース。
@@ -1285,6 +1299,22 @@ The StateManager acts on a battery EMERGENCY only while airborne (in FLIP: after
 | rises above the low threshold + 0.1 V (`kRecoveryHysteresisV`) | the WARNING latch is released |
 
 A voltage that chatters around the critical threshold produces at most one EMERGENCY per 2 s, so the depth-4 `system_alert` queue is not flooded. What a repeated EMERGENCY does: in LANDING and on the ground it writes one line from `handleAlert()` and one from `handleLowBatteryAlert()` and changes no state (a re-raise after the DISARM in TAKEOFF is the same: pre-arm gate 1 refuses ARM at a critical voltage); the FLIP pending flag (`battery_emergency_pending_`) is idempotent; the notification that StateTask forwards for the buzzer (`NotifyEvent::LowBattery`) becomes a warning tone about every 5 s. Host test `test_battery_alert_policy`: first entry, the re-raise cadence while below critical, recovery to the warning band then a new drop, the bound on chattering, full recovery. Unconfirmed on a real vehicle.
+
+### Note 15: downward-ToF crosstalk calibration `tofcal` (experimental; the default behaviour is unchanged)
+
+The CLI commands `tofcal xtalk [mm]`, `off`, `on` and `show` (the same on the USB and WiFi CLI) run the crosstalk calibration of the downward VL53L3CX (measuring how much light reaches the receiver directly from inside the sensor or its window, so that it can be subtracted from the ranging result) and switch the correction on or off. It is the smallest feature for comparing flights with and without the correction; unless a command is used, the ToF initialisation, ranging, publishing and silence-judgement paths are unchanged (no calibration, correction off).
+
+| Item | Content |
+|------|---------|
+| Hand-over | The same form as magcal (R5, R9). The CLI publishes a verb on `tof_cal_command` (Queue 2); TofTask, which owns the sensor, executes it and publishes the state on `tof_cal_status` (Latest). The CLI never touches the sensor. `show` only reads `tof_cal_status` |
+| Refusal | xtalk / off / on are refused while armed (twice: the CLI with `sf::isArmed`, TofTask with `sf::toFReinitAllowedInState`). `show` is always allowed. The SILS build answers "not available" (`SF_TOF_XTALK_CALIBRATION_UNSUPPORTED`) |
+| Execution | At the start of its cycle TofTask stops the ranging, calls the driver's `VL53LX_PerformXTalkCalibration` (about 1.5 s; the ToF output pauses) and restarts the ranging. Afterwards it restarts the silence clock (so the re-initialisation on the ground, XSHUT after 2 s without output, does not erase the calibration). For a few seconds after it, ARM is refused as a ToF silence episode (Note 12) |
+| Judging the result | The driver's return value does not say whether the calibration succeeded (it reflects only the last step). The result is judged by `cal_status` and by detecting the driver's default values (plane offset 50, shape 307/410/410/307). On failure the correction is switched off again and a failure is reported. `on` with the default values is also refused |
+| Storage | RAM only (not saved to NVS); lost at power off and at every sensor re-initialisation |
+| Posture | Hold the craft still, the downward ToF facing a surface that fills its field of view, at least 0.6 m away. mm is the distance to the target (600 to 4000, default 600) |
+| Log | One low-rate line `TOFCAL event=<arm|init|cmd> cmd=<xtalk|off|on|none> result=<ok|failed|refused|unsupported|none> en= plane= cal_status= fallback=` through ESP_LOGI: at the end of each command, at the end of each (re-)initialisation of the ToF (en=0, the correction is gone) and at the moment of ARM (the state of that flight). In flight only the WiFi text_log is available, which `sf log stats tofheight` reads |
+
+The front sensor is not touched. Check against the invariants: it follows INV-3 (detection and execution in TofTask, "may it run now" by `toFReinitAllowedInState`); the state machine, the control law and the takeoff / landing paths are unchanged, so INV-1, 2, 4 and 5 are not involved. It rests on the experiment of docs/hardware/tof-vl53l3cx.md chapter 5 and is implemented on the branch `exp/tof-xtalk-20261122`.
 
 ## 4. Control Interface Definition
 

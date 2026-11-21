@@ -316,6 +316,73 @@ def test_boot_missing_status():
         stats.stats_boot(_log())
 
 
+# ---------------------------------------------------------------- tofheight
+
+
+def _text(rows):
+    """rows: (time [s], text) -> text_log. / 行: (時刻 [s], 本文)。"""
+    return _frame(["timestamp_us", "truncated", "dropped_before", "text"],
+                  [(round(t * 1e6), 0, 0, x) for t, x in rows])
+
+
+def _baro(rows):
+    return _frame(["timestamp_us", "height", "offset", "valid"], [(round(t * 1e6), h, 0.0, 1) for t, h in rows])
+
+
+def test_parse_tofcal_ignores_prefix_and_keeps_strings():
+    f = stats.parse_tofcal("I (123456) TofTask: TOFCAL event=cmd cmd=xtalk result=failed en=0 plane=50 cal_status=0 fallback=1")
+    assert f == {"event": "cmd", "cmd": "xtalk", "result": "failed", "en": 0, "plane": 50, "cal_status": 0, "fallback": 1}
+    assert stats.parse_tofcal("TOFCAL event=arm en=x plane=191")["en"] is None
+    assert stats.parse_tofcal("I (1) Other: nothing here") is None
+
+
+def _tofheight_log():
+    # ToF at 10 Hz. t=0.0 invalid (before first valid: no band), 0.1 0.10 m, 0.2 0.30 m, 0.3 0.30 m,
+    # 0.4-0.6 invalid (status 4,4,7: held 0.30 m, event at 0.4, length 0.7-0.4 = 0.3 s), 0.7 0.60 m,
+    # 0.8 0.60 m, 0.9 invalid (status 4) to the end (event at 0.9, length 0: last sample).
+    rows = [(0.0, 0, 4), (0.1, 0.10, 0), (0.2, 0.30, 0), (0.3, 0.30, 0), (0.4, 0, 4), (0.5, 0, 4), (0.6, 0, 7),
+            (0.7, 0.60, 0), (0.8, 0.60, 0), (0.9, 0, 4)]
+    return _log(
+        tof_bottom=_tof(rows),
+        text_log=_text([(0.05, "I (50) Main: boot"), (0.15, "I (150) TofTask: TOFCAL event=arm en=1 plane=191 cal_status=0 fallback=0 cmd=xtalk"),
+                        (0.55, "TOFCAL event=cmd cmd=off en=0 plane=191 cal_status=0 fallback=0")]),
+        baro_height=_baro([(0.0, 0.05), (0.35, 0.30), (0.65, 0.70)]),
+        tof_silence=_frame(["timestamp_us", "tof_silent"], [(100000, 0), (500000, 1), (900000, 1)]),
+    )
+
+
+def test_tofheight_rates_events_and_tofcal():
+    r = stats.stats_tofheight(_tofheight_log())
+    v = r.values
+    assert [(t, f["event"]) for t, f in v["tofcal"]] == [(0.15, "arm"), (0.55, "cmd")]
+    assert v["tofcal_arm"] == [(0.15, 1, 191)]
+    # last valid distance bands: 0.10 m -> band 0 (t 0.1); 0.30 m -> band 1 (0.2-0.6: 5 samples, 2 valid);
+    # 0.60 m -> band 2 (0.7-0.9: 3 samples, 2 valid). t=0.0 has no band. Band 0 holds 1 sample (valid).
+    assert v["rate_by_distance"] == {0: (1, 1), 1: (5, 2), 2: (3, 2)}
+    # baro (latest at or before): t0.0-0.3 -> 0.05 (band 0: 4 samples, valid 3); t0.4-0.6 -> 0.30 (band 1: 3, 0);
+    # t0.7-0.9 -> 0.70 (band 2: 3 samples, valid 2).
+    assert v["rate_by_baro_height"] == {0: (4, 3), 1: (3, 0), 2: (3, 2)}
+    e = v["drop_events"]
+    assert len(e) == 2
+    assert e[0]["time_s"] == pytest.approx(0.4) and e[0]["last_valid_m"] == pytest.approx(0.30)
+    assert e[0]["invalid_s"] == pytest.approx(0.3) and e[0]["status_counts"] == {4: 2, 7: 1}
+    assert e[1]["time_s"] == pytest.approx(0.9) and e[1]["status_counts"] == {4: 1}
+    assert v["valid_max_m"] == pytest.approx(0.60) and v["tof_silent_rows"] == 2
+    text = "\n".join(r.lines)
+    assert "correction at ARM       : en=1 plane=191" in text and "0.25-0.50 m" in text
+
+
+def test_tofheight_no_tofcal_line_and_missing_streams():
+    log = _log(tof_bottom=_tof([(0.1, 0.1, 0), (0.2, 0, 4)]), text_log=_text([(0.1, "I (1) A: x")]))
+    r = stats.stats_tofheight(log)
+    assert r.values["tofcal"] == [] and "TOFCAL lines absent" in "\n".join(r.lines)
+    assert r.values["rate_by_baro_height"] is None and r.values["tof_silent_rows"] is None
+    with pytest.raises(StatsError, match="stream 'text_log'"):
+        stats.stats_tofheight(_log(tof_bottom=_tof([(0.1, 0.1, 0)])))
+    with pytest.raises(StatsError, match="stream 'tof_bottom'"):
+        stats.compute(_log(text_log=_text([(0.1, "x")])), "tofheight")
+
+
 # ---------------------------------------------------------------- compute() rules
 
 

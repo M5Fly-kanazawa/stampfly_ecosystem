@@ -5,12 +5,13 @@ stats.py - フライトログ一式の確認用要約（`sf log stats` の実体
 Each mode reads a few streams of a bundle and answers one question of the hardware checkout
 (firmware/vehicle/docs/hardware_checkout.md): how high the floor ToF reads while ARMED_GROUND, how much it
 scatters, how the armed 400 Hz loop counters grew, when the motors stopped after LANDING, how far a turn went,
-how the barometric height differs from the ToF, why the vehicle booted. A mode returns the numbers (a dict, for
+how the barometric height differs from the ToF, why the vehicle booted, where the floor ToF drops out
+over the height (tofheight). A mode returns the numbers (a dict, for
 tests and scripts) and the printable lines (a table with units). It states facts only: a pass/fail line belongs
 to the procedure, not to this module.
 各モードは一式の数本のストリームを読み、実機確認の 1 つの問いに答える（firmware/vehicle/docs/hardware_checkout.md）:
 ARMED_GROUND 中の床の ToF の高さ、そのばらつき、ARM 中の 400 Hz ループのカウンタの増え方、LANDING の後にモータが
-止まった時刻、回頭の大きさ、気圧高度と ToF の差、起動の理由。モードは数値（辞書。試験とスクリプト用）と表示用の行
+止まった時刻、回頭の大きさ、気圧高度と ToF の差、起動の理由、床の ToF が高さのどこで途切れるか（tofheight）。モードは数値（辞書。試験とスクリプト用）と表示用の行
 （単位つきの表）を返す。事実だけを述べる。合否の線は手順書の側にあり、本モジュールには無い。
 
 A missing stream raises StatsError naming the stream (an older firmware or a non-WiFi bundle lacks some).
@@ -70,7 +71,7 @@ RESET_REASON_NAMES = {
 #: 健全な実機確認で現れる理由: 電源投入と `reboot`（ソフトウェアリセット）。
 EXPECTED_RESET_REASONS = (1, 3)
 
-MODES = ("tof", "spread", "loop", "events", "turn", "baro", "boot")
+MODES = ("tof", "spread", "loop", "events", "turn", "baro", "boot", "tofheight")
 #: Modes that need an explicit window. / 区間の指定が必須のモード。
 WINDOW_REQUIRED_MODES = ("spread", "turn", "baro")
 
@@ -554,6 +555,184 @@ def stats_boot(log, since=None, until=None) -> StatsResult:
 
 
 # =============================================================================
+# mode: tofheight
+# =============================================================================
+
+#: Width of a height band [m]. / 高さの帯の幅 [m]。
+HEIGHT_BAND_M = 0.25
+#: The fields of a TOFCAL line that are read as integers. / TOFCAL 行のうち整数として読む項目。
+TOFCAL_INT_KEYS = ("en", "plane", "cal_status", "fallback")
+#: The marker word of the ToF calibration line (ESP_LOGI of the firmware). / ToF 補正の行の目印（ファームの ESP_LOGI）。
+TOFCAL_MARKER = "TOFCAL "
+
+
+def parse_tofcal(text: str) -> Optional[dict]:
+    """Parse one text-log line that holds `TOFCAL key=value ...` (anything before the marker, such as the
+    ESP_LOG prefix "I (123456) TofTask: ", is ignored). Values stay strings except en, plane, cal_status and
+    fallback, which become int (None when not an integer). None when the line has no TOFCAL marker.
+    `TOFCAL key=value ...` を含むテキストログ 1 行を読む（目印より前の ESP_LOG の前置きは無視）。値は文字列のまま
+    保持し、en・plane・cal_status・fallback だけ整数にする（整数でなければ None）。目印が無い行は None。
+    """
+    index = str(text).find(TOFCAL_MARKER)
+    if index < 0:
+        return None
+    fields = {}
+    for token in str(text)[index + len(TOFCAL_MARKER):].split():
+        key, sep, value = token.partition("=")
+        if not sep:
+            continue
+        if key in TOFCAL_INT_KEYS:
+            try:
+                fields[key] = int(value)
+            except ValueError:
+                fields[key] = None
+        else:
+            fields[key] = value
+    return fields
+
+
+def _tofcal_rows(log, since, until) -> list:
+    """[(time [s], fields)] of every TOFCAL line in the window. StatsError when there is no text_log stream.
+    区間内の全 TOFCAL 行の [(時刻 [s]、項目)]。text_log ストリームが無ければ StatsError。
+    """
+    text = _stream(log, "text_log")
+    seconds = _seconds(text)
+    rows = []
+    for t, line in zip(seconds, text["text"].tolist()):
+        if not _in_window(np.array([t]), since, until)[0]:
+            continue
+        fields = parse_tofcal(line)
+        if fields is not None:
+            rows.append((float(t), fields))
+    return rows
+
+
+def _band_label(index: int) -> str:
+    low = index * HEIGHT_BAND_M
+    return f"{low:.2f}-{low + HEIGHT_BAND_M:.2f} m"
+
+
+def _band_table(title: str, bands: np.ndarray, valid: np.ndarray, values: dict, key: str) -> list:
+    """Valid rate per 0.25 m band: lines and values[key] = {band index: (samples, valid)}.
+    0.25 m 刻みの帯ごとの有効率。表示行を返し、values[key] に {帯の番号: (標本数, 有効数)} を入れる。
+    """
+    table = {}
+    lines = [f"  {title}"]
+    for index in sorted(set(bands.tolist())):
+        inside = bands == index
+        count, good = int(inside.sum()), int(valid[inside].sum())
+        table[int(index)] = (count, good)
+        lines.append(f"    {_band_label(int(index)):<14s}: {count:5d} samples, valid {good:5d} ({100.0 * good / count:5.1f} %)")
+    if not table:
+        lines.append("    (no sample)")
+    values[key] = table
+    return lines
+
+
+def stats_tofheight(log, since=None, until=None) -> StatsResult:
+    """Where the floor ToF drops out over the height, whole bundle (or the window): TOFCAL lines, valid rate per
+    0.25 m band of the last valid distance and of the barometric height, valid-to-invalid events, the largest
+    valid distance, tof_silent rows.
+    床の ToF が高さのどこで途切れるか。一式全体（または区間）: TOFCAL 行、直前の有効な距離と気圧の高さの 0.25 m
+    刻みの帯ごとの有効率、有効から無効への事象、最大の有効な距離、tof_silent の行数。
+    """
+    tofcal = _tofcal_rows(log, since, until)
+    tof = _stream(log, "tof_bottom")
+    tof = tof[_in_window(_seconds(tof), since, until)].reset_index(drop=True)
+    if len(tof) == 0:
+        raise StatsError("stream 'tof_bottom' has no sample in the window")
+    seconds = _seconds(tof)
+    status = tof["status"].to_numpy()
+    distance = tof["distance"].to_numpy(dtype=float)
+    valid = status == TOF_STATUS_VALID
+    values = {"samples": len(tof), "valid": int(valid.sum()), "tofcal": tofcal}
+    lines = ["Floor ToF over height (whole bundle or window)"]
+
+    # (a) TOFCAL lines / TOFCAL 行
+    arms = [(t, f) for t, f in tofcal if f.get("event") == "arm"]
+    values["tofcal_arm"] = [(t, f.get("en"), f.get("plane")) for t, f in arms]
+    lines.append(f"  TOFCAL lines            : {len(tofcal)}")
+    if not tofcal:
+        lines.append("    TOFCAL lines absent (an older firmware, or the text_log was not captured)")
+    for t, f in tofcal[:MAX_LISTED_ROWS]:
+        lines.append(f"    {_fmt(t, 3):>10s} s  " + " ".join(f"{k}={v}" for k, v in f.items()))
+    if len(tofcal) > MAX_LISTED_ROWS:
+        lines.append(f"    ... {len(tofcal) - MAX_LISTED_ROWS} more")
+    for t, f in arms:
+        lines.append(f"  correction at ARM       : en={f.get('en')} plane={f.get('plane')} (event=arm at {_fmt(t, 3)} s)")
+
+    # (b) valid rate per band / 帯ごとの有効率
+    last_valid = np.full(len(tof), np.nan)
+    current = np.nan
+    for i in range(len(tof)):
+        if valid[i]:
+            current = distance[i]
+        last_valid[i] = current
+    has_band = ~np.isnan(last_valid)
+    bands = np.floor(last_valid[has_band] / HEIGHT_BAND_M + 1e-9).astype(int)
+    lines.append(f"  valid samples           : {values['valid']} of {len(tof)} ({_fmt(100.0 * values['valid'] / len(tof))} %)")
+    lines += _band_table("valid rate by last valid distance (0.25 m bands; before the first valid sample excluded)",
+                         bands, valid[has_band], values, "rate_by_distance")
+    values["baro_height_missing"] = "baro_height" not in log.streams or len(log.streams["baro_height"]) == 0
+    if values["baro_height_missing"]:
+        values["rate_by_baro_height"] = None
+        lines.append("  valid rate by baro height: no baro_height stream in this bundle")
+    else:
+        baro = _stream(log, "baro_height")
+        baro_s, baro_h = _seconds(baro), baro["height"].to_numpy(dtype=float)
+        # latest baro sample at or before each ToF time (the first one for earlier ToF samples)
+        # 各 ToF 標本の時刻以前で最新の気圧の標本（それより前の ToF 標本には最初の標本）
+        index = np.clip(np.searchsorted(baro_s, seconds, side="right") - 1, 0, len(baro_s) - 1)
+        paired = baro_h[index]
+        ok = ~np.isnan(paired)
+        lines += _band_table("valid rate by baro height (0.25 m bands; latest baro sample at or before)",
+                             np.floor(paired[ok] / HEIGHT_BAND_M + 1e-9).astype(int), valid[ok], values,
+                             "rate_by_baro_height")
+
+    # (c) valid -> invalid events / 有効から無効への事象
+    events = []
+    i = 0
+    while i < len(tof):
+        if i > 0 and valid[i - 1] and not valid[i]:
+            end = i
+            while end < len(tof) and not valid[end]:
+                end += 1
+            stop_s = seconds[end] if end < len(tof) else seconds[-1]
+            codes = {}
+            for code in status[i:end].tolist():
+                codes[int(code)] = codes.get(int(code), 0) + 1
+            events.append({"time_s": float(seconds[i]), "last_valid_m": float(distance[i - 1]),
+                           "invalid_s": float(stop_s - seconds[i]), "status_counts": codes})
+            i = end
+        else:
+            i += 1
+    values["drop_events"] = events
+    lines.append(f"  valid -> invalid events : {len(events)} (length = from the first invalid sample to the next valid one, or to the last sample)")
+    for e in events[:MAX_LISTED_ROWS]:
+        codes = ", ".join(f"{c}:{n}" for c, n in sorted(e["status_counts"].items()))
+        lines.append(f"    {_fmt(e['time_s'], 3):>10s} s  last valid {e['last_valid_m'] * 100:6.1f} cm, "
+                     f"invalid {e['invalid_s']:.3f} s, status {{{codes}}}")
+    if len(events) > MAX_LISTED_ROWS:
+        lines.append(f"    ... {len(events) - MAX_LISTED_ROWS} more")
+
+    # (d) largest valid distance / 最大の有効な距離
+    values["valid_max_m"] = float(distance[valid].max()) if valid.any() else None
+    lines.append("  largest valid distance  : " + (f"{_fmt(values['valid_max_m'], 3)} m" if valid.any() else "none (no valid sample)"))
+
+    # (e) tof_silent rows / tof_silent の行数
+    if "tof_silence" in log.streams and len(log.streams["tof_silence"]) > 0:
+        silence = log.streams["tof_silence"]
+        silence = silence[_in_window(_seconds(silence), since, until)]
+        silent = int((silence["tof_silent"] == 1).sum())
+        values["tof_silent_rows"] = silent
+        lines.append(f"  ToF output stopped      : tof_silent=1 in {silent} of {len(silence)} rows")
+    else:
+        values["tof_silent_rows"] = None
+        lines.append("  ToF output stopped      : no tof_silence stream in this bundle")
+    return StatsResult(values, lines)
+
+
+# =============================================================================
 # entry point
 # =============================================================================
 
@@ -577,4 +756,6 @@ def compute(log, mode: str, since=None, until=None, target_m=DEFAULT_TARGET_M, b
         return stats_turn(log, since, until)
     if mode == "baro":
         return stats_baro(log, since, until)
+    if mode == "tofheight":
+        return stats_tofheight(log, since, until)
     return stats_boot(log, since, until)

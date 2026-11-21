@@ -21,8 +21,8 @@
  * 前方 ToF（任意センサ・ログ専用）は同じ周期内で底面の「後」に読み、
  * sensor_tof_front トピックに発行する。
  *
- * @publisher  sensor_tof, sensor_tof_front
- * @subscriber system_mode, failsafe_status (facts for the re-initialisation decision)
+ * @publisher  sensor_tof, sensor_tof_front, tof_cal_status
+ * @subscriber system_mode, failsafe_status (facts for the re-initialisation decision), tof_cal_command
  *
  * @design architecture.md §6 — TofTask: Sensing(ToF)                  [OK]
  * @design detailed_design.md §8 — TofTask: 30Hz, priority 14         [OK]
@@ -31,6 +31,7 @@
  * @design detailed_design.md §3 note 12 — ToF re-initialisation        [OK]
  * @design architecture.md INV-3 — detect + execute here, decide in sf::mayReinitializeToF [OK]
  * @design topic_reference.md §3 — sensor_tof: Queue 2, 30Hz          [OK]
+ * @design architecture.md R5/R9 — tofcal: CLI verbs by topic (tof_cal_command / tof_cal_status), like magcal [OK]
  *
  * Failure classification (hardware_init.md §5):
  *   - VL53L3CX **bottom** sensor: Recoverable while the craft is NOT armed
@@ -255,11 +256,197 @@ struct BottomState {
     uint32_t last_seen_update_us = 0;     ///< Last BSP freshness stamp seen: a change means a sample was published / 最後に見た BSP 鮮度の時刻印: 変化は発行を意味する
     uint32_t attempts = 0;                ///< Re-initialisation attempts since the sensor last delivered / センサが最後に出力してからの再初期化の試行回数
     sf::ToFReinitClock clock;             ///< Silence and attempt times for sf::mayReinitializeToF / sf::mayReinitializeToF 用の出力停止と試行の時間
+    uint8_t  cal_last_command = 0;        ///< sf::ToFCalCmd of the last tofcal command (0 = none since bring-up) / 直近の tofcal 命令（0 = 立ち上げ以後なし）
+    uint8_t  cal_last_outcome = 0;        ///< sf::ToFCalOutcome of that command / その命令の結果
+    uint32_t cal_sequence = 0;            ///< Finished tofcal commands (the CLI waits for a change) / 終えた tofcal 命令の数（CLI が変化を待つ）
+    bool     was_armed = false;           ///< Armed at the previous cycle (edge detection for the TOFCAL arm line) / 前の周期で ARM 中だった（TOFCAL の arm 行用の立ち上がり検出）
 };
 
 static uint32_t nowMicroseconds()
 {
     return static_cast<uint32_t>(esp_timer_get_time());
+}
+
+// =============================================================================
+// Crosstalk calibration (CLI `tofcal`, experimental): the command arrives on tof_cal_command, is executed here, and the
+// state goes out on tof_cal_status and as one machine-readable `TOFCAL` log line (key=value) at low rate: after every
+// command, after every (re-)initialisation (the correction is gone: en=0) and at every ARM (which state the flight had).
+// クロストーク較正（CLI `tofcal`、実験の段階）: 命令は tof_cal_command で届き、ここで実行し、状態は tof_cal_status と、
+// 機械で拾える `TOFCAL` ログ 1 行（key=value）で低頻度に出す: 命令のたび、（再）初期化のたび（補正は消える: en=0）、
+// ARM のたび（その飛行がどちらの状態だったか）。
+// =============================================================================
+
+static const char* calibrationCommandName(uint8_t command)
+{
+    switch (static_cast<sf::ToFCalCmd>(command)) {
+        case sf::ToFCalCmd::XTalk:    return "xtalk";
+        case sf::ToFCalCmd::XTalkOff: return "off";
+        case sf::ToFCalCmd::XTalkOn:  return "on";
+        default:                      return "none";
+    }
+}
+
+static const char* calibrationOutcomeName(uint8_t outcome)
+{
+    switch (static_cast<sf::ToFCalOutcome>(outcome)) {
+        case sf::ToFCalOutcome::Done:        return "ok";
+        case sf::ToFCalOutcome::Failed:      return "failed";
+        case sf::ToFCalOutcome::Refused:     return "refused";
+        case sf::ToFCalOutcome::Unsupported: return "unsupported";
+        default:                             return "none";
+    }
+}
+
+/// The correction state of the bottom sensor; all zero while the sensor is not initialised.
+/// 底面センサの補正の状態。センサが初期化されていない間はすべて 0。
+static stampfly::VL53L3CXWrapper::XTalkState readCalibrationState()
+{
+    if (!g_tof_bottom.isInitialized()) {
+        return stampfly::VL53L3CXWrapper::XTalkState{};
+    }
+    return g_tof_bottom.getXTalkState();
+}
+
+/// Publish tof_cal_status (the CLI reads it for `tofcal show` and waits on its sequence).
+/// tof_cal_status を発行する（CLI が `tofcal show` に使い、sequence の変化を待つ）。
+static void publishCalibrationStatus(const BottomState& bottom, bool busy)
+{
+    const stampfly::VL53L3CXWrapper::XTalkState state = readCalibrationState();
+    sf::ToFCalStatus status{};
+    status.busy = busy;
+    status.enabled = state.enabled;
+    status.fallback = state.fallback;
+    status.last_command = bottom.cal_last_command;
+    status.last_outcome = bottom.cal_last_outcome;
+    status.cal_status = state.cal_status;
+    status.plane_offset_kcps = state.plane_offset_kcps;
+    status.sequence = bottom.cal_sequence;
+    status.timestamp = nowMicroseconds();
+    sf::tof_cal_status.publish(status);
+}
+
+/// One `TOFCAL` line. `event` is arm / init / cmd; cmd and result are those of the last tofcal command.
+/// `TOFCAL` 行を 1 行出す。event は arm / init / cmd。cmd と result は直近の tofcal 命令のもの。
+static void logCalibrationLine(const BottomState& bottom, const char* event)
+{
+    const stampfly::VL53L3CXWrapper::XTalkState state = readCalibrationState();
+    ESP_LOGI(TAG, "TOFCAL event=%s cmd=%s result=%s en=%u plane=%lu cal_status=%ld fallback=%u", event,
+             calibrationCommandName(bottom.cal_last_command), calibrationOutcomeName(bottom.cal_last_outcome),
+             static_cast<unsigned>(state.enabled), static_cast<unsigned long>(state.plane_offset_kcps),
+             static_cast<long>(state.cal_status), static_cast<unsigned>(state.fallback));
+}
+
+/// The sensor was (re-)initialised: any correction is gone, so the record of commands starts over.
+/// センサを（再）初期化した: 補正は消えているので、命令の記録も最初から。
+static void noteSensorInitialised(BottomState& bottom)
+{
+    bottom.cal_last_command = static_cast<uint8_t>(sf::ToFCalCmd::None);
+    bottom.cal_last_outcome = static_cast<uint8_t>(sf::ToFCalOutcome::None);
+    logCalibrationLine(bottom, "init");
+    publishCalibrationStatus(bottom, false);
+}
+
+/// Log the correction state at the moment of ARM (the rising edge of "armed"), once per ARM.
+/// ARM の時点（「ARM 中」の立ち上がり）の補正の状態を、ARM ごとに 1 回ログに出す。
+static void noteArmEdge(BottomState& bottom)
+{
+    const bool armed = sf::isArmed(static_cast<sf::FlightState>(sf::system_mode.latest().state));
+    if (armed && !bottom.was_armed) {
+        logCalibrationLine(bottom, "arm");
+    }
+    bottom.was_armed = armed;
+}
+
+/// Run the driver call of one command (ranging is stopped) and judge it. The driver's return value does not tell
+/// whether an extraction succeeded (it only reflects the last step), so xtalk is judged by cal_status and by the
+/// driver's default values (fallback); a failed xtalk switches the correction off again. `on` is refused when the
+/// kept values are the default ones.
+/// 1 つの命令のドライバ呼び出しを実行して判定する（測距は停止済み）。ドライバの戻り値は抽出の成否を表さない
+/// （最後の手順の結果だけ）ので、xtalk は cal_status とドライバの既定値（fallback）で判定し、失敗したら補正を
+/// 無効に戻す。保持している値が既定値のときは `on` を拒否する（Failed）。
+static sf::ToFCalOutcome runCalibrationCommand(const sf::ToFCalCommand& command)
+{
+    const sf::ToFCalCmd verb = static_cast<sf::ToFCalCmd>(command.command);
+    VL53LX_Error driver_status = VL53LX_ERROR_NONE;
+    if (verb == sf::ToFCalCmd::XTalk) {
+        driver_status = g_tof_bottom.performXTalkCalibration(command.target_mm);
+    } else if (verb == sf::ToFCalCmd::XTalkOff) {
+        driver_status = g_tof_bottom.setXTalkCompensationEnable(false);
+    } else if (verb == sf::ToFCalCmd::XTalkOn && !readCalibrationState().fallback) {
+        driver_status = g_tof_bottom.setXTalkCompensationEnable(true);
+    } else {
+        return sf::ToFCalOutcome::Failed;   // unknown verb, or `on` with the driver's default values / 未知の verb、または既定値のままの `on`
+    }
+    const bool failed = (driver_status != VL53LX_ERROR_NONE) ||
+                        (verb == sf::ToFCalCmd::XTalk && readCalibrationState().fallback);
+    if (failed && verb == sf::ToFCalCmd::XTalk) {
+        g_tof_bottom.setXTalkCompensationEnable(false);
+    }
+    return failed ? sf::ToFCalOutcome::Failed : sf::ToFCalOutcome::Done;
+}
+
+/// Why a command is not run, or Done when it may run: this build cannot calibrate, the craft is armed (INV-3: only
+/// while sf::toFReinitAllowedInState), or the sensor is not up.
+/// 命令を実行しない理由。実行してよいなら Done: このビルドでは較正できない、ARM 中（INV-3: 
+/// sf::toFReinitAllowedInState の間だけ）、センサが立ち上がっていない。
+static sf::ToFCalOutcome checkCalibrationAllowed()
+{
+    if (!stampfly::VL53L3CXWrapper::kXTalkCalibrationSupported) {
+        return sf::ToFCalOutcome::Unsupported;
+    }
+    const sf::FlightState state = static_cast<sf::FlightState>(sf::system_mode.latest().state);
+    if (!sf::toFReinitAllowedInState(state) || !g_tof_bottom.isInitialized()) {
+        return sf::ToFCalOutcome::Refused;
+    }
+    return sf::ToFCalOutcome::Done;
+}
+
+/// Stop the ranging, run the command, start the ranging again. The ToF output pauses for the whole call (about 1.5 s
+/// for xtalk); the silence clock is restarted afterwards so that this pause is not taken for a dead sensor
+/// (mayReinitializeToF() would reset the sensor through XSHUT and erase the calibration), and the cycle timer is
+/// re-based so that the task does not run a burst of catch-up cycles.
+/// 測距を止め、命令を実行し、測距を再開する。ToF の出力は呼び出しの間ずっと止まる（xtalk で約 1.5 秒）。終了後に
+/// 出力停止の時計を数え直し（この停止をセンサ故障と取り違えない。mayReinitializeToF() が XSHUT でセンサを
+/// リセットして較正を消してしまう）、周期のタイマーを取り直して遅れを取り戻す連続周期が走らないようにする。
+static sf::ToFCalOutcome executeCalibrationCommand(BottomState& bottom, const sf::ToFCalCommand& command,
+                                                   TickType_t& last_wake)
+{
+    publishCalibrationStatus(bottom, true);
+    ESP_LOGI(TAG, "tofcal %s started (target %ld mm): the ToF output pauses", calibrationCommandName(command.command),
+             static_cast<long>(command.target_mm));
+    sf::ToFCalOutcome outcome = sf::ToFCalOutcome::Failed;
+    const esp_err_t stop_result = g_tof_bottom.stopRanging();
+    bottom.ranging = false;
+    if (stop_result == ESP_OK) {
+        outcome = runCalibrationCommand(command);
+    }
+    const esp_err_t start_result = g_tof_bottom.startRanging();
+    bottom.ranging = (start_result == ESP_OK);
+    if (start_result != ESP_OK) {
+        outcome = sf::ToFCalOutcome::Failed;   // the normal re-initialisation takes over after the silence / 出力停止の後に通常の再初期化が引き継ぐ
+    }
+    bottom.clock.onBringUp(nowMicroseconds());
+    last_wake = xTaskGetTickCount();
+    return outcome;
+}
+
+/// Serve one tofcal command from the CLI, if any, at the start of a cycle: check, execute, record and report it.
+/// CLI からの tofcal 命令があれば、周期の頭で 1 つ処理する: 確認、実行、記録、報告。
+static void serviceCalibrationCommand(BottomState& bottom, TickType_t& last_wake)
+{
+    sf::ToFCalCommand command{};
+    if (!sf::tof_cal_command.read(command)) {
+        return;
+    }
+    sf::ToFCalOutcome outcome = checkCalibrationAllowed();
+    if (outcome == sf::ToFCalOutcome::Done) {
+        outcome = executeCalibrationCommand(bottom, command, last_wake);
+    }
+    bottom.cal_last_command = command.command;
+    bottom.cal_last_outcome = static_cast<uint8_t>(outcome);
+    ++bottom.cal_sequence;
+    logCalibrationLine(bottom, "cmd");
+    publishCalibrationStatus(bottom, false);
 }
 
 /// Reset the bottom sensor through XSHUT, initialise it and start ranging. Presence is reported to the BSP
@@ -329,6 +516,7 @@ static void reportReinitResult(BottomState& bottom, esp_err_t result, uint32_t e
     if (result == ESP_OK) {
         ESP_LOGI(TAG, "VL53L3CX bottom re-init succeeded (attempt %u, %u ms)",
                  static_cast<unsigned>(bottom.attempts), static_cast<unsigned>(elapsed_us / 1000u));
+        noteSensorInitialised(bottom);
     } else if ((bottom.attempts - 1u) % sf::limits::kTofReinitFailLogEveryAttempts == 0u) {
         ESP_LOGW(TAG, "VL53L3CX bottom re-init failed (attempt %u, %u ms): %s",
                  static_cast<unsigned>(bottom.attempts), static_cast<unsigned>(elapsed_us / 1000u),
@@ -393,6 +581,7 @@ void TofTask(void* /*pvParameters*/)
     bottom.ranging = (bring_up == ESP_OK);
     if (bottom.ranging) {
         ESP_LOGI(TAG, "VL53L3CX bottom ready (continuous ranging at ~30Hz)");
+        noteSensorInitialised(bottom);
         // Bottom has left 0x29, so the optional front sensor can now be released safely.
         // 底面が 0x29 を離れたので、任意の前方センサを安全に解除できる。
         initFrontTof();
@@ -408,6 +597,11 @@ void TofTask(void* /*pvParameters*/)
 
     while (true) {
         ++cycle_count;
+
+        // A tofcal command from the CLI is served at the start of the cycle; the ARM edge is logged.
+        // CLI からの tofcal 命令は周期の頭で処理する。ARM の立ち上がりをログに出す。
+        serviceCalibrationCommand(bottom, last_wake);
+        noteArmEdge(bottom);
 
         // Bottom first, so its timing is unaffected by the front sensor's I2C traffic.
         // 底面を先に処理し、前方センサの I2C 通信が底面のタイミングに影響しないようにする。

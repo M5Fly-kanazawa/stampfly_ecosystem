@@ -24,7 +24,7 @@ JSON レコードを並べたテキスト形式）は、一式から必要なと
 | `wifi` | WiFi UDP でテレメトリを取得し、一式として保存 |
 | `list` | `logs/` 配下の一式を一覧表示 |
 | `info` | 一式の `meta.json` 要約・ストリームごとの統計・診断値（ループ周期・有限でない数・ToF・ログ経路の欠落）を表示。`--text` で機体のテキストログ（`ESP_LOG` の行）を表示 |
-| `stats` | 実機確認用の要約（床の ToF・ループのカウンタ・着陸のモータ停止・回頭・気圧高度・起動の理由）を表で表示 |
+| `stats` | 実機確認用の要約（床の ToF・ループのカウンタ・着陸のモータ停止・回頭・気圧高度・起動の理由・ToF の途切れる高さ）を表で表示 |
 | `check` | 一式の構造・単位・時刻整合性を検査 |
 | `convert` | 旧 `.jsonl` → 一式、または 一式 → 派生の整列/JSONL CSV |
 | `viz` | 一式を可視化（各信号を原レートのまま描画） |
@@ -403,6 +403,7 @@ sf log stats <モード> [一式] [--since 秒] [--until 秒]
 | `turn` | 区間内の向きの変化（符号つき。時計回りが正）、ToF の高さの最小・最大、水平の流れ（区間の最初の位置からの最大の距離。推定器の値） | `attitude`・`tof_bottom`・`posvel` | **必須** |
 | `baro` | 気圧から求めた床基準の高さと ToF の高さの差（rms: 二乗平均平方根と最大）、学習したオフセットの範囲と経過時間 | `baro_height`・`tof_bottom` | **必須** |
 | `boot` | 起動の理由（`reset_reason`）と電池電圧の最小・最大 | `status` | 任意 |
+| `tofheight` | 下向き ToF は高さのどこで途切れるか。`TOFCAL` 行（ToF 補正の状態。ARM 時の `en`・`plane`）の一覧、直前の有効な距離と気圧の高さの 0.25 m 刻みの帯ごとの有効率、有効から無効に変わった事象（時刻・直前の距離・無効の長さ・status の度数）、最大の有効な距離、`tof_silent` の行数。ARM 中に限らず一式全体（または区間）を対象にする | `tof_bottom`・`text_log`（任意: `baro_height`・`tof_silence`） | 任意 |
 
 出力の例（シミュレーション SILS の飛行の一式。値は例）:
 
@@ -445,7 +446,7 @@ Armed 400 Hz loop (counters are totals since boot)
 
 | 引数 | 説明 | 既定値 |
 |------|------|-------|
-| `モード`（位置引数、必須） | `tof`・`spread`・`loop`・`events`・`turn`・`baro`・`boot` のどれか | - |
+| `モード`（位置引数、必須） | `tof`・`spread`・`loop`・`events`・`turn`・`baro`・`boot`・`tofheight` のどれか | - |
 | `bundle`（位置引数、省略可） | 一式のパス（`.sflog.zip` またはフォルダ） | `logs/` 内の最新の一式 |
 | `--since SECONDS`、`--until SECONDS` | 区間（機体時刻の秒、両端を含む）。`spread`・`turn`・`baro` は両方が必須 | 全区間 |
 | `--target METERS` | `events` のみ。整定を判定する保持高度 | 0.5（自動離陸の高度） |
@@ -486,7 +487,7 @@ newest bundle in `logs/` when none is given. A bundle name's extension may be om
 | `wifi` | Capture telemetry via WiFi UDP, saved as a bundle |
 | `list` | List bundles under `logs/` |
 | `info` | Show a bundle's `meta.json` summary, per-stream stats and diagnostics (loop timing, non-finite counters, ToF, log-path losses); `--text` prints the vehicle's text log (the `ESP_LOG` lines) |
-| `stats` | Checkout summaries as tables (floor ToF, loop counters, motor stop at landing, turn, barometric height, boot reason) |
+| `stats` | Checkout summaries as tables (floor ToF, loop counters, motor stop at landing, turn, barometric height, boot reason, ToF dropout over height) |
 | `check` | Validate a bundle's structure, units, and timing |
 | `convert` | Convert a legacy `.jsonl` to a bundle, or a bundle to a derived aligned/JSONL CSV |
 | `viz` | Visualize a bundle (every stream plotted at its own native rate) |
@@ -868,6 +869,7 @@ Without `bundle` the newest bundle in `logs/` is used. Times are vehicle times (
 | `turn` | Heading change in the window (signed; clockwise is positive), minimum and maximum ToF height, horizontal drift (the largest distance from the first position of the window; the estimator's value) | `attitude`, `tof_bottom`, `posvel` | **required** |
 | `baro` | Barometric floor-relative height minus the ToF height (rms: root mean square, and maximum), the range and age of the learned offset | `baro_height`, `tof_bottom` | **required** |
 | `boot` | The boot reasons (`reset_reason`) and the minimum and maximum battery voltage | `status` | optional |
+| `tofheight` | Where the downward ToF drops out over the height: the `TOFCAL` lines (ToF correction state; `en` and `plane` at ARM), the valid rate per 0.25 m band of the last valid distance and of the barometric height, the valid-to-invalid events (time, last distance, invalid length, status counts), the largest valid distance, the `tof_silent` row count. Covers the whole bundle (or the window), not only while ARMed | `tof_bottom`, `text_log` (optional: `baro_height`, `tof_silence`) | optional |
 
 Example outputs (flights of a SILS simulation bundle; the values are examples):
 
@@ -910,7 +912,7 @@ The `loop` table lists, with the time, only the rows in which an armed counter (
 
 | Argument | Description | Default |
 |----------|-------------|---------|
-| `mode` (positional, required) | One of `tof`, `spread`, `loop`, `events`, `turn`, `baro`, `boot` | - |
+| `mode` (positional, required) | One of `tof`, `spread`, `loop`, `events`, `turn`, `baro`, `boot`, `tofheight` | - |
 | `bundle` (positional, optional) | Bundle path (`.sflog.zip` or directory) | Newest bundle in `logs/` |
 | `--since SECONDS`, `--until SECONDS` | Window (vehicle time in seconds, both ends included). Both are required for `spread`, `turn` and `baro` | the whole bundle |
 | `--target METERS` | `events` only: the hold height the settling is judged against | 0.5 (the auto-takeoff height) |

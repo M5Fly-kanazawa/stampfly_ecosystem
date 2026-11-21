@@ -114,6 +114,8 @@ extern Topic<ApiCommand,      Queue,  4>      api_command;       // ApiTask → 
 extern Topic<SysidCommand,    Queue,  2>      sysid_command;     // ApiTask → ControlTask (rate excitation)
 extern Topic<SysidFreqResult, Latest, 1>      sysid_result;      // controller → ApiTask (stepped-sine I/Q)
 extern Topic<MagCalStatus,    Latest, 1>      mag_cal_status;    // MagTask → CLI (magcal progress/result)
+extern Topic<ToFCalCommand,   Queue,  2>      tof_cal_command;   // CLI → TofTask (tofcal verbs, experimental) / CLI → TofTask（tofcal の verb、実験の段階）
+extern Topic<ToFCalStatus,    Latest, 1>      tof_cal_status;    // TofTask → CLI (tofcal state and outcome) / TofTask → CLI（tofcal の状態と結果）
 
 // =============================================================================
 // Transition Command Topics — reset commands (StateManager callbacks → owning task)

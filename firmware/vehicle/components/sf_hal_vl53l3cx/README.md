@@ -243,6 +243,22 @@ Component config → StampFly ToF Sensor Configuration
 - **データ取得**: `VL53LX_GetMeasurementDataReady()`, `VL53LX_GetMultiRangingData()`, `VL53LX_ClearInterruptAndStartMeasurement()`
 - **カルマンフィルタ**: `VL53LX_FilterInit()`, `VL53LX_FilterUpdate()`, `VL53LX_FilterReset()`
 
+## クロストーク較正（実験の段階）
+
+ラッパー `VL53L3CXWrapper` は、クロストーク（発光の一部がセンサの内部や窓から直接受光部に入る光）の較正と補正の切り替えを持つ。機体では CLI の命令 `tofcal xtalk [mm] | off | on | show` から TofTask が呼ぶ（設計は `firmware/vehicle/docs/detailed_design.md` 注15）。
+
+| 項目 | 内容 |
+|------|------|
+| API | `performXTalkCalibration(mm)`・`setXTalkCompensationEnable(bool)`・`getXTalkState()`（`vl53l3cx_wrapper.hpp`） |
+| 状態 | 実験の段階。既定は較正なし・補正無効で、命令を使わない限り動作は変わらない |
+| 保存 | ドライバの RAM 上だけ。NVS に保存しない。電源断と再初期化（`init()`）で消える |
+| 実行できる状態 | ARM 中は不可（CLI と TofTask の両方で拒否）。測距を止めて約 1.5 秒かかる間、出力が止まる |
+| 較正の姿勢 | 目標までの距離を 0.6 m 以上とし、視野を覆う面に正対させる。mm に実際の距離を渡す（600〜4000） |
+| 成否の判定 | `performXTalkCalibration()` の戻り値は成否を表さない（最後の手順の結果だけ）。`getXTalkState()` の `cal_status` と `fallback`（決め打ちの代替値: 平面オフセット 50、波形 307/410/410/307）で判定する |
+| 前方センサ | 対象外 |
+
+測定の記録は [docs/hardware/tof-vl53l3cx.md](../../../../docs/hardware/tof-vl53l3cx.md) 5 章。
+
 ## 参考ドキュメント
 
 - **[API Reference](docs/API.md)** - API仕様書（関数リファレンス）

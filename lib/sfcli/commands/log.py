@@ -238,12 +238,13 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     # --- stats ---
     stats_parser = log_subparsers.add_parser(
         "stats",
-        help="Checkout summaries of a bundle (ToF, loop counters, events, turn, baro, boot)",
+        help="Checkout summaries of a bundle (ToF, loop counters, events, turn, baro, boot, tofheight)",
         description="Answer one question of the hardware checkout from a bundle and print a table "
                     "with units. Modes: tof (floor ToF while ARMED_GROUND), spread (ToF scatter per 1 s), "
                     "loop (armed 400 Hz counters, non-finite count, log-path losses), events (peak height, "
                     "settling, motor stop after LANDING), turn (heading change, ToF sink, drift), "
-                    "baro (barometric height vs ToF), boot (reset reasons, battery voltage). "
+                    "baro (barometric height vs ToF), boot (reset reasons, battery voltage), "
+                    "tofheight (ToF valid rate over height, dropout events, TOFCAL lines). "
                     "Times are vehicle times in seconds since boot (the time stamps of "
                     "`sf log info --text`). Exit code 1 when a needed stream is missing.",
     )

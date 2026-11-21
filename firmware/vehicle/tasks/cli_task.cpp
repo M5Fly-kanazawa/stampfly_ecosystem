@@ -1379,6 +1379,115 @@ int cmd_stack(int argc, char** argv)
     return 0;
 }
 
+/// How long `tofcal xtalk` waits for TofTask to finish [ms]: the calibration takes about 1.5 s, the rest is margin.
+/// `tofcal xtalk` が TofTask の終了を待つ時間 [ms]: 較正は約 1.5 秒で、残りは余裕。
+constexpr uint32_t kToFCalWaitMs = 5000;
+/// Polling interval of that wait [ms]. / その待ちのポーリング間隔 [ms]。
+constexpr uint32_t kToFCalPollMs = 100;
+
+const char* toFCalOutcomeText(uint8_t outcome)
+{
+    switch (static_cast<sf::ToFCalOutcome>(outcome)) {
+        case sf::ToFCalOutcome::Done:        return "done";
+        case sf::ToFCalOutcome::Failed:      return "FAILED (the driver fell back to default values, or a driver call failed; the correction is off)";
+        case sf::ToFCalOutcome::Refused:     return "refused (armed, or the downward ToF is not running)";
+        case sf::ToFCalOutcome::Unsupported: return "not available in this build (SILS has no crosstalk calibration)";
+        default:                             return "no command since boot or re-initialisation";
+    }
+}
+
+void printToFCalStatus(const sf::ToFCalStatus& status)
+{
+    std::printf("tofcal: correction %s  plane_offset %lu kcps  cal_status %ld  default_values %s%s\n",
+                status.enabled ? "ON" : "off", static_cast<unsigned long>(status.plane_offset_kcps),
+                static_cast<long>(status.cal_status), status.fallback ? "YES" : "no", status.busy ? "  (running)" : "");
+    std::printf("        last command: %s\n", toFCalOutcomeText(status.last_outcome));
+}
+
+/// Parse the verb of `tofcal` and its target distance. Returns false (after printing why) when the arguments are wrong.
+/// `tofcal` の verb と目標までの距離を読む。引数が誤りなら（理由を表示して）false を返す。
+bool parseToFCal(int argc, char** argv, sf::ToFCalCmd& verb, int32_t& target_mm)
+{
+    target_mm = sf::kToFCalTargetDefaultMm;
+    if (std::strcmp(argv[1], "xtalk") == 0) {
+        verb = sf::ToFCalCmd::XTalk;
+        if (argc >= 3) {
+            target_mm = static_cast<int32_t>(std::atoi(argv[2]));
+        }
+        if (target_mm < sf::kToFCalTargetMinMm || target_mm > sf::kToFCalTargetMaxMm) {
+            std::printf("refused: the target distance must be %ld..%ld mm\n", static_cast<long>(sf::kToFCalTargetMinMm),
+                        static_cast<long>(sf::kToFCalTargetMaxMm));
+            return false;
+        }
+        return true;
+    }
+    if (std::strcmp(argv[1], "off") == 0) {
+        verb = sf::ToFCalCmd::XTalkOff;
+        return true;
+    }
+    if (std::strcmp(argv[1], "on") == 0) {
+        verb = sf::ToFCalCmd::XTalkOn;
+        return true;
+    }
+    std::printf("unknown subcommand: %s\n", argv[1]);
+    return false;
+}
+
+/// `tofcal [xtalk [mm]|off|on|show]` — downward-ToF crosstalk calibration. EXPERIMENTAL. The sensor is OWNED by
+/// TofTask; this command only publishes a verb (tof_cal_command) and reads the state topic (tof_cal_status) — R5.
+/// DISARMED ONLY (except `show`). `xtalk` pauses the ToF output for about 1.5 s, so ARM stays refused for a few
+/// seconds afterwards (ToF silence). Hold the craft still with the downward ToF facing a surface that fills its field
+/// of view, at least 600 mm away, props off. The result lives in RAM only: it is lost at power off and whenever the
+/// sensor is re-initialised (the ARM-time log line `TOFCAL event=arm` shows which state a flight had).
+/// `tofcal [xtalk [mm]|off|on|show]` — 下向き ToF のクロストーク較正。**実験の段階**。センサは TofTask が所有し、
+/// 本コマンドは verb の発行（tof_cal_command）と状態トピック（tof_cal_status）の読み出しのみ行う（R5）。
+/// **disarmed 限定**（`show` を除く）。`xtalk` は ToF の出力を約 1.5 秒止めるので、その後数秒は ARM が拒否される
+/// （ToF 出力停止）。機体を静止させ、下向き ToF を視野を覆う面に 600 mm 以上離して正対させ、プロペラは外す。
+/// 結果は RAM だけにあり、電源断とセンサの再初期化で消える（ARM 時のログ行 `TOFCAL event=arm` でその飛行の状態が分かる）。
+int cmd_tofcal(int argc, char** argv)
+{
+    if (argc < 2 || std::strcmp(argv[1], "show") == 0) {
+        printToFCalStatus(sf::tof_cal_status.latest());
+        if (argc < 2) {
+            std::printf("usage: tofcal [xtalk [mm] | off | on | show]  (experimental; disarmed only, except show)\n"
+                        "  xtalk [mm] - calibrate with the target mm away (%ld..%ld, default %ld) and enable the correction\n"
+                        "  off / on   - disable / enable the correction, keeping the calibrated values\n"
+                        "  The result is kept in RAM only (lost at power off and at ToF re-initialisation).\n",
+                        static_cast<long>(sf::kToFCalTargetMinMm), static_cast<long>(sf::kToFCalTargetMaxMm),
+                        static_cast<long>(sf::kToFCalTargetDefaultMm));
+        }
+        return 0;
+    }
+    sf::ToFCalCmd verb = sf::ToFCalCmd::None;
+    int32_t target_mm = 0;
+    if (!parseToFCal(argc, argv, verb, target_mm)) {
+        return 1;
+    }
+    if (sf::isArmed(static_cast<sf::FlightState>(sf::system_mode.latest().state))) {
+        std::printf("refused: tofcal needs the craft disarmed\n");
+        return 1;
+    }
+    const sf::ToFCalStatus before = sf::tof_cal_status.latest();
+    if (before.busy) {
+        std::printf("busy: the previous tofcal command is still running\n");
+        return 1;
+    }
+    sf::tof_cal_command.publish({static_cast<uint8_t>(verb), target_mm, static_cast<uint32_t>(esp_timer_get_time())});
+    std::printf("tofcal %s requested (the ToF output pauses while it runs)\n", argv[1]);
+
+    // Wait for TofTask to finish (its sequence counter changes), then report the outcome.
+    // TofTask の終了（sequence カウンタの変化）を待って、結果を報告する。
+    for (uint32_t waited = 0; waited < kToFCalWaitMs; waited += kToFCalPollMs) {
+        vTaskDelay(pdMS_TO_TICKS(kToFCalPollMs));
+        if (sf::tof_cal_status.latest().sequence != before.sequence) {
+            printToFCalStatus(sf::tof_cal_status.latest());
+            return 0;
+        }
+    }
+    std::printf("no answer within %lu ms: run `tofcal show` later\n", static_cast<unsigned long>(kToFCalWaitMs));
+    return 1;
+}
+
 /// `reboot` — restart the flight controller. DISARMED ONLY: the restart stops the motors at
 /// once, so it is refused with a message while armed, like `param save`.
 /// `reboot` — フライトコントローラを再起動する。**disarmed 限定**: 再起動はモータを即座に
@@ -1573,6 +1682,7 @@ const CliCommand kCommands[] = {
     {"wifi",    "wifi [show|mode <sta|ap>|ssid <name>|pass <secret>] — telemetry WiFi", &cmd_wifi},
     {"magcal",  "magcal [start|stop|status|save|clear] — magnetometer calibration", &cmd_magcal},
     {"stack",   "Show every task's stack usage in bytes (disarmed only)", &cmd_stack},
+    {"tofcal",  "tofcal [xtalk [mm]|off|on|show] — downward ToF crosstalk calibration (experimental; disarmed only, except show)", &cmd_tofcal},
     {"reboot",  "Reboot the flight controller",                  &cmd_reboot},
 };
 

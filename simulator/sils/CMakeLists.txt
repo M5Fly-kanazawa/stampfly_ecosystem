@@ -390,6 +390,9 @@ if(SILS_BUILD_EMU)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
   target_compile_definitions(emu_vehicle PRIVATE CONFIG_SF_ENABLE_SNN=1)
+  # The ToF is a software model here: `tofcal` answers "not available in this build" (vl53l3cx_wrapper.hpp).
+  # ここの ToF はソフトウェアのモデル: `tofcal` は「このビルドでは使えない」と答える（vl53l3cx_wrapper.hpp）。
+  target_compile_definitions(emu_vehicle PRIVATE SF_TOF_XTALK_CALIBRATION_UNSUPPORTED=1)
   if(SF_APP_DIR)
     target_include_directories(emu_vehicle PRIVATE ${SF_APP_DIR})
   endif()
@@ -504,6 +507,9 @@ if(SILS_BUILD_EMU)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
   target_compile_definitions(emu_workshop PRIVATE CONFIG_SF_ENABLE_SNN=1)
+  # The ToF is a software model here: `tofcal` answers "not available in this build" (vl53l3cx_wrapper.hpp).
+  # ここの ToF はソフトウェアのモデル: `tofcal` は「このビルドでは使えない」と答える（vl53l3cx_wrapper.hpp）。
+  target_compile_definitions(emu_workshop PRIVATE SF_TOF_XTALK_CALIBRATION_UNSUPPORTED=1)
 endif()
 
 # -----------------------------------------------------------------------------

@@ -71,6 +71,8 @@ Topic<ApiCommand,      Queue,  4>      api_command;
 Topic<SysidCommand,    Queue,  2>      sysid_command;
 Topic<SysidFreqResult, Latest, 1>      sysid_result;
 Topic<MagCalStatus,    Latest, 1>      mag_cal_status;
+Topic<ToFCalCommand,   Queue,  2>      tof_cal_command;
+Topic<ToFCalStatus,    Latest, 1>      tof_cal_status;
 Topic<EstimatorCommand,  Queue, 4>     estimator_command;
 Topic<ControllerCommand, Queue, 4>     controller_command;
 Topic<NotifyCommand,     Queue, 8>     notify_command;
@@ -115,6 +117,8 @@ void topics_init()
     sysid_command.init();
     sysid_result.init();
     mag_cal_status.init();
+    tof_cal_command.init();
+    tof_cal_status.init();
     estimator_command.init();
     controller_command.init();
     notify_command.init();

@@ -194,6 +194,50 @@ public:
      */
     esp_err_t getDistance(DistanceData& data);
 
+    // ====== Crosstalk calibration (experimental) ======
+    // ====== クロストーク較正（実験の段階） ======
+    // Both calibration calls block (about 1.5 s) and need the ranging stopped by the caller (stopRanging()) and started
+    // again afterwards (startRanging()). The result lives in the driver's RAM only: it is lost at power off and at
+    // every re-initialisation (init()). Use it with the target at least 0.6 m away, filling the field of view.
+    // 較正の呼び出しはブロックし（約 1.5 秒）、呼び出し側が先に測距を止め（stopRanging()）、あとで再開する
+    // （startRanging()）こと。結果はドライバの RAM だけにあり、電源断と再初期化（init()）のたびに消える。
+    // 目標は 0.6 m 以上離し、視野を覆う面に正対させて使う。
+
+    /// False in builds whose sensor is a software model (SILS defines SF_TOF_XTALK_CALIBRATION_UNSUPPORTED): the model
+    /// has no crosstalk calibration, so the callers must not run it.
+    /// センサがソフトウェアのモデルであるビルドでは false（SILS が SF_TOF_XTALK_CALIBRATION_UNSUPPORTED を定義する）:
+    /// モデルにはクロストーク較正が無いので、呼び出し側は実行してはならない。
+#ifdef SF_TOF_XTALK_CALIBRATION_UNSUPPORTED
+    static constexpr bool kXTalkCalibrationSupported = false;
+#else
+    static constexpr bool kXTalkCalibrationSupported = true;
+#endif
+
+    /// State of the crosstalk correction as the driver holds it (driver memory only, no I2C transaction).
+    /// ドライバが保持するクロストーク補正の状態（ドライバのメモリだけを読み、I2C 通信はしない）。
+    struct XTalkState {
+        bool     enabled;              ///< The correction is applied to the ranging / 補正が測距に適用されている
+        uint32_t plane_offset_kcps;    ///< Plane offset [kcps] (raw driver value, divide by 512 for Mcps) / 平面オフセット [kcps]
+        int32_t  cal_status;           ///< Status of the last extraction (0 = no error) / 直近の抽出の状態（0 = 異常なし）
+        bool     fallback;             ///< The driver installed its default values instead of a measured result / 測定結果の代わりにドライバが既定値を入れた
+    };
+
+    /**
+     * @brief Run VL53LX_PerformXTalkCalibration() with the target `target_distance_mm` away; the correction is
+     *        enabled at its end. The driver's return value only reflects its last step (restoring the timing
+     *        budget), so the success must be judged with getXTalkState() (cal_status and fallback).
+     *        目標が `target_distance_mm` の位置にあるものとしてクロストーク較正を行い、終了時に補正が有効になる。
+     *        ドライバの戻り値は最後の手順（測定時間の復元）の結果しか表さないので、成否は getXTalkState()
+     *        （cal_status と fallback）で判定すること。
+     */
+    VL53LX_Error performXTalkCalibration(int32_t target_distance_mm);
+
+    /// Switch the correction on/off, keeping the calibrated values. / 補正の有効・無効を切り替える（較正値は保持）。
+    VL53LX_Error setXTalkCompensationEnable(bool enable);
+
+    /// Read the correction state (driver memory only). / 補正の状態を読む（ドライバのメモリだけ）。
+    XTalkState getXTalkState() const;
+
     /**
      * @brief Get distance in millimeters (simple interface)
      *
