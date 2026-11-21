@@ -4,7 +4,7 @@
 
 実機の vehicle ファームウェアが、飛行安全に関わる機能（400 Hz ループの周期、有限でない数の監視、離着陸の判定、電池・通信途絶の処置、回頭、気圧高度の観測）を設計どおりに実行するかを、人が手で確かめる手順書である。推力の無い机上の確認から低空の飛行へ、危険の小さい順に進み、最後に 1 回の総合飛行で締める。
 
-**責任者**とは、このリポジトリの責任者（制御・ハードウェアの専門家）で、この手順の合否と、不合格のまま進むかの最終判断をする人である。章番号と段階の対応: 段階 N は **N + 4 章**（段階 0 = 4 章 … 段階 4 = 8 章）。
+**責任者**とは、このリポジトリの責任者（制御・ハードウェアの専門家）で、この手順の合否と、不合格のまま進むかの最終判断をする人である。章番号と段階の対応: 段階 N は **N + 4 章**（段階 0 = 4 章 … 段階 4 = 8 章、段階 5 = 9 章）。段階 5 は、段階 0〜4 の後に行う追加の段階で、下向き ToF の測距上限とクロストーク補正を、ブランチ `exp/tof-xtalk-20261122` のビルドで確かめる。
 
 ## 1. 進行の一覧
 
@@ -17,6 +17,7 @@
 | 2 低空の自由飛行 | 危険の小さい順に 10 種の飛行（手順 2-1〜2-10。2-4 は表面ごとに 3 回以上）。1 回の飛行は 1 つの目的 | 4〜6 時間（電池交換を含む） | 付ける |
 | 3 総合飛行 | 離陸・1 回転・着陸を 1 回で通す（C16）。段階 2 が全て合格してから | 30〜45 分 | 付ける |
 | 4 取りまとめ | 記録の回収、パラメータの復元、結果表 | 30 分 | — |
+| 5 ToF の測距上限とクロストーク補正（追加。ブランチのビルド） | 段階 0〜4 の後。ブランチのビルドへ書き換えてやり直し（5-0）、地上の基準・較正・補正あり（5a〜5c）、脚立の静止測定（5d）、この部屋の飛行（5e）、条件つきの 2 m 超（5f）、判定（5g） | 見積もり 8〜12 時間（別の日に分けてよい。実測していない。5f は条件つき） | 5a〜5d は**外す**、5e・5f は付ける |
 
 ### 人員と端末
 
@@ -26,6 +27,9 @@
 | 1g、1h-2、1h-3 | 2 人（機体を持つ人 + 操作する人） | **不可。1 人で行わない** |
 | 2-1、2-2、2-4 | 操縦者 1 人（取得は飛行前に始めておく）。見張りの 2 人目を推奨 | 可（取得を始めてから送信機を持つ） |
 | 2-3、2-5、2-6、2-7、2-8、2-9、2-10、3 | 2 人（操縦者 + PC 担当者） | **不可。1 人で行わない**（DISARM の用意と PC の入力は同時にできない。2-7・2-8 は通信途絶の後に操縦者の DISARM が無いので、PC 担当者が `sf emergency` を打てる状態で待つ。2-5 は高さを `sf tof` で読む人が要る） |
+| 5-0、5a、5b、5c | 1 人（5-0）、2 人（5a〜5c。機体を持つ人 + 入力する人） | 5-0 は可。**5a〜5c は不可。1 人で行わない**（5a・5c は持ち上げ、5b は壁へ正対して静止する間に入力が要る） |
+| 5d | **3 人**（機体を持つ人 + 脚立を支える人 + PC 担当者） | **不可** |
+| 5e、5f | 2 人（操縦者 + PC 担当者）+ 目印を見る人（推奨） | **不可。1 人で行わない** |
 
 PC 担当者の端末（飛行の段階。全て同じ PC、機体の WiFi につないだ状態）:
 
@@ -138,6 +142,7 @@ PC 担当者の端末（飛行の段階。全て同じ PC、機体の WiFi に�
 | 段階 0 | `sf doctor` がエラーを出す。ビルド・書き込みが失敗する。`param get` の値が 0-7 の表と異なり、理由が分からない。`motor test` で位置が合わないモータがある |
 | 段階 1 | 床の ToF が 5 cm を超える有効値を出す表面（C3 不合格）。ARM が拒否され理由が分からない。想定外の状態遷移。ToF が自然に止まった（1i の記録をとって責任者へ報告し、段階 2 へ進まない） |
 | 段階 2・3 | 上の「中止の目で見る基準」。黄の高速点滅と警告音。想定外の状態遷移。電池の警告音。通信が切れて想定外の挙動。回頭（2-9・2-10）では、ToF の高さが 0.30 m を下回る、または区域の中央から 0.5 m を超えて水平位置がずれる。段階 3 は、手順のどこかで異常が出たら着陸して終える |
+| 段階 5 | 全段階の条件。**5a〜5d**: 較正が失敗した（`FAILED`・`default_values YES`）、`tofcal off` → `on` で `plane` が変わる、補正ありで床の上の判定が崩れる（`valid above 5 cm` が 0 でない、理由なく ARM が拒否される）、脚立が揺れる・支える人がいない・体や脚立を視野から外せない。**5e・5f**: 1.9 m（5f は 2.2 m）の目印を超えた、LED の黄の高速点滅と警告音（ゆっくり降ろして着陸。強制着陸は起きない）、区域の中央から 0.5 m を超えて水平に外れた、天井・壁への接近、電池の警告音。規則 5・6 の 5e・5f での読み替えは 9 章 |
 
 ## 3. このドキュメントの使い方
 
@@ -145,7 +150,7 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 
 ### 確認項目
 
-各項目に ID（C1〜C16）を付ける。結果表（8 章）は実施 1 回ごとの行を持ち、各行にこの ID を書く。
+各項目に ID（C1〜C20）を付ける。結果表（8 章）は実施 1 回ごとの行を持ち、各行にこの ID を書く。
 
 | ID | 確認すること | 何が壊れていると分かるか | 手順 |
 |----|-------------|------------------------|------|
@@ -165,12 +170,16 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 | C14 | 気圧計から求めた床基準の高さ（観測専用）が、床の上で 0 付近・有効・オフセット未学習で、ホバーでオフセットを学習し、ToF の高さと比べてどれだけずれるか。**制御は気圧高度を使わない** | 観測値の大きさを知らないまま、将来の利用を判断してしまう | 1c・2-3 |
 | C15 | 下向き ToF の再初期化（地上で標本を出さなくなったときだけ働く）が、正常な運用中は 1 度も働かない。自然に止まったときは、その経過を記録する | 健全なセンサが無用にリセットされる。止まったまま戻らない・ARM できてしまう | 1i、段階 2・3 の各飛行後 |
 | C16 | 総合飛行: 離陸、高度と ToF の確認、1 回転、着陸を 1 回の飛行で通し、取得した一式に警告・異常が残らない | 部品ごとには合格しても、通すと現れる問題 | 3 |
+| C17 | 下向き ToF のクロストーク較正（`tofcal xtalk`）が成功し（失敗の表示なし、既定値への切り替わりなし）、較正中の ToF の出力の停止が 2 秒未満（暫定。2026-11-22 の実測は約 1.5 秒で、それを大きく超えるのは異常の疑い）で、較正の後に ToF の再初期化が起きない。較正の前後の ToF タスクのスタックの空きと、独立にやり直した較正の値を記録する | 較正が失敗したまま補正ありと思って飛ぶ。較正の後に ToF が再初期化され、補正が消える | 5b |
+| C18 | 補正ありでも、床の上の判定（`valid above 5 cm` が 0、ARM 前の確認）・0.1〜0.5 m の読み・手持ちの離陸判定が補正なしと変わらず、`tofcal off` → `on` で較正値が保たれる | 補正が床の読みを変え、床の上で ARM できない、浮いても離陸と判定されない | 5a・5c |
+| C19 | 静止した機体で、この部屋・この床の上で何 m まで下向き ToF が有効か（記録。補正なし・あり） | 飛行で途切れる高さが、センサの限界か飛行の条件かを区別できない | 5d・5f |
+| C20 | 飛行中の下向き ToF の有効率を、直前の有効な距離の 0.25 m 刻みの高さの区間ごとに、補正なし・ありで比べる（判定は 5g） | 補正の効果の有無を、飛行の実測で判断できない | 5e・5f |
 
 拘束またはプロペラ付きの手持ちで低空の制御を確かめる段階は設けない（そのための既存の手順が無い。`development_roadmap.md` 3.0.2 の拘束試験は推力測定であり、`operation_manual.md` の `motor` コマンドはモータ単体の確認である）。代わりに、段階 1 の手持ち（プロペラなし）と、段階 2 の最低高度の飛行で確かめる。
 
 ### コマンドと出力の形について
 
-本書のコマンドと出力の形は、ファームウェアと sf CLI のソースから取った（9 章に確認元を示す）。実機での出力の確認は、この手順の初回の実施で行う。ソースで確かめられなかったものは、本文中に「未確認」と書いた。「暫定」と書いた合格線・中止線は、設計文書に根拠が無く、本書が置いた仮の値で、根拠を併記した。測った値はそのまま記録し、超えたら責任者へ報告する。**5 cm の線は、5 cm 以下を「床」、5 cm を超える値を「床を離れた」とする**（ファームの `kTakeoffGroundBandM` の判定と同じ向き。`sf log stats tof` の `valid above 5 cm` は 5 cm を超える個数）。
+本書のコマンドと出力の形は、ファームウェアと sf CLI のソースから取った（10 章に確認元を示す）。実機での出力の確認は、この手順の初回の実施で行う。ソースで確かめられなかったものは、本文中に「未確認」と書いた。「暫定」と書いた合格線・中止線は、設計文書に根拠が無く、本書が置いた仮の値で、根拠を併記した。測った値はそのまま記録し、超えたら責任者へ報告する。**5 cm の線は、5 cm 以下を「床」、5 cm を超える値を「床を離れた」とする**（ファームの `kTakeoffGroundBandM` の判定と同じ向き。`sf log stats tof` の `valid above 5 cm` は 5 cm を超える個数）。段階 5 の命令 `tofcal`、ログの `TOFCAL` 行、`sf log stats tofheight` は、ブランチで実装中（コミット `4dfe008b` 時点）のソースから取り、名前と書式は確定前で、実機で未確認である（9 章の冒頭、10 章）。
 
 ### 変更するパラメータ
 
@@ -180,6 +189,7 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 | `wifi mode`（`ap` が正） | 0-8（`sta` だったときだけ） | — | 0-8 |
 | 全パラメータ（`param reset`） | 0-7（責任者が必要と判断したときだけ） | — | 0-7 |
 | `flip.enable`（既定 0） | 変更しない | — | 0-7、段階 4 |
+| ToF のクロストーク補正（`tofcal`。パラメータではなく RAM 上の状態） | 5b・5c・5d・5e・5f | 電源を入れ直すと `correction off` に戻る（5h） | 5h |
 
 ### 記録の取り方
 
@@ -200,6 +210,11 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 | 2-9 | 180 | 離陸 15 + 整定 5 + 90 度 × 4（各 11 + 待ち 3）+ 360 度（15 + 3）+ 270 度（14 + 3）+ 着陸 35 + 余裕 |
 | 2-10 | 90 | |
 | 3 | 150 | |
+| 5a | 60 | ARM まで 15 + 保持 40 + 余裕（1b と同じ。持ち上げの取得 `s5_5a_lift_1` も 60） |
+| 5b | 60 | 取得の開始 + 較正（約 1.5 s）+ 余裕 |
+| 5c | 60（手持ちの離陸判定は 90） | 5a と同じ。離陸判定は 1g と同じ |
+| 5d | 12 | 合図から保持 10 s + 余裕 |
+| 5e、5f | 120 | 飛行前の待ち 15 + 離陸から着陸（手動。60〜90 s 程度と見込む。暫定）+ 余裕 |
 
 | 読みたいもの | コマンド |
 |--------------|----------|
@@ -224,6 +239,7 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 | `turn` | `yaw change`（向きの変化 [度]。時計回りが正）、`ToF height` の最小・最大、`horizontal drift`（推定器による水平位置のずれ [m]） | 必須 |
 | `baro` | `baro height - ToF`（rms と最大 [m]）、`learned offset` の最小・最大と `age max` | 必須 |
 | `boot` | `reset reasons`、`battery voltage` | 省略 |
+| `tofheight` | `TOFCAL` 行（ARM の時点 `event=arm` の `en`・`plane` を `correction at ARM` に出す）、`valid rate by last valid distance`（直前の有効な距離の 0.25 m 刻みの区間ごとの標本数と有効率）、`valid rate by baro height`、`valid -> invalid events`（時刻・直前の距離・無効の長さ・状態コードの内訳）、`largest valid distance`、`ToF output stopped`（`tof_silent=1` の行数）。ブランチで実装中（9 章） | 省略 |
 
 `sf log stats` は事実だけを出し、合否は判定しない。必要なストリームが一式に無いと、そのストリーム名を示して終了コード 1 で終わる。
 
@@ -380,7 +396,7 @@ CLITask（CLI を担当するタスク）が出す警告は、ログシンクを
 |------|------|
 | 入場 | 1a〜1h を終え、`logs/checkout/` に全ての一式とコンソールの記録（1d の B を含む）が残っている |
 | 操作 C6 | 1. `grep -n -i "panic\|stack overflow\|Guru Meditation" logs/checkout/console_*.txt`（ESP-IDF の標準の表示。この機体での実際の文面は未確認）。<br>2. 1h を除く全ての一式で `sf log stats boot <一式>`。 |
-| 合格 C6 | panic の行が無い。`reset reasons` が `1 POWERON` と `3 SW` だけ（4 PANIC・5 INT_WDT・6 TASK_WDT・9 BROWNOUT は不合格）。スタックの残りを表示する手段は見つからなかった（**残り容量の数値は未確認**）。設計上の大きさは `detailed_design.md` の「メモリ配置」（ImuTask 16 KB、ControlTask 8 KB、LogTask 6 KB 等） |
+| 合格 C6 | panic の行が無い。`reset reasons` が `1 POWERON` と `3 SW` だけ（4 PANIC・5 INT_WDT・6 TASK_WDT・9 BROWNOUT は不合格）。スタックの残りは、DISARM 中に `stack` で読める（`min free`、単位はバイト。ARM 中は拒否される。`operation_manual.md` の「スタック使用量の見方」）。**合否の目安の数値は無いので、各タスクの `min free` は記録のみ**とする。設計上の大きさは `detailed_design.md` の「メモリ配置」（ImuTask 16 KB、ControlTask 8 KB、LogTask 6 KB 等） |
 | 操作 C15 | 1h を除く段階 1 の全ての一式で: `for f in logs/checkout/s1_*.sflog.zip; do case "$f" in *s1_1h_*) continue;; esac; echo "$f"; sf log info "$f" --text --grep "re-init"; done`。コンソールの記録は `grep -n "re-init" logs/checkout/console_*.txt`。補助として `sf log stats loop <一式>` の `ToF output stopped` が 0 行であること、記録した `status` に `tof     : SILENT` が無いこと |
 | 合格 C15（正常な運用） | `re-init` を含む行が 1 行も無い。この機能は、標本が 2 秒以上途絶えた（`kTofReinitSilenceUs`）ときだけ働く。正常に動くセンサに試行が出たなら、それ自体が不具合である（記録して責任者へ報告） |
 | センサが自然に止まったとき | 下向き ToF を止める操作は、この手順に含めない（この機体の下向き ToF が、はんだ付けなしで安全に外せる位置にあるかを記した文書が無く、センサの抜き差しや遮断を操作として示せない）。センサが自然に止まった（`tof     : SILENT`、`sensor tof` が無効、`re-init` の行）ときは、**モータが回らない状態のまま**、次を記録して責任者へ報告し、段階 2 へ進まない。<br>・最初の試行の行 `VL53L3CX bottom re-init: attempt 1 (no sample for N ms)` の時刻と N（設計では 2000 以上）。<br>・以後の試行の間隔（設計では約 10 秒。`kTofReinitRetryIntervalUs`）。<br>・各試行の結果の行: 成功 `... succeeded (attempt N, X ms)`、失敗 `... failed (attempt N, X ms): <エラー名>`（失敗の行は 1 回目と、以後 6 回目ごと = 毎分 1 行）。失敗した試行ごとにドライバが `I2C read failed at 0x00E5`・`WaitDeviceBooted failed` の 2 行を足す。<br>・成功後に `sensor tof` が `valid=yes` に戻るまでの時間。<br>・その間の `prearm  : BLOCKED (downward ToF silent / not re-acquired - ...)`、ARM を試した場合は `ARM rejected: downward ToF is silent (...)` |
@@ -588,6 +604,7 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 | 4-3 | 結果表を埋める。測れなかった項目は「未実施」「未確認」と書く |
 | 4-4 | 不合格・保留の項目は、原因と次の対応を備考に書く |
 | 4-5 | 電池を外し、充電状態を記録する |
+| 4-6 | 段階 5 を行ったときだけ: 9 章の 5h を行い、結果表の段階 5 の行を埋める |
 
 ### 結果表
 
@@ -645,8 +662,197 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 | 段階 2・3 の各飛行後（C1・C2・C15） | 飛行ごと | | 3 章の共通の確認 | | | | |
 | 3（C16） | 1 | | 7 章の表のとおり | | | | |
 | 4-1〜4-5 | 1 | — | パラメータが戻っている、`sf log check` エラー 0 | | | | |
+| 5-0（5-0-2〜5-0-4。やり直し） | 1 | — | 差分が前提の範囲。やり直した各手順は元の合格線 | ブランチ・コミット ID・やり直した手順: | | | |
+| 5a（C3・C18） | 1 | | `valid above 5 cm` が 0、`event=arm` が `en=0`。持ち上げは記録のみ | min / max / valid 数 / invalid 数、各高さの 3 回の値: | | | |
+| 5b-1 1.0 m（C17） | 1 | | `done`、`fallback=0`、`cal_status` 0、標本の間隔の最大 2 秒未満、`re-init` 0（暫定） | `plane` / `cal_status` / 間隔の最大 / `stack` の TofTask の `min free`（前→後）/ `prearm  : ready` まで: | | | |
+| 5b-2 1.5 m・電源を入れ直した後（C17） | 1 | | 同上。`plane` の違いは記録のみ | 同上 | | | |
+| 5c（C3・C18） | 1 | | `valid above 5 cm` 0、ARM 可、各高さが 5a の幅と重なる（暫定）、`off` → `on` で `plane` 同じ、1g-1 と同じ | | | | |
+| 5d 各高さ・補正なし／あり（C19） | 高さごと | | 記録のみ | 高さ / 有効率 / 状態コードの内訳 / 信号レート: | — | | |
+| 5d 結果（C19） | 1 | | 記録のみ | 補正なしで有効な最大の高さ / 補正ありで有効な最大の高さ: | — | | |
+| 5e 補正なし（C20） | 各 3 以上 | | 安全: 目印を超えない、共通の確認が合格。有効率は記録 | 開始電圧 / ARM 時の `en`・`plane` / 区間ごとの有効率 / 事象の数と状態コード / 最大の有効な距離 / `tof_silent` 行数: | | | |
+| 5e 補正あり（C20） | 各 3 以上 | | 同上 | 同上 | | | |
+| 5f（C19・C20） | 条件つき | | 天井 3.0 m 以上の場所があるときだけ。無ければ「未実施」 | | | | |
+| 5g（C20） | 1 | | 効果あり／効果なし／判定できない（5g の線） | 区間ごとの有効率の範囲（なし / あり）: | — | | |
+| 段階 5 の各飛行後（C1・C2・C15） | 飛行ごと | | 3 章の共通の確認 | | | | |
+| 5h | 1 | — | 記録を保存、`sf log check` エラー 0、残すビルドの決定 | | | | |
 
-## 9. 付録: コマンドと出力の形の確認元
+## 9. 段階 5: 下向き ToF の測距上限とクロストーク補正（ブランチ `exp/tof-xtalk-20261122`）
+
+**追加の段階。** 段階 0〜4（`fix/flight-safety` のビルド）を終えた後に、ブランチ `exp/tof-xtalk-20261122` のビルドで行う。下向き ToF が何 m まで測れるか、クロストーク補正（用語は下の表）が飛行中の途切れを減らすかを、地上の静止と飛行で確かめる。背景と 2026-11-22 の手持ち測定は `docs/hardware/tof-vl53l3cx.md`（以下「ToF 文書」）の 4〜6 章。
+
+> **この章の状態（2026-11-22）**: 命令 `tofcal`、ログの `TOFCAL` 行、`sf log stats tofheight` は、ブランチで実装中（コミット `4dfe008b` 時点）である。この章の命令名と出力の形は、そのコミットのソースから取った。**確定前で、実機で出力を確かめていない**（出どころは付録の 10 章）。実装と食い違ったら、実装を読んでこの章を直してから行う。
+
+**入場条件**: 段階 0〜4 が `fix/flight-safety` のビルドで完了し、結果表が埋まっている（承認つきの項目は備考に理由がある）。**目的**: (1) 下向き ToF が、この部屋・この床で何 m まで有効か。(2) クロストーク補正が、飛行中の途切れを減らすか。(3) 補正が、地上の動作（接地の判定、ARM 前の確認）を変えないか。**ここで決めないこと**: 高度の上限 1.2 m（`kAltitudeCeilingM`）は変えない。補正をファームウェアの既定にするか、較正の手順を取り込むかは、責任者がこの段階の結果を見て決める。**中止**: 2 章の表（全段階・段階 5）。
+
+### 段階 5 で使う用語
+
+| 用語 | 意味 |
+|------|------|
+| クロストーク | センサの手前の部品などで反射した光が、測りたい物の反射に混ざること。距離 30 mm 未満の弱い目標として現れた（ToF 文書 4・5 章。原因がクロストークだと確定したわけではない） |
+| 較正 | クロストークの量を測って補正値を作る操作（命令 `tofcal xtalk <距離 mm>`。目標までの距離は 600 mm 以上）。本章は ToF 文書の呼び方に合わせて「較正」と書く。本書の他の箇所の「校正」（起動時のセンサ校正、緑の常灯まで待つもの）とは別の操作 |
+| 補正あり・なし | 補正が有効（`en=1`。`tofcal show` で `correction ON`）か無効（`en=0`。`correction off`）か。較正値は RAM 上だけで、**電源を入れ直す・地上で ToF が再初期化される（ログに `re-init`）と消えて「なし」に戻る**。ARM 中は再初期化されない |
+| 平面オフセット（`plane`） | 較正で得る補正値の 1 つ。単位は kcps（千カウント毎秒）。2026-11-22 の 2 回の値は 191 と 220（ToF 文書 5 章。2 回は独立でなかった） |
+| 有効・有効率 | 選ばれた目標の状態コードが 0 であること（ToF 文書 2 章）。有効率 = 有効な標本の数 ÷ 標本の数 |
+| 途切れ | 有効から無効に変わること。状態コードは ToF 文書 2 章（飛行ログの途切れは 255 = 目標なし、12 = 信号が足りない、が主） |
+| 高さの区間 | `sf log stats tofheight` が「直前の有効な距離」を 0.25 m 刻みに分けたもの（0.00〜0.25 m、0.25〜0.50 m、…、1.75〜2.00 m）。出力の見出しは `bands` |
+| 視野 | 下向き ToF が見る円錐。全角約 25°で、高さ h のとき床での直径は約 0.44 h（設計の前提として与えられた値。出どころは本書では未確認）。2.4 m で半径約 0.53 m |
+
+### 区域と設備（5e の前に全部確かめる）
+
+| 項目 | 内容 |
+|------|------|
+| 天井の高さ | 巻き尺などで測って記録する。**5e は 2.4 m 以上**（1.9 m の目印 + 天井まで 0.5 m 以上）。**5f は 3.0 m 以上の別の場所**（2.2 m の目印 + 規則 6 の余裕 0.8 m）。無ければ 5f は「未実施」 |
+| 壁や柱の目印 | 既存の 1.0 m・1.2 m に加えて **1.5 m と 1.9 m**（5f の場所では 2.2 m）。機体の真横から見える位置に付ける。目印を見る人（PC 担当者とは別）を 1 人置くことを推奨する |
+| 白い壁 | 5b の較正用。視野を覆う白い面（ToF 文書 5 章は白い壁紙、細かい凹凸）。センサ面から壁までを 1.0 m と 1.5 m に取れる広さ |
+| 脚立・巻き尺 | 5d 用。脚立は水平で固い床に据え、**天板（最上段）には乗らない**。機体を持つ人 + 脚立を支える人 + PC 担当者の 3 人（下の 5d） |
+
+### 段階 5 で使う読み取りのコマンド
+
+PC で、取得した一式（`<一式>` は `logs/checkout/<名前>.sflog.zip`）の `tof_bottom.csv`・`tof_diagnostics.csv` を直接読む。`unzip` は zip の中身を取り出すコマンドで、`awk` は表の列を数える標準のコマンドである。出力の形は、既存の一式（`logs/checkout/diag_ground_1.sflog.zip`）で実行を確かめた（値の意味は未確認）。以下の 3 行を、本章では次の名前で呼ぶ。
+
+| 名前 | 読むもの |
+|------|----------|
+| 標本の間隔の最大 | 較正中の ToF の出力の停止の長さ。1 行目 |
+| 状態コードの内訳 | 有効率（状態コード 0 かつ距離が 0 より大きい標本の割合）と、状態コードごとの個数。2 行目 |
+| 信号レート | 1 Hz の `tof_diagnostics`。`bottom_range_status`・`bottom_signal_rate`・`bottom_ambient_rate`・`bottom_sigma_mm`。3 行目 |
+
+```bash
+unzip -p <一式> tof_bottom.csv | awk -F, 'NR>2{d=$1-p; if(d>m){m=d;t=p}} {p=$1} END{printf "max gap %.3f s at %.3f s\n", m/1e6, t/1e6}'
+unzip -p <一式> tof_bottom.csv | awk -F, 'NR>1{n++; c[$3]++; if($3==0&&$2>0)v++} END{printf "valid %d / %d = %.1f %%\n", v, n, 100*v/n; for(k in c) print "status", k, c[k]}'
+unzip -p <一式> tof_diagnostics.csv | cut -d, -f1-5
+```
+
+### 5-0 ブランチのビルドへの書き換えと、やり直し
+
+ブランチの変更は、ToF タスク・ToF ドライバのラッパー・CLI・ログの集計と、新しいトピック 2 個（`tof_cal_command`・`tof_cal_status`）の登録（共有のヘッダとトピック登録の追加）、関連する文書に限られる、という前提で、やり直す手順を選ぶ（下の根拠欄）。**前提が崩れていれば（5-0-2）、段階 0 と段階 1 を全部やり直す。**
+
+| 手順 | 操作 | 記録 | 合格 |
+|------|------|------|------|
+| 5-0-1 | プロペラ 4 枚が外れていることを目で確かめ、写真を撮る（0-1 と同じ。**5e の前まで付けない**） | 写真 | 4 枚とも外れている |
+| 5-0-2 | `git branch --show-current`、`git status --short`（`firmware/`・`lib/` に差分なし）、`git log -1 --format=%H`、`git diff --stat fix/flight-safety..HEAD -- firmware lib` | ブランチ名、コミットの ID、差分の一覧 | ブランチが `exp/tof-xtalk-20261122`。差分なし。差分の一覧が上の前提の範囲に収まる。外れていれば責任者へ報告し、5-0-4 を全部（1c・1h も）やり直す |
+| 5-0-3 | 0-3〜0-6 と同じ: `source setup_env.sh`、`sf doctor`、`sf build vehicle`、`sf flash vehicle`、`version` | ビルド日時 | 成功。ビルド日時が段階 0〜4 のビルドと違う |
+| 5-0-4 | 下の表の「やり直す」手順を行う。取得は `s5_<元の手順>_<内容>_<回>`（例 `s5_1d_A_1`、`s5_1e_cap_on_1`）、コンソールの記録は `console_5-<元の手順>_<回>.txt`（例 `console_5-1d_A_1.txt`） | 各手順の記録 | 各手順の元の合格線のとおり。1a・1d・1e は、段階 1 の値より悪くなっていない（暫定。根拠: 段階 1 の値が、この機体の最も近い基準） |
+
+| 元の手順 | やり直す | 根拠 |
+|----------|---------|------|
+| 0-7〜0-12 | やり直す | 起動の経路に新しいトピックの登録が入った。CLI のソースが変わった（`motor` も同じ CLI の命令）。数分で済むので、迷わず全部行う |
+| 1a | やり直す | 起動直後のループの基準値。ToF タスク（コア 0）の周期の処理が変わった |
+| 1b・1g-1 | 5a で行う | 5a が 1b の操作を含み、5c が 1g-1 を補正ありで行う |
+| 1c | やり直さない | 気圧計のタスクと推定は差分に入らない（5-0-2 で確認する） |
+| 1d | やり直す | ARM の時点でログに 1 行（`TOFCAL`）を足す変更があり、1d は ARM の瞬間のログ出力が 400 Hz ループを乱さないかを見る手順（C4）である |
+| 1e | やり直す | ログの行の増加と ToF タスクの変更が、WiFi 取得中のループに影響しないか（C1・C4） |
+| 1f | やり直す | CLI のソースが変わった（C5） |
+| 1g-2〜1g-4 | やり直す | ToF タスクに離着陸マネージャー（離陸・接地の判定。`architecture.md` の TofTask の行）が同居している。差分はそこに触れていないが、迷えば全部行う側に倒す |
+| 1h-1 | やり直さない | 電池の判定は差分に入らない |
+| 1h-2 | やり直さない | 電源装置が要る。電池の判定は差分に入らない |
+| 1h-3 | 段階 1 で実施していれば、やり直す（未実施なら未実施のまま） | 着陸の判定が、同じ ToF タスクの中にある |
+| 1i | やり直す | 段階 5 の全記録で、`panic`・`reset reasons`（C6）、`re-init`（C15）を点検する |
+
+### 5a 地上・補正なしの基準（C3・C18）
+
+| 項目 | 内容 |
+|------|------|
+| 入場 | 5-0 が合格。プロペラなし。段階 2 で使う床の表面（1b と同じ。複数あれば 1 つ目）に機体を水平に置く。電源を入れ直し（3 章の power cycle）、緑の常灯を待つ。人員 2 人。USB コンソールを接続し `script -q logs/checkout/console_5a_1.txt sf monitor` で記録する |
+| 操作 | 1. `tofcal show`（補正なしの状態を確かめる）。<br>2. `stack` の `TofTask` の行（`min free`）を写す。<br>3. `sensor tof` を 3 回（1b と同じ）。<br>4. `sf log wifi -d 60 -o logs/checkout/s5_5a_floor_1.sflog.zip` を始め、15 秒以内に ARM する（STABILIZE）。`state   : ARMED_GROUND` を確かめ、動かさず 40 秒待ち、DISARM する（1b と同じ）。<br>5. DISARM のまま、2 人目が機体を水平に持ち、床から 0.1 / 0.2 / 0.3 / 0.4 / 0.5 m（巻き尺で、機体底面から床まで）の順に、各 5 秒静止する。各高さで、PC 担当者が `sensor tof` を 3 回読む。`sf log wifi -d 60 -o logs/checkout/s5_5a_lift_1.sflog.zip` を、持ち上げの前に始める |
+| 期待 | 手順 1: `correction off`、`plane_offset 0 kcps`、`last command: no command since boot or re-initialisation`（2026-11-22 の起動直後の記録 `xtalk_show_before.txt` は、補正は無効・平面オフセット 0。`cal_status` の値は記録のみ）。手順 4: 1b のとおり |
+| 読む | `sf log stats tof` を 2 つの一式に。`sf log info <一式> --text --grep TOFCAL`（`event=arm` の行が ARM の時点で 1 行、`en=0`）。`status` に `tof     : SILENT` が無いこと |
+| 記録 | `tofcal show` の全文、`stack` の `TofTask` の `min free`、`valid minimum` / `valid maximum`、`valid above 5 cm` の個数、`ToF samples` の `valid` と `invalid`、各高さの `sensor tof` の 3 回の値（`valid=` と距離）、`signal`・`ambient`・`sigma` |
+| 合格 | 1b と同じ: `valid above 5 cm` が 0。`event=arm` の行が `en=0`。持ち上げの値は**記録のみ**（5c の比べる相手） |
+| 中止 | 2 章の段階 5 |
+
+### 5b 較正（C17）
+
+| 項目 | 内容 |
+|------|------|
+| 入場 | 5a が合格。プロペラなし。DISARM（ARM 中は `tofcal` が拒否される）。人員 2 人（機体を持つ人 + 入力する人）。**1 人で行わない**。白い壁から 1.0 m の位置 |
+| 操作 5b-1（1.0 m） | 1. 入力する人が `sf log wifi -d 60 -o logs/checkout/s5_5b_cal1000_1.sflog.zip` を始める。<br>2. 機体を持つ人が、下向きのセンサを白い壁へ正対させ、センサ面から壁まで 1.0 m（巻き尺）で静止する。<br>3. 入力する人が WiFi の CLI で `tofcal xtalk 1000`。**応答が出るまで（2026-11-22 の実測は約 1.5 秒）機体を動かさない**。**機体のボタンに触れないように持ち、送信機の電源は入れない**（ARM を起こさない）。応答（`tofcal: correction ON  plane_offset N kcps  cal_status N  default_values no` と `last command: done`）を写す。<br>4. `tofcal show`、`stack`（`TofTask` の `min free`）。<br>5. 機体を水平に床へ置き直し、`prearm  : ready` になるまでの時間を測る（較正の後、推定器が ToF を取り込み直すまで ARM が拒否されうる）。送信機の電源は、機体を床に置いてから入れる（規則 12） |
+| 操作 5b-2（独立の再較正） | 電源を入れ直す（3 章の power cycle。**較正値は電源の入れ直しで消える**）。`tofcal show` が `correction off`・`plane_offset 0 kcps` に戻ったことを確かめ、白い壁から **1.5 m** で、5b-1 と同じ手順を `tofcal xtalk 1500` で行う（取得は `s5_5b_cal1500_1`）。`tofcal off` だけでは較正値が残るかもしれず（未確認）、ToF 文書 5 章の 2 回（1000 mm → 1500 mm）は独立でなかったので、電源を入れ直す |
+| 読む | `sf log info <一式> --text --grep TOFCAL`（`event=cmd result=ok`、`en=1`、`plane`、`cal_status`、`fallback`）。**所要時間**: 上の「標本の間隔の最大」（= 較正中の出力の停止の長さ）。`sf log stats loop` の `ToF output stopped`。`sf log info <一式> --text --grep "re-init"` |
+| 記録 | 応答の全文、`plane`、`cal_status`、`fallback`、標本の間隔の最大、`stack` の `TofTask` の `min free`（較正の前後）、`prearm  : ready` までの時間 |
+| 合格（C17） | 5b-1・5b-2 とも: 応答が `done`（`FAILED`・`refused` でない）。`default_values no`（`fallback=0`）。`cal_status` が 0（暫定。2026-11-22 の 2 回の値。0 以外なら責任者へ報告）。**標本の間隔の最大が 2 秒未満**（暫定。根拠: 2026-11-22 の実測が約 1.5 秒で、それを大きく超えるのは異常の疑い。地上の ToF 再初期化の無出力のしきい値は 2 秒（`kTofReinitSilenceUs`）だが、実装（`tasks/tof_task.cpp` の `executeCalibrationCommand`）は較正の終了時に無出力の時計を数え直す（`bottom.clock.onBringUp`）ので、較正そのものの長さで再初期化が始まる作りではない。実機では未確認）。**別の線として**、較正の後に再初期化が起きないこと（`re-init` の行が 0、`TOFCAL event=init` が較正の後に出ない）を見る。`stack` の `TofTask` の `min free` は**記録のみ**（合否の目安の数値は設計文書に無い。`operation_manual.md` の「スタック使用量の見方」）。5b-1 と 5b-2 の `plane` の違いも**記録のみ**（独立な較正の実測がまだ無く、線を置く根拠が無い） |
+| 中止 | 2 章の段階 5。較正が失敗した（`FAILED`・`default_values YES`）ときは、1 回だけやり直し、それでも失敗なら記録して責任者へ報告し、5c 以降へ進まない |
+
+### 5c 地上・補正あり（C18）
+
+| 項目 | 内容 |
+|------|------|
+| 入場 | 5b が合格（5b-2 の直後で、補正が有効 = `tofcal show` が `correction ON`。電源を入れ直していない）。プロペラなし。人員 2 人。USB コンソール（`console_5c_1.txt`） |
+| 操作 | 1. `tofcal show` と `stack`（`TofTask`）を写す。<br>2. 5a の手順 3〜5 を同じ高さ・同じ時間で行う（取得は `s5_5c_floor_1`、`s5_5c_lift_1`）。<br>3. `tofcal off` → `tofcal show` → `tofcal on` → `tofcal show`。<br>4. **1g-1 と同じ手持ちの離陸判定を補正ありで**: 入場は 1g と同じ（衝撃を与えない、T3 に `sf emergency`、人員 2 人）。`sf log wifi -d 90 -o logs/checkout/s5_5c_handlift_1.sflog.zip` を始め、STABILIZE で ARM（スロットル最小）し、機体を床から約 20 cm へ水平に持ち上げて 3 秒保つ。`Transition: ARMED_GROUND → TAKEOFF` を `--grep Transition` で読む。続けて DISARM（機体を持ったまま。1g-3 の着陸は行わない） |
+| 読む | 5a と同じ。加えて、`tofcal` の 3 の出力。`sf log info <一式> --text --grep TOFCAL`（`event=arm` の行が `en=1`、`plane` が `tofcal show` と同じ） |
+| 記録 | 5a と同じ項目。3 の `plane` の前後。4 の `Transition` の時刻と、持ち上げから TAKEOFF までの時間（1g-1 の値と並べる） |
+| 合格（C18） | `valid above 5 cm` が 0（床の上の判定。5 cm の線は 1b と同じ）。ARM が拒否されない（`prearm  : ready`）。0.1〜0.5 m の各高さで `sensor tof` が 3 回とも `valid=yes`、かつその最小〜最大が、5a の同じ高さの 3 回の最小〜最大と重なる（暫定。根拠: 設計文書に基準が無く、補正なしの実測を基準にした本書の仮の線）。`tofcal off` → `on` の前後で `plane` が同じ。4 は 1g-1 と同じ（5 cm 超が 1 秒続いたら TAKEOFF） |
+| 中止 | 2 章の段階 5。ARM が理由なく拒否される、`valid above 5 cm` が 0 でない、`on` で `plane` が変わる（責任者へ報告し、5d 以降へ進まない） |
+
+### 5d 脚立の静止測定（飛ばさない。C19）
+
+| 項目 | 内容 |
+|------|------|
+| 目的 | 静止した機体で、この床の上で何 m まで有効かを、補正なし・ありで測る。**合否ではなく記録**であり、5e の保持の高さ（1.8 m 付近）を行うかを責任者が決める材料にする |
+| 入場 | 5c が合格。プロペラなし。**送信機の電源は入れない**（ARM を起こさない）。補正の状態は、5b-2 の較正値（RAM）を `tofcal off` と `tofcal on` で切り替える（電源を入れ直さない。`tofcal show` が `correction off`・`plane_offset 0 kcps` に戻っていたら、ToF が再初期化されて較正値が消えているので、5b-2 をやり直してから続ける）。人員 **3 人**: 機体を持つ人、脚立を支える人、PC 担当者（2 人では、支える人が手を離して PC を操作することになるため）。USB は使わず WiFi の CLI と取得で行う |
+| 高さ | 床から機体底面まで **1.5 / 1.75 / 2.0 / 2.25 /（届けば）2.4 m**。1.5・1.75 m は床に立って、2.0 m 以上は脚立で。高さは、機体から 0.6 m 以上離して立てた巻き尺または目盛りを付けた棒で測る（誤差は ±0.05 m 程度。記録する） |
+| 視野の確保 | 視野の円錐（上の用語）に脚立・体・壁が入らないようにする。機体の真下の軸から、体・脚立・壁までの水平距離を、高さ h の 0.22 倍（2.4 m で 0.53 m）以上取る。機体は手を伸ばして水平に持つ |
+| 安全 | 脚立: 水平で固い床、支える人が両手で脚立を持つ、天板に乗らない、機体を持つ手と反対の手は脚立に預ける、足元に人を入れず、機体を落としたときに備えて床にマットを敷く。**2.4 m が届かなければ、届く高さまでで止める**（無理に背伸びしない） |
+| 操作（高さごと） | 1. 機体を持つ人が高さに合わせて静止する。<br>2. PC 担当者が `tofcal off` → `tofcal show` で `correction off` を確かめ、`sf log wifi -d 12 -o logs/checkout/s5_5d_h<高さ cm>_off_1.sflog.zip` を始める。機体を持つ人は、合図から 12 秒の終わりまで動かない。<br>3. `tofcal on` → `tofcal show` で `correction ON`、`plane` が 5b-2 と同じを確かめ、`s5_5d_h<高さ cm>_on_1` を同様に取る（高さの例: `s5_5d_h175_on_1`） |
+| 読む | 各取得で、`sf log stats tof <一式>`（`ToF samples` の `valid` と `invalid`、`valid minimum` / `valid maximum`）。上の「状態コードの内訳」と「信号レート」 |
+| 記録 | 高さごと・補正の有無ごとに、有効率、状態コードの内訳、`valid minimum` / `valid maximum`、信号レート・周囲光・`sigma` の値。**有効な距離の最小〜最大が、測った高さ ±0.10 m に入らない**ときは、視野に別の物が入った疑いがあるので、手を伸ばし直して取り直す（記録は残す） |
+| 結果 | **この床で、静止なら何 m まで有効か**（有効率が 100 % に近い最大の高さ）を、補正なし・ありで書く。有効率が下がり始める高さがあれば、その高さも書く。2026-11-22 の手持ちの値（床で約 2.0 m まで有効、ToF 文書 4 章 (a)）と並べる |
+| 中止 | 2 章の段階 5。脚立が揺れる、支える人がいない、体や脚立を視野から外せない |
+
+### 5e 飛行: この部屋、STABILIZE、手動（C20）
+
+**1 回の飛行は 1 つの目的**（規則 10）: 補正なし、または補正ありの条件で、1.5 m と 1.8 m 付近で下向き ToF が途切れるかを記録する。STABILIZE の手動飛行は高度の制御が無く、**高度上限 1.2 m は効かない**（`detailed_design.md` の高度上限の項「ACRO・STABILIZE の手動飛行には上限は無い」）。**高さは操縦者のスロットルと目印だけで決まる。**
+
+**この段階だけの読み替え**（2 章の規則そのものは書き換えない。5e と 5f の飛行にだけ適用する）:
+
+| 規則 | 本文 | 5e・5f での読み替え |
+|------|------|---------------------|
+| 5 | 1.0 m の目印を超えたら着陸。ToF が異常（黄の高速点滅と警告音）ならすぐ着陸 | 目印は **5e が 1.9 m、5f が 2.2 m**。ToF の出力停止（黄の高速点滅と警告音）が出たら、操縦者が**スロットルでゆっくり降ろして**着陸する（STABILIZE ではファームが強制着陸しない）。途切れの観察が目的なので、途切れ自体を異常として即座に落とさない |
+| 6 | 天井 2.0 m 以上（上限 1.2 m に余裕 0.8 m） | **5e は天井 2.4 m 以上**（1.9 m の目印に余裕 0.5 m）。**5f は 3.0 m 以上**（2.2 m の目印に規則 6 の余裕 0.8 m）。上限が効かないモードで飛ぶため、「上限 + 余裕」ではなく「目印の高さ + 余裕」で置く |
+| 7 | 目印は 1.0 m と 1.2 m | 加えて 1.5 m と 1.9 m（5f の場所は 2.2 m）。既存の目印は残す |
+| 段階 2 の入場 1 | 1h-2 が「未実施」なら全飛行を 0.5 m 以下 | 5e・5f には適用できない（高さを調べる段階）。1h-2 が「未実施」のときは、5e・5f を行ってよいかを責任者が承認し、結果表の備考に書く |
+
+| 項目 | 内容 |
+|------|------|
+| 入場 | 5d が完了し、責任者が 5d の結果を見て 5e を承認した（1.8 m 付近の保持を含めるか）。段階 2 の入場の表の 6 項目を全部確かめ直す（プロペラを付け直す。電池は 4.0 V 以上）。**2-1 を STABILIZE で操縦して合格した操縦者本人が行う（STABILIZE の手動飛行の経験が無い操縦者は行わない）**。人員 2 人 + 目印を見る人（推奨）。T1〜T3。区域と設備（上の表）の確認。**測った天井の高さが 2.4 m 未満なら 5e は行わない**（結果表に「未実施」と理由を書く）。**2.4 m 以上 2.5 m 未満のときは**、1.9 m の目印から天井までの実際の余裕（測った値 − 1.9 m）を結果表に書き、責任者がその余裕で行うかを承認する。**5c で `tofcal off` → `on` の前後の `plane` が同じことが合格していること**（合格していなければ 5e は行わない） |
+| 飛行の数と順 | **較正は電池 1 本につき 1 回だけ**。同じ電池の中で、補正なし・補正ありを `tofcal off` と `tofcal on` で切り替えて**交互に**飛ぶ（飛行ごとに電池を入れ直さない）。各条件 **3 回以上**。同じ電池の中で先に飛ぶ条件は、電池ごとに入れ替える（1 本目は なし → あり、2 本目は あり → なし）。開始電圧（4.0 V 以上）を記録し、同じ電圧の範囲で比べる。**飛行の前の `status` の電池電圧が 4.0 V 未満になったら、その電池での飛行をやめる**。電池を交換したら（電源を入れ直したら）較正をやり直し、その `plane` を記録する。回の番号は条件ごとの通し番号 |
+| 電池ごとの較正（電池を入れた最初に 1 回） | 1. 電池を入れ（電源を入れ直すことになり、較正値は消える）、校正完了（緑の常灯）を待つ。`tofcal show` が `correction off`。<br>2. **機体は手で持たない。** 台や箱の上に**固定する**: 下向きのセンサが白い壁に正対し、センサ面から壁まで 1.0 m（巻き尺）で、機体が動かないこと。固定の例: 机の上で機体を横向きに立て、箱や本で両側から支える。**プロペラとその回転面に、物や手が触れない置き方にする。**<br>3. **手を離してから**、`tofcal xtalk 1000` を入力する。送信機の電源は切ったまま、機体のボタンに触れない。応答（`plane` と `done`）を写す。<br>4. 機体を床へ水平に置き直し、`prearm  : ready` を待つ。**横向きに置いた後に水平へ戻して `prearm  : ready` に戻るかは未確認**。戻らなければ記録して責任者へ報告し、その電池での飛行は行わない。`ready` になってから送信機の電源を入れる（規則 12） |
+| 飛行の前（毎回） | 1. WiFi の CLI で、飛ぶ条件に合わせて `tofcal off`（補正なし）または `tofcal on`（補正あり）を入力する（較正の直後は補正ありの状態）。<br>2. `tofcal show`（条件どおりか、`plane` を写す）、`status`（`prearm  : ready`、`battery` の電圧を記録）。<br>3. T1 で `sf log wifi -d 120 -o logs/checkout/s5_5e_<off または on>_<回>.sflog.zip`（例 `s5_5e_on_2`）。T3 に `sf emergency` |
+| 操作 | STABILIZE（本体 LED が黄緑）で ARM。スロットルをゆっくり上げて離陸し、**1.0 m → 1.5 m（目印の高さで約 5 秒）→ 1.8 m 付近（1.9 m の目印の約 0.1 m 下で約 5 秒。1.9 m の目印は超えない）→ ゆっくり降下 → 着陸 → DISARM**。高度の制御が無いので、「保つ」は、目印の高さの付近で浮いていることで、揺れの大きさは問わない。PC 担当者は T3 の `sf emergency` に専念し、飛行中に他の命令を打たない。高さの声かけは目印を見る人が行う |
+| 飛行の後 | DISARM を確かめ、取得の終了を待つ。WiFi の CLI で `tofcal show`（飛行の前と同じか）。3 章の「飛行後の共通の確認」（C1・C2・C15・電池・構造）。`sf log info <一式> --text --grep Transition` で `ARMED_GROUND → TAKEOFF` と `LANDING → IDLE_GROUND` の機体時刻を読み、その区間で `sf log stats tofheight <一式> --since <離陸の時刻> --until <着陸の時刻>`。`sf log info <一式> --text --grep TOFCAL` |
+| 読む | `tofheight` の出力: ARM の時点の `en`・`plane`（`correction at ARM`）、直前の有効な距離の 0.25 m 刻みの区間ごとの有効率（特に 1.50〜1.75 m と 1.75〜2.00 m。標本の数も併記する）、有効→無効の事象の一覧（時刻・直前の距離・無効の長さ・状態コードの内訳）、`largest valid distance`、`ToF output stopped`（`tof_silent=1` の行数）。気圧の高さの区間の有効率は**参考**にとどめる（気圧高度の基準は rms 約 0.23 m、モータ回転中は吹き下ろしで 0.2〜0.9 m 高く読む: `detailed_design.md` の気圧高度の節。0.25 m の区間と同じ大きさの誤差）。`sf log stats events <一式>` の `peak ToF height` |
+| 記録 | 飛行ごとに、開始電圧、条件（補正なし・あり）、ARM の時点の `en`・`plane`、飛行前後の `tofcal show` の `plane`、1.5 m・1.8 m で保った時間（目で見た値）、区間ごとの有効率と標本の数、事象の一覧、最大の有効な距離、`tof_silent` の行数、LED が黄の高速点滅になったか |
+| **判定に使わない飛行** | 次のどれかに当たる飛行は、結果表に書くが 5g の判定から外す: ARM の時点の `TOFCAL`（`event=arm`）の `en` が、その飛行の条件と合わない。`plane` が飛行の前後の `tofcal show` と食い違う。取得の途中で `TOFCAL ... event=init`（ToF の再初期化。補正が消える）または `re-init` の行が出た。開始電圧が 4.0 V 未満。取得に ARM の時点の行が無い（取得の始めが遅い） |
+| 合格（C20） | 合否ではなく**記録**。判定は 5g。**飛行の安全上の合格**: 目印を超えない、中止の条件に当たらない、飛行後の共通の確認（C1・C2・C15）が合格 |
+| 中止 | 2 章の段階 5 の行。**目印（1.9 m）を超えた**: 操縦者はスロットルを下げてゆっくり降ろす。**LED が黄の高速点滅と警告音（ToF の出力停止）**: ゆっくり降ろして着陸する（強制着陸は起きない）。ARM 中の `sf emergency`・DISARM は**即モータ停止で、空中では落下になる**（1.9 m からの自由落下は約 6 m/s、計算値）ので、最後の手段にする。ゆっくり降ろしている途中で傾きが増える・揺れが増える場合は、中止の段 1・3 |
+
+### 5f 飛行: 2 m を超える高さ（条件つき。C19・C20）
+
+**天井 3.0 m 以上の場所があるときだけ行う。無ければ「未実施」と結果表に書き、理由（天井の高さ）を備考に書く。**
+
+| 項目 | 内容 |
+|------|------|
+| 入場 | 5e が完了し、責任者が 5d・5e の結果を見て 5f を承認した。その場所で、**5d と同じ静止測定を先に行う**（2.0 / 2.25 /（届けば）2.4 m。補正なし・あり。取得は `s5_5f_h<高さ cm>_<off または on>_1`）。2.2 m の目印を壁や柱に付ける。操縦者・人員は 5e と同じ。読み替えは 5e の表のとおり |
+| 操作 | 5e と同じ飛行の前の手順の後、STABILIZE で離陸し、1.5 m を通って **2.2 m の目印の高さで約 5 秒保ち**、ゆっくり降下して着陸する。補正なし・ありを交互に、各 3 回以上（暫定。5e に合わせた回数） |
+| 読む・記録 | 5e と同じ。区間は 2.00〜2.25 m を加える |
+| 中止 | 5e と同じ。ただし目印は 2.2 m |
+
+### 5g 判定（飛ぶ前に決めておく線）
+
+**この線は、5e・5f の結果を見る前に決めた。** 結果を見てから動かさない。補正なし・ありそれぞれについて、`sf log stats tofheight` の「直前の有効な距離の高さの区間ごとの有効率」と、有効→無効の事象の一覧を、**飛行ごとに**結果表へ出す。判定は、同じ高さの区間（1.50〜1.75 m、1.75〜2.00 m、5f があれば 2.00〜2.25 m）ごとに、判定に使う全飛行の有効率の最小〜最大の**範囲**を、補正なしと補正ありで比べて行う。数値の差の線（何 % の差か）は置かない（2026-11-22 のデータは、気圧高度基準で 1.8〜1.9 m が 96.2 %、1.9〜2.0 m が 64.0 %（25 件）だが、高さの基準の誤差が rms 約 0.23 m あり、数値の線を作る根拠にならない）。
+
+| 判定 | 条件 |
+|------|------|
+| 効果あり | 同じ高さの区間で、補正ありの全飛行の有効率が、補正なしの全飛行の有効率を上回り、2 つの範囲が重ならない（差が飛行どうしのばらつきより大きい）。かつ補正なしの飛行に途切れが出ている |
+| 効果なし | 同じ高さの区間で、2 つの範囲が重なり、かつ途切れが補正なし・あり**の両方**に出ている |
+| 判定できない | 次のどれか: この部屋の高さでは補正なしでも途切れが出なかった。条件ごとの飛行数が足りない（3 回未満）。区間の標本の数が少なすぎる飛行が多い。判定に使わない飛行の理由（状態の食い違い）で数が足りなくなった。これらは「効果なし」ではない |
+
+判定は責任者が行う。「効果あり」でも、補正をファームウェアに取り込むか（較正値の保存先、較正を誰がいつどの姿勢で行うか）は別の設計である（ToF 文書 6 章）。この段階は高度上限の変更を提案しない。
+
+### 5h 後始末
+
+電池を外す（4-5 と同じ）。**較正値は電源を切ると消える**ので、機体に補正は残らない。機体に書き込まれているのはブランチのビルドである。どのビルドを書き込んだ状態にしておくか（`fix/flight-safety` へ戻すか）は責任者が決め、結果表の備考に書く。段階 5 の記録も 4-2 と同じに保存する（`sf log check <一式>` がエラー 0）。
+
+## 10. 付録: コマンドと出力の形の確認元
 
 | コマンド・出力 | 形 | 確認元（リポジトリ内） |
 |---------------|----|------------------------|
@@ -666,8 +872,13 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 | API の応答 | `error not flying or guidance released ...`、`error interrupted by stop`、`cmd: <行>` | `tasks/api_task.cpp` 453・795・1930 行 |
 | 飛行ログの列 | `flight_phase`、`motor`、`attitude`、`posvel`、`tof_bottom`、`baro_height`、`status`、`loop_timing`、`nonfinite`、`link_health`、`tof_silence`、`text_log`、`pilot` | `protocol/spec/flight_log.yaml` |
 | 電池の目安 | 満充電 4.2 V、通常 3.7〜4.0 V 飛行可能、3.5〜3.7 V 着陸推奨 | `docs/guides/safety.md` 4 章 |
+| ToF のクロストーク較正（段階 5。**確定前**） | 命令 `tofcal`（`xtalk [mm]`、`off`、`on`、`show` のいずれか。ARM 中は拒否。`show` は ARM 中も可）。`xtalk` の距離は 600〜4000 mm（既定 600）。`show` の出力 `tofcal: correction ON または off  plane_offset N kcps  cal_status N  default_values YES または no` と `last command: ...`。`xtalk` の応答は、`tofcal xtalk requested ...` の後に上の出力、5 秒以内に終わらなければ `no answer within 5000 ms: run tofcal show later` | ブランチ（コミット `4dfe008b`）の `firmware/vehicle/tasks/cli_task.cpp`（`cmd_tofcal`）、`components/sf_core/include/data_types.hpp`（`kToFCalTarget*Mm`） |
+| `TOFCAL` 行（段階 5。**確定前**） | `TOFCAL event=<arm か init か cmd> cmd=<xtalk か off か on か none> result=<ok か failed か refused か unsupported か none> en=<0 か 1> plane=<kcps> cal_status=<値> fallback=<0 か 1>`。ARM の時点（`event=arm`）、各命令の終了時（`cmd`）、センサの（再）初期化の時（`init`。補正は消えて `en=0`）に 1 行 | 同 `tasks/tof_task.cpp`（`logCalibrationLine`） |
+| `sf log stats tofheight`（段階 5。**確定前**） | 9 章の 5e の「読む」のとおりの出力。`--since`・`--until` は省略可 | 同 `lib/sflog/stats.py`（`stats_tofheight`）、`lib/sfcli/commands/log.py`、`docs/commands/sf-log.md` |
+| ToF の出力停止・再初期化・復帰の定数 | 新しい標本が 0.3 s 無い、飛行中に無効が 0.5 s 続く、地上の再初期化は無出力 2 s、復帰は有効な読み出し 10 個連続かつ 1 s | `components/sf_core/include/flight_limits.hpp` 166・196・222・224・244 行、`detailed_design.md` §3.1 |
+| STABILIZE に高度上限が無いこと | 手動飛行には 1.2 m の上限が効かない | `detailed_design.md`（高度上限の項） |
 
-**確認できなかったもの**: スタックの残り容量の表示、panic 表示の実際の文面、電池の接続部へ電源装置をつなぐ方法、`sf takeoff` 系のコマンドと `kill -STOP` による USB の滞りの実機での動作、`E (`・`W (` による絞り込みの実機での形、ALT_HOLD のスティックで 0.10 m まで降りられるか、下向き ToF が自然に止まったときの実機での再初期化の所要時間、送信機の再接続の所要時間と再接続直後のモード指定の挙動、API が切り替えたモードと送信機のモード指定の優先、時計回り用・反時計回り用プロペラの取付位置の対応、USB を先に接続する順序の要否、`pilot.csv` の `throttle` と 0.5 の閾値の尺度の対応、ToF の範囲外の上限値、`sf log stats` の出力の実機の一式での形（SILS と過去の実機ログでは確認済み）。
+**確認できなかったもの**: panic 表示の実際の文面、電池の接続部へ電源装置をつなぐ方法、`sf takeoff` 系のコマンドと `kill -STOP` による USB の滞りの実機での動作、`E (`・`W (` による絞り込みの実機での形、ALT_HOLD のスティックで 0.10 m まで降りられるか、下向き ToF が自然に止まったときの実機での再初期化の所要時間、送信機の再接続の所要時間と再接続直後のモード指定の挙動、API が切り替えたモードと送信機のモード指定の優先、時計回り用・反時計回り用プロペラの取付位置の対応、USB を先に接続する順序の要否、`pilot.csv` の `throttle` と 0.5 の閾値の尺度の対応、ToF の範囲外の上限値、`sf log stats` の出力の実機の一式での形（SILS と過去の実機ログでは確認済み）、ブランチの `tofcal`・`TOFCAL` 行・`sf log stats tofheight` の実機での出力の形（実装中）、`tofcal off` だけで較正値が残るか、較正が 2 秒を超えたときの実機の挙動、視野の全角約 25° の出どころ、補正ありの飛行で途切れが減るか。
 
 ---
 
@@ -675,7 +886,7 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 
 This is a manual procedure for verifying, on the real vehicle, that the vehicle firmware performs its flight-safety functions as designed: the 400 Hz loop timing, the monitor for non-finite numbers, the takeoff and landing decisions, the battery and communication-loss actions, turning, and the observation of barometric height. It moves from a thrust-free bench check to low-altitude flight in order of increasing risk, and closes with one integrated flight.
 
-The **owner** is the repository's owner (the control and hardware engineer), who makes the final decision on the pass or fail of this procedure and on whether to go on with an item that failed. Stage N is **chapter N + 4** (stage 0 = chapter 4 ... stage 4 = chapter 8).
+The **owner** is the repository's owner (the control and hardware engineer), who makes the final decision on the pass or fail of this procedure and on whether to go on with an item that failed. Stage N is **chapter N + 4** (stage 0 = chapter 4 ... stage 4 = chapter 8, stage 5 = chapter 9). Stage 5 is an additional stage done after stages 0 to 4; it checks the measurement limit of the downward ToF and the crosstalk correction with the build of the branch `exp/tof-xtalk-20261122`.
 
 ## 1. Sequence at a Glance
 
@@ -688,6 +899,7 @@ The **owner** is the repository's owner (the control and hardware engineer), who
 | 2 Low free flight | Ten kinds of flight in order of increasing risk (steps 2-1 to 2-10; 2-4 is repeated three or more times per surface). One purpose per flight | 4-6 h (battery changes included) | Fitted |
 | 3 Integrated flight | Takeoff, one full turn and landing in one flight (C16), after everything in stage 2 passed | 30-45 min | Fitted |
 | 4 Wrap-up | Collect records, restore parameters, results sheet | 30 min | — |
+| 5 ToF measurement limit and crosstalk correction (additional; build of the branch) | After stages 0 to 4. Rewrite to the build of the branch and redo (5-0), ground baseline, calibration and with correction (5a to 5c), static measurement on a stepladder (5d), flights in this room (5e), conditional flights above 2 m (5f), judgement (5g) | Estimate 8-12 h (may be split over different days; not measured; 5f is conditional) | 5a to 5d **removed**, 5e and 5f fitted |
 
 ### People and terminals
 
@@ -697,6 +909,9 @@ The **owner** is the repository's owner (the control and hardware engineer), who
 | 1g, 1h-2, 1h-3 | 2 people (one holds the vehicle, one operates) | **No. Do not do alone** |
 | 2-1, 2-2, 2-4 | The pilot alone (start the capture before the flight). A second person as lookout is recommended | Yes (start the capture, then pick up the transmitter) |
 | 2-3, 2-5, 2-6, 2-7, 2-8, 2-9, 2-10, 3 | 2 people (pilot + PC operator) | **No. Do not do alone** (being ready to DISARM and typing on the PC cannot be done at once. In 2-7 and 2-8 the pilot's DISARM does not reach the vehicle after the communication loss, so the PC operator waits ready to send `sf emergency`. 2-5 needs someone to read the height with `sf tof`) |
+| 5-0, 5a, 5b, 5c | 1 person (5-0), 2 people (5a to 5c; one holds the vehicle, one types) | 5-0: yes. **5a to 5c: no. Do not do alone** (5a and 5c lift the vehicle, and 5b needs typing while the vehicle is held still facing the wall) |
+| 5d | **3 people** (one holds the vehicle, one steadies the stepladder, the PC operator) | **No** |
+| 5e, 5f | 2 people (pilot + PC operator) + a person watching the marks (recommended) | **No. Do not do alone** |
 
 The PC operator's terminals (flight stages; all on the same PC connected to the vehicle's WiFi):
 
@@ -809,6 +1024,7 @@ If any of these occurs, stop on the spot (stop the motors, remove the battery, s
 | Stage 0 | `sf doctor` reports an error. Build or flash fails. A `param get` value differs from the table in 0-7 and the reason is unknown. A `motor test` shows a motor in the wrong position |
 | Stage 1 | A surface whose floor ToF gives a valid reading above 5 cm (C3 fails). ARM is refused for an unknown reason. An unexpected state transition. The ToF stopped on its own (take the records of 1i, report to the owner, and do not go on to stage 2) |
 | Stages 2 and 3 | The visual abort criteria above. Yellow fast blinking and the warning sound. An unexpected state transition. The battery warning sound. Unexpected behavior after a communication loss. In the turns (2-9, 2-10): the ToF height falls below 0.30 m, or the horizontal position drifts more than 0.5 m from the center of the area. Stage 3 ends with a landing as soon as anything abnormal appears in the sequence |
+| Stage 5 | The conditions of all stages. **5a to 5d**: a calibration fails (`FAILED`, `default_values YES`), `plane` changes at `tofcal off` → `on`, the floor decision breaks with the correction on (`valid above 5 cm` is not 0, or ARM is refused for no reason), the stepladder wobbles, nobody steadies it, or the body or stepladder cannot be kept out of the field of view. **5e, 5f**: the 1.9 m mark (2.2 m in 5f) is exceeded, the LED blinks yellow fast with the warning sound (lower slowly and land; no forced landing happens), a horizontal drift of more than 0.5 m from the center of the area, approach to the ceiling or a wall, the battery warning sound. The reading of rules 5 and 6 for 5e and 5f is in chapter 9 |
 
 ## 3. How to Use This Document
 
@@ -816,7 +1032,7 @@ To have Claude Code lead the procedure, start Claude Code in the repository and 
 
 ### Check Items
 
-Each item has an ID (C1 to C16). The results sheet (chapter 8) has one row per execution and writes these IDs on it.
+Each item has an ID (C1 to C20). The results sheet (chapter 8) has one row per execution and writes these IDs on it.
 
 | ID | What is checked | What failure it would reveal | Steps |
 |----|-----------------|------------------------------|-------|
@@ -836,12 +1052,16 @@ Each item has an ID (C1 to C16). The results sheet (chapter 8) has one row per e
 | C14 | The floor-relative height from the barometer (observation only) is near 0, valid and with no learned offset on the floor, learns its offset in hover, and differs from the ToF height by some amount. **Control does not use the barometric height** | Judging a future use without knowing how large the values are | 1c, 2-3 |
 | C15 | The re-initialisation of the downward ToF (it acts only when the sensor stops delivering samples on the ground) never acts during normal operation. If the sensor does stop on its own, record the course | A healthy sensor is reset for no reason. A stopped sensor never comes back, or ARM is possible with it | 1i, after every flight of stages 2 and 3 |
 | C16 | Integrated flight: takeoff, a check of altitude and ToF, one full turn and landing in one flight, with no warning or abnormality left in the captured bundle | Problems that appear only when everything is run together, although each part passed | 3 |
+| C17 | The crosstalk calibration of the downward ToF (`tofcal xtalk`) succeeds (no failure message, no fallback to default values) and the stop of the ToF output during the calibration is under 2 seconds (provisional) and no re-initialisation follows the calibration. Record the stack margin of the ToF task before and after the calibration, and the values of an independently repeated calibration | A vehicle flies believing it has the correction after a failed calibration. A re-initialisation after the calibration erases the correction | 5b |
+| C18 | Also with the correction, the floor decision (`valid above 5 cm` is 0, the pre-ARM check), the readings at 0.1 to 0.5 m and the hand-held takeoff decision are unchanged from without correction, and `tofcal off` → `on` keeps the calibration values | The correction changes the floor reading so that ARM is impossible on the floor, or a lifted vehicle is not judged to have taken off | 5a, 5c |
+| C19 | With a static vehicle, how far the downward ToF is valid in this room and on this floor (a record; without and with correction) | Cannot tell whether the height at which the ToF drops out in flight is a limit of the sensor or a condition of flight | 5d, 5f |
+| C20 | The valid rate of the downward ToF in flight is compared, per 0.25 m section of the last valid distance, without and with correction (the judgement is 5g) | Whether the correction is effective cannot be judged from flight measurements | 5e, 5f |
 
 There is no stage that checks low-altitude control with a restrained vehicle or a hand-held vehicle with propellers (no existing procedure covers it: the restrained test in `development_roadmap.md` 3.0.2 measures thrust, and the `motor` command of `operation_manual.md` checks a single motor). The hand-held check without propellers (stage 1) and the lowest flights of stage 2 take its place.
 
 ### About Command Forms and Outputs
 
-The commands and output forms in this document were taken from the sources of the firmware and the sf CLI (chapter 9 lists where each was confirmed). Confirming the output on the real vehicle is done in the first run of this procedure. Items that could not be confirmed from the sources are written in the text as "unconfirmed". A pass or abort line marked "provisional" has no basis in a design document; it is a temporary value set by this document, with its basis given. Record the measured value as it is, and report to the owner when it is exceeded. **The 5 cm line treats 5 cm or less as "floor" and a value above 5 cm as "left the floor"** (the same direction as the firmware's `kTakeoffGroundBandM` decision; `valid above 5 cm` of `sf log stats tof` counts the values above 5 cm).
+The commands and output forms in this document were taken from the sources of the firmware and the sf CLI (chapter 10 lists where each was confirmed). Confirming the output on the real vehicle is done in the first run of this procedure. Items that could not be confirmed from the sources are written in the text as "unconfirmed". A pass or abort line marked "provisional" has no basis in a design document; it is a temporary value set by this document, with its basis given. Record the measured value as it is, and report to the owner when it is exceeded. **The 5 cm line treats 5 cm or less as "floor" and a value above 5 cm as "left the floor"** (the same direction as the firmware's `kTakeoffGroundBandM` decision; `valid above 5 cm` of `sf log stats tof` counts the values above 5 cm). The command `tofcal`, the `TOFCAL` log line and `sf log stats tofheight` of stage 5 were taken from the sources of the branch (as of commit `4dfe008b`, being implemented); their names and forms are not final and are unconfirmed on the real vehicle (the start of chapter 9, chapter 10).
 
 ### Parameters that are changed
 
@@ -851,6 +1071,7 @@ The commands and output forms in this document were taken from the sources of th
 | `wifi mode` (`ap` is correct) | 0-8 (only if it was `sta`) | — | 0-8 |
 | All parameters (`param reset`) | 0-7 (only when the owner judges it necessary) | — | 0-7 |
 | `flip.enable` (default 0) | Not changed | — | 0-7, stage 4 |
+| Crosstalk correction of the ToF (`tofcal`; not a parameter, a state in RAM) | 5b, 5c, 5d, 5e, 5f | A power cycle returns it to `correction off` (5h) | 5h |
 
 ### How to Record
 
@@ -871,6 +1092,11 @@ Unplug the USB cable for flights. Even without USB, the state transitions, the t
 | 2-9 | 180 | takeoff 15 + settling 5 + 90 degrees x 4 (11 each + 3 wait) + 360 degrees (15 + 3) + 270 degrees (14 + 3) + landing 35 + margin |
 | 2-10 | 90 | |
 | 3 | 150 | |
+| 5a | 60 | 15 until ARM + 40 hold + margin (as in 1b; the lifting capture `s5_5a_lift_1` is also 60) |
+| 5b | 60 | start of the capture + calibration (about 1.5 s) + margin |
+| 5c | 60 (90 for the hand-held takeoff decision) | as in 5a; the takeoff decision as in 1g |
+| 5d | 12 | 10 s of holding from the cue + margin |
+| 5e, 5f | 120 | 15 of waiting before the flight + takeoff to landing (manual; expected about 60 to 90 s; provisional) + margin |
 
 | What to read | Command |
 |--------------|---------|
@@ -895,6 +1121,7 @@ The modes of `sf log stats` and the lines to copy into the results sheet (`<seco
 | `turn` | `yaw change` (heading change [deg]; clockwise is positive), the minimum and maximum of `ToF height`, `horizontal drift` (the estimator's horizontal position drift [m]) | required |
 | `baro` | `baro height - ToF` (rms and maximum [m]), the minimum and maximum of `learned offset` and `age max` | required |
 | `boot` | `reset reasons`, `battery voltage` | omitted |
+| `tofheight` | the `TOFCAL` lines (`en` and `plane` of the ARM-time `event=arm` line are printed as `correction at ARM`), `valid rate by last valid distance` (the number of samples and the valid rate per 0.25 m section of the last valid distance), `valid rate by baro height`, `valid -> invalid events` (time, last distance, invalid length, status-code breakdown), `largest valid distance`, `ToF output stopped` (the number of rows with `tof_silent=1`). Being implemented on the branch (chapter 9) | omitted |
 
 `sf log stats` prints facts only and does not judge pass or fail. When a needed stream is missing from the bundle, it names the stream and ends with exit code 1.
 
@@ -1051,7 +1278,7 @@ Confirm by eye that the propellers are removed before starting. Check that the b
 |------|---------|
 | Entry | 1a to 1h are done and all bundles and console records (1d's B included) remain in `logs/checkout/` |
 | Action C6 | 1. `grep -n -i "panic\|stack overflow\|Guru Meditation" logs/checkout/console_*.txt` (ESP-IDF's standard messages; the actual wording on this vehicle is unconfirmed).<br>2. `sf log stats boot <bundle>` on every bundle except those of 1h. |
-| Pass C6 | No panic line. `reset reasons` only `1 POWERON` and `3 SW` (4 PANIC, 5 INT_WDT, 6 TASK_WDT and 9 BROWNOUT are failures). No means of displaying the remaining stack was found (**the remaining capacity is unconfirmed**). The designed sizes are in "memory layout" of `detailed_design.md` (ImuTask 16 KB, ControlTask 8 KB, LogTask 6 KB, ...) |
+| Pass C6 | No panic line. `reset reasons` only `1 POWERON` and `3 SW` (4 PANIC, 5 INT_WDT, 6 TASK_WDT and 9 BROWNOUT are failures). The remaining stack can be read with `stack` while DISARMed (`min free`, in bytes; refused while ARMed; "Reading the stack usage" in `operation_manual.md`). **No pass figure exists, so the `min free` of each task is record only**. The designed sizes are in "memory layout" of `detailed_design.md` (ImuTask 16 KB, ControlTask 8 KB, LogTask 6 KB, ...) |
 | Action C15 | On every bundle of stage 1 except those of 1h: `for f in logs/checkout/s1_*.sflog.zip; do case "$f" in *s1_1h_*) continue;; esac; echo "$f"; sf log info "$f" --text --grep "re-init"; done`. For the console records `grep -n "re-init" logs/checkout/console_*.txt`. As support, `ToF output stopped` of `sf log stats loop <bundle>` is 0 rows, and the recorded `status` outputs have no `tof     : SILENT` |
 | Pass C15 (normal operation) | No line containing `re-init`. The function acts only when samples have been missing for 2 s or more (`kTofReinitSilenceUs`). An attempt on a sensor that works is itself a defect (record it and report to the owner) |
 | When the sensor stops on its own | Stopping the downward ToF is not part of this procedure (no document tells whether the downward ToF of this vehicle sits where it can be detached safely without soldering, so removing or blocking the sensor cannot be given as an action). When the sensor stops on its own (`tof     : SILENT`, `sensor tof` invalid, `re-init` lines), keep **the motors unable to spin**, record the following, report to the owner and do not go on to stage 2.<br>- The time of the first attempt line `VL53L3CX bottom re-init: attempt 1 (no sample for N ms)` and N (by design N is 2000 or more).<br>- The interval between later attempts (by design about 10 s; `kTofReinitRetryIntervalUs`).<br>- The result line of each attempt: success `... succeeded (attempt N, X ms)`, failure `... failed (attempt N, X ms): <error name>` (a failure line appears for the 1st attempt and then every 6th = one per minute). For every failed attempt the driver adds two lines, `I2C read failed at 0x00E5` and `WaitDeviceBooted failed`.<br>- The time until `sensor tof` is `valid=yes` again after a success.<br>- Meanwhile `prearm  : BLOCKED (downward ToF silent / not re-acquired - ...)`, and `ARM rejected: downward ToF is silent (...)` if ARM was tried |
@@ -1259,6 +1486,7 @@ There is no way to create on the real vehicle, safely, a situation where LANDING
 | 4-3 | Fill in the results sheet. Write "not done" or "unconfirmed" for what could not be measured |
 | 4-4 | For a failed or pending item write the cause and the next action in the notes |
 | 4-5 | Remove the battery and record its charge state |
+| 4-6 | Only when stage 5 was done: do 5h of chapter 9 and fill in the stage 5 rows of the results sheet |
 
 ### Results sheet
 
@@ -1316,8 +1544,197 @@ One execution is one row. When a step is repeated, add a row with a larger "Run"
 | After each flight of stages 2 and 3 (C1, C2, C15) | per flight | | The common check of chapter 3 | | | | |
 | 3 (C16) | 1 | | As in the table of chapter 7 | | | | |
 | 4-1 to 4-5 | 1 | — | Parameters restored, `sf log check` 0 errors | | | | |
+| 5-0 (5-0-2 to 5-0-4; redo) | 1 | — | The differences are within the premise. Each redone step: its original pass line | branch / commit ID / steps redone: | | | |
+| 5a (C3, C18) | 1 | | `valid above 5 cm` is 0, `event=arm` has `en=0`. The lifting is record only | min / max / valid count / invalid count, the three values at each height: | | | |
+| 5b-1 1.0 m (C17) | 1 | | `done`, `fallback=0`, `cal_status` 0, largest sample gap under 2 s, 0 `re-init` (provisional) | `plane` / `cal_status` / largest gap / `min free` of TofTask in `stack` (before → after) / time to `prearm  : ready`: | | | |
+| 5b-2 1.5 m, after a power cycle (C17) | 1 | | Same. The difference of `plane` is record only | Same | | | |
+| 5c (C3, C18) | 1 | | `valid above 5 cm` 0, ARM possible, each height overlaps the spread of 5a (provisional), `plane` the same across `off` → `on`, same as 1g-1 | | | | |
+| 5d each height, without / with correction (C19) | per height | | Record only | height / valid rate / status-code breakdown / signal rate: | — | | |
+| 5d result (C19) | 1 | | Record only | largest valid height without correction / with correction: | — | | |
+| 5e without correction (C20) | 3 or more | | Safety: mark not exceeded, the common check passes. Valid rates are records | start voltage / `en` and `plane` at ARM / valid rate per section / number of events and status codes / largest valid distance / `tof_silent` rows: | | | |
+| 5e with correction (C20) | 3 or more | | Same | Same | | | |
+| 5f (C19, C20) | conditional | | Only when a place with a ceiling of 3.0 m or higher exists. "Not done" otherwise | | | | |
+| 5g (C20) | 1 | | Effective / not effective / cannot be judged (the lines of 5g) | range of valid rates per section (without / with): | — | | |
+| After each flight of stage 5 (C1, C2, C15) | per flight | | The common check of chapter 3 | | | | |
+| 5h | 1 | — | Records kept, `sf log check` 0 errors, the build to leave decided | | | | |
 
-## 9. Appendix: Where Commands and Output Forms Were Confirmed
+## 9. Stage 5: Measurement Limit of the Downward ToF and the Crosstalk Correction (branch `exp/tof-xtalk-20261122`)
+
+**An additional stage.** Do it after stages 0 to 4 (the `fix/flight-safety` build), with the build of the branch `exp/tof-xtalk-20261122`. It checks, by static measurements on the ground and by flights, how far the downward ToF can measure and whether the crosstalk correction (terms in the table below) reduces the dropouts in flight. The background and the hand-held measurements of 2026-11-22 are in chapters 4 to 6 of `docs/hardware/tof-vl53l3cx.md` (the "ToF document" below).
+
+> **State of this chapter (2026-11-22)**: the command `tofcal`, the `TOFCAL` log line and `sf log stats tofheight` are being implemented on the branch (as of commit `4dfe008b`). The command names and output forms of this chapter were taken from the sources of that commit. **They are not final, and the output has not been confirmed on the real vehicle** (sources: chapter 10, the appendix). If the implementation differs, read the implementation and correct this chapter before running it.
+
+**Entry condition**: stages 0 to 4 are complete with the `fix/flight-safety` build and the results sheet is filled in (an approved item has its reason in the notes). **Purpose**: (1) How far is the downward ToF valid in this room, on this floor? (2) Does the crosstalk correction reduce the dropouts in flight? (3) Does the correction leave the ground behavior (touchdown decision, pre-ARM check) unchanged? **What is not decided here**: the altitude ceiling of 1.2 m (`kAltitudeCeilingM`) is not changed. Whether to make the correction a firmware default, or to take the calibration procedure into the firmware, is for the owner to decide after seeing the results of this stage. **Abort**: the table in chapter 2 (all stages, stage 5).
+
+### Terms used in stage 5
+
+| Term | Meaning |
+|------|---------|
+| Crosstalk | Light reflected by parts in front of the sensor mixing into the reflection of the object to measure. It appeared as a weak target closer than 30 mm (ToF document, chapters 4 and 5; it is not established that the cause is crosstalk) |
+| Calibration (here, the crosstalk calibration) | The operation that measures the amount of crosstalk and makes the correction values (command `tofcal xtalk <distance mm>`; the target must be 600 mm or more away). This chapter follows the wording of the ToF document. It is a different operation from the sensor calibration at boot (wait for the steady green) that the rest of this document also calls "calibration" |
+| With / without correction | Correction enabled (`en=1`; `tofcal show` prints `correction ON`) or disabled (`en=0`; `correction off`). The calibration values live in RAM only, and **a power cycle, or a re-initialisation of the ToF on the ground (a `re-init` line in the log), erases them and the state returns to "without"**. There is no re-initialisation while ARMed |
+| Plane offset (`plane`) | One of the correction values obtained by the calibration. The unit is kcps (kilo counts per second). The two values of 2026-11-22 were 191 and 220 (ToF document chapter 5; the two runs were not independent) |
+| Valid, valid rate | The status code of the selected target is 0 (ToF document chapter 2). Valid rate = number of valid samples / number of samples |
+| Dropout | A change from valid to invalid. The status codes are in ToF document chapter 2 (in flight logs the dropouts were mainly 255 = no target and 12 = signal too low) |
+| Height section | The division of the "last valid distance" into 0.25 m steps by `sf log stats tofheight` (0.00-0.25 m, 0.25-0.50 m, ..., 1.75-2.00 m). The heading of the output is `bands` |
+| Field of view | The cone the downward ToF sees. Full angle about 25 degrees; at height h the diameter on the floor is about 0.44 h (a value given as a design premise; its source is unconfirmed in this document). About 0.53 m in radius at 2.4 m |
+
+### Area and equipment (check all of it before 5e)
+
+| Item | Content |
+|------|---------|
+| Ceiling height | Measure with a tape and record it. **5e needs 2.4 m or more** (the 1.9 m mark + at least 0.5 m to the ceiling). **5f needs another place of 3.0 m or more** (the 2.2 m mark + the 0.8 m margin of rule 6). If there is none, 5f is "not done" |
+| Marks on a wall or pole | In addition to the existing 1.0 m and 1.2 m, **1.5 m and 1.9 m** (and 2.2 m in the place of 5f). Place them where they can be seen from directly beside the vehicle. A person to watch the marks (other than the PC operator) is recommended |
+| White wall | For the calibration of 5b. A white surface that covers the field of view (the ToF document chapter 5 used white wallpaper with a fine texture). Space to put the sensor face 1.0 m and 1.5 m from the wall |
+| Stepladder and tape | For 5d. Set the stepladder on a level, firm floor and **do not stand on its top platform**. Three people: one who holds the vehicle, one who steadies the stepladder, and the PC operator (5d below) |
+
+### Commands that read the captured bundles in stage 5
+
+On the PC, read `tof_bottom.csv` and `tof_diagnostics.csv` directly from the captured bundle (`<bundle>` is `logs/checkout/<name>.sflog.zip`). `unzip` takes a member out of a zip file, and `awk` is a standard command that counts the columns of a table. The output form was confirmed by running them on an existing bundle (`logs/checkout/diag_ground_1.sflog.zip`; the meaning of the values is unconfirmed). This chapter calls the three lines below by these names.
+
+| Name | What it reads |
+|------|---------------|
+| Largest sample gap | The length of the stop of the ToF output during the calibration. Line 1 |
+| Status-code breakdown | The valid rate (the share of samples with status code 0 and a distance above 0) and the count per status code. Line 2 |
+| Signal rate | The 1 Hz `tof_diagnostics`: `bottom_range_status`, `bottom_signal_rate`, `bottom_ambient_rate`, `bottom_sigma_mm`. Line 3 |
+
+```bash
+unzip -p <bundle> tof_bottom.csv | awk -F, 'NR>2{d=$1-p; if(d>m){m=d;t=p}} {p=$1} END{printf "max gap %.3f s at %.3f s\n", m/1e6, t/1e6}'
+unzip -p <bundle> tof_bottom.csv | awk -F, 'NR>1{n++; c[$3]++; if($3==0&&$2>0)v++} END{printf "valid %d / %d = %.1f %%\n", v, n, 100*v/n; for(k in c) print "status", k, c[k]}'
+unzip -p <bundle> tof_diagnostics.csv | cut -d, -f1-5
+```
+
+### 5-0 Rewriting to the build of the branch, and what to redo
+
+The steps to redo are chosen on the premise that the branch changes only the ToF task, the wrapper of the ToF driver, the CLI, the log summaries, the registration of two new topics (`tof_cal_command`, `tof_cal_status`; additions to shared headers and the topic registration), and related documents (the basis is in the table below). **If the premise does not hold (5-0-2), redo the whole of stages 0 and 1.**
+
+| Step | Action | Record | Pass |
+|------|--------|--------|------|
+| 5-0-1 | Check by eye that all four propellers are removed and take a photo (as in 0-1; **do not fit them until before 5e**) | Photo | All four removed |
+| 5-0-2 | `git branch --show-current`, `git status --short` (no differences in `firmware/` and `lib/`), `git log -1 --format=%H`, `git diff --stat fix/flight-safety..HEAD -- firmware lib` | Branch name, commit ID, list of differences | The branch is `exp/tof-xtalk-20261122`. No uncommitted differences. The list of differences stays within the premise above. If it does not, report to the owner and redo all of 5-0-4 (including 1c and 1h) |
+| 5-0-3 | As in 0-3 to 0-6: `source setup_env.sh`, `sf doctor`, `sf build vehicle`, `sf flash vehicle`, `version` | Build date and time | Success. The build date and time differ from the build of stages 0 to 4 |
+| 5-0-4 | Do the steps marked "redo" in the table below. Name the captures `s5_<original step>_<content>_<run>` (for example `s5_1d_A_1`, `s5_1e_cap_on_1`) and the console records `console_5-<original step>_<run>.txt` (for example `console_5-1d_A_1.txt`) | The record of each step | The original pass lines of each step. 1a, 1d and 1e are not worse than the values of stage 1 (provisional; basis: the values of stage 1 are the nearest reference for this vehicle) |
+
+| Original step | Redo | Basis |
+|---------------|------|-------|
+| 0-7 to 0-12 | Redo | The registration of new topics entered the boot path. The CLI source changed (`motor` is a command of the same CLI). It takes a few minutes, so do all of it without deliberating |
+| 1a | Redo | The baseline of the loop right after boot. The periodic processing of the ToF task (core 0) changed |
+| 1b, 1g-1 | Done in 5a | 5a contains the operation of 1b, and 5c does 1g-1 with the correction on |
+| 1c | Do not redo | The barometer task and its estimation are not in the differences (check in 5-0-2) |
+| 1d | Redo | A change adds one line (`TOFCAL`) to the log at the moment of ARM, and 1d is the step that checks that the log output at the moment of ARM does not disturb the 400 Hz loop (C4) |
+| 1e | Redo | Whether the increase of log lines and the change of the ToF task affect the loop during a WiFi capture (C1, C4) |
+| 1f | Redo | The CLI source changed (C5) |
+| 1g-2 to 1g-4 | Redo | The takeoff and landing manager (the takeoff and touchdown decisions; the TofTask row of `architecture.md`) lives in the ToF task. The differences do not touch it, but when in doubt we lean toward redoing everything |
+| 1h-1 | Do not redo | The battery decision is not in the differences |
+| 1h-2 | Do not redo | It needs a power supply. The battery decision is not in the differences |
+| 1h-3 | Redo if it was done in stage 1 (stays "not done" otherwise) | The landing decision is in the same ToF task |
+| 1i | Redo | With all records of stage 5, check `panic` and `reset reasons` (C6) and `re-init` (C15) |
+
+### 5a Ground, without correction: the baseline (C3, C18)
+
+| Item | Content |
+|------|---------|
+| Entry | 5-0 passes. No propellers. Place the vehicle level on the floor surface that stage 2 uses (the same as 1b; the first one if there are several). Power cycle (chapter 3) and wait for the steady green. Two people. Connect the USB console and record it with `script -q logs/checkout/console_5a_1.txt sf monitor` |
+| Action | 1. `tofcal show` (check the state without correction).<br>2. Copy the `TofTask` row (`min free`) of `stack`.<br>3. `sensor tof` three times (as in 1b).<br>4. Start `sf log wifi -d 60 -o logs/checkout/s5_5a_floor_1.sflog.zip` and ARM within 15 seconds (STABILIZE). Check `state   : ARMED_GROUND`, do not move the vehicle for 40 seconds, and DISARM (as in 1b).<br>5. With the vehicle DISARMed, the second person holds it level and keeps it still for 5 seconds each at 0.1 / 0.2 / 0.3 / 0.4 / 0.5 m (from the vehicle bottom to the floor, by a tape). At each height the PC operator reads `sensor tof` three times. Start `sf log wifi -d 60 -o logs/checkout/s5_5a_lift_1.sflog.zip` before the lifting |
+| Expected | Step 1: `correction off`, `plane_offset 0 kcps`, `last command: no command since boot or re-initialisation` (the record right after boot on 2026-11-22, `xtalk_show_before.txt`, shows the correction disabled and a plane offset of 0; the value of `cal_status` is record only). Step 4: as in 1b |
+| Read | `sf log stats tof` on both bundles. `sf log info <bundle> --text --grep TOFCAL` (the `event=arm` line is one line at the time of ARM, with `en=0`). `status` must have no `tof     : SILENT` |
+| Record | The whole output of `tofcal show`, `min free` of `TofTask` in `stack`, `valid minimum` / `valid maximum`, the number of `valid above 5 cm`, `valid` and `invalid` of `ToF samples`, the three values of `sensor tof` at each height (`valid=` and the distance), `signal`, `ambient`, `sigma` |
+| Pass | As in 1b: `valid above 5 cm` is 0. The `event=arm` line has `en=0`. The lifting values are **record only** (what 5c is compared with) |
+| Abort | Stage 5 of chapter 2 |
+
+### 5b Calibration (C17)
+
+| Item | Content |
+|------|---------|
+| Entry | 5a passes. No propellers. DISARMed (`tofcal` is refused while ARMed). Two people (one holds the vehicle, one types). **Do not do alone**. A position 1.0 m from a white wall |
+| Action 5b-1 (1.0 m) | 1. The typing person starts `sf log wifi -d 60 -o logs/checkout/s5_5b_cal1000_1.sflog.zip`.<br>2. The person holding the vehicle faces the downward sensor squarely at the white wall and stays still with the sensor face 1.0 m (tape) from the wall.<br>3. The typing person enters `tofcal xtalk 1000` on the WiFi CLI. **Do not move the vehicle until the reply appears (the measurement of 2026-11-22 was about 1.5 seconds)**. **Hold the vehicle so that no hand touches the vehicle button, and do not power on the transmitter** (so that no ARM happens). Copy the reply (`tofcal: correction ON  plane_offset N kcps  cal_status N  default_values no` and `last command: done`).<br>4. `tofcal show`, `stack` (`min free` of `TofTask`).<br>5. Put the vehicle back level on the floor and measure the time until `prearm  : ready` (after a calibration ARM may be refused until the estimator has re-acquired the ToF). Power on the transmitter only after the vehicle is on the floor (rule 12) |
+| Action 5b-2 (independent recalibration) | Power cycle (chapter 3; **a power cycle erases the calibration values**). Check that `tofcal show` is back to `correction off` and `plane_offset 0 kcps`, and do the same as 5b-1 at **1.5 m** from the white wall with `tofcal xtalk 1500` (capture `s5_5b_cal1500_1`). `tofcal off` alone might leave the values (unconfirmed), and the two runs of the ToF document chapter 5 (1000 mm then 1500 mm) were not independent, so power cycle |
+| Read | `sf log info <bundle> --text --grep TOFCAL` (`event=cmd result=ok`, `en=1`, `plane`, `cal_status`, `fallback`). **Duration**: the "largest sample gap" above (= the length of the stop of the output during the calibration). `ToF output stopped` of `sf log stats loop`. `sf log info <bundle> --text --grep "re-init"` |
+| Record | The whole reply, `plane`, `cal_status`, `fallback`, the largest sample gap, `min free` of `TofTask` in `stack` (before and after the calibration), the time until `prearm  : ready` |
+| Pass (C17) | In both 5b-1 and 5b-2: the reply is `done` (not `FAILED` or `refused`). `default_values no` (`fallback=0`). `cal_status` is 0 (provisional; the value of both runs of 2026-11-22; report to the owner if it is not 0). **The largest sample gap is under 2 seconds** (provisional; basis: the measurement of 2026-11-22 was about 1.5 seconds, and a value far above it is suspect. The threshold of the ground ToF re-initialisation is 2 seconds without output (`kTofReinitSilenceUs`), but the implementation (`executeCalibrationCommand` in `tasks/tof_task.cpp`) restarts the silence clock at the end of a calibration (`bottom.clock.onBringUp`), so the length of the calibration itself does not start a re-initialisation. Unconfirmed on the real vehicle). **As a separate line**, no re-initialisation follows the calibration (0 `re-init` lines, and no `TOFCAL event=init` after the calibration). `min free` of `TofTask` in `stack` is **record only** (no pass figure exists in the design documents; "Reading the stack usage" in `operation_manual.md`). The difference of `plane` between 5b-1 and 5b-2 is also **record only** (there is no measurement of an independent calibration yet, so there is no basis for a line) |
+| Abort | Stage 5 of chapter 2. If a calibration fails (`FAILED`, `default_values YES`), repeat it once; if it still fails, record it, report to the owner, and do not go on to 5c |
+
+### 5c Ground, with correction (C18)
+
+| Item | Content |
+|------|---------|
+| Entry | 5b passes (right after 5b-2, the correction is enabled: `tofcal show` prints `correction ON`; no power cycle since). No propellers. Two people. USB console (`console_5c_1.txt`) |
+| Action | 1. Copy `tofcal show` and `stack` (`TofTask`).<br>2. Do steps 3 to 5 of 5a at the same heights and for the same times (captures `s5_5c_floor_1`, `s5_5c_lift_1`).<br>3. `tofcal off` → `tofcal show` → `tofcal on` → `tofcal show`.<br>4. **The hand-held takeoff decision of 1g-1 with the correction on**: the entry is that of 1g (no shock, `sf emergency` typed in T3, two people). Start `sf log wifi -d 90 -o logs/checkout/s5_5c_handlift_1.sflog.zip`, ARM in STABILIZE (throttle at minimum), lift the vehicle level to about 20 cm from the floor and keep it for 3 seconds. Read `Transition: ARMED_GROUND → TAKEOFF` with `--grep Transition`. Then DISARM (with the vehicle still in the hand; the landing of 1g-3 is not done) |
+| Read | As in 5a. In addition the output of step 3 of `tofcal`. `sf log info <bundle> --text --grep TOFCAL` (the `event=arm` line has `en=1` and the same `plane` as `tofcal show`) |
+| Record | The same items as 5a. `plane` before and after step 3. The time of the `Transition` of step 4 and the time from the lifting to TAKEOFF (side by side with the value of 1g-1) |
+| Pass (C18) | `valid above 5 cm` is 0 (the floor decision; the 5 cm line is that of 1b). ARM is not refused (`prearm  : ready`). At each height from 0.1 to 0.5 m `sensor tof` is `valid=yes` all three times, and its minimum to maximum overlaps the minimum to maximum of the three readings of 5a at the same height (provisional; basis: no criterion exists in the design documents, so the measurement without correction is the reference of this document's temporary line). `plane` is the same before and after `tofcal off` → `on`. Step 4 is as in 1g-1 (TAKEOFF after more than 5 cm for 1 second) |
+| Abort | Stage 5 of chapter 2. ARM is refused for no reason, `valid above 5 cm` is not 0, or `plane` changes at `on` (report to the owner and do not go on to 5d) |
+
+### 5d Static measurement on a stepladder (do not skip; C19)
+
+| Item | Content |
+|------|---------|
+| Purpose | Measure, with a static vehicle and without and with correction, how far the ToF is valid above this floor. It is **a record, not a pass or fail**, and is the material for the owner to decide whether 5e includes the hold near 1.8 m |
+| Entry | 5c passes. No propellers. **Do not power on the transmitter** (so that no ARM happens). The correction state is switched between `tofcal off` and `tofcal on` on the calibration values of 5b-2 (RAM; no power cycle. If `tofcal show` is back to `correction off` and `plane_offset 0 kcps`, the ToF was re-initialised and the values are gone: redo 5b-2 and go on). **Three people**: the one who holds the vehicle, the one who steadies the stepladder, and the PC operator (with two people the steadying person would have to let go to operate the PC). No USB; use the WiFi CLI and captures |
+| Heights | From the floor to the vehicle bottom: **1.5 / 1.75 / 2.0 / 2.25 / (if reachable) 2.4 m**. Stand on the floor for 1.5 and 1.75 m and use the stepladder for 2.0 m and above. Measure the height with a tape or a graduated rod stood at least 0.6 m away from the vehicle (the error is about +-0.05 m; record it) |
+| Keeping the field of view clear | Keep the stepladder, the body and the wall out of the cone of the field of view (terms above). Keep the horizontal distance from the axis under the vehicle to the body, the stepladder and the wall at least 0.22 times the height h (0.53 m at 2.4 m). Hold the vehicle level with the arm stretched out |
+| Safety | Stepladder: a level, firm floor; the supporting person holds the stepladder with both hands; do not stand on the top platform; the hand that does not hold the vehicle rests on the stepladder; nobody below; lay a mat on the floor in case the vehicle is dropped. **If 2.4 m cannot be reached, stop at the height that can be reached** (do not stretch) |
+| Action (per height) | 1. The person holding the vehicle becomes still at the height.<br>2. The PC operator enters `tofcal off`, checks `correction off` with `tofcal show`, and starts `sf log wifi -d 12 -o logs/checkout/s5_5d_h<height cm>_off_1.sflog.zip`. The person holding the vehicle does not move from the cue until the end of the 12 seconds.<br>3. `tofcal on` → check `correction ON` and the same `plane` as 5b-2 with `tofcal show`, and take `s5_5d_h<height cm>_on_1` the same way (example of a height: `s5_5d_h175_on_1`) |
+| Read | For each capture, `sf log stats tof <bundle>` (`valid` and `invalid` of `ToF samples`, `valid minimum` / `valid maximum`). The "status-code breakdown" and the "signal rate" above |
+| Record | Per height and per correction state: the valid rate, the status-code breakdown, `valid minimum` / `valid maximum`, and the values of signal rate, ambient light and `sigma`. If the **minimum to maximum of the valid distances is not within +-0.10 m of the measured height**, something else may have entered the field of view, so stretch the arm again and retake (keep the record) |
+| Result | Write **how far, with a static vehicle, the ToF is valid on this floor** (the largest height at which the valid rate is near 100 %), without and with correction. If there is a height at which the valid rate starts to fall, write it too. Put it beside the hand-held values of 2026-11-22 (valid up to about 2.0 m on a floor, ToF document chapter 4 (a)) |
+| Abort | Stage 5 of chapter 2. The stepladder wobbles, nobody steadies it, or the body or stepladder cannot be kept out of the field of view |
+
+### 5e Flight: this room, STABILIZE, manual (C20)
+
+**One flight has one purpose** (rule 10): in the condition without or with correction, record whether the downward ToF drops out at 1.5 m and near 1.8 m. A manual STABILIZE flight has no altitude control, and **the altitude ceiling of 1.2 m does not act** (`detailed_design.md`, the altitude ceiling item: "ACRO and STABILIZE manual flight have no ceiling"). **The height is decided only by the pilot's throttle and the marks.**
+
+**Reading for this stage only** (the rules of chapter 2 are not rewritten; this applies only to the flights of 5e and 5f):
+
+| Rule | Text | Reading in 5e and 5f |
+|------|------|----------------------|
+| 5 | Land when the 1.0 m mark is exceeded. Land at once when the ToF is abnormal (yellow fast blinking and the warning sound) | The mark is **1.9 m in 5e and 2.2 m in 5f**. When the ToF output stops (yellow fast blinking and the warning sound), the pilot **lowers the vehicle slowly with the throttle** and lands (in STABILIZE the firmware does not force a landing). Because the purpose is to observe the dropouts, a dropout itself is not treated as an abnormality that ends the flight by dropping the vehicle |
+| 6 | A ceiling of 2.0 m or higher (the 1.2 m ceiling plus a margin of 0.8 m) | **5e: a ceiling of 2.4 m or higher** (the 1.9 m mark plus a margin of 0.5 m). **5f: 3.0 m or higher** (the 2.2 m mark plus the 0.8 m margin of rule 6). Because the flights are in a mode in which no ceiling acts, the margin is set not as "ceiling + margin" but as "mark height + margin" |
+| 7 | Marks at 1.0 m and 1.2 m | In addition 1.5 m and 1.9 m (and 2.2 m in the place of 5f). Keep the existing marks |
+| Entry of stage 2, item 1 | When 1h-2 is "not done", all flights stay at 0.5 m or lower | Cannot apply to 5e and 5f (stages that investigate heights). When 1h-2 is "not done", the owner approves whether 5e and 5f may be done and writes it in the notes of the results sheet |
+
+| Item | Content |
+|------|---------|
+| Entry | 5d is complete and the owner, having seen the result of 5d, approved 5e (including whether to include the hold near 1.8 m). Check the whole entry table of stage 2 (six items) again (fit the propellers again; the battery is 4.0 V or more). **Only the pilot who passed 2-1 by flying in STABILIZE does it (a pilot with no experience of manual STABILIZE flight does not do it)**. Two people plus a person watching the marks (recommended). T1 to T3. Check the area and equipment (table above). **If the measured ceiling height is under 2.4 m, 5e is not done** (write "not done" and the reason in the results sheet). **If it is 2.4 m or more but under 2.5 m**, write the actual margin from the 1.9 m mark to the ceiling (measured value - 1.9 m) in the results sheet, and the owner approves whether to fly with that margin. **In 5c, `plane` must have been the same before and after `tofcal off` → `on`** (if that did not pass, 5e is not done) |
+| Number and order of flights | **Calibrate once per battery.** Within the same battery, fly alternately without and with correction, switching with `tofcal off` and `tofcal on` (do not re-insert the battery for each flight). **Three or more** flights per condition. Which condition is flown first within a battery alternates from battery to battery (battery 1: without then with; battery 2: with then without). Record the start voltage (4.0 V or more) and compare in the same voltage range. **When the battery voltage of `status` before a flight is below 4.0 V, stop flying with that battery.** After a battery change (a power cycle), calibrate again and record that `plane`. The run number is a running number per condition |
+| Calibration per battery (once, right after inserting it) | 1. Insert the battery (a power cycle, so the calibration values are erased) and wait for the calibration to finish (steady green). `tofcal show` prints `correction off`.<br>2. **Do not hold the vehicle by hand.** **Fix** it on a stand or box: the downward sensor faces the white wall squarely, the sensor face is 1.0 m (tape) from the wall, and the vehicle does not move. Example: on a desk, stand the vehicle on its side and support it from both sides with boxes or books. **Place it so that nothing and no hand touches the propellers or their rotation plane.**<br>3. **After letting go**, enter `tofcal xtalk 1000`. Keep the transmitter off and do not touch the vehicle button. Copy the reply (`plane` and `done`).<br>4. Put the vehicle back level on the floor and wait for `prearm  : ready`. **Whether `prearm  : ready` returns after the vehicle was placed on its side and brought back level is unconfirmed**; if it does not, record it, report to the owner, and do not fly with that battery. Power on the transmitter only after `ready` (rule 12) |
+| Before a flight (every time) | 1. On the WiFi CLI enter `tofcal off` (without correction) or `tofcal on` (with correction) to match the condition to fly (right after the calibration the correction is on).<br>2. `tofcal show` (is it as the condition says? copy `plane`) and `status` (`prearm  : ready`; record the `battery` voltage).<br>3. In T1 `sf log wifi -d 120 -o logs/checkout/s5_5e_<off or on>_<run>.sflog.zip` (example `s5_5e_on_2`). Type `sf emergency` in T3 |
+| Action | ARM in STABILIZE (the body LED is yellow-green). Raise the throttle slowly and take off, then **1.0 m → 1.5 m (about 5 seconds at the height of the mark) → near 1.8 m (about 5 seconds, about 0.1 m below the 1.9 m mark; do not exceed the 1.9 m mark) → slow descent → landing → DISARM**. Because there is no altitude control, "hold" means floating near the height of the mark; the size of the swing does not matter. The PC operator concentrates on `sf emergency` in T3 and types no other command in flight. The calls of height are made by the person watching the marks |
+| After a flight | Confirm DISARM and wait for the capture to end. `tofcal show` on the WiFi CLI (is it the same as before the flight?). The "Common check after each flight" of chapter 3 (C1, C2, C15, battery, structure). Read the vehicle times of `ARMED_GROUND → TAKEOFF` and `LANDING → IDLE_GROUND` with `sf log info <bundle> --text --grep Transition` and run `sf log stats tofheight <bundle> --since <takeoff time> --until <landing time>` on that window. `sf log info <bundle> --text --grep TOFCAL` |
+| Read | The output of `tofheight`: `en` and `plane` at the time of ARM (`correction at ARM`), the valid rate per 0.25 m section of the last valid distance (especially 1.50-1.75 m and 1.75-2.00 m; write the number of samples beside it), the list of valid-to-invalid events (time, last distance, invalid length, status-code breakdown), `largest valid distance`, `ToF output stopped` (the number of rows with `tof_silent=1`). Keep the valid rate per section of the barometric height as a **reference** only (the reference of the barometric height has an rms of about 0.23 m and reads 0.2 to 0.9 m high with the motors turning because of the downwash: the barometric height section of `detailed_design.md`; an error as large as a 0.25 m section). `peak ToF height` of `sf log stats events <bundle>` |
+| Record | Per flight: the start voltage, the condition (without or with correction), `en` and `plane` at the time of ARM, `plane` of `tofcal show` before and after the flight, the time held at 1.5 m and 1.8 m (by eye), the valid rate and the number of samples per section, the list of events, the largest valid distance, the number of `tof_silent` rows, and whether the LED blinked yellow fast |
+| **Flights not used for the judgement** | A flight that meets any of the following is written in the results sheet but excluded from the judgement of 5g: `en` of the `TOFCAL` line at the time of ARM (`event=arm`) does not match the condition of that flight. `plane` disagrees with `tofcal show` before and after the flight. A `TOFCAL ... event=init` line (re-initialisation of the ToF; the correction is erased) or a `re-init` line appeared during the capture. The start voltage is below 4.0 V. The capture has no line for the time of ARM (the capture started late) |
+| Pass (C20) | A **record**, not a pass or fail; the judgement is 5g. **The safety pass of the flight**: the mark is not exceeded, no abort condition is met, and the common check after each flight (C1, C2, C15) passes |
+| Abort | The stage 5 row of chapter 2. **The mark (1.9 m) was exceeded**: the pilot lowers the throttle and brings the vehicle down slowly. **The LED blinks yellow fast with the warning sound (ToF output stopped)**: lower it slowly and land (no forced landing happens). A `sf emergency` or DISARM while ARMed **stops the motors at once, and in the air the vehicle falls** (a free fall from 1.9 m is about 6 m/s, a calculated value), so keep it as the last resort. If the tilt or the swing grows during the slow descent, abort ladder rungs 1 and 3 |
+
+### 5f Flight: above 2 m (conditional; C19, C20)
+
+**Do it only when there is a place with a ceiling of 3.0 m or higher. If there is none, write "not done" in the results sheet and the reason (the ceiling height) in the notes.**
+
+| Item | Content |
+|------|---------|
+| Entry | 5e is complete and the owner, having seen the results of 5d and 5e, approved 5f. In that place **do the same static measurement as 5d first** (2.0 / 2.25 / (if reachable) 2.4 m; without and with correction; captures `s5_5f_h<height cm>_<off or on>_1`). Put a 2.2 m mark on a wall or pole. The pilot and crew are the same as in 5e. The readings are those of the table of 5e |
+| Action | After the same procedure before a flight as 5e, take off in STABILIZE, pass 1.5 m, **hold at the height of the 2.2 m mark for about 5 seconds**, descend slowly and land. Without and with correction alternately, three or more flights each (provisional; the number is matched to 5e) |
+| Read, record | As in 5e. Add the section 2.00-2.25 m |
+| Abort | As in 5e, with the mark at 2.2 m |
+
+### 5g Judgement (lines decided before flying)
+
+**These lines were decided before looking at the results of 5e and 5f.** They are not moved after seeing the results. For each of without and with correction, put in the results sheet, **per flight**, the valid rate per height section of the last valid distance and the list of valid-to-invalid events from `sf log stats tofheight`. The judgement compares, for each same height section (1.50-1.75 m, 1.75-2.00 m, and 2.00-2.25 m if there is 5f), the **range** (minimum to maximum) of the valid rates of all flights used for the judgement, without and with correction. No numerical line for the difference (how many percent) is set (the data of 2026-11-22 are 96.2 % at 1.8-1.9 m and 64.0 % at 1.9-2.0 m (25 samples) on the barometric-height reference, but the reference has an error of about 0.23 m rms, so they are no basis for a numerical line).
+
+| Judgement | Condition |
+|-----------|-----------|
+| Effective | In the same height section the valid rate of all flights with correction is above that of all flights without correction, and the two ranges do not overlap (the difference is larger than the scatter between flights). And dropouts appear in the flights without correction |
+| Not effective | In the same height section the two ranges overlap, and dropouts appear in **both** the flights without and with correction |
+| Cannot be judged | Any of: no dropout appeared even without correction at the heights of this room. The number of flights per condition is short (fewer than three). Many flights have too few samples in a section. The number fell short because flights were excluded for a state mismatch. These are not "not effective" |
+
+The owner makes the judgement. Even for "effective", whether to take the correction into the firmware (where to store the calibration values, who calibrates, when and in what posture) is a separate design (ToF document chapter 6). This stage does not propose a change of the altitude ceiling.
+
+### 5h Clean-up
+
+Remove the battery (as in 4-5). **The calibration values are erased when the power is cut**, so no correction remains on the vehicle. The build written on the vehicle is that of the branch. Which build to leave on it (whether to return to `fix/flight-safety`) is the owner's decision, to be written in the notes of the results sheet. Keep the records of stage 5 as in 4-2 (`sf log check <bundle>` shows 0 errors).
+
+## 10. Appendix: Where Commands and Output Forms Were Confirmed
 
 | Command / output | Form | Confirmed in (inside the repository) |
 |------------------|------|---------------------------------------|
@@ -1337,5 +1754,10 @@ One execution is one row. When a step is repeated, add a row with a larger "Run"
 | API replies | `error not flying or guidance released ...`, `error interrupted by stop`, `cmd: <line>` | `tasks/api_task.cpp` lines 453, 795, 1930 |
 | Columns of the flight log | `flight_phase`, `motor`, `attitude`, `posvel`, `tof_bottom`, `baro_height`, `status`, `loop_timing`, `nonfinite`, `link_health`, `tof_silence`, `text_log`, `pilot` | `protocol/spec/flight_log.yaml` |
 | Battery guide | Full 4.2 V, normal 3.7-4.0 V ready to fly, 3.5-3.7 V land recommended | `docs/guides/safety.md` chapter 4 |
+| Crosstalk calibration of the ToF (stage 5; **not final**) | The command `tofcal` (one of `xtalk [mm]`, `off`, `on`, `show`; refused while ARMed; `show` is allowed while ARMed). The distance of `xtalk` is 600 to 4000 mm (default 600). The output of `show`: `tofcal: correction ON or off  plane_offset N kcps  cal_status N  default_values YES or no` and `last command: ...`. The reply of `xtalk` is `tofcal xtalk requested ...` followed by the output above, or `no answer within 5000 ms: run tofcal show later` if it does not finish within 5 seconds | `firmware/vehicle/tasks/cli_task.cpp` (`cmd_tofcal`) and `components/sf_core/include/data_types.hpp` (`kToFCalTarget*Mm`) in the branch (commit `4dfe008b`) |
+| `TOFCAL` line (stage 5; **not final**) | `TOFCAL event=<arm or init or cmd> cmd=<xtalk or off or on or none> result=<ok or failed or refused or unsupported or none> en=<0 or 1> plane=<kcps> cal_status=<value> fallback=<0 or 1>`. One line at the time of ARM (`event=arm`), at the end of each command (`cmd`), and at the (re-)initialisation of the sensor (`init`; the correction is erased and `en=0`) | Same, `tasks/tof_task.cpp` (`logCalibrationLine`) |
+| `sf log stats tofheight` (stage 5; **not final**) | The output as described in "Read" of 5e in chapter 9. `--since` and `--until` are optional | Same, `lib/sflog/stats.py` (`stats_tofheight`), `lib/sfcli/commands/log.py`, `docs/commands/sf-log.md` |
+| Constants of ToF output stop, re-initialisation and recovery | No new sample for 0.3 s, invalid for 0.5 s in flight, ground re-initialisation after 2 s without output, recovery after 10 consecutive valid readings and 1 s | `components/sf_core/include/flight_limits.hpp` lines 166, 196, 222, 224, 244, `detailed_design.md` §3.1 |
+| No altitude ceiling in STABILIZE | The 1.2 m ceiling does not act in manual flight | `detailed_design.md` (the altitude ceiling item) |
 
-**What could not be confirmed**: a display of the remaining stack capacity, the actual wording of a panic message, how to connect a power supply to the battery connector, the behavior on the real vehicle of the `sf takeoff` family of commands and of the stall of USB by `kill -STOP`, the form on the real vehicle of the `E (` and `W (` filters of the log text, whether the ALT_HOLD stick can go down to 0.10 m, the duration of the real re-initialisation when the downward ToF stops on its own, the time to reconnect the transmitter and the mode behavior right after it, which wins between the mode the API switched to and the mode given by the transmitter, the correspondence of the clockwise and counterclockwise propellers to their mounting positions, whether the USB-first order is needed, the scale correspondence of `throttle` in `pilot.csv` to the threshold 0.5, the upper limit of the ToF range, and the form of the `sf log stats` output on a bundle of the real vehicle (confirmed on SILS and on past real logs).
+**What could not be confirmed**: the actual wording of a panic message, how to connect a power supply to the battery connector, the behavior on the real vehicle of the `sf takeoff` family of commands and of the stall of USB by `kill -STOP`, the form on the real vehicle of the `E (` and `W (` filters of the log text, whether the ALT_HOLD stick can go down to 0.10 m, the duration of the real re-initialisation when the downward ToF stops on its own, the time to reconnect the transmitter and the mode behavior right after it, which wins between the mode the API switched to and the mode given by the transmitter, the correspondence of the clockwise and counterclockwise propellers to their mounting positions, whether the USB-first order is needed, the scale correspondence of `throttle` in `pilot.csv` to the threshold 0.5, the upper limit of the ToF range, the form of the `sf log stats` output on a bundle of the real vehicle (confirmed on SILS and on past real logs), the forms on the real vehicle of the `tofcal` command, the `TOFCAL` line and `sf log stats tofheight` of the branch (being implemented), whether `tofcal off` alone leaves the calibration values, the behavior on the real vehicle when a calibration exceeds 2 seconds, the source of the full angle of about 25 degrees of the field of view, and whether the correction reduces the dropouts in flight.
