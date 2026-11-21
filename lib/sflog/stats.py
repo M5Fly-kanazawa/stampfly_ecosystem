@@ -592,9 +592,13 @@ def parse_tofcal(text: str) -> Optional[dict]:
 
 
 def _tofcal_rows(log, since, until) -> list:
-    """[(time [s], fields)] of every TOFCAL line in the window. StatsError when there is no text_log stream.
-    区間内の全 TOFCAL 行の [(時刻 [s]、項目)]。text_log ストリームが無ければ StatsError。
+    """[(time [s], fields)] of every TOFCAL line in the window; None when there is no text_log stream (an older
+    firmware, or a capture that did not receive it), so the other tables can still be printed.
+    区間内の全 TOFCAL 行の [(時刻 [s]、項目)]。text_log ストリームが無ければ None（古いファーム、または受け取れなかった
+    取得。他の集計は出せる）。
     """
+    if "text_log" not in log.streams or len(log.streams["text_log"]) == 0:
+        return None
     text = _stream(log, "text_log")
     seconds = _seconds(text)
     rows = []
@@ -636,7 +640,8 @@ def stats_tofheight(log, since=None, until=None) -> StatsResult:
     床の ToF が高さのどこで途切れるか。一式全体（または区間）: TOFCAL 行、直前の有効な距離と気圧の高さの 0.25 m
     刻みの帯ごとの有効率、有効から無効への事象、最大の有効な距離、tof_silent の行数。
     """
-    tofcal = _tofcal_rows(log, since, until)
+    tofcal_rows = _tofcal_rows(log, since, until)
+    tofcal = tofcal_rows if tofcal_rows is not None else []
     tof = _stream(log, "tof_bottom")
     tof = tof[_in_window(_seconds(tof), since, until)].reset_index(drop=True)
     if len(tof) == 0:
@@ -651,8 +656,12 @@ def stats_tofheight(log, since=None, until=None) -> StatsResult:
     # (a) TOFCAL lines / TOFCAL 行
     arms = [(t, f) for t, f in tofcal if f.get("event") == "arm"]
     values["tofcal_arm"] = [(t, f.get("en"), f.get("plane")) for t, f in arms]
-    lines.append(f"  TOFCAL lines            : {len(tofcal)}")
-    if not tofcal:
+    values["text_log_missing"] = tofcal_rows is None
+    if tofcal_rows is None:
+        lines.append("  TOFCAL lines            : cannot be read (no text_log in this bundle)")
+    else:
+        lines.append(f"  TOFCAL lines            : {len(tofcal)}")
+    if tofcal_rows is not None and not tofcal:
         lines.append("    TOFCAL lines absent (an older firmware, or the text_log was not captured)")
     for t, f in tofcal[:MAX_LISTED_ROWS]:
         lines.append(f"    {_fmt(t, 3):>10s} s  " + " ".join(f"{k}={v}" for k, v in f.items()))
@@ -671,7 +680,7 @@ def stats_tofheight(log, since=None, until=None) -> StatsResult:
     has_band = ~np.isnan(last_valid)
     bands = np.floor(last_valid[has_band] / HEIGHT_BAND_M + 1e-9).astype(int)
     lines.append(f"  valid samples           : {values['valid']} of {len(tof)} ({_fmt(100.0 * values['valid'] / len(tof))} %)")
-    lines += _band_table("valid rate by last valid distance (0.25 m bands; before the first valid sample excluded)",
+    lines += _band_table("valid rate by last valid distance (0.25 m bands; an invalid sample counts in the band of the last valid distance, so the band drifts from the true height while the craft moves during a long dropout; before the first valid sample excluded)",
                          bands, valid[has_band], values, "rate_by_distance")
     values["baro_height_missing"] = "baro_height" not in log.streams or len(log.streams["baro_height"]) == 0
     if values["baro_height_missing"]:

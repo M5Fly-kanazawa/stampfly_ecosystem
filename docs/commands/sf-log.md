@@ -403,7 +403,7 @@ sf log stats <モード> [一式] [--since 秒] [--until 秒]
 | `turn` | 区間内の向きの変化（符号つき。時計回りが正）、ToF の高さの最小・最大、水平の流れ（区間の最初の位置からの最大の距離。推定器の値） | `attitude`・`tof_bottom`・`posvel` | **必須** |
 | `baro` | 気圧から求めた床基準の高さと ToF の高さの差（rms: 二乗平均平方根と最大）、学習したオフセットの範囲と経過時間 | `baro_height`・`tof_bottom` | **必須** |
 | `boot` | 起動の理由（`reset_reason`）と電池電圧の最小・最大 | `status` | 任意 |
-| `tofheight` | 下向き ToF は高さのどこで途切れるか。`TOFCAL` 行（ToF 補正の状態。ARM 時の `en`・`plane`）の一覧、直前の有効な距離と気圧の高さの 0.25 m 刻みの帯ごとの有効率、有効から無効に変わった事象（時刻・直前の距離・無効の長さ・status の度数）、最大の有効な距離、`tof_silent` の行数。ARM 中に限らず一式全体（または区間）を対象にする | `tof_bottom`・`text_log`（任意: `baro_height`・`tof_silence`） | 任意 |
+| `tofheight` | 下向き ToF は高さのどこで途切れるか。`TOFCAL` 行（ToF 補正の状態。ARM 時の `en`・`plane`）の一覧、直前の有効な距離と気圧の高さの 0.25 m 刻みの帯ごとの有効率（無効の読み出しは「直前の有効な距離」の帯に数えるので、長い途切れの間に機体が動くと、帯は実際の高さからずれる。`text_log` が無い一式でも、`TOFCAL` 行は読めないと表示して残りを出す）、有効から無効に変わった事象（時刻・直前の距離・無効の長さ・status の度数）、最大の有効な距離、`tof_silent` の行数。ARM 中に限らず一式全体（または区間）を対象にする | `tof_bottom`（任意: `text_log`・`baro_height`・`tof_silence`） | 任意 |
 
 出力の例（シミュレーション SILS の飛行の一式。値は例）:
 
@@ -869,7 +869,7 @@ Without `bundle` the newest bundle in `logs/` is used. Times are vehicle times (
 | `turn` | Heading change in the window (signed; clockwise is positive), minimum and maximum ToF height, horizontal drift (the largest distance from the first position of the window; the estimator's value) | `attitude`, `tof_bottom`, `posvel` | **required** |
 | `baro` | Barometric floor-relative height minus the ToF height (rms: root mean square, and maximum), the range and age of the learned offset | `baro_height`, `tof_bottom` | **required** |
 | `boot` | The boot reasons (`reset_reason`) and the minimum and maximum battery voltage | `status` | optional |
-| `tofheight` | Where the downward ToF drops out over the height: the `TOFCAL` lines (ToF correction state; `en` and `plane` at ARM), the valid rate per 0.25 m band of the last valid distance and of the barometric height, the valid-to-invalid events (time, last distance, invalid length, status counts), the largest valid distance, the `tof_silent` row count. Covers the whole bundle (or the window), not only while ARMed | `tof_bottom`, `text_log` (optional: `baro_height`, `tof_silence`) | optional |
+| `tofheight` | Where the downward ToF drops out over the height: the `TOFCAL` lines (ToF correction state; `en` and `plane` at ARM), the valid rate per 0.25 m band of the last valid distance (an invalid reading counts in the band of the last valid distance, so the band drifts from the true height while the craft moves during a long dropout) and of the barometric height, the valid-to-invalid events (time, last distance, invalid length, status counts), the largest valid distance, the `tof_silent` row count. Covers the whole bundle (or the window), not only while ARMed | `tof_bottom` (optional: `text_log`, `baro_height`, `tof_silence`) | optional |
 
 Example outputs (flights of a SILS simulation bundle; the values are examples):
 

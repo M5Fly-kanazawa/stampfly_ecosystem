@@ -377,10 +377,17 @@ def test_tofheight_no_tofcal_line_and_missing_streams():
     r = stats.stats_tofheight(log)
     assert r.values["tofcal"] == [] and "TOFCAL lines absent" in "\n".join(r.lines)
     assert r.values["rate_by_baro_height"] is None and r.values["tof_silent_rows"] is None
-    with pytest.raises(StatsError, match="stream 'text_log'"):
-        stats.stats_tofheight(_log(tof_bottom=_tof([(0.1, 0.1, 0)])))
     with pytest.raises(StatsError, match="stream 'tof_bottom'"):
         stats.compute(_log(text_log=_text([(0.1, "x")])), "tofheight")
+
+
+def test_tofheight_without_text_log_still_prints_the_rest():
+    # No text_log: the TOFCAL lines cannot be read, but the other tables are still printed (does not stop).
+    # text_log なし: TOFCAL 行は読めないが、残りの集計は出す（止めない）。
+    r = stats.stats_tofheight(_log(tof_bottom=_tof([(0.1, 0.1, 0), (0.2, 0, 4)])))
+    text = "\n".join(r.lines)
+    assert r.values["text_log_missing"] is True and r.values["tofcal"] == []
+    assert "cannot be read (no text_log in this bundle)" in text and "valid -> invalid events : 1" in text
 
 
 # ---------------------------------------------------------------- compute() rules
