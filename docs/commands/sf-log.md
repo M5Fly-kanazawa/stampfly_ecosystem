@@ -21,7 +21,8 @@ JSON レコードを並べたテキスト形式）は、一式から必要なと
 
 | サブコマンド | 説明 |
 |-------------|------|
-| `wifi` | WiFi UDP でテレメトリを取得し、一式として保存 |
+| `wifi` | WiFi UDP でテレメトリを取得し、一式として保存（取得中、受け取ったパケットを作業ファイルに追記するので、途中で止められても失わない） |
+| `recover` | 終わらなかった取得の作業ファイル（`.partial`）から一式を作り直す |
 | `list` | `logs/` 配下の一式を一覧表示 |
 | `info` | 一式の `meta.json` 要約・ストリームごとの統計・診断値（ループ周期・有限でない数・ToF・ログ経路の欠落）を表示。`--text` で機体のテキストログ（`ESP_LOG` の行）を表示 |
 | `stats` | 実機確認用の要約（床の ToF・ループのカウンタ・着陸のモータ停止・回頭・気圧高度・起動の理由）を表で表示 |
@@ -68,7 +69,9 @@ sf log wifi -i 192.168.10.5 --port 8890
 | `-d, --duration` | キャプチャ時間（秒） | 30 |
 | `-i, --ip` | StampFly の IP アドレス | 192.168.10.1 |
 | `--port` | UDP テレメトリのポート番号 | 8890 |
-| `--no-save` | ファイルに保存せず統計のみ表示 | - |
+| `--no-save` | ファイルに保存せず統計のみ表示（作業ファイルも作らない） | - |
+| `--keep-raw` | 一式の保存後も、受信パケットのファイルを `<名前>.sfraw` として残す（既定では、一式が構造検査を通ったら消す） | 残さない |
+| `--fw-version` | 取得の前に、機体の TCP CLI（ポート 23）から `version` を読み、meta.json の `firmware` に記録する。CLI は同時に 1 接続だけなので、既定では行わない | 行わない |
 
 ### 取得手順
 
@@ -78,6 +81,71 @@ sf log wifi -i 192.168.10.5 --port 8890
 
 保存した直後に `sf log check`（後述）が自動実行され、電文の解析エラーや構造の異常があれば
 その場でエラーとして報告します（壊れた取得結果を解析に持ち込まないための確認です）。
+
+### 途中で止められても取得を失わない仕組み
+
+`sf log wifi` は、受け取った UDP のパケットを、届いた順に、そのまま `<一式の名前>.partial`
+（例 `logs/flight_20261122T101500.sflog.zip.partial`）へ追記します（取得の作業ファイル）。
+時間が終わったら一式を作って保存し、構造検査を通ったら作業ファイルを消します。
+作業ファイルの先頭には、取得の条件（機体の IP・ポート・開始時刻・指定の時間・ツールの版とコミット・
+ファームの版）を書きます。2026-11-22 に、120 秒の取得が 100.8 秒で外から止められ、約 29.5 万標本を失ったことが
+きっかけです。
+
+| 止まり方 | 起きること | 終了コード |
+|---------|-----------|-----------|
+| 時間が終わる | 一式を保存 → 構造検査 → 作業ファイルを削除（`--keep-raw` なら `.sfraw` として残す） | 0 |
+| Ctrl-C（SIGINT）・SIGTERM・SIGHUP（Windows は Ctrl-Break） | 機体に取得の停止を送り、**そこまでの標本で一式を保存**。`meta.json` の `capture.completion` が `interrupted`、`capture.end_reason` がシグナル名、`capture.actual_duration_s` が実際の長さ。表示は「Capture was stopped by SIGTERM after 100.8 s of the requested 120 s」。同じシグナルをもう一度送ると、保存を待たずに終わる（作業ファイルは残る） | 128 + シグナル番号（SIGINT 130・SIGTERM 143） |
+| SIGKILL・電源断・PC の異常終了・例外 | 一式は作られず、**作業ファイルだけが残る**。`sf log recover` で一式にできる | - |
+| 保存先に書けない | 取得の開始前に分かれば、何も始めずにエラー。取得中に書けなくなったら、警告を出してメモリだけで続ける（その間にプロセスが止められると失う） | 開始前の失敗は 1 |
+
+作業ファイルは、パケット 1 個ごとに書き込み、OS に渡します。プロセスが SIGKILL で止められても、書いた分は失いません。
+背景のスレッドが 2 秒ごとに fsync（OS のキャッシュをディスクへ書き切る）するので、PC の電源断でも失うのは直近約 2 秒です。
+fsync を受信のループから外してあるのは、遅いディスクや USB メモリでは数十ミリ秒止まることがあり、UDP の受信を止められないためです。
+
+前回の作業ファイルが同じ出力先に残っているとき、`sf log wifi` は何も始めずに止まり、復元の命令を案内します。
+別の名前の作業ファイルが同じフォルダに残っているときは、取得の開始時に警告します。
+
+### sf log recover
+
+終わらなかった取得の作業ファイル（`.partial`、または残した `.sfraw`）から一式を作り直します。
+パケットを、取得のときと**同じ変換（同じコード）**に通すので、正常に終わった取得と同じ内容の一式になります。
+
+```bash
+sf log recover logs/flight_20261122T101500.sflog.zip.partial
+```
+
+```bash
+sf log recover logs/flight_20261122T101500.sflog.zip.partial -o logs/flight_recovered.sflog.zip
+```
+
+| オプション | 説明 | 既定値 |
+|-----------|------|-------|
+| `RAW_FILE` | 作業ファイル（`.partial` または `.sfraw`） | 必須 |
+| `-o, --output` | 出力先（`sf log wifi -o` と同じ規則）。既存のファイルは上書きしない | 作業ファイルの名前から `.partial` を除いたもの。既にあれば `_recovered` を付ける |
+
+復元した一式の `meta.json` には `capture.completion = "recovered"`、`capture.recovered_from`（作業ファイル名）、
+`capture.last_packet_truncated`（最後のパケットが途中で切れていたか。切れていたパケットは捨て、`capture.truncated_bytes` に捨てたバイト数）
+を記録します。`capture.actual_duration_s` は、受け取った最後のパケットまでの長さです。成功したら `.partial` を `.sfraw` に
+改名し、未完了のファイルとして警告され続けないようにします（不要なら削除してよい）。
+`sf log info` は、止められた取得・復元した一式に `Ended:` の行を表示します。
+
+### 作業ファイルの形式
+
+| 位置 | 内容 |
+|------|------|
+| 先頭 8 バイト | `SFRAW001`（末尾の数字が形式の版） |
+| 次の 4 バイト | ヘッダの長さ（uint32、リトルエンディアン） |
+| ヘッダ | UTF-8 の JSON（取得の条件） |
+| 以降の記録 | PC の受信時刻（float64、unix 秒）・パケットの長さ（uint16）・パケットのバイト列（受信したまま）の繰り返し |
+
+実装は `lib/sflog/rawcapture.py`、取得と復元は `tools/log_analyzer/udp_capture.py`（`run_capture_session()`・`recover_raw_file()`）。
+
+### ファームウェアの版（`--fw-version`）
+
+機体が版を送る手段は、いまのところ TCP CLI の `version` コマンドだけです。出力は `cli_task.cpp` を
+コンパイルした日時（`__DATE__ __TIME__`）で、git のコミットでも、ファーム全体のビルド日時でもありません（差分ビルドでは
+`cli_task.cpp` が変わらない限り古い日時のまま）。`firmware.build_date` に記録し、`firmware.version`・`firmware.git_hash` は null のままです。
+CLI は同時に 1 接続だけなので、ほかの人が接続中は取得のほうが 2 秒で諦めます（警告を出し、取得は続けます）。
 
 ### 数値のほかに取得するもの（診断値とテキストログ）
 
@@ -483,7 +551,8 @@ newest bundle in `logs/` when none is given. A bundle name's extension may be om
 
 | Subcommand | Description |
 |------------|-------------|
-| `wifi` | Capture telemetry via WiFi UDP, saved as a bundle |
+| `wifi` | Capture telemetry via WiFi UDP, saved as a bundle (the packets are appended to a working file while capturing, so a stopped capture loses nothing) |
+| `recover` | Rebuild a bundle from the working file (`.partial`) of a capture that did not finish |
 | `list` | List bundles under `logs/` |
 | `info` | Show a bundle's `meta.json` summary, per-stream stats and diagnostics (loop timing, non-finite counters, ToF, log-path losses); `--text` prints the vehicle's text log (the `ESP_LOG` lines) |
 | `stats` | Checkout summaries as tables (floor ToF, loop counters, motor stop at landing, turn, barometric height, boot reason) |
@@ -530,7 +599,9 @@ sf log wifi -i 192.168.10.5 --port 8890
 | `-d, --duration` | Capture duration (seconds) | 30 |
 | `-i, --ip` | StampFly IP address | 192.168.10.1 |
 | `--port` | UDP telemetry port | 8890 |
-| `--no-save` | Don't save to file, just display stats | - |
+| `--no-save` | Don't save to file, just display stats (no working file either) | - |
+| `--keep-raw` | Keep the raw packet file as `<name>.sfraw` after the bundle is saved (by default it is deleted once the bundle passes the structure check) | Not kept |
+| `--fw-version` | Before capturing, read `version` from the vehicle's TCP CLI (port 23) and record it as `firmware` in meta.json. The CLI serves one connection at a time, so it is off by default | Off |
 
 ### Capture procedure
 
@@ -541,6 +612,69 @@ sf log wifi -i 192.168.10.5 --port 8890
 Right after saving, `sf log check` (below) runs automatically and reports any wire-format parse
 error or structural problem immediately — so a broken capture is caught before it reaches
 analysis.
+
+### A stopped capture does not lose what it received
+
+`sf log wifi` appends every received UDP packet, in arrival order and as received, to
+`<bundle name>.partial` (for example `logs/flight_20261122T101500.sflog.zip.partial`), the working file of the capture.
+When the time is up it builds the bundle, saves it, and deletes the working file once the bundle passes the structure check.
+The head of the working file holds the capture conditions (vehicle IP, port, start time, requested duration, tool version and
+commit, firmware version). The cause was a 120 s capture killed from outside at 100.8 s on 2026-11-22, which lost about 295,000 samples.
+
+| How it ends | What happens | Exit code |
+|-------------|--------------|-----------|
+| The time is up | Save the bundle, structure check, delete the working file (`--keep-raw` keeps it as `.sfraw`) | 0 |
+| Ctrl-C (SIGINT), SIGTERM, SIGHUP (Ctrl-Break on Windows) | Send the stop command to the vehicle and **save a bundle of the samples so far**. `meta.json` gets `capture.completion = "interrupted"`, `capture.end_reason` (the signal name) and `capture.actual_duration_s`. The message reads "Capture was stopped by SIGTERM after 100.8 s of the requested 120 s". The same signal a second time ends the process without waiting for the save (the working file stays) | 128 + signal number (SIGINT 130, SIGTERM 143) |
+| SIGKILL, power loss, PC crash, exception | No bundle is written and **only the working file stays**; `sf log recover` makes the bundle | - |
+| The destination cannot be written | If known before the start, an error and nothing is started. If it stops being writable during the capture, a warning, and the capture goes on in memory only (a process stopped meanwhile loses it) | 1 for a failure before the start |
+
+Each packet is written to the OS at once, so a process killed with SIGKILL loses nothing it had written. A background thread calls
+fsync (forces the OS cache onto the disk) every 2 seconds, so a power loss costs about the last 2 seconds. fsync is kept out of the
+receive loop because it can stall for tens of milliseconds on a slow disk or a USB stick, and the UDP receive must not stall.
+
+If the working file of an earlier capture is left at the same output, `sf log wifi` starts nothing and points to the recover command.
+Working files with other names left in the same folder are reported as a warning when a capture starts.
+
+### sf log recover
+
+Rebuilds a bundle from the working file of an unfinished capture (`.partial`, or a kept `.sfraw`). The packets go through
+the **same conversion (the same code)** as a live capture, so the bundle equals the one a normally finished capture makes.
+
+```bash
+sf log recover logs/flight_20261122T101500.sflog.zip.partial
+```
+
+```bash
+sf log recover logs/flight_20261122T101500.sflog.zip.partial -o logs/flight_recovered.sflog.zip
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `RAW_FILE` | The working file (`.partial` or `.sfraw`) | Required |
+| `-o, --output` | Output path (same rules as `sf log wifi -o`). An existing file is never overwritten | The working file's name without `.partial`; `_recovered` is added if it exists |
+
+The recovered bundle's `meta.json` records `capture.completion = "recovered"`, `capture.recovered_from` (the working file name) and
+`capture.last_packet_truncated` (whether the last packet was cut; a cut packet is dropped and `capture.truncated_bytes` holds the dropped
+bytes). `capture.actual_duration_s` runs to the last packet received. On success `.partial` is renamed to `.sfraw`, so it is no longer reported as
+unfinished (delete it if not needed). `sf log info` prints an `Ended:` line for a stopped capture and for a recovered bundle.
+
+### Working file format
+
+| Position | Content |
+|----------|---------|
+| First 8 bytes | `SFRAW001` (the trailing digits are the format version) |
+| Next 4 bytes | Header length (uint32, little-endian) |
+| Header | UTF-8 JSON (the capture conditions) |
+| Then records | Repeated: PC receive time (float64, unix seconds), packet length (uint16), the packet bytes (as received) |
+
+Implementation: `lib/sflog/rawcapture.py`; capture and recovery: `tools/log_analyzer/udp_capture.py` (`run_capture_session()`, `recover_raw_file()`).
+
+### Firmware version (`--fw-version`)
+
+The only way the vehicle tells its version today is the `version` command of the TCP CLI. It prints the date and time at which
+`cli_task.cpp` was compiled (`__DATE__ __TIME__`) -- neither a git commit nor the build time of the whole firmware (an incremental build keeps the old
+time unless `cli_task.cpp` changed). It is recorded as `firmware.build_date`; `firmware.version` and `firmware.git_hash` stay null.
+The CLI serves one connection at a time, so while someone else is connected the capture gives up after 2 seconds (with a warning, and the capture goes on).
 
 ### What is captured besides the numbers (diagnostics and the text log)
 

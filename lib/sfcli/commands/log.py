@@ -13,7 +13,9 @@ meta.json/schema.json をまとめた zip 1個。整列表/JSONL は `sf log con
 
 Subcommands:
     list     - List captured flight-log bundles
-    wifi     - Capture telemetry via WiFi UDP, saved as a bundle
+    wifi     - Capture telemetry via WiFi UDP, saved as a bundle (every packet is also appended to a
+               raw file while capturing, so a stopped capture is never lost)
+    recover  - Rebuild a bundle from the raw file of a capture that did not finish
     check    - Validate a bundle's structure/units (lib/sflog.check_bundle)
     convert  - Convert JSONL<->bundle, or a bundle -> aligned/JSONL CSV
     info     - Show a bundle summary (meta.json + per-stream stats + status-v4 diagnostics); --text: the text log
@@ -129,7 +131,37 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Don't save to file, just display stats",
     )
+    wifi_parser.add_argument(
+        "--keep-raw",
+        action="store_true",
+        help="Keep the raw packet file as <name>.sfraw after the bundle is saved "
+             "(by default it is deleted once the bundle passes the structure check)",
+    )
+    wifi_parser.add_argument(
+        "--fw-version",
+        action="store_true",
+        help="Read the firmware version from the vehicle's TCP CLI (port 23) before capturing and "
+             "record it in meta.json. Off by default: the CLI serves one client at a time.",
+    )
     wifi_parser.set_defaults(func=run_wifi)
+
+    # --- recover ---
+    recover_parser = log_subparsers.add_parser(
+        "recover",
+        help="Rebuild a bundle from the raw file of an unfinished capture",
+        description="Rebuild a StampFly flight-log bundle from the raw packet file "
+                     "(<bundle>.sflog.zip.partial, or a kept .sfraw) that `sf log wifi` writes while "
+                     "capturing. Use it after the capture was killed (SIGKILL, power loss, crash). "
+                     "Runs the same conversion as a live capture; meta.json records "
+                     "capture.completion = \"recovered\".",
+    )
+    recover_parser.add_argument("raw", metavar="RAW_FILE", help="Raw capture file (.partial or .sfraw)")
+    recover_parser.add_argument(
+        "-o", "--output",
+        help="Output bundle path (default: the raw file's name without .partial; "
+             "an existing file is never overwritten)",
+    )
+    recover_parser.set_defaults(func=run_recover)
 
     # --- check ---
     check_parser = log_subparsers.add_parser(
@@ -407,6 +439,7 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("Subcommands:")
     console.print("  list      List captured flight-log bundles")
     console.print("  wifi      Capture telemetry via WiFi UDP (-> bundle)")
+    console.print("  recover   Rebuild a bundle from the raw file of an unfinished capture")
     console.print("  check     Validate a flight-log bundle")
     console.print("  convert   Convert JSONL<->bundle, or bundle->aligned/JSONL CSV")
     console.print("  info      Show flight-log bundle information (--text: the vehicle text log)")
@@ -487,47 +520,55 @@ def run_wifi(args: argparse.Namespace) -> int:
     console.print(f"  Duration: {args.duration}s")
     if output:
         console.print(f"  Output: {output}")
+        console.print(f"  Raw packets are appended to {udp_capture.raw_partial_path(output).name} "
+                      "while capturing (deleted after a good save).")
     console.print()
 
+    # The capture, the raw file, the stop signals, the atomic save and the structure check all live in
+    # udp_capture.run_capture_session(), shared with `python udp_capture.py`.
+    # 取得・生ファイル・停止シグナル・原子的な保存・構造検査は、`python udp_capture.py` と共有の
+    # udp_capture.run_capture_session() にある。
     try:
-        capture = udp_capture.UDPTelemetryCapture(args.ip, port)
-        success = capture.capture(args.duration, udp_capture.progress_bar)
-        print()  # Newline after progress bar
-
-        if not success:
-            console.error("No data received. Check WiFi connection and StampFly power.")
-            return 1
-
-        capture.print_stats()
-
-        if output is None:
-            return 0
-
-        capture.save_bundle(
-            str(output),
+        return udp_capture.run_capture_session(
+            args.ip, port, args.duration, output,
+            keep_raw=getattr(args, "keep_raw", False),
+            fetch_firmware=getattr(args, "fw_version", False),
             tool_name="sf log wifi",
-            capture_info={"requested_duration_s": args.duration},
+            progress_cb=udp_capture.progress_bar,
+            emit=_console_emit,
         )
-        console.success(f"Saved: {output}")
-
-        # Validate the freshly written bundle -- catches a writer bug (or a
-        # firmware wire-format drift parse_packet() silently tolerated)
-        # before the user carries a bad capture into analysis.
-        # 書いたばかりの一式を検証する -- 解析に持ち込む前に、書き出し側の
-        # バグ（または parse_packet() が黙って許容したファーム側の電文
-        # 形式のずれ）を検出する。
-        findings = sflog.check_bundle(output)
-        for finding in findings:
-            console.print(str(finding))
-        if not sflog.is_ok(findings):
-            console.error("Bundle failed validation (sf log check) -- see errors above.")
-            return 1
-
-        return 0
-
     except Exception as e:
         console.error(f"UDP capture failed: {e}")
         return 1
+
+
+def _console_emit(level: str, text: str) -> None:
+    """Route udp_capture's messages to the console helpers.
+    udp_capture のメッセージを console の補助関数へ流す。
+    """
+    printer = {"info": console.info, "success": console.success,
+               "warning": console.warning, "error": console.error}.get(level, console.print)
+    printer(text)
+
+
+def run_recover(args: argparse.Namespace) -> int:
+    """`sf log recover`: rebuild a bundle from the raw file of an unfinished capture.
+    `sf log recover`: 取得が終わらなかった取得の生ファイルから一式を作り直す。
+    """
+    try:
+        sys.path.insert(0, str(paths.root() / "tools" / "log_analyzer"))
+        import udp_capture
+    except ImportError as e:
+        console.error(f"Failed to import udp_capture module: {e}")
+        return 1
+    finally:
+        sys.path.pop(0)
+
+    return udp_capture.recover_raw_file(
+        Path(args.raw),
+        Path(_bundle_output_path(args.output, Path(args.raw))) if args.output else None,
+        emit=_console_emit,
+    )
 
 
 def run_check(args: argparse.Namespace) -> int:
@@ -699,6 +740,14 @@ def run_info(args: argparse.Namespace) -> int:
             f"actual {capture.get('actual_duration_s', 0):.1f}s, "
             f"{capture.get('packets_lost', 0)} packets lost)"
         )
+        completion = capture.get("completion")
+        if completion and completion != "complete":
+            console.print(f"  Ended:   {completion} ({capture.get('end_reason', '?')})"
+                          + (", last packet was cut" if capture.get("last_packet_truncated") else ""))
+    firmware = meta.get("firmware") or {}
+    if firmware:
+        console.print(f"  Firmware: {firmware.get('version') or firmware.get('git_hash') or ''} "
+                      f"build {firmware.get('build_date', '?')}".rstrip())
     notes = meta.get("notes")
     if notes:
         console.print(f"  Notes:   {notes}")

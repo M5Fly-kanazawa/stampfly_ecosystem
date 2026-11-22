@@ -41,6 +41,7 @@ sf log viz
 |---------|------|-----|
 | `sf log list` | 一式の一覧 | `sf log list --all` |
 | `sf log wifi` | WiFi経由400Hzキャプチャ（一式として保存） | `sf log wifi -d 60` |
+| `sf log recover` | 途中で止まった取得の作業ファイル（`.partial`）から一式を復元 | `sf log recover logs/flight_X.sflog.zip.partial` |
 | `sf log check` | 一式の構造・単位・時刻整合性を検査 | `sf log check` |
 | `sf log convert` | 旧`.jsonl`→一式、一式→派生の整列/JSONL CSV | `sf log convert flight.sflog.zip --aligned` |
 | `sf log info` | 一式の情報表示 | `sf log info` |
