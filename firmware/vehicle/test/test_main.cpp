@@ -994,10 +994,11 @@ TEST(wire_unified_worst_case_fits)
     constexpr size_t kTof         = (kEntryHeader + sizeof(WireTof)) * 2;   // bottom + front
     constexpr size_t kBaro        = kEntryHeader + sizeof(WireBaro);
     constexpr size_t kBaroHeight  = kEntryHeader + sizeof(WireBaroHeight);
+    constexpr size_t kToFSample   = kEntryHeader + sizeof(WireToFSample);   // EXPERIMENT tof_sample / 実験用
     constexpr size_t kMag         = kEntryHeader + sizeof(WireMag);
     constexpr size_t kChecksum    = 1;
     constexpr size_t kTotal = kFixedPart + kDuty + kCtrlOutput + kPhase + kFlags + kToFSilence + kControl +
-                              kCtrlRef + kFlow + kTof + kBaro + kBaroHeight + kMag + kChecksum;
+                              kCtrlRef + kFlow + kTof + kBaro + kBaroHeight + kToFSample + kMag + kChecksum;
     printf("\n    worst-case unified packet: %zu B, cap %zu B, margin %zu B\n",
            kTotal, kUnifiedMaxSize, kUnifiedMaxSize - kTotal);
     ASSERT_TRUE(kTotal <= kUnifiedMaxSize);
@@ -1025,6 +1026,7 @@ TEST(wire_unified_worst_case_fits)
     ASSERT_TRUE(builder.addEntry(kPktTofFront, payload, sizeof(WireTof)));
     ASSERT_TRUE(builder.addEntry(kPktBaro, payload, sizeof(WireBaro)));
     ASSERT_TRUE(builder.addEntry(kPktBaroHeight, payload, sizeof(WireBaroHeight)));
+    ASSERT_TRUE(builder.addEntry(kPktToFSample, payload, sizeof(WireToFSample)));
     ASSERT_TRUE(builder.addEntry(kPktMag, payload, sizeof(WireMag)));
     const size_t length = builder.finish();
     ASSERT_TRUE(length == kTotal);

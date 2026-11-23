@@ -27,6 +27,7 @@
  * @subscriber system_mode, sensor_power, sensor_health, pairing_state, pairing_complete,
  *             pairing_diag
  * @publisher button_event (CLI `pair` injects a LongPress3s gesture fact)
+ * @publisher tof_merge_command (EXPERIMENT exp/tof-merge-20261123: CLI `tof merge` asks TofTask) / @subscriber tof_merge_status
  * @publisher api_command (CLI `arm` / `disarm` / `emergency` / `mode` publish a flight request; StateTask decides)
  * @design architecture.md §6 — CLITask: CLI + Parameters              [OK]
  * @design architecture.md §3 — R6 CLI command registry pattern         [OK]
@@ -61,6 +62,7 @@
 #include "config.hpp"
 #include "nonfinite_guard.hpp"   // nonFiniteStageName() for `status`
 #include "tof_silence_policy.hpp"   // flightModeNeedsAltitude(): why `arm` is refused (display only)
+#include "tof_merge_policy.hpp"      // EXPERIMENT: `tof merge` argument rules / 実験用: `tof merge` の引数の規則
 
 static const char* TAG = "CLITask";
 
@@ -1495,6 +1497,75 @@ int cmd_magcal(int argc, char** argv)
     return 0;
 }
 
+/// EXPERIMENT (exp/tof-merge-20261123, not for main): `tof merge [<max> [<threshold>] [both]]` — change or show the VL53L3CX
+/// histogram-merge setting without re-flashing. The CLI only parses and asks (tof_merge_command); TofTask checks that the
+/// craft is not armed and executes stop -> set -> restart, then reports on tof_merge_status. Power cycle = driver defaults.
+/// 実験用: `tof merge [<max> [<threshold>] [both]]` — 書き込み直しなしに VL53L3CX のヒストグラム併合設定を変える・表示する。
+/// CLI は読んで頼むだけ（tof_merge_command）。ARM されていないことの確認と、停止 -> 設定 -> 再開は TofTask が行い、
+/// tof_merge_status で報告する。電源の入れ直しでドライバの既定値に戻る。
+const char* tofMergeResultName(uint8_t result)
+{
+    static const char* kNames[] = {"none yet", "applied", "REFUSED (armed)", "stored (sensor not ranging)", "FAILED"};
+    constexpr size_t kNameCount = sizeof(kNames) / sizeof(kNames[0]);
+    return (result < kNameCount) ? kNames[result] : "?";
+}
+
+void printTofMergeStatus(const sf::TofMergeStatus& status)
+{
+    std::printf("tof merge: bottom max=%u threshold=%lu | front max=%u threshold=%lu | last: %s (handled %u)\n"
+                "  max 0 = merging off, 1..6 = most frames summed (driver default 6, threshold 15000)\n",
+                status.bottom_max_frames, static_cast<unsigned long>(status.bottom_threshold),
+                status.front_max_frames, static_cast<unsigned long>(status.front_threshold),
+                tofMergeResultName(status.last_result), status.handled_count);
+}
+
+/// Publish the request and wait (bounded) until TofTask has handled it; returns false on a timeout.
+/// 要求を出し、TofTask が処理するまで（上限つきで）待つ。時間切れなら false。
+bool requestTofMerge(const sf::TofMergeRequest& request)
+{
+    const uint16_t handled_before = sf::tof_merge_status.latest().handled_count;
+    sf::tof_merge_command.publish({request.max_frames, request.threshold, request.include_front,
+                                   static_cast<uint32_t>(esp_timer_get_time())});
+    for (uint32_t waited_ms = 0; waited_ms < config::CLI_TOF_MERGE_WAIT_MS; waited_ms += config::CLI_REQUEST_POLL_MS) {
+        if (sf::tof_merge_status.latest().handled_count != handled_before) {
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(config::CLI_REQUEST_POLL_MS));
+    }
+    return false;
+}
+
+int cmd_tof(int argc, char** argv)
+{
+    if (argc < 2 || std::strcmp(argv[1], "merge") != 0) {
+        std::printf("usage: tof merge [<max 0-6> [<threshold>] [both]]  (experiment; disarmed only)\n");
+        return (argc < 2) ? 0 : 1;
+    }
+    const sf::TofMergeRequest request = sf::parseTofMergeArguments(argc, argv);
+    if (request.kind == sf::TofMergeParse::Invalid) {
+        std::printf("tof merge: %s\nusage: tof merge [<max 0-6> [<threshold 0-1000000>] [both]]\n", request.error);
+        return 1;
+    }
+    if (request.kind == sf::TofMergeParse::Show) {
+        printTofMergeStatus(sf::tof_merge_status.latest());
+        return 0;
+    }
+    // No state check here (INV-3): TofTask decides with sf::tofMergeChangeAllowedInState() at the moment it executes, so a
+    // request that races an ARM is refused there; the result comes back on tof_merge_status.
+    // ここでは状態を検査しない（INV-3）: 実行する瞬間に TofTask が sf::tofMergeChangeAllowedInState() で判断するので、
+    // ARM と競った要求もそこで拒否される。結果は tof_merge_status で戻る。
+    if (!requestTofMerge(request)) {
+        std::printf("tof merge: TofTask did not answer within %u ms\n", static_cast<unsigned>(config::CLI_TOF_MERGE_WAIT_MS));
+        return 1;
+    }
+    const sf::TofMergeStatus status = sf::tof_merge_status.latest();
+    printTofMergeStatus(status);
+    if (status.last_result == static_cast<uint8_t>(sf::TofMergeResult::RefusedArmed)) {
+        std::printf("refused: the merge setting can be changed only while the craft is not armed\n");
+    }
+    return (status.last_result == static_cast<uint8_t>(sf::TofMergeResult::Applied)) ? 0 : 1;
+}
+
 /// One row of the `stack` table: the task name and the stack size it was created with
 /// (kStackSizeUnknown for ESP-IDF tasks, whose size is not readable without the trace facility).
 /// `stack` 表の 1 行: タスク名と生成時のスタックの大きさ（ESP-IDF のタスクは、トレース機能なしでは
@@ -1798,6 +1869,7 @@ const CliCommand kCommands[] = {
     {"motor",   "motor [test <1-4> <0-100> [sec]|all <0-100> [sec]|sweep [duty% sec]|stop] — bench test (disarmed)", &cmd_motor},
     {"wifi",    "wifi [show|mode <sta|ap>|ssid <name>|pass <secret>] — telemetry WiFi", &cmd_wifi},
     {"magcal",  "magcal [start|stop|status|save|clear] — magnetometer calibration", &cmd_magcal},
+    {"tof",     "tof merge [<max 0-6> [<threshold>] [both]] — EXPERIMENT: VL53L3CX histogram merge setting (disarmed only)", &cmd_tof},
     {"stack",   "Show every task's stack usage in bytes (disarmed only)", &cmd_stack},
     {"reboot",  "Reboot the flight controller",                  &cmd_reboot},
 };

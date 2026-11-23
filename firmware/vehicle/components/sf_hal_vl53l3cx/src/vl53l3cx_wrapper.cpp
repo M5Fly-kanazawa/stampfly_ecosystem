@@ -17,7 +17,27 @@
 #include "freertos/task.h"
 #include <cstring>
 
+// The driver's private state (merge record) is read and cleared here, as vl53lx_platform_user_data.h exposes it.
+// ドライバの内部状態（併合の記録）をここで読み・消す（vl53lx_platform_user_data.h が公開している）。
+extern "C" {
+#include "vl53lx_core.h"
+#include "vl53lx_platform_user_data.h"
+#include "vl53lx_tuning_parm_defaults.h"
+}
+
 static const char* TAG = "VL53L3CX";
+
+// EXPERIMENT (exp/tof-merge-20261123): the wrapper repeats two driver numbers; these checks make a drift a build error.
+// 実験用: ラッパーはドライバの 2 つの数を繰り返し持つ。ずれたらビルドエラーになるようにする。
+static_assert(stampfly::VL53L3CXWrapper::kMergeMaxFramesLimit == VL53LX_BIN_REC_SIZE,
+              "the merge depth limit must be the size of the driver's merge record array");
+static_assert(stampfly::VL53L3CXWrapper::kMergeDefaultResetThreshold == VL53LX_TUNINGPARM_RESET_MERGE_THRESHOLD_DEFAULT,
+              "the default reset threshold must be the driver's own default");
+static_assert(stampfly::VL53L3CXWrapper::kMergeMaxFramesLimit == VL53LX_TUNINGPARM_HIST_MERGE_MAX_SIZE_DEFAULT,
+              "the default merge depth (the limit) must be the driver's own default");
+
+/// Low 8 bits of the sensor's frame counter. / センサの測距の通し番号の下位 8 ビット。
+static constexpr uint32_t kStreamCountMask = 0xFFu;
 
 namespace stampfly {
 
@@ -40,6 +60,9 @@ VL53L3CXWrapper::VL53L3CXWrapper(VL53L3CXWrapper&& other) noexcept
     , initialized_(other.initialized_)
     , ranging_(other.ranging_)
     , i2c_dev_handle_(other.i2c_dev_handle_)
+    , merge_customised_(other.merge_customised_)
+    , merge_max_frames_(other.merge_max_frames_)
+    , merge_reset_threshold_(other.merge_reset_threshold_)
 {
     other.initialized_ = false;
     other.ranging_ = false;
@@ -59,6 +82,9 @@ VL53L3CXWrapper& VL53L3CXWrapper::operator=(VL53L3CXWrapper&& other) noexcept
         initialized_ = other.initialized_;
         ranging_ = other.ranging_;
         i2c_dev_handle_ = other.i2c_dev_handle_;
+        merge_customised_ = other.merge_customised_;
+        merge_max_frames_ = other.merge_max_frames_;
+        merge_reset_threshold_ = other.merge_reset_threshold_;
 
         other.initialized_ = false;
         other.ranging_ = false;
@@ -236,6 +262,10 @@ esp_err_t VL53L3CXWrapper::startRanging()
         return ESP_ERR_INVALID_STATE;
     }
 
+    if (merge_customised_ && applyMergeTuning() != ESP_OK) {
+        return ESP_FAIL;
+    }
+
     VL53LX_Error status = VL53LX_StartMeasurement(&device_);
     if (status != VL53LX_ERROR_NONE) {
         ESP_LOGE(TAG, "StartMeasurement failed: %d", status);
@@ -278,6 +308,22 @@ esp_err_t VL53L3CXWrapper::isDataReady(bool& ready)
     return ESP_OK;
 }
 
+void VL53L3CXWrapper::readMergeFacts(DistanceData& data, uint32_t stream_count)
+{
+    // EXPERIMENT: read the merge facts the driver keeps (no I2C). compute_histo_merge_nb() counts the filled slots of the
+    // record array for the frame parity just read, as the driver itself does when it post-processes; 0 (merge off, or just
+    // after a reset) is reported as 1, as the driver treats it.
+    // 実験用: ドライバが持つ併合の事実を読む（I2C なし）。compute_histo_merge_nb() は、ドライバが後処理で行うのと同じく、
+    // いま読んだフレームの奇偶に対する記録配列の埋まったスロットを数える。0（併合なし、またはやり直しの直後）は、
+    // ドライバの扱いと同じく 1 として報告する。
+    uint8_t merged_frames = 0;
+    VL53LX_compute_histo_merge_nb(&device_, &merged_frames);
+    data.stream_count = static_cast<uint8_t>(stream_count & kStreamCountMask);
+    data.merge_count  = (merged_frames == 0) ? 1 : merged_frames;
+    VL53LX_Dev_t* device = &device_;   // the macro takes a pointer variable / マクロはポインタ変数を取る
+    data.recom_wait   = VL53LXDevStructGetLLDriverHandle(device)->pos_before_next_recom;
+}
+
 esp_err_t VL53L3CXWrapper::getDistance(DistanceData& data)
 {
     if (!initialized_) {
@@ -293,6 +339,7 @@ esp_err_t VL53L3CXWrapper::getDistance(DistanceData& data)
 
     data.num_objects = ranging_data.NumberOfObjectsFound;
     data.timestamp = ranging_data.StreamCount;
+    readMergeFacts(data, ranging_data.StreamCount);
 
     if (ranging_data.NumberOfObjectsFound > 0) {
         // Minimum distance threshold to filter ghost reflections [mm]
@@ -374,6 +421,56 @@ esp_err_t VL53L3CXWrapper::clearInterruptAndStartMeasurement()
     }
 
     return ESP_OK;
+}
+
+esp_err_t VL53L3CXWrapper::applyMergeTuning()
+{
+    // Merging off = HIST_MERGE 0 (the record array is then never filled). Otherwise HIST_MERGE 1 with MAX_SIZE = depth.
+    // 併合なし = HIST_MERGE 0（記録配列は埋まらない）。それ以外は HIST_MERGE 1 と MAX_SIZE = 深さ。
+    const bool merging = (merge_max_frames_ > 0);
+    const uint8_t depth = merging ? merge_max_frames_ : kMergeMaxFramesLimit;
+    VL53LX_Error status = VL53LX_SetTuningParameter(&device_, VL53LX_TUNINGPARM_HIST_MERGE, merging ? 1 : 0);
+    if (status == VL53LX_ERROR_NONE) {
+        status = VL53LX_SetTuningParameter(&device_, VL53LX_TUNINGPARM_HIST_MERGE_MAX_SIZE, depth);
+    }
+    if (status == VL53LX_ERROR_NONE) {
+        status = VL53LX_SetTuningParameter(&device_, VL53LX_TUNINGPARM_RESET_MERGE_THRESHOLD,
+                                           static_cast<int32_t>(merge_reset_threshold_));
+    }
+    if (status != VL53LX_ERROR_NONE) {
+        ESP_LOGE(TAG, "SetTuningParameter (merge) failed: %d", status);
+        return ESP_FAIL;
+    }
+    // Clear the record so no frame summed under the old depth is carried over (the driver also clears it on the first
+    // frame after a start; this makes the order independent of that).
+    // 古い深さで足したフレームを持ち越さないよう記録を消す（ドライバも測距開始後の最初のフレームで消すが、
+    // この順序をそれに依存させない）。
+    VL53LX_Dev_t* device = &device_;
+    VL53LX_LLDriverData_t* driver = VL53LXDevStructGetLLDriverHandle(device);
+    std::memset(driver->multi_bins_rec, 0, sizeof(driver->multi_bins_rec));
+    driver->bin_rec_pos = 0;
+    driver->pos_before_next_recom = 0;
+    return ESP_OK;
+}
+
+esp_err_t VL53L3CXWrapper::setHistogramMerge(uint8_t max_frames, uint32_t reset_threshold)
+{
+    if (max_frames > kMergeMaxFramesLimit) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    merge_customised_      = true;
+    merge_max_frames_      = max_frames;
+    merge_reset_threshold_ = reset_threshold;
+    if (!initialized_) {
+        return ESP_ERR_INVALID_STATE;   // stored; applied by the startRanging() after the next init() / 保持した。次の init() の後の startRanging() で効く
+    }
+    if (!ranging_) {
+        return applyMergeTuning();      // the next startRanging() applies it again; harmless / 次の startRanging() でも掛かる。無害
+    }
+    if (stopRanging() != ESP_OK) {
+        return ESP_FAIL;
+    }
+    return startRanging();              // startRanging() applies the tuning before it starts / startRanging() が開始の前に調整値を掛ける
 }
 
 esp_err_t VL53L3CXWrapper::setDistanceMode(DistanceMode mode)

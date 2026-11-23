@@ -101,6 +101,8 @@ inline constexpr uint8_t kPktTextLog   = 0x51;  // ESP_LOG text lines (separate 
                                                 // ESP_LOG の文字列の行（別パケット。行が待っている間だけ送る）
 inline constexpr uint8_t kPktBaroHeight = 0x52; // 50Hz barometric height above the floor (unified-packet entry)
                                                 // 50Hz 床からの気圧高度（統合パケットのエントリ）
+inline constexpr uint8_t kPktToFSample  = 0x53; // EXPERIMENT (exp/tof-merge-20261123): per-sample downward-ToF facts, one per new sample (~30 Hz); unified-packet entry
+                                                // 実験用: 下向き ToF のサンプルごとの事実。新サンプルごとに 1 つ（約 30 Hz）。統合パケットのエントリ
 
 /// 8 control cycles (400 Hz) per unified packet → 50 sendto()/s, ≈48 KB/s.
 /// The packet rate, not the sample rate, is what the WiFi stack pays for —
@@ -187,6 +189,8 @@ inline constexpr float kRateRefScale = 1000.0f;   // int16 = value × 1000
 inline constexpr float kAngleRefScale = 10000.0f; // int16 = value × 10000
 inline constexpr float kDutyScale     = 65535.0f; // uint16 = duty(0..1) × 65535
 inline constexpr float kFlipPhiScale  = 1000.0f;  // int16 = flip rotation angle [rad] × 1000
+inline constexpr float kToFRateScale  = 256.0f;   // uint16 = ToF signal / ambient rate [Mcps] x 256 (EXPERIMENT tof_sample) / ToF の信号・環境光レート [Mcps] x 256
+inline constexpr float kToFSigmaScale = 16.0f;    // uint16 = ToF sigma [mm] x 16 (EXPERIMENT tof_sample) / ToF の sigma [mm] x 16
 
 // WireFlightFlags::pilot_buttons bits (transmitter flags byte, mirrors PilotRequest)
 // WireFlightFlags::pilot_buttons のビット（送信機 flags バイト、PilotRequest を写す）
@@ -398,6 +402,32 @@ struct WireBaroHeight {
     uint8_t  flags;               // kBaroHeightFlag* bits / kBaroHeightFlag* のビット
 };
 static_assert(sizeof(WireBaroHeight) == 15, "wire drift");
+
+/// EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample facts of the downward ToF, written next to the 0x44 entry for
+/// every new sample (about 30 Hz). They tell a histogram-merge delay from other causes: the merged frame count and the reset
+/// wait come from the driver state, the stream counter lets the reader see missed or repeated frames, and processing_us is the
+/// time from "data ready confirmed" to "read and post-processing done" (timestamp_us is the end, so ready = timestamp_us -
+/// processing_us). Scales: rates x kToFRateScale, sigma x kToFSigmaScale, all saturating. Entry id 0x53; a parser that does
+/// not know the id skips it by size.
+/// 実験用: 下向き ToF のサンプルごとの事実。0x44 のエントリの隣に、新サンプルごとに（約 30 Hz）書く。併合による遅れを他の原因と
+/// 見分けるためのもの: 併合のフレーム数とやり直しの待ちはドライバの状態、通し番号は取りこぼし・重複の確認、processing_us は
+/// 「準備完了の確認」から「読み出しと後処理の完了」までの時間（timestamp_us が終わりの時刻なので、準備完了の時刻 =
+/// timestamp_us - processing_us）。尺度: 信号・環境光 x kToFRateScale、sigma x kToFSigmaScale、いずれも飽和。エントリ id 0x53。
+/// id を判別できないパーサは size でスキップする。
+/// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream tof_sample [--] (experiment, not designed in)
+struct WireToFSample {
+    uint32_t timestamp_us;    // end of read and post-processing (the same stamp as the 0x44 entry) / 読み出しと後処理の完了時刻（0x44 と同じ刻印）
+    uint16_t processing_us;   // [us] ready-confirmed to read-done, saturating / 準備完了の確認から読み出し完了まで（飽和）
+    uint8_t  stream_count;    // sensor frame counter (wraps at 256) / センサの測距の通し番号（256 で一周）
+    uint8_t  merge_count;     // frames summed into the histogram, >= 1 / ヒストグラムに足されたフレーム数（1 以上）
+    uint8_t  recom_wait;      // frames left before merging restarts (0 = merging) / 併合の再開までの残りフレーム数（0 = 併合中）
+    uint8_t  num_objects;     // objects the driver detected / ドライバが検出した対象の数
+    uint8_t  range_status;    // VL53LX range status of the selected target / 選んだ対象の range status
+    uint16_t signal_q;        // return signal rate [Mcps] x kToFRateScale / 反射信号レート [Mcps] x kToFRateScale
+    uint16_t ambient_q;       // ambient rate [Mcps] x kToFRateScale / 環境光レート [Mcps] x kToFRateScale
+    uint16_t sigma_q;         // sigma [mm] x kToFSigmaScale / sigma [mm] x kToFSigmaScale
+};
+static_assert(sizeof(WireToFSample) == 17, "wire drift");
 
 /// 50Hz pilot input entry — FMT_CONTROL '<I 4f' (20B)
 struct WireControl {
@@ -638,6 +668,37 @@ inline int16_t quantizeFlipPhi(float phi_rad)
     return quantize(phi_rad, kFlipPhiScale);
 }
 
+/// Largest uint16 value (the saturation of the tof_sample fields). / uint16 の最大値（tof_sample の欄の飽和値）。
+inline constexpr uint32_t kUint16Max = 65535;
+
+/// Quantize a non-negative float to uint16: round to nearest, saturate at both ends (a NaN gives 0).
+/// 非負の float を uint16 へ量子化: 四捨五入、両端で飽和（NaN は 0）。
+inline uint16_t quantizeUnsigned16(float value, float scale)
+{
+    const float scaled = value * scale;
+    if (!(scaled > 0.0f)) return 0;
+    if (scaled >= static_cast<float>(kUint16Max)) return static_cast<uint16_t>(kUint16Max);
+    return static_cast<uint16_t>(scaled + 0.5f);
+}
+
+/// The per-sample ToF facts (EXPERIMENT) -> the 0x53 entry. processing_us saturates at 65535 us.
+/// サンプルごとの ToF の事実（実験用）-> 0x53 のエントリ。processing_us は 65535 us で飽和する。
+inline WireToFSample toWireToFSample(const SensorSnapshot& snap)
+{
+    WireToFSample wire = {};
+    wire.timestamp_us  = snap.tof_timestamp;
+    wire.processing_us = static_cast<uint16_t>(snap.tof_processing_us > kUint16Max ? kUint16Max : snap.tof_processing_us);
+    wire.stream_count  = snap.tof_stream_count;
+    wire.merge_count   = snap.tof_merge_count;
+    wire.recom_wait    = snap.tof_recom_wait;
+    wire.num_objects   = snap.tof_num_objects;
+    wire.range_status  = snap.tof_status;
+    wire.signal_q      = quantizeUnsigned16(snap.tof_signal_rate, kToFRateScale);
+    wire.ambient_q     = quantizeUnsigned16(snap.tof_ambient_rate, kToFRateScale);
+    wire.sigma_q       = quantizeUnsigned16(snap.tof_sigma_mm, kToFSigmaScale);
+    return wire;
+}
+
 /// XOR checksum over a byte range — matches udp_capture.py's verifier.
 /// バイト列の XOR チェックサム — udp_capture.py の検証と一致。
 inline uint8_t xorChecksum(const uint8_t* data, size_t length)
@@ -835,11 +896,11 @@ inline size_t buildStatusPacketV4(uint8_t* buffer, uint16_t sequence, const Wire
 
 /// Most flow samples one unified packet carries (4). The 100 Hz flow gives 2 per packet when the task is on time; a late
 /// TelemetryTask finds more in the ring (8 deep), and the surplus waits in the ring for the next packet instead of crowding
-/// out the last entries (barometer, magnetometer) of this one. 4 leaves the worst packet 23 B under the cap and still drains
+/// out the last entries (barometer, magnetometer) of this one. 4 leaves the worst packet 23 B under the cap (EXPERIMENT: 4 B since the tof_sample entry, see the assert below) and still drains
 /// the ring at 4 per 20 ms against the 2 per 20 ms that arrive.
 /// 1 つの統合パケットが運ぶフロー標本の最大数（4）。100 Hz のフローは、タスクが遅れなければ 1 パケットに 2 件。遅れた
 /// TelemetryTask はリング（深さ 8）にそれ以上を見つけるが、超過分はこのパケットの最後のエントリ（気圧・磁気）を押し出さず、
-/// リングに残して次のパケットへ回す。4 件なら最悪のパケットは上限の 23 B 下に収まり、しかも到着の 2 件／20 ms に対して
+/// リングに残して次のパケットへ回す。4 件なら最悪のパケットは上限の 23 B 下に収まり（実験用: tof_sample エントリで 4 B。下の static_assert 参照）、しかも到着の 2 件／20 ms に対して
 /// 4 件／20 ms で排出できる。
 inline constexpr size_t kMaxFlowEntriesPerPacket = 4;
 
@@ -871,8 +932,11 @@ inline constexpr size_t kUnifiedWorstCaseBytes =
     2 * entryBytes(sizeof(WireTof)) +        // bottom + front / 底面 + 前方
     entryBytes(sizeof(WireBaro)) +
     entryBytes(sizeof(WireBaroHeight)) +
+    entryBytes(sizeof(WireToFSample)) +      // EXPERIMENT tof_sample / 実験用
     entryBytes(sizeof(WireMag)) +
     1;                                        // checksum / チェックサム
+// EXPERIMENT (exp/tof-merge-20261123): the tof_sample entry (2 B + 17 B = 19 B) takes the margin of the worst packet from 23 B to 4 B.
+// 実験用: tof_sample エントリ（2 B + 17 B = 19 B）で、最悪のパケットの余裕が 23 B から 4 B になる。
 static_assert(kUnifiedWorstCaseBytes <= kUnifiedMaxSize,
               "the worst unified packet exceeds kUnifiedMaxSize: lower kMaxFlowEntriesPerPacket or shrink an entry");
 

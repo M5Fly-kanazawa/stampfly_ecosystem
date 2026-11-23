@@ -31,6 +31,10 @@ Packet IDs:
           without a ToF, failsafe verdict + reason, ToF health, ModeBlock; see
           data_stream_wire.hpp kPktToFSilence)
     0x4F  Status / Heartbeat (1Hz)
+    0x53  EXPERIMENT (exp/tof-merge-20261123): per-sample downward-ToF facts (~30Hz,
+          unified-packet entry next to 0x44 -- merged frame count, reset wait,
+          stream counter, signal/ambient/sigma, processing time; see
+          data_stream_wire.hpp kPktToFSample)
     0x52  Barometric height above the floor (50Hz, unified-packet entry --
           offset-corrected height, learned offset, its age and flags, written
           with every baro sample; see data_stream_wire.hpp kPktBaroHeight)
@@ -100,6 +104,7 @@ PKT_STATUS    = 0x4F
 PKT_UNIFIED   = 0x50  # 8x IMU+ESKF + 8x PosVel + 8x RateRef + variable entries
 PKT_TEXT_LOG  = 0x51  # ESP_LOG text lines of the vehicle: [header 4B][record 8B + text]...[checksum 1B]
 PKT_BARO_HEIGHT = 0x52  # 50Hz barometric height above the floor (unified-packet entry, written with each baro sample)
+PKT_TOF_SAMPLE  = 0x53  # EXPERIMENT: per-sample downward-ToF facts (unified-packet entry, written with each new ToF sample) / 実験用: 下向き ToF のサンプルごとの事実
 
 # Packet types whose 8 sub-samples per PKT_UNIFIED datagram get a v1
 # flight-log `seq` (protocol/spec/flight_log.yaml): unwrapped unified-packet
@@ -254,6 +259,14 @@ assert struct.calcsize(FMT_TOF_SILENCE) == 19
 FMT_BARO_HEIGHT = '<I2fHB'
 assert struct.calcsize(FMT_BARO_HEIGHT) == 15
 
+# ToFSample (EXPERIMENT exp/tof-merge-20261123): 17 bytes (one kPktToFSample entry) -- mirrors WireToFSample.
+#   timestamp_us(I) + processing_us(H) + stream_count, merge_count, recom_wait, num_objects, range_status (5B)
+#   + signal_q, ambient_q, sigma_q (3H)
+FMT_TOF_SAMPLE = '<IH5B3H'
+assert struct.calcsize(FMT_TOF_SAMPLE) == 17
+TOF_RATE_SCALE = 256.0    # signal_q / ambient_q = Mcps x 256 (kToFRateScale) / Mcps x 256
+TOF_SIGMA_SCALE = 16.0    # sigma_q = mm x 16 (kToFSigmaScale) / mm x 16
+
 # WireBaroHeight::flags bits and the age sentinel (barometric_height_estimator.hpp kBaroHeightFlag*)
 # WireBaroHeight::flags のビットと経過時間の特別値（barometric_height_estimator.hpp の kBaroHeightFlag*）
 BARO_HEIGHT_FLAG_VALID = 0x01
@@ -309,6 +322,7 @@ SAMPLE_INFO = {
     PKT_CTRL_REF:  ('CtrlRef',   FMT_CTRL_REF,  51),
     PKT_ESKF_PDIAG:('P_diag',   FMT_ESKF_PDIAG, 64),
     PKT_BARO_HEIGHT: ('BaroHeight', FMT_BARO_HEIGHT, 15),
+    PKT_TOF_SAMPLE: ('ToF_Smp',  FMT_TOF_SAMPLE, 17),
 }
 
 # CSV column names per packet type
@@ -352,6 +366,11 @@ CSV_COLUMNS = {
     PKT_BARO_HEIGHT: [
         'timestamp_us',
         'height_m', 'offset_m', 'offset_age_decis', 'flags',
+    ],
+    PKT_TOF_SAMPLE: [
+        'timestamp_us', 'processing_us',
+        'stream_count', 'merge_count', 'recom_wait', 'num_objects', 'range_status',
+        'signal_q', 'ambient_q', 'sigma_q',
     ],
     PKT_MAG: [
         'timestamp_us',
@@ -889,6 +908,23 @@ def _baro_height_row(sample: dict) -> dict:
     }
 
 
+def _tof_sample_row(sample: dict) -> dict:
+    """EXPERIMENT 0x53 entry -> tof_sample.csv row. ready_us = timestamp_us - processing_us. / 実験用 0x53 エントリ -> tof_sample.csv の行。"""
+    return {
+        'timestamp_us': sample['timestamp_us'],
+        'ready_us': sample['timestamp_us'] - sample['processing_us'],
+        'processing_us': sample['processing_us'],
+        'stream_count': sample['stream_count'],
+        'merge_count': sample['merge_count'],
+        'recom_wait': sample['recom_wait'],
+        'num_objects': sample['num_objects'],
+        'range_status': sample['range_status'],
+        'signal_rate': sample['signal_q'] / TOF_RATE_SCALE,
+        'ambient_rate': sample['ambient_q'] / TOF_RATE_SCALE,
+        'sigma_mm': sample['sigma_q'] / TOF_SIGMA_SCALE,
+    }
+
+
 def _tof_row(sample: dict) -> dict:
     return {
         'timestamp_us': sample['timestamp_us'],
@@ -1398,7 +1434,8 @@ class UDPTelemetryCapture:
         for label, pkt in (('flight phase', PKT_FLIGHT_PHASE400),
                            ('flight flags', PKT_FLIGHT_FLAGS),
                            ('ToF silence', PKT_TOF_SILENCE),
-                           ('baro height', PKT_BARO_HEIGHT)):
+                           ('baro height', PKT_BARO_HEIGHT),
+                           ('ToF sample (experiment)', PKT_TOF_SAMPLE)):
             n = self.sample_count.get(pkt, 0)
             state = f'present ({n} samples)' if n else 'NOT present (older firmware)'
             print(f"  {label} (0x{pkt:02X}): {state}")
@@ -1560,6 +1597,9 @@ class UDPTelemetryCapture:
         if self.samples.get(PKT_BARO_HEIGHT):
             streams['baro_height'] = self._build_stream(
                 [_baro_height_row(s) for s in self.samples[PKT_BARO_HEIGHT]], 'timestamp_us')
+        if self.samples.get(PKT_TOF_SAMPLE):
+            streams['tof_sample'] = self._build_stream(
+                [_tof_sample_row(s) for s in self.samples[PKT_TOF_SAMPLE]], 'timestamp_us')
         if self.samples.get(PKT_TOF_BOTTOM):
             streams['tof_bottom'] = self._build_stream(
                 [_tof_row(s) for s in self.samples[PKT_TOF_BOTTOM]], 'timestamp_us')

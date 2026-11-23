@@ -49,6 +49,11 @@ struct DistanceData {
     float ambient_rate;       ///< Ambient rate (MCPS)
     float sigma_mm;           ///< Sigma in mm (measurement uncertainty)
     uint32_t timestamp;       ///< Timestamp (stream count)
+    // EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample driver facts for telling a histogram-merge delay
+    // from other causes. 実験用: ヒストグラム併合の遅れを他の原因と見分けるための、サンプルごとのドライバの事実。
+    uint8_t stream_count;     ///< Sensor frame counter (the low 8 bits of `timestamp`) / センサの測距の通し番号（timestamp の下位 8 ビット）
+    uint8_t merge_count;      ///< Frames summed into this histogram, >= 1 (1 = no merge; a reset waiting or merging off also gives 1) / このヒストグラムに足されたフレーム数（1 以上。併合なし・やり直し待ちも 1）
+    uint8_t recom_wait;       ///< Frames left before merging restarts after a reset (pos_before_next_recom; 0 = merging) / やり直し後、併合が再開するまでの残りフレーム数（0 = 併合中）
 };
 
 /**
@@ -227,6 +232,35 @@ public:
     esp_err_t setTimingBudget(uint32_t budget_ms);
 
     /**
+     * @brief Set the histogram-merge tuning (EXPERIMENT, exp/tof-merge-20261123, not for main)
+     *
+     * Order (UM2778 5.3.1 and the PC bench of logs/checkout/tof_driver_pc_experiment_20261123): if ranging, stop the
+     * measurement; set HIST_MERGE / HIST_MERGE_MAX_SIZE / RESET_MERGE_THRESHOLD; clear the driver's merge record;
+     * start the measurement again. The setting is kept in this object and applied again at every startRanging(), so it
+     * survives a re-initialisation (but not a power cycle). A sensor that is not initialised only stores it.
+     * 順序（UM2778 5.3.1 と PC の台の実証）: 測距中なら止める → 3 つの調整値を設定 → ドライバの併合の記録を消す →
+     * 測距を始め直す。設定は本オブジェクトに保持し startRanging() のたびに掛け直すので、再初期化をまたいで
+     * 残る（電源の入れ直しでは戻る）。初期化前のセンサでは保持するだけ。
+     *
+     * @param max_frames 0 = merging off, 1..kMergeMaxFramesLimit = most frames summed
+     * @param reset_threshold RESET_MERGE_THRESHOLD (driver default 15000)
+     * @return ESP_OK done; ESP_ERR_INVALID_ARG out of range; ESP_ERR_INVALID_STATE not initialised (stored only); ESP_FAIL
+     */
+    esp_err_t setHistogramMerge(uint8_t max_frames, uint32_t reset_threshold);
+
+    /// Merge depth in force: 0 = merging off. / 有効な併合の深さ（0 = 併合なし）。
+    uint8_t mergeMaxFrames() const { return merge_max_frames_; }
+
+    /// RESET_MERGE_THRESHOLD in force. / 有効な RESET_MERGE_THRESHOLD。
+    uint32_t mergeResetThreshold() const { return merge_reset_threshold_; }
+
+    /// Largest merge depth: the size of the driver's record array (VL53LX_BIN_REC_SIZE). / 併合の深さの上限（ドライバの記録配列の大きさ）。
+    static constexpr uint8_t kMergeMaxFramesLimit = 6;
+
+    /// Driver default of RESET_MERGE_THRESHOLD. / RESET_MERGE_THRESHOLD のドライバ既定値。
+    static constexpr uint32_t kMergeDefaultResetThreshold = 15000;
+
+    /**
      * @brief Get sensor location
      *
      * @return Sensor location (BOTTOM or FRONT)
@@ -276,6 +310,21 @@ private:
     bool initialized_ = false;   ///< Initialization status
     bool ranging_ = false;       ///< Ranging active status
     i2c_master_dev_handle_t i2c_dev_handle_ = nullptr;
+
+    // EXPERIMENT (exp/tof-merge-20261123): the merge setting. Until setHistogramMerge() is called the driver's own defaults
+    // run untouched (merge_customised_ false), so the boot behaviour is exactly the mainline one.
+    // 実験用: 併合の設定。setHistogramMerge() が呼ばれるまでドライバ自身の既定値がそのまま動く（merge_customised_ が偽）ので、
+    // 起動時の動作は本線と完全に同じ。
+    bool     merge_customised_      = false;
+    uint8_t  merge_max_frames_      = kMergeMaxFramesLimit;
+    uint32_t merge_reset_threshold_ = kMergeDefaultResetThreshold;
+
+    /// Write the three tuning parameters of the merge setting to the driver and clear its merge record (no I2C traffic).
+    /// 併合設定の 3 つの調整値をドライバに書き、併合の記録を消す（I2C 通信なし）。
+    esp_err_t applyMergeTuning();
+
+    /// Fill the EXPERIMENT merge facts of `data` from the driver state (right after GetMultiRangingData). / ドライバの状態から data の併合の事実を埋める。
+    void readMergeFacts(DistanceData& data, uint32_t stream_count);
 
     /**
      * @brief Remove the I2C device handle (if any) and forget it

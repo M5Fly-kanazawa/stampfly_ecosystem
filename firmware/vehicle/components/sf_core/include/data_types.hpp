@@ -59,6 +59,15 @@ struct TofData {
     float signal_rate;    // Return signal rate [Mcps] (megacounts per second) / 反射信号レート [Mcps]（メガカウント毎秒）
     float ambient_rate;   // Ambient light rate [Mcps]                        / 環境光レート [Mcps]
     float sigma_mm;       // Range standard deviation estimate [mm]           / 距離の標準偏差の推定 [mm]
+    // EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample facts that tell a histogram-merge delay from other
+    // causes. All 0 for a sample that did not come from the driver. See logs/checkout/tof_merge_exp_20261123/.
+    // 実験用（exp/tof-merge-20261123。本線には入れない）: ヒストグラム併合による遅れを他の原因と見分けるための
+    // サンプルごとの事実。ドライバ由来でないサンプルでは 0。
+    uint8_t  stream_count;     // Sensor frame counter (wraps at 256) / センサの測距の通し番号（256 で一周）
+    uint8_t  merge_count;      // Frames summed into this histogram (>= 1; 1 = no merge) / このヒストグラムに足されたフレーム数（1 以上。1 = 併合なし）
+    uint8_t  recom_wait;       // Frames left before merging restarts after a reset (0 = merging) / 併合のやり直し後、併合が再開するまでの残りフレーム数（0 = 併合中）
+    uint8_t  num_objects;      // Objects the driver detected / ドライバが検出した対象の数
+    uint32_t processing_us;    // [us] from "data ready confirmed" to "read and post-processing done" / 「準備完了の確認」から「読み出しと後処理の完了」まで
 };
 
 /// Optical flow data from PMW3901 (100Hz)
@@ -131,6 +140,12 @@ struct SensorSnapshot {
     float    tof_front_signal_rate;   // [Mcps] front / 前方
     float    tof_front_ambient_rate;  // [Mcps] front / 前方
     float    tof_front_sigma_mm;      // [mm]   front / 前方
+    // EXPERIMENT (exp/tof-merge-20261123): the per-sample facts of TofData, bottom sensor / 実験用: TofData のサンプルごとの事実（底面）
+    uint8_t  tof_stream_count;     // sensor frame counter / センサの測距の通し番号
+    uint8_t  tof_merge_count;      // frames merged (>= 1) / 併合されたフレーム数（1 以上）
+    uint8_t  tof_recom_wait;       // frames left before merging restarts / 併合の再開までの残りフレーム数
+    uint8_t  tof_num_objects;      // objects detected / 検出した対象の数
+    uint32_t tof_processing_us;    // [us] ready-confirmed to read-done / 準備完了の確認から読み出し完了まで
     // Per-sensor sample timestamps (the producing sensor's own stamp). The Data
     // Stream uses a CHANGE in these to detect "new sample" per sensor — the
     // shared snapshot timestamp below cannot tell which sensor updated.
@@ -1240,6 +1255,40 @@ struct MagCalStatus {
     float    scale[3];       // soft-iron scale             / ソフトアイアン
     float    fitness;        // sphere-fit quality 0-1      / 球面フィット品質
     uint32_t timestamp;      // [us]
+};
+
+/// EXPERIMENT (exp/tof-merge-20261123, not for main): CLI `tof merge` -> TofTask request to change the VL53L3CX histogram
+/// merge settings. TofTask checks that the craft is not armed when it executes (INV-3: the CLI only asks, the task decides).
+/// 実験用（本線には入れない）: CLI `tof merge` -> TofTask の、VL53L3CX のヒストグラム併合設定の変更要求。
+/// ARM されていないことは実行するときに TofTask が確認する（INV-3: CLI は頼むだけで、判断と実行はタスク側）。
+struct TofMergeCommand {
+    uint8_t  max_frames;      // 0 = merging off, 1..6 = most frames summed / 0 = 併合なし、1〜6 = 足すフレームの最大数
+    uint32_t threshold;       // RESET_MERGE_THRESHOLD: histogram-shape change that discards the merged history / 蓄積を捨てるヒストグラムの形の変化のしきい値
+    bool     include_front;   // also apply to the front ToF / 前方 ToF にも適用する
+    uint32_t timestamp;       // [us]
+};
+
+/// Outcome of the latest TofMergeCommand. / 直近の TofMergeCommand の結果。
+enum class TofMergeResult : uint8_t {
+    None             = 0,   // no command yet / まだ命令なし
+    Applied          = 1,   // stop -> set -> restart done / 停止 -> 設定 -> 再開が完了
+    RefusedArmed     = 2,   // the craft is armed: nothing was touched / ARM 中: 何も触っていない
+    SensorNotRunning = 3,   // the sensor is not ranging: the setting is kept and applies when it starts / センサが測距中でない: 設定は保持し、起動したときに効く
+    Failed           = 4,   // the driver refused the setting or the restart failed / ドライバが設定を拒否した、または再開に失敗
+};
+
+/// TofTask -> CLI: the merge settings in force and what happened to the last request (Latest).
+/// handled_count counts every request TofTask handled (applied or not), so the CLI can wait for "my request was handled".
+/// TofTask -> CLI: 有効な併合設定と、直近の要求の結果（Latest）。handled_count は TofTask が処理した要求の数
+/// （適用でも拒否でも数える）で、CLI は「自分の要求が処理された」ことを待てる。
+struct TofMergeStatus {
+    uint8_t  bottom_max_frames;   // 0 = merging off / 0 = 併合なし
+    uint32_t bottom_threshold;
+    uint8_t  front_max_frames;
+    uint32_t front_threshold;
+    uint8_t  last_result;         // TofMergeResult
+    uint16_t handled_count;
+    uint32_t timestamp;           // [us]
 };
 
 struct MotorTest {

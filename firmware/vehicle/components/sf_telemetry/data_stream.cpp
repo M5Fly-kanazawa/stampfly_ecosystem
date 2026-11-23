@@ -491,6 +491,9 @@ void DataStream::appendAbsoluteSensorEntries(datastream::UnifiedPacketBuilder& b
         tof.distance     = snap.tof_distance;
         tof.status       = snap.tof_status;
         countDrop(builder.addEntry(datastream::kPktTofBottom, &tof, sizeof(tof)));
+        // EXPERIMENT (exp/tof-merge-20261123): per-sample facts next to the distance entry / 実験用: 距離エントリの隣にサンプルごとの事実
+        const datastream::WireToFSample sample = datastream::toWireToFSample(snap);
+        countDrop(builder.addEntry(datastream::kPktToFSample, &sample, sizeof(sample)));
     }
     // Front ToF (0x47): same wire layout as the bottom entry. Absent sensor keeps
     // timestamp 0 == last_tof_front_ts_, so no entry is emitted.

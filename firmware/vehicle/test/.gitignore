@@ -26,3 +26,4 @@ test_pid_derivative
 test_yaw_heading_landing
 test_takeoff_hold_target
 test_param_boot_notice
+test_tof_merge

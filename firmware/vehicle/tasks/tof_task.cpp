@@ -59,6 +59,17 @@
  *     前方が kFrontDisableFailCycles 回連続で読み出しに失敗（USB 給電のみで発生）
  *     → 実行中に同じ方法で停止する（リセット保持 + presence を落とす）。
  *
+ * EXPERIMENT (branch exp/tof-merge-20261123, NOT for main): this task also executes `tof merge` requests from the CLI
+ * (tof_merge_command): while the craft is not armed it stops ranging, sets the VL53L3CX histogram-merge tuning, and starts
+ * ranging again (handleMergeRequests). It also stamps each downward sample with the time spent from "data ready confirmed"
+ * to "read and post-processing done" and with the driver's merge facts (stream counter, merged frames, reset wait), which go
+ * to the log (stream tof_sample). How to remove: tof_merge_policy.hpp, the "EXPERIMENT" blocks here and in the wrapper.
+ * 実験用（枝 exp/tof-merge-20261123。本線には入れない）: 本タスクは CLI の `tof merge` 要求（tof_merge_command）も実行する。
+ * ARM されていない間に、測距を止め、VL53L3CX のヒストグラム併合の調整値を設定し、測距を始め直す（handleMergeRequests）。
+ * また下向きの各サンプルに、「準備完了の確認」から「読み出しと後処理の完了」までの時間と、ドライバの併合の事実
+ * （通し番号・併合フレーム数・やり直しの待ち）を付け、ログ（ストリーム tof_sample）へ送る。外し方: tof_merge_policy.hpp と、
+ * ここおよびラッパーの「EXPERIMENT」ブロックを消す。
+ *
  * Takeoff/Landing detection logic (TakeoffLandingMgr) runs in a
  * different layer and is wired in a later milestone (M4+) — this
  * task focuses on raw sensing only.
@@ -75,6 +86,7 @@
 #include "sf_board.hpp"
 #include "flight_limits.hpp"
 #include "tof_silence_policy.hpp"
+#include "tof_merge_policy.hpp"   // EXPERIMENT: the `tof merge` request rules / `tof merge` 要求の規則
 #include "vl53l3cx_wrapper.hpp"
 
 static const char* TAG = "TofTask";
@@ -117,7 +129,7 @@ static bool g_front_present = false;
 /// ラッパーの距離値を sf::TofData トピック形式に変換する。
 /// 変換: mm → m、range_status==0 を有効計測とする。
 static sf::TofData buildTofTopic(const stampfly::DistanceData& src,
-                                  uint32_t now_us)
+                                  uint32_t now_us, uint32_t ready_us)
 {
     sf::TofData out{};
     out.timestamp = now_us;
@@ -127,6 +139,11 @@ static sf::TofData buildTofTopic(const stampfly::DistanceData& src,
     out.signal_rate  = src.signal_rate;    // [Mcps] diagnostics for the log / ログ用の診断値
     out.ambient_rate = src.ambient_rate;   // [Mcps]
     out.sigma_mm     = src.sigma_mm;       // [mm]
+    out.stream_count  = src.stream_count;                // EXPERIMENT: per-sample driver facts / 実験用: サンプルごとのドライバの事実
+    out.merge_count   = src.merge_count;
+    out.recom_wait    = src.recom_wait;
+    out.num_objects   = src.num_objects;
+    out.processing_us = now_us - ready_us;              // unsigned difference: correct across the 32-bit wrap / 符号なしの差: 32 ビットの巻き戻りをまたいで正しい
     return out;
 }
 
@@ -201,13 +218,14 @@ static bool pollSensor(stampfly::VL53L3CXWrapper& sensor,
         // 新サンプル未到達 — 次サイクルに再試行
         return true;
     }
+    const uint32_t ready_us = static_cast<uint32_t>(esp_timer_get_time());   // EXPERIMENT: "data ready confirmed" time / 実験用: 準備完了を確認した時刻
 
     // Step 2: read distance and publish / ステップ 2: 距離を読んで発行
     stampfly::DistanceData reading{};
     err = sensor.getDistance(reading);
     if (err == ESP_OK) {
         uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
-        topic.publish(buildTofTopic(reading, now_us));
+        topic.publish(buildTofTopic(reading, now_us, ready_us));
         // Report freshness to the BSP for the 1 Hz sensor_health snapshot (R15).
         // 1Hz の sensor_health 用に鮮度を BSP へ報告する (R15)。
         sf::internal::board::set_sensor_update(sensor_id, now_us);
@@ -352,6 +370,86 @@ static void reinitBottom(BottomState& bottom, uint32_t now_us)
     bottom.clock.onAttemptEnd(end_us);
 }
 
+/// EXPERIMENT: the merge setting in force and the outcome of the last `tof merge` request, published for the CLI.
+/// File-scope static, owned by this task. / 実験用: 有効な併合設定と、直近の `tof merge` 要求の結果。CLI 向けに発行する。ファイルスコープ static で本タスクが所有。
+static sf::TofMergeStatus g_merge_status;
+
+/// Publish g_merge_status with the result of the request just handled (handled_count says "a request was handled").
+/// 処理した要求の結果とともに g_merge_status を発行する（handled_count が「要求を処理した」ことを示す）。
+static void publishMergeResult(sf::TofMergeResult result)
+{
+    g_merge_status.last_result = static_cast<uint8_t>(result);
+    ++g_merge_status.handled_count;
+    g_merge_status.timestamp = nowMicroseconds();
+    sf::tof_merge_status.publish(g_merge_status);
+}
+
+/// Publish the driver defaults at start, so `tof merge` can show them before any request.
+/// 起動時にドライバの既定値を発行し、要求の前でも `tof merge` が表示できるようにする。
+static void initMergeStatus()
+{
+    g_merge_status = sf::TofMergeStatus{};
+    g_merge_status.bottom_max_frames = stampfly::VL53L3CXWrapper::kMergeMaxFramesLimit;
+    g_merge_status.bottom_threshold  = stampfly::VL53L3CXWrapper::kMergeDefaultResetThreshold;
+    g_merge_status.front_max_frames  = g_merge_status.bottom_max_frames;
+    g_merge_status.front_threshold   = g_merge_status.bottom_threshold;
+    g_merge_status.timestamp = nowMicroseconds();
+    sf::tof_merge_status.publish(g_merge_status);
+}
+
+/// Set the merge tuning of one sensor (stop ranging, set, start again — inside the wrapper) and classify the outcome.
+/// 1 つのセンサの併合の調整値を設定し（測距を止める → 設定 → 始め直す。ラッパーの中で）、結果を分類する。
+static sf::TofMergeResult applyMerge(stampfly::VL53L3CXWrapper& sensor, const sf::TofMergeCommand& command)
+{
+    const esp_err_t err = sensor.setHistogramMerge(command.max_frames, command.threshold);
+    if (err == ESP_OK) {
+        return sf::TofMergeResult::Applied;
+    }
+    return (err == ESP_ERR_INVALID_STATE) ? sf::TofMergeResult::SensorNotRunning : sf::TofMergeResult::Failed;
+}
+
+/// Handle one `tof merge` request: refuse while armed (nothing is touched), otherwise apply it to the downward sensor and,
+/// if asked and present, to the front one. A failed restart leaves the sensor silent; the usual re-initialisation (while
+/// disarmed) then brings it back with the stored setting.
+/// `tof merge` 要求を 1 件処理する: ARM 中は拒否（何も触らない）。そうでなければ下向きセンサに適用し、求められて
+/// いて前方があれば前方にも適用する。再開に失敗したセンサは出力停止になるが、通常の再初期化（DISARM の間）が
+/// 保持した設定で立ち上げ直す。
+static void handleMergeRequest(BottomState& bottom, const sf::TofMergeCommand& command)
+{
+    const auto state = static_cast<sf::FlightState>(sf::system_mode.latest().state);
+    if (!sf::tofMergeChangeAllowedInState(state)) {
+        ESP_LOGW(TAG, "tof merge refused: the craft is armed (state %u)", static_cast<unsigned>(state));
+        publishMergeResult(sf::TofMergeResult::RefusedArmed);
+        return;
+    }
+    sf::TofMergeResult result = applyMerge(g_tof_bottom, command);
+    g_merge_status.bottom_max_frames = g_tof_bottom.mergeMaxFrames();
+    g_merge_status.bottom_threshold  = g_tof_bottom.mergeResetThreshold();
+    if (result == sf::TofMergeResult::Failed) {
+        bottom.ranging = false;   // the restart failed: stop polling, the silence logic re-initialises / 再開に失敗: ポーリングをやめ、出力停止の処理が再初期化する
+    }
+    if (command.include_front && g_front_present) {
+        const sf::TofMergeResult front = applyMerge(g_tof_front, command);
+        g_merge_status.front_max_frames = g_tof_front.mergeMaxFrames();
+        g_merge_status.front_threshold  = g_tof_front.mergeResetThreshold();
+        result = (front == sf::TofMergeResult::Failed) ? front : result;
+    }
+    ESP_LOGI(TAG, "tof merge: bottom max=%u threshold=%u (front %s) result=%u",
+             static_cast<unsigned>(g_merge_status.bottom_max_frames), static_cast<unsigned>(g_merge_status.bottom_threshold),
+             (command.include_front && g_front_present) ? "also" : "untouched", static_cast<unsigned>(result));
+    publishMergeResult(result);
+}
+
+/// Handle every pending `tof merge` request (the queue holds at most 2).
+/// 待っている `tof merge` 要求をすべて処理する（キューは最大 2 件）。
+static void handleMergeRequests(BottomState& bottom)
+{
+    sf::TofMergeCommand command;
+    while (sf::tof_merge_command.read(command)) {
+        handleMergeRequest(bottom, command);
+    }
+}
+
 /// Poll the bottom sensor while it is ranging, note its samples, and re-initialise it when the policy allows.
 /// 底面センサが測距中ならポーリングし、サンプルを記録し、判断が許せば再初期化する。
 static void serviceBottom(BottomState& bottom, uint32_t cycle_count)
@@ -401,6 +499,8 @@ void TofTask(void* /*pvParameters*/)
                  esp_err_to_name(bring_up));
     }
 
+    initMergeStatus();   // EXPERIMENT / 実験用
+
     TickType_t last_wake = xTaskGetTickCount();
     uint32_t cycle_count = 0;
     uint32_t last_front_fail_log_cycle = 0;
@@ -408,6 +508,8 @@ void TofTask(void* /*pvParameters*/)
 
     while (true) {
         ++cycle_count;
+
+        handleMergeRequests(bottom);   // EXPERIMENT: `tof merge` requests / 実験用: `tof merge` 要求
 
         // Bottom first, so its timing is unaffected by the front sensor's I2C traffic.
         // 底面を先に処理し、前方センサの I2C 通信が底面のタイミングに影響しないようにする。

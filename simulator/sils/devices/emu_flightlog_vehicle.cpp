@@ -402,6 +402,21 @@ void write_baro_height_row(const sf::SensorSnapshot& snap)
         (snap.baro_height_flags & sf::kBaroHeightFlagLearned) ? 1 : 0, age_s);
 }
 
+// EXPERIMENT (exp/tof-merge-20261123): tof_sample.csv rides on the tof_bottom edge, as the firmware Data Stream writes the 0x53
+// entry next to the 0x44 entry (DataStream::appendAbsoluteSensorEntries). Unlike the wire, the values are not quantized.
+// 実験用: tof_sample.csv は tof_bottom のエッジで書く（ファームの Data Stream が 0x53 を 0x44 の隣に書くのと同じ）。
+// 電文と違い、値は量子化しない。
+void write_tof_sample_row(const sf::SensorSnapshot& snap)
+{
+    std::FILE* f = sils_emu_flightlog_stream("tof_sample",
+        "timestamp_us,ready_us,processing_us,stream_count,merge_count,recom_wait,num_objects,range_status,signal_rate,ambient_rate,sigma_mm");
+    if (f == nullptr) return;
+    std::fprintf(f, "%lld,%lld,%u,%d,%d,%d,%d,%d,%.7g,%.7g,%.7g\n", (long long)snap.tof_timestamp,
+        (long long)snap.tof_timestamp - (long long)snap.tof_processing_us, (unsigned)snap.tof_processing_us,
+        (int)snap.tof_stream_count, (int)snap.tof_merge_count, (int)snap.tof_recom_wait, (int)snap.tof_num_objects,
+        (int)snap.tof_status, (double)snap.tof_signal_rate, (double)snap.tof_ambient_rate, (double)snap.tof_sigma_mm);
+}
+
 void write_sensor_snapshot_rows()
 {
     const sf::SensorSnapshot snap = sf::sensor_snapshot.latest();
@@ -423,6 +438,7 @@ void write_sensor_snapshot_rows()
             std::fprintf(f, "%lld,%.7g,%d\n", (long long)snap.tof_timestamp,
                 (double)snap.tof_distance, (int)snap.tof_status);
         }
+        write_tof_sample_row(snap);
     }
     if (snap.flow_timestamp != 0 && snap.flow_timestamp != g_last_flow_ts) {
         g_last_flow_ts = snap.flow_timestamp;

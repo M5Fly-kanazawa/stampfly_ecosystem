@@ -68,6 +68,8 @@ Topic<PairingDiag,     Latest, 1>      pairing_diag;
 Topic<UiCommand,       Queue, 4>       ui_command;
 Topic<MotorTest,       Latest, 1>      motor_test;
 Topic<MagCalCommand,   Queue,  2>      mag_command;
+Topic<TofMergeCommand, Queue,  2>      tof_merge_command;   // EXPERIMENT exp/tof-merge-20261123
+Topic<TofMergeStatus,  Latest, 1>      tof_merge_status;    // EXPERIMENT exp/tof-merge-20261123
 Topic<ApiCommand,      Queue,  4>      api_command;
 Topic<SysidCommand,    Queue,  2>      sysid_command;
 Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command;
@@ -113,6 +115,8 @@ void topics_init()
     ui_command.init();
     motor_test.init();
     mag_command.init();
+    tof_merge_command.init();
+    tof_merge_status.init();
     api_command.init();
     sysid_command.init();
     thrust_excitation_command.init();

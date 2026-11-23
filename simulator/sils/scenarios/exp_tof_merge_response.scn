@@ -1,0 +1,41 @@
+# exp_tof_merge_response.scn — EXPERIMENT (branch exp/tof-merge-20261123, not for main; no .expect, so `sf sils regression`
+#                               skips it). Time response of the downward ToF to a hand lift, for each histogram-merge setting.
+#                               実験用（本線には入れない。.expect が無いので regression は飛ばす）。手で持ち上げたときの
+#                               下向き ToF の時間応答を、ヒストグラム併合の設定ごとに比べる。
+#
+# Disarmed the whole time. Eight lifts of 0.5 m with the `handle` event: four SLOW (3 s up, about 0.17 m/s) and four FAST (0.7 s
+# up, about 0.7 m/s), each under one setting set by the console command `tof merge` (the real handler, the real TofTask, the real
+# ST driver on the SILS chip model): 6 = driver default, 3, 0 = merging off, and 6 with RESET_MERGE_THRESHOLD 3000.
+# Read the result with logs/checkout/tof_merge_exp_20261123/check_sils_tof_merge.py (tof_sample.csv and tof_bottom.csv against
+# truth.csv). 無改変の機体ファーム・ST ドライバを通る。結果の読み方は上記のスクリプト。
+#
+# Run: sf sils scenario simulator/sils/scenarios/exp_tof_merge_response.scn --target vehicle --duration 58000000
+#
+#  <t>  ch     <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc     2048  2048   2048    2048  0     7000      50                      # boot and calibration on the ground
+   +    cli    "tof merge"                                                          # show the default setting
+   +    cli    "tof merge 6"                                                    # SLOW lift under setting `6`
+   +    handle 0.5   0.0    0.0     3000  1000  3000                        # lift 0.5 m: up 3000 ms, carry 1000 ms, down 3000 ms
+   +    rc     2048  2048   2048    2048  0     8500      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 3"                                                    # SLOW lift under setting `3`
+   +    handle 0.5   0.0    0.0     3000  1000  3000                        # lift 0.5 m: up 3000 ms, carry 1000 ms, down 3000 ms
+   +    rc     2048  2048   2048    2048  0     8500      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 0"                                                    # SLOW lift under setting `0`
+   +    handle 0.5   0.0    0.0     3000  1000  3000                        # lift 0.5 m: up 3000 ms, carry 1000 ms, down 3000 ms
+   +    rc     2048  2048   2048    2048  0     8500      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 6 3000"                                                    # SLOW lift under setting `6 3000`
+   +    handle 0.5   0.0    0.0     3000  1000  3000                        # lift 0.5 m: up 3000 ms, carry 1000 ms, down 3000 ms
+   +    rc     2048  2048   2048    2048  0     8500      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 6"                                                    # FAST lift under setting `6`
+   +    handle 0.5   0.0    0.0     700  500  700                        # lift 0.5 m: up 700 ms, carry 500 ms, down 700 ms
+   +    rc     2048  2048   2048    2048  0     3400      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 3"                                                    # FAST lift under setting `3`
+   +    handle 0.5   0.0    0.0     700  500  700                        # lift 0.5 m: up 700 ms, carry 500 ms, down 700 ms
+   +    rc     2048  2048   2048    2048  0     3400      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 0"                                                    # FAST lift under setting `0`
+   +    handle 0.5   0.0    0.0     700  500  700                        # lift 0.5 m: up 700 ms, carry 500 ms, down 700 ms
+   +    rc     2048  2048   2048    2048  0     3400      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge 6 3000"                                                    # FAST lift under setting `6 3000`
+   +    handle 0.5   0.0    0.0     700  500  700                        # lift 0.5 m: up 700 ms, carry 500 ms, down 700 ms
+   +    rc     2048  2048   2048    2048  0     3400      50                      # hold through the motion + 1.5 s to settle
+   +    cli    "tof merge"                                                          # show the last setting

@@ -115,6 +115,8 @@ extern Topic<SysidCommand,    Queue,  2>      sysid_command;     // ApiTask → 
 extern Topic<SysidFreqResult, Latest, 1>      sysid_result;      // controller → ApiTask (stepped-sine I/Q)
 extern Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command; // ApiTask → ControlTask (thrust excitation: start / cancel)
 extern Topic<MagCalStatus,    Latest, 1>      mag_cal_status;    // MagTask → CLI (magcal progress/result)
+extern Topic<TofMergeCommand, Queue,  2>      tof_merge_command; // CLI → TofTask (EXPERIMENT exp/tof-merge-20261123: histogram merge setting, disarmed only)
+extern Topic<TofMergeStatus,  Latest, 1>      tof_merge_status;  // TofTask → CLI (EXPERIMENT: merge setting in force + last result)
 
 // =============================================================================
 // Transition Command Topics — reset commands (StateManager callbacks → owning task)

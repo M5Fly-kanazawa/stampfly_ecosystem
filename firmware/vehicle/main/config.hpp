@@ -501,4 +501,11 @@ inline constexpr uint32_t CLI_REQUEST_POLL_MS = 10;
 inline constexpr uint32_t CLI_REQUEST_WAIT_MS = 120;
 inline constexpr uint32_t CLI_MODE_SETTLE_MS  = 60;
 
+// EXPERIMENT (exp/tof-merge-20261123): how long `tof merge <max>` waits for TofTask to report "handled". TofTask runs every
+// 33 ms and the restart of the sensor (stop, set, start) is a few tens of ms of I2C, so 500 ms covers it with room; a timeout
+// is reported, never silent.
+// 実験用: `tof merge <max>` が TofTask の「処理した」報告を待つ時間。TofTask は 33 ms ごとに動き、センサの再開（停止・設定・開始）は
+// 数十 ms の I2C なので 500 ms で余裕がある。時間切れは報告する（黙らない）。
+inline constexpr uint32_t CLI_TOF_MERGE_WAIT_MS = 500;
+
 }  // namespace config
