@@ -296,13 +296,13 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `ready_us` | int | us | 「データ準備完了」を確かめた時刻（= timestamp_us − processing_us。機体起動基準）。 |
 | `processing_us` | int | us | 準備完了の確認から読み出し・後処理の完了までの時間。65535 us で飽和。 |
 | `stream_count` | int | count | センサの測距の通し番号（ドライバの StreamCount の下位 8 ビット。256 で一周）。連続しない行は取りこぼし、同じ値の繰り返しは同じフレームの再読み出し。 |
-| `merge_count` | int | frames | この距離の元になったヒストグラムに足されたフレーム数（1 以上。ドライバの併合の記録のうち、いま読んだフレームと同じ奇偶のスロットの埋まった数）。 併合なし、またはやり直しの直後は 1。既定の設定では、一定の距離が続くと 6 まで増え、距離が大きく変わると 1 に戻る。 |
-| `recom_wait` | int | frames | 併合のやり直し（蓄積を捨てた）後、併合が再開するまでの残りフレーム数（ドライバの pos_before_next_recom。0 = 併合中または併合なし）。 |
-| `num_objects` | int | count | ドライバが検出した対象の数（NumberOfObjectsFound）。 |
+| `edge_wait_us` | int | us | 最後の GPIO1 の立ち下がり（センサの「測距の完了」）から「データ準備完了」を確かめるまでの時間（= ready_us − 完了の時刻）。 65535 は「不明または 65535 us 以上」で、前の標本から立ち下がりが 1 回も無かったとき（SILS では常に）も 65535。 集計では 65535 の行を除く。完了の時刻 = ready_us − edge_wait_us。 |
+| `irq_count` | int | count | 前の標本からの GPIO1 の立ち下がりの数（63 で飽和）。正常は 1。0 は立ち下がりを受けていない（割り込みが無効・取りこぼし・SILS）、2 以上は雑音または取りこぼした標本。 |
+| `woke_by_irq` | int | bool | 1 = この標本の読みを割り込みの起床が始めた（命令 `tof wait irq` の読み方）。0 = 33 ms ごとの確認（既定の読み方、または割り込みが来ずに時間切れの後の読み）。 |
 | `range_status` | int | enum | 選んだ対象の VL53LX range status（0 = 有効、254 = 全対象が無効、255 = 対象なし）。tof_bottom.status と同じ値。 |
 | `signal_rate` | float | Mcps | 反射信号レート（メガカウント毎秒）。電文は 1/256 Mcps 刻みの uint16（約 0.004 Mcps の分解能）。 |
 | `ambient_rate` | float | Mcps | 環境光レート（メガカウント毎秒）。電文は 1/256 Mcps 刻みの uint16。 |
-| `sigma_mm` | float | mm | 距離の標準偏差の推定。電文は 1/16 mm 刻みの uint16（4095 mm で飽和）。 |
+| `prev_clear_us` | int | us | 「前の」標本の後に行った、クリアと次の測距の開始（ClearInterruptAndStartMeasurement）にかかった時間（前の標本の timestamp_us からクリアの完了まで）。発行より後でないと分からないので、次の標本の行に載る。65535 で飽和。最初の標本は 0。 前の行の timestamp_us に足すと、クリアの完了の時刻になる。 |
 
 #### tof_bottom（`tof_bottom.csv`）
 
@@ -822,13 +822,13 @@ Source: ToFSample (0x53) / Nominal rate: 30 Hz / Required: no
 | `ready_us` | int | us | Time the firmware confirmed 'data ready' (= timestamp_us - processing_us; vehicle boot-relative). |
 | `processing_us` | int | us | Time from 'data ready' confirmed to read and post-processing done. Saturates at 65535 us. |
 | `stream_count` | int | count | Sensor frame counter (low 8 bits of the driver's StreamCount; wraps at 256). A jump means missed frames, a repeat means the same frame read again. |
-| `merge_count` | int | frames | Frames summed into the histogram this distance came from (>= 1: the filled slots of the driver's merge record of the same frame parity as the one just read). 1 with merging off or just after a reset. With the default setting it grows to 6 while the distance stays steady and returns to 1 when it changes a lot. |
-| `recom_wait` | int | frames | Frames left before merging restarts after a reset that discarded the history (the driver's pos_before_next_recom; 0 = merging or merging off). |
-| `num_objects` | int | count | Number of objects the driver detected (NumberOfObjectsFound). |
+| `edge_wait_us` | int | us | Time from the last GPIO1 falling edge (the sensor's "measurement done") to the moment the firmware confirmed "data ready" (= ready_us - completion time). 65535 means "unknown or 65535 us or more", and is also written when no edge came since the previous sample (always, in the SILS). Statistics skip the 65535 rows. Completion time = ready_us - edge_wait_us. |
+| `irq_count` | int | count | GPIO1 falling edges since the previous sample (saturating at 63). Normal is 1. 0 = no edge received (interrupt off, missed, SILS); 2 or more = noise or a sample that was missed. |
+| `woke_by_irq` | int | bool | 1 = the interrupt wake-up started the read of this sample (the read method of `tof wait irq`). 0 = the 33 ms check (the default method, or the read after a time-out without an edge). |
 | `range_status` | int | enum | VL53LX range status of the selected target (0 = valid, 254 = every target invalid, 255 = no target). Same as tof_bottom.status. |
 | `signal_rate` | float | Mcps | Return signal rate in megacounts per second. On the wire a uint16 in 1/256 Mcps steps (about 0.004 Mcps resolution). |
 | `ambient_rate` | float | Mcps | Ambient light rate in megacounts per second. On the wire a uint16 in 1/256 Mcps steps. |
-| `sigma_mm` | float | mm | Estimate of the standard deviation of the range. On the wire a uint16 in 1/16 mm steps (saturates at 4095 mm). |
+| `prev_clear_us` | int | us | Time the clear and restart (ClearInterruptAndStartMeasurement) took after the PREVIOUS sample (from the previous sample's timestamp_us to the end of the clear). Known only after publishing, so it rides on the next sample's row. Saturates at 65535. 0 for the first sample. Added to the previous row's timestamp_us it gives the time the clear finished. |
 
 #### tof_bottom (`tof_bottom.csv`)
 

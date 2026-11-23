@@ -190,7 +190,11 @@ inline constexpr float kAngleRefScale = 10000.0f; // int16 = value × 10000
 inline constexpr float kDutyScale     = 65535.0f; // uint16 = duty(0..1) × 65535
 inline constexpr float kFlipPhiScale  = 1000.0f;  // int16 = flip rotation angle [rad] × 1000
 inline constexpr float kToFRateScale  = 256.0f;   // uint16 = ToF signal / ambient rate [Mcps] x 256 (EXPERIMENT tof_sample) / ToF の信号・環境光レート [Mcps] x 256
-inline constexpr float kToFSigmaScale = 16.0f;    // uint16 = ToF sigma [mm] x 16 (EXPERIMENT tof_sample) / ToF の sigma [mm] x 16
+/// irq_info bits of the tof_sample entry (same values as sf::kTofIrqInfo* in tof_interrupt_policy.hpp; the test checks they agree).
+/// tof_sample エントリの irq_info のビット（tof_interrupt_policy.hpp の sf::kTofIrqInfo* と同じ値。一致は試験で確認する）。
+inline constexpr uint8_t kToFIrqInfoLayoutBit = 0x80;
+inline constexpr uint8_t kToFIrqInfoWokeBit   = 0x40;
+inline constexpr uint8_t kToFIrqInfoCountMask = 0x3F;
 
 // WireFlightFlags::pilot_buttons bits (transmitter flags byte, mirrors PilotRequest)
 // WireFlightFlags::pilot_buttons のビット（送信機 flags バイト、PilotRequest を写す）
@@ -404,28 +408,37 @@ struct WireBaroHeight {
 static_assert(sizeof(WireBaroHeight) == 15, "wire drift");
 
 /// EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample facts of the downward ToF, written next to the 0x44 entry for
-/// every new sample (about 30 Hz). They tell a histogram-merge delay from other causes: the merged frame count and the reset
-/// wait come from the driver state, the stream counter lets the reader see missed or repeated frames, and processing_us is the
-/// time from "data ready confirmed" to "read and post-processing done" (timestamp_us is the end, so ready = timestamp_us -
-/// processing_us). Scales: rates x kToFRateScale, sigma x kToFSigmaScale, all saturating. Entry id 0x53; a parser that does
-/// not know the id skips it by size.
-/// 実験用: 下向き ToF のサンプルごとの事実。0x44 のエントリの隣に、新サンプルごとに（約 30 Hz）書く。併合による遅れを他の原因と
-/// 見分けるためのもの: 併合のフレーム数とやり直しの待ちはドライバの状態、通し番号は取りこぼし・重複の確認、processing_us は
-/// 「準備完了の確認」から「読み出しと後処理の完了」までの時間（timestamp_us が終わりの時刻なので、準備完了の時刻 =
-/// timestamp_us - processing_us）。尺度: 信号・環境光 x kToFRateScale、sigma x kToFSigmaScale、いずれも飽和。エントリ id 0x53。
+/// every new sample (about 30 Hz). They answer "when did the sensor say done, and when did the firmware notice?": edge_wait_us is
+/// the time from the last GPIO1 falling edge to "data ready confirmed", irq_info carries the number of edges since the previous
+/// sample and whether the interrupt woke the read, prev_clear_us is how long the clear that followed the PREVIOUS sample took
+/// (known only after that sample was published), the stream counter lets the reader see missed or repeated frames, and
+/// processing_us is the time from "data ready confirmed" to "read and post-processing done" (timestamp_us is the end, so
+/// ready = timestamp_us - processing_us, edge = ready - edge_wait_us). Scales: rates x kToFRateScale, all saturating. Entry id
+/// 0x53; a parser that does not know the id skips it by size.
+/// LAYOUT CHANGE 2026-11-23 (same id and size 17): merge_count + recom_wait became edge_wait_us, num_objects became irq_info,
+/// sigma_q became prev_clear_us. Firmware of the earlier build wrote num_objects (0..few) in byte 9, so bit 7 of irq_info (always
+/// 1 here) tells the two layouts apart.
+/// 実験用: 下向き ToF のサンプルごとの事実。0x44 のエントリの隣に、新サンプルごとに（約 30 Hz）書く。「センサがいつ完了と言い、
+/// ファームがいつ気づいたか」に答える: edge_wait_us は最後の GPIO1 の立ち下がりから「準備完了の確認」までの時間、irq_info は前の
+/// 標本からの立ち下がりの数と、割り込みが読みを起こしたかを持つ、prev_clear_us は「前の」標本の後のクリアにかかった時間
+/// （その標本の発行の後でないと分からない）、通し番号は取りこぼし・重複の確認、processing_us は「準備完了の確認」から
+/// 「読み出しと後処理の完了」までの時間（timestamp_us が終わりの時刻なので、準備完了 = timestamp_us - processing_us、
+/// 立ち下がり = 準備完了 - edge_wait_us）。尺度: 信号・環境光 x kToFRateScale、いずれも飽和。エントリ id 0x53。
 /// id を判別できないパーサは size でスキップする。
+/// 並びの変更 2026-11-23（id と大きさ 17 は同じ）: merge_count と recom_wait は edge_wait_us に、num_objects は irq_info に、
+/// sigma_q は prev_clear_us になった。前の版のファームは 9 バイト目に num_objects（0〜数個）を書いたので、irq_info のビット 7
+/// （ここでは常に 1）で 2 つの並びを見分ける。
 /// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream tof_sample [--] (experiment, not designed in)
 struct WireToFSample {
     uint32_t timestamp_us;    // end of read and post-processing (the same stamp as the 0x44 entry) / 読み出しと後処理の完了時刻（0x44 と同じ刻印）
     uint16_t processing_us;   // [us] ready-confirmed to read-done, saturating / 準備完了の確認から読み出し完了まで（飽和）
     uint8_t  stream_count;    // sensor frame counter (wraps at 256) / センサの測距の通し番号（256 で一周）
-    uint8_t  merge_count;     // frames summed into the histogram, >= 1 / ヒストグラムに足されたフレーム数（1 以上）
-    uint8_t  recom_wait;      // frames left before merging restarts (0 = merging) / 併合の再開までの残りフレーム数（0 = 併合中）
-    uint8_t  num_objects;     // objects the driver detected / ドライバが検出した対象の数
+    uint16_t edge_wait_us;    // [us] last GPIO1 falling edge to ready-confirmed, saturating; 65535 = no edge / 最後の立ち下がりから準備完了の確認まで（飽和）。65535 = 立ち下がり無し
+    uint8_t  irq_info;        // bit7 = interrupt layout (always 1), bit6 = woke by interrupt, bits0-5 = edges since the previous sample / ビット7 = 割り込みの並び（常に 1）、ビット6 = 割り込みで起床、ビット0〜5 = 前の標本からの立ち下がりの数
     uint8_t  range_status;    // VL53LX range status of the selected target / 選んだ対象の range status
     uint16_t signal_q;        // return signal rate [Mcps] x kToFRateScale / 反射信号レート [Mcps] x kToFRateScale
     uint16_t ambient_q;       // ambient rate [Mcps] x kToFRateScale / 環境光レート [Mcps] x kToFRateScale
-    uint16_t sigma_q;         // sigma [mm] x kToFSigmaScale / sigma [mm] x kToFSigmaScale
+    uint16_t prev_clear_us;   // [us] stamp -> clear done of the previous sample, saturating / 前の標本の刻印からクリア完了まで（飽和）
 };
 static_assert(sizeof(WireToFSample) == 17, "wire drift");
 
@@ -681,21 +694,34 @@ inline uint16_t quantizeUnsigned16(float value, float scale)
     return static_cast<uint16_t>(scaled + 0.5f);
 }
 
-/// The per-sample ToF facts (EXPERIMENT) -> the 0x53 entry. processing_us saturates at 65535 us.
-/// サンプルごとの ToF の事実（実験用）-> 0x53 のエントリ。processing_us は 65535 us で飽和する。
+/// Saturate a microsecond count to uint16. / マイクロ秒の数を uint16 に飽和させる。
+inline uint16_t saturateUnsigned16(uint32_t value)
+{
+    return static_cast<uint16_t>(value > kUint16Max ? kUint16Max : value);
+}
+
+/// Pack irq_info of the tof_sample entry: layout bit | woke-by-interrupt bit | edge count (saturating at 63).
+/// tof_sample エントリの irq_info を詰める: 並びのビット | 割り込みによる起床のビット | 立ち下がりの数（63 で飽和）。
+inline uint8_t packToFIrqInfo(uint8_t edge_count, bool woke_by_irq)
+{
+    const uint8_t count = (edge_count > kToFIrqInfoCountMask) ? kToFIrqInfoCountMask : edge_count;
+    return static_cast<uint8_t>(kToFIrqInfoLayoutBit | (woke_by_irq ? kToFIrqInfoWokeBit : 0u) | count);
+}
+
+/// The per-sample ToF facts (EXPERIMENT) -> the 0x53 entry. The microsecond fields saturate at 65535 us.
+/// サンプルごとの ToF の事実（実験用）-> 0x53 のエントリ。マイクロ秒の欄は 65535 us で飽和する。
 inline WireToFSample toWireToFSample(const SensorSnapshot& snap)
 {
     WireToFSample wire = {};
     wire.timestamp_us  = snap.tof_timestamp;
-    wire.processing_us = static_cast<uint16_t>(snap.tof_processing_us > kUint16Max ? kUint16Max : snap.tof_processing_us);
+    wire.processing_us = saturateUnsigned16(snap.tof_processing_us);
     wire.stream_count  = snap.tof_stream_count;
-    wire.merge_count   = snap.tof_merge_count;
-    wire.recom_wait    = snap.tof_recom_wait;
-    wire.num_objects   = snap.tof_num_objects;
+    wire.edge_wait_us  = saturateUnsigned16(snap.tof_edge_wait_us);
+    wire.irq_info      = packToFIrqInfo(snap.tof_irq_count, snap.tof_woke_by_irq);
     wire.range_status  = snap.tof_status;
     wire.signal_q      = quantizeUnsigned16(snap.tof_signal_rate, kToFRateScale);
     wire.ambient_q     = quantizeUnsigned16(snap.tof_ambient_rate, kToFRateScale);
-    wire.sigma_q       = quantizeUnsigned16(snap.tof_sigma_mm, kToFSigmaScale);
+    wire.prev_clear_us = saturateUnsigned16(snap.tof_prev_clear_us);
     return wire;
 }
 

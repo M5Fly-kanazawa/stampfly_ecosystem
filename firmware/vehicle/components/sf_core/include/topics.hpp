@@ -117,6 +117,8 @@ extern Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command; // Ap
 extern Topic<MagCalStatus,    Latest, 1>      mag_cal_status;    // MagTask → CLI (magcal progress/result)
 extern Topic<TofMergeCommand, Queue,  2>      tof_merge_command; // CLI → TofTask (EXPERIMENT exp/tof-merge-20261123: histogram merge setting, disarmed only)
 extern Topic<TofMergeStatus,  Latest, 1>      tof_merge_status;  // TofTask → CLI (EXPERIMENT: merge setting in force + last result)
+extern Topic<TofWaitCommand,  Queue,  2>      tof_wait_command;  // CLI → TofTask (EXPERIMENT: `tof wait irq|poll`, disarmed only)
+extern Topic<TofIrqStatus,    Latest, 1>      tof_irq_status;    // TofTask → CLI (EXPERIMENT: read method + interrupt lines and counters)
 
 // =============================================================================
 // Transition Command Topics — reset commands (StateManager callbacks → owning task)

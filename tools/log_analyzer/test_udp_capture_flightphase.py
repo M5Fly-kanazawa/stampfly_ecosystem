@@ -260,33 +260,36 @@ def test_save_bundle_writes_baro_height_stream_and_old_firmware_has_none():
         assert 'baro_height' not in sflog.load(bundle_path).streams
 
 
-def _tof_sample_entry(ts, processing_us, stream, merged, wait, objects, status, signal_q, ambient_q, sigma_q):
-    """[id][size][payload] for kPktToFSample (0x53, 17 bytes). EXPERIMENT exp/tof-merge-20261123."""
-    payload = struct.pack('<IH5B3H', ts, processing_us, stream, merged, wait, objects, status,
-                          signal_q, ambient_q, sigma_q)
+def _tof_sample_entry(ts, processing_us, stream, edge_wait, irq_info, status, signal_q, ambient_q, prev_clear):
+    """[id][size][payload] for kPktToFSample (0x53, 17 bytes). EXPERIMENT exp/tof-merge-20261123 (interrupt layout 2026-11-23)."""
+    payload = struct.pack('<IHBHBB3H', ts, processing_us, stream, edge_wait, irq_info, status,
+                          signal_q, ambient_q, prev_clear)
     assert len(payload) == 17
     return bytes([udp_capture.PKT_TOF_SAMPLE, 17]) + payload
 
 
 def test_tof_sample_entry_decodes_and_neighbours_are_intact():
     tof = bytes([udp_capture.PKT_TOF_BOTTOM, 9]) + struct.pack('<IfB', 999000, 0.5, 0)
-    entry = _tof_sample_entry(999000, 7300, 201, 4, 2, 1, 0, 896, 32, 36)
+    entry = _tof_sample_entry(999000, 7300, 201, 1250, 0xC1, 0, 896, 32, 2100)
     baro = bytes([udp_capture.PKT_BARO, 12]) + struct.pack('<I2f', 5, 3.0, 1013.0)
     pkt, _ = build_unified(1, entries=tof + entry + baro, entry_count=3)
     results = udp_capture.parse_packet(pkt)
     got = [s for pid, s in results if pid == udp_capture.PKT_TOF_SAMPLE]
     assert len(got) == 1
     assert (got[0]['timestamp_us'], got[0]['processing_us']) == (999000, 7300)
-    assert (got[0]['stream_count'], got[0]['merge_count'], got[0]['recom_wait']) == (201, 4, 2)
-    assert (got[0]['signal_q'], got[0]['ambient_q'], got[0]['sigma_q']) == (896, 32, 36)
+    assert (got[0]['stream_count'], got[0]['edge_wait_us'], got[0]['irq_info']) == (201, 1250, 0xC1)
+    assert (got[0]['signal_q'], got[0]['ambient_q'], got[0]['prev_clear_us']) == (896, 32, 2100)
     assert [s for pid, s in results if pid == udp_capture.PKT_TOF_BOTTOM][0]['tof_distance'] == 0.5
     assert [s for pid, s in results if pid == udp_capture.PKT_BARO][0]['baro_pressure'] == 1013.0
 
 
 def test_save_bundle_writes_tof_sample_stream_and_old_firmware_has_none():
-    entries = (_tof_sample_entry(3_000_000, 7300, 10, 6, 0, 1, 0, 896, 32, 36)
-               + _tof_sample_entry(3_033_000, 65535, 11, 1, 6, 2, 4, 0, 65535, 16))
-    pkt, _ = build_unified(1, entries=entries, entry_count=2)
+    old_layout_entry = (bytes([udp_capture.PKT_TOF_SAMPLE, 17])
+                        + struct.pack('<IH5B3H', 3_066_000, 7300, 12, 6, 0, 1, 0, 896, 32, 36))   # the build before 2026-11-23 / 2026-11-23 より前の版
+    entries = (_tof_sample_entry(3_000_000, 7300, 10, 1250, 0xC1, 0, 896, 32, 0)
+               + _tof_sample_entry(3_033_000, 65535, 11, 65535, 0x80, 4, 0, 65535, 2100)
+               + old_layout_entry)
+    pkt, _ = build_unified(1, entries=entries, entry_count=3)
     cap = udp_capture.UDPTelemetryCapture()
     cap._process_datagram(pkt)
     with tempfile.TemporaryDirectory() as td:
@@ -295,15 +298,18 @@ def test_save_bundle_writes_tof_sample_stream_and_old_firmware_has_none():
         cap.save_bundle(str(bundle_path))
         log = sflog.load(bundle_path)
         rows = log.streams['tof_sample']
-        assert len(rows) == 2
+        assert len(rows) == 3
         first = rows.iloc[0]
         assert first['ready_us'] == 3_000_000 - 7300 and first['processing_us'] == 7300
-        assert (first['stream_count'], first['merge_count'], first['recom_wait'], first['num_objects']) == (10, 6, 0, 1)
+        assert (first['stream_count'], first['edge_wait_us'], first['irq_count'], first['woke_by_irq']) == (10, 1250, 1, 1)
+        assert first['prev_clear_us'] == 0
         assert first['signal_rate'] == pytest.approx(3.5) and first['ambient_rate'] == pytest.approx(0.125)
-        assert first['sigma_mm'] == pytest.approx(2.25)
         second = rows.iloc[1]
-        assert (second['merge_count'], second['recom_wait'], second['range_status']) == (1, 6, 4)
-        assert second['ambient_rate'] == pytest.approx(65535 / 256.0) and second['sigma_mm'] == pytest.approx(1.0)
+        assert (second['edge_wait_us'], second['irq_count'], second['woke_by_irq'], second['range_status']) == (65535, 0, 0, 4)
+        assert second['ambient_rate'] == pytest.approx(65535 / 256.0) and second['prev_clear_us'] == 2100
+        old = rows.iloc[2]   # old bytes are not mis-read as interrupt facts / 旧のバイトを割り込みの事実と誤読しない
+        assert (old['edge_wait_us'], old['irq_count'], old['woke_by_irq'], old['prev_clear_us']) == (65535, 0, 0, 0)
+        assert old['stream_count'] == 12 and old['range_status'] == 0
         assert not [f for f in sflog.check_bundle(log) if f.level == 'error' and 'tof_sample' in str(f)]
 
     old_pkt, _ = build_unified(1, entries=b'', entry_count=0)

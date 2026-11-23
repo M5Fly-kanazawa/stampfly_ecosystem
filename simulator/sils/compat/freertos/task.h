@@ -72,6 +72,19 @@ TaskHandle_t xTaskGetCurrentTaskHandle(void);
 // `handle` に通知を1つ与える（通知値をインクリメント）。
 BaseType_t xTaskNotifyGive(TaskHandle_t handle);
 
+// Give a notification from an interrupt handler (EXPERIMENT exp/tof-merge-20261123: TofTask's GPIO1 edge). The host has no
+// interrupts: the handler is never called, this only lets the firmware compile and link. `woken` is left unchanged.
+// 割り込みハンドラからの通知（実験用: ToF のタスクの GPIO1 の立ち下がり）。ホストに割り込みは無く、ハンドラは呼ばれない。
+// ファームがコンパイル・リンクできるようにするだけ。`woken` は変えない。
+static inline void vTaskNotifyGiveFromISR(TaskHandle_t handle, BaseType_t* woken)
+{
+    (void)woken;
+    xTaskNotifyGive(handle);
+}
+#ifndef portYIELD_FROM_ISR
+#define portYIELD_FROM_ISR(woken) ((void)(woken))
+#endif
+
 // Take a notification: block until notified, then return the count.
 // `clear` (pdTRUE) zeroes the count, else decrements by one.
 // 通知を取る: 通知が来るまでブロックし、カウントを返す。

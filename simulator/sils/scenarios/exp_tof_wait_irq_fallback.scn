@@ -1,0 +1,31 @@
+# exp_tof_wait_irq_fallback.scn — EXPERIMENT (branch exp/tof-merge-20261123, not for main; no .expect, so `sf sils regression` skips it).
+#                           The SILS has no GPIO1 line, so `tof wait irq` can only time out: TofTask must go back to the 33 ms check by itself
+#                           (after kTofIrqTimeoutFallbackCount time-outs of kTofIrqWaitTimeoutMs), leave one warning line, and the flight after it
+#                           must be the same as in alt_auto_takeoff.scn. Also: `tof wait` is REFUSED while armed.
+#                           実験用。SILS には GPIO1 の線が無いので `tof wait irq` は時間切れにしかならない: ToF のタスクは
+#                           （時間切れが規定回数続いた後）自分で 33 ms の確認へ戻り、警告を 1 行残し、その後の飛行は alt_auto_takeoff.scn と
+#                           同じでなければならない。ARM 中の `tof wait` は拒否される。
+#
+# Run: sf sils scenario simulator/sils/scenarios/exp_tof_wait_irq_fallback.scn --target vehicle --duration 25000000
+# Check: stdout "tof wait irq -> poll" after each accepted `tof wait irq` (the 2nd one while ARMED on the ground: the return is allowed
+#        in any state); "REFUSED (armed)" for the requests during ARM; tof_bottom.csv in flight equals the run of alt_auto_takeoff.scn.
+#
+#  <t>  ch     <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc     2048  2048   2048    2048  0     5000      50              # boot at rest (calibration)
+   +    cli    "tof wait"                                                 # show: poll
+   +    cli    "tof wait irq"                                             # accepted (disarmed): irq
+   +    rc     2048  2048   2048    2048  0     1000      50              # 5 time-outs (200 ms) -> back to poll by itself
+   +    cli    "tof irq"                                                  # lines and counters
+   +    cli    "tof wait"                                                 # show: poll again, 1 automatic return
+   +    rc     2048  2048   2048    2048  0     1500      50     1        # ALT switch ON while DISARMED
+   +    cli    "tof wait irq"                                             # accepted (disarmed): irq, 1 s before ARM
+   +    rc     2048  2048   2048    2048  0     100       50     1        # 100 ms later: still waiting on the (silent) line
+   +    rc     2048  2048   2048    2048  1     1000      50     1        # ARM in ALT_HOLD: the return to poll happens while ARMED
+   +    cli    "tof wait irq"                                             # REFUSED: armed
+   +    rc     2048  2048   2048    2048  1     8000      50     1        # auto-takeoff and hold 0.5 m
+   +    cli    "tof wait poll"                                            # REFUSED: armed (in flight)
+   +    rc     2048  2048   2048    2048  0     200       50              # release the ARM button
+   +    rc     2048  2048   2048    2048  1     200       50              # press again -> DISARM
+   +    rc     2048  2048   2048    2048  0     1500      50              # settle disarmed
+   +    cli    "tof wait poll"                                            # accepted after DISARM
+   +    cli    "tof wait"

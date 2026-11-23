@@ -574,10 +574,11 @@ static bool consumeToFSamples(bool armed, bool in_landing_descent, sf::SensorSna
         snap.tof_ambient_rate = tof.ambient_rate;
         snap.tof_sigma_mm     = tof.sigma_mm;
         snap.tof_stream_count  = tof.stream_count;    // EXPERIMENT (exp/tof-merge-20261123): per-sample facts for the tof_sample stream / 実験用: ストリーム tof_sample 向けのサンプルごとの事実
-        snap.tof_merge_count   = tof.merge_count;
-        snap.tof_recom_wait    = tof.recom_wait;
-        snap.tof_num_objects   = tof.num_objects;
+        snap.tof_irq_count     = tof.irq_count;
+        snap.tof_woke_by_irq   = tof.woke_by_irq;
         snap.tof_processing_us = tof.processing_us;
+        snap.tof_edge_wait_us  = tof.edge_wait_us;
+        snap.tof_prev_clear_us = tof.prev_clear_us;
     }
     if (consumed) {
         publishToFHealth();   // BEFORE the snapshot is published, so a new stamp never meets old facts / スナップショットの発行より「前」に（新しい時刻印が古い事実と出会わない）

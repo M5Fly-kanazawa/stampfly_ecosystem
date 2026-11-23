@@ -260,12 +260,19 @@ FMT_BARO_HEIGHT = '<I2fHB'
 assert struct.calcsize(FMT_BARO_HEIGHT) == 15
 
 # ToFSample (EXPERIMENT exp/tof-merge-20261123): 17 bytes (one kPktToFSample entry) -- mirrors WireToFSample.
-#   timestamp_us(I) + processing_us(H) + stream_count, merge_count, recom_wait, num_objects, range_status (5B)
-#   + signal_q, ambient_q, sigma_q (3H)
-FMT_TOF_SAMPLE = '<IH5B3H'
+#   timestamp_us(I) + processing_us(H) + stream_count(B) + edge_wait_us(H) + irq_info(B) + range_status(B)
+#   + signal_q, ambient_q, prev_clear_us (3H)
+# LAYOUT CHANGE 2026-11-23: bytes 7-8 were merge_count, recom_wait; byte 9 was num_objects (a small number); the last H was
+# sigma_q. irq_info bit 7 is always 1 in the new layout and 0 in the old one, which tells the two apart (see _tof_sample_row).
+# 並びの変更 2026-11-23: 7〜8 バイト目は旧では merge_count・recom_wait、9 バイト目は num_objects（小さい数）、最後の H は sigma_q。
+# irq_info のビット 7 は新の並びでは常に 1、旧では 0 で、これで見分ける（_tof_sample_row）。
+FMT_TOF_SAMPLE = '<IHBHBB3H'
 assert struct.calcsize(FMT_TOF_SAMPLE) == 17
 TOF_RATE_SCALE = 256.0    # signal_q / ambient_q = Mcps x 256 (kToFRateScale) / Mcps x 256
-TOF_SIGMA_SCALE = 16.0    # sigma_q = mm x 16 (kToFSigmaScale) / mm x 16
+TOF_IRQ_INFO_LAYOUT_BIT = 0x80   # kToFIrqInfoLayoutBit: set = interrupt layout / 立っていれば割り込みの並び
+TOF_IRQ_INFO_WOKE_BIT = 0x40     # kToFIrqInfoWokeBit: the interrupt woke the read / 割り込みが読みを起こした
+TOF_IRQ_INFO_COUNT_MASK = 0x3F   # kToFIrqInfoCountMask: edges since the previous sample / 前の標本からの立ち下がりの数
+TOF_EDGE_WAIT_UNKNOWN = 65535    # edge_wait_us of "no edge / unknown" / 「立ち下がり無し・不明」の edge_wait_us
 
 # WireBaroHeight::flags bits and the age sentinel (barometric_height_estimator.hpp kBaroHeightFlag*)
 # WireBaroHeight::flags のビットと経過時間の特別値（barometric_height_estimator.hpp の kBaroHeightFlag*）
@@ -369,8 +376,8 @@ CSV_COLUMNS = {
     ],
     PKT_TOF_SAMPLE: [
         'timestamp_us', 'processing_us',
-        'stream_count', 'merge_count', 'recom_wait', 'num_objects', 'range_status',
-        'signal_q', 'ambient_q', 'sigma_q',
+        'stream_count', 'edge_wait_us', 'irq_info', 'range_status',
+        'signal_q', 'ambient_q', 'prev_clear_us',
     ],
     PKT_MAG: [
         'timestamp_us',
@@ -909,19 +916,27 @@ def _baro_height_row(sample: dict) -> dict:
 
 
 def _tof_sample_row(sample: dict) -> dict:
-    """EXPERIMENT 0x53 entry -> tof_sample.csv row. ready_us = timestamp_us - processing_us. / 実験用 0x53 エントリ -> tof_sample.csv の行。"""
+    """EXPERIMENT 0x53 entry -> tof_sample.csv row. ready_us = timestamp_us - processing_us. / 実験用 0x53 エントリ -> tof_sample.csv の行。
+
+    New layout (irq_info bit 7 set): edge_wait_us / irq_count / woke_by_irq / prev_clear_us as written by the firmware. Old layout
+    (bit 7 clear: the build before 2026-11-23 stored merge facts there): those four columns have no meaning in the old bytes, so
+    they are written as "unknown" (65535, 0, 0, 0) rather than mis-read.
+    新しい並び（irq_info のビット 7 が立つ）: ファームが書いたとおり。旧の並び（ビット 7 が立たない。2026-11-23 より前の版は
+    そこに併合の事実を入れた）: 旧のバイトに 4 列の意味は無いので、誤読せず「不明」（65535・0・0・0）を書く。
+    """
+    interrupt_layout = bool(sample['irq_info'] & TOF_IRQ_INFO_LAYOUT_BIT)
     return {
         'timestamp_us': sample['timestamp_us'],
         'ready_us': sample['timestamp_us'] - sample['processing_us'],
         'processing_us': sample['processing_us'],
         'stream_count': sample['stream_count'],
-        'merge_count': sample['merge_count'],
-        'recom_wait': sample['recom_wait'],
-        'num_objects': sample['num_objects'],
+        'edge_wait_us': sample['edge_wait_us'] if interrupt_layout else TOF_EDGE_WAIT_UNKNOWN,
+        'irq_count': (sample['irq_info'] & TOF_IRQ_INFO_COUNT_MASK) if interrupt_layout else 0,
+        'woke_by_irq': int(bool(sample['irq_info'] & TOF_IRQ_INFO_WOKE_BIT)) if interrupt_layout else 0,
         'range_status': sample['range_status'],
         'signal_rate': sample['signal_q'] / TOF_RATE_SCALE,
         'ambient_rate': sample['ambient_q'] / TOF_RATE_SCALE,
-        'sigma_mm': sample['sigma_q'] / TOF_SIGMA_SCALE,
+        'prev_clear_us': sample['prev_clear_us'] if interrupt_layout else 0,
     }
 
 

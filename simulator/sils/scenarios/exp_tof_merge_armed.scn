@@ -5,8 +5,9 @@
 #                           拒否された要求はセンサの設定に触れない。
 #
 # Run: sf sils scenario simulator/sils/scenarios/exp_tof_merge_armed.scn --target vehicle --duration 24000000
-# Check: stdout lines "refused" at the armed points, "applied" before ARM and after DISARM; tof_sample.csv merge_count stays at
-#        the setting of the last accepted request while armed (6 here: a refused `tof merge 3` never lowers it).
+# Check: stdout lines "refused" at the armed points, "applied" before ARM and after DISARM; `tof merge` (show) after the refused
+#        requests still reports the setting of the last accepted one (6 here: a refused `tof merge 3` never lowers it).
+#        (The merge frame count is no longer a column of tof_sample.csv since the interrupt layout of 2026-11-23.)
 #
 #  <t>  ch     <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
    0    rc     2048  2048   2048    2048  0     7000      50              # boot and calibration on the ground

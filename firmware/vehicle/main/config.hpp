@@ -57,6 +57,13 @@ inline constexpr int GPIO_I2C_SCL = 4;
 // ToF XSHUTピン
 inline constexpr int GPIO_TOF_XSHUT_BOTTOM = 7;
 inline constexpr int GPIO_TOF_XSHUT_FRONT  = 9;
+// EXPERIMENT (exp/tof-merge-20261123): VL53L3CX GPIO1 "measurement done" lines (4.7 kOhm pull-ups on the boards; low = done,
+// stays low until the host clears; docs: logs/checkout/tof_interrupt_design_20261123). The front board is powered by the battery
+// only, so its line floats without a battery.
+// 実験用: VL53L3CX の GPIO1「測距の完了」の線（基板に 4.7 kΩ のプルアップ。Low = 完了、ホストがクリアするまで Low のまま）。
+// 前方の基板は電池だけが電源なので、電池が無いと線は浮く。
+inline constexpr int GPIO_TOF_INT_BOTTOM = 6;
+inline constexpr int GPIO_TOF_INT_FRONT  = 8;
 
 // Motors (LEDC PWM) — X-quad layout
 // モーター（LEDC PWM）— X-quad配置

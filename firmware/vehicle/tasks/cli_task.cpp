@@ -63,6 +63,8 @@
 #include "nonfinite_guard.hpp"   // nonFiniteStageName() for `status`
 #include "tof_silence_policy.hpp"   // flightModeNeedsAltitude(): why `arm` is refused (display only)
 #include "tof_merge_policy.hpp"      // EXPERIMENT: `tof merge` argument rules / 実験用: `tof merge` の引数の規則
+#include "tof_interrupt_policy.hpp"  // EXPERIMENT: `tof wait` argument rules / 実験用: `tof wait` の引数の規則
+#include "driver/gpio.h"             // EXPERIMENT: `tof irq` reads the GPIO1 line levels / 実験用: `tof irq` が GPIO1 の線のレベルを読む
 
 static const char* TAG = "CLITask";
 
@@ -1513,7 +1515,7 @@ const char* tofMergeResultName(uint8_t result)
 void printTofMergeStatus(const sf::TofMergeStatus& status)
 {
     std::printf("tof merge: bottom max=%u threshold=%lu | front max=%u threshold=%lu | last: %s (handled %u)\n"
-                "  max 0 = merging off, 1..6 = most frames summed (driver default 6, threshold 15000)\n",
+                "  max 0 = merging off, 1..6 = most frames summed (the driver's own default is 6, threshold 15000; this branch boots with 0 = off)\n",
                 status.bottom_max_frames, static_cast<unsigned long>(status.bottom_threshold),
                 status.front_max_frames, static_cast<unsigned long>(status.front_threshold),
                 tofMergeResultName(status.last_result), status.handled_count);
@@ -1535,10 +1537,121 @@ bool requestTofMerge(const sf::TofMergeRequest& request)
     return false;
 }
 
+const char* tofWaitResultName(uint8_t result)
+{
+    static const char* kNames[] = {"none yet", "applied", "REFUSED (armed)", "REFUSED (the bottom interrupt is not armed)"};
+    constexpr size_t kNameCount = sizeof(kNames) / sizeof(kNames[0]);
+    return (result < kNameCount) ? kNames[result] : "?";
+}
+
+const char* tofReadModeName(uint8_t mode)
+{
+    return (mode == static_cast<uint8_t>(sf::TofReadMode::Irq)) ? "irq (wake on the GPIO1 edge)" : "poll (every 33 ms)";
+}
+
+const char* tofFallbackReasonName(uint8_t reason)
+{
+    static const char* kNames[] = {"none", "no edge (time-outs)", "noise", "edge storm (pin switched off)"};
+    constexpr size_t kNameCount = sizeof(kNames) / sizeof(kNames[0]);
+    return (reason < kNameCount) ? kNames[reason] : "?";
+}
+
+/// `tof wait`: the read method in force and the outcome of the last request.
+/// `tof wait`: 有効な読み方と、直近の要求の結果。
+void printTofWaitStatus(const sf::TofIrqStatus& status)
+{
+    std::printf("tof wait: read method = %s | last request: %s (handled %u) | automatic returns to poll %lu (last reason: %s)\n",
+                tofReadModeName(status.mode), tofWaitResultName(status.last_result), status.handled_count,
+                static_cast<unsigned long>(status.fallbacks), tofFallbackReasonName(status.last_fallback_reason));
+}
+
+/// `tof irq`: the interrupt lines and counters. Level now is read here (a plain pin read); the level / register pair is the one
+/// TofTask sampled at its last data-ready check, so the CLI never touches the I2C bus.
+/// `tof irq`: 割り込みの線と累計。いまのレベルはここで読む（ピンを読むだけ）。レベルとレジスタの組は ToF のタスクが直近の
+/// 準備完了の確認で取ったもので、CLI は I2C バスに触れない。
+/// Size of the text of the latest wait w. / 最新の待ち w の文字列の大きさ。
+constexpr size_t kTofIrqWaitTextSize = 64;
+
+void printTofIrqStatus(const sf::TofIrqStatus& status)
+{
+    const int bottom_now = gpio_get_level(static_cast<gpio_num_t>(config::GPIO_TOF_INT_BOTTOM));
+    const int front_now  = gpio_get_level(static_cast<gpio_num_t>(config::GPIO_TOF_INT_FRONT));
+    std::printf("tof irq: read method = %s\n", tofReadModeName(status.mode));
+    char wait_text[kTofIrqWaitTextSize];
+    if (status.last_edge_wait_us >= sf::kTofEdgeWaitUnknown) {
+        std::snprintf(wait_text, sizeof(wait_text), "unknown (no edge with the last sample)");
+    } else {
+        std::snprintf(wait_text, sizeof(wait_text), "%lu us (last edge -> data-ready confirmed)",
+                      static_cast<unsigned long>(status.last_edge_wait_us));
+    }
+    std::printf("  bottom GPIO%d: level now %d | last check: level %u, data-ready register %u | level low == ready: agree %lu, differ %lu\n"
+                "                interrupt %s | falling edges %lu | latest wait w %s\n",
+                config::GPIO_TOF_INT_BOTTOM, bottom_now, status.bottom_level, status.bottom_ready,
+                static_cast<unsigned long>(status.level_agree_count), static_cast<unsigned long>(status.level_disagree_count),
+                status.bottom_irq_armed ? "armed" : "OFF", static_cast<unsigned long>(status.bottom_edges), wait_text);
+    std::printf("  front  GPIO%d: level now %d | last check: level %u, data-ready register %u | interrupt %s | falling edges %lu\n"
+                "                (the front sensor is always read by polling; its edges are only counted)\n",
+                config::GPIO_TOF_INT_FRONT, front_now, status.front_level, status.front_ready,
+                status.front_irq_armed ? "armed" : "OFF (front absent or not running)", static_cast<unsigned long>(status.front_edges));
+    std::printf("  wake-ups %lu (noisy %lu) | waits without an edge %lu | automatic returns to poll %lu (last reason: %s)\n",
+                static_cast<unsigned long>(status.irq_wakes), static_cast<unsigned long>(status.noisy_wakes),
+                static_cast<unsigned long>(status.timeouts), static_cast<unsigned long>(status.fallbacks),
+                tofFallbackReasonName(status.last_fallback_reason));
+}
+
+/// Publish the `tof wait` request and wait (bounded) until TofTask has handled it; returns false on a timeout.
+/// `tof wait` 要求を出し、TofTask が処理するまで（上限つきで）待つ。時間切れなら false。
+bool requestTofWait(sf::TofReadMode mode)
+{
+    const uint16_t handled_before = sf::tof_irq_status.latest().handled_count;
+    sf::tof_wait_command.publish({static_cast<uint8_t>(mode), static_cast<uint32_t>(esp_timer_get_time())});
+    for (uint32_t waited_ms = 0; waited_ms < config::CLI_TOF_MERGE_WAIT_MS; waited_ms += config::CLI_REQUEST_POLL_MS) {
+        if (sf::tof_irq_status.latest().handled_count != handled_before) {
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(config::CLI_REQUEST_POLL_MS));
+    }
+    return false;
+}
+
+/// EXPERIMENT: `tof wait [irq|poll]` — show or choose how TofTask reads the bottom ToF. The CLI only parses and asks; TofTask
+/// checks that the craft is not armed (INV-3). A power cycle returns to poll.
+/// 実験用: `tof wait [irq|poll]` — ToF のタスクが下向き ToF を読む方法を表示・選択する。CLI は読んで頼むだけで、ARM されて
+/// いないことの確認は ToF のタスクが行う（INV-3）。電源の入れ直しで poll に戻る。
+int cmd_tof_wait(int argc, char** argv)
+{
+    const sf::TofWaitRequest request = sf::parseTofWaitArguments(argc, argv);
+    if (request.kind == sf::TofWaitParse::Invalid) {
+        std::printf("tof wait: %s\nusage: tof wait [irq|poll]\n", request.error);
+        return 1;
+    }
+    if (request.kind == sf::TofWaitParse::Show) {
+        printTofWaitStatus(sf::tof_irq_status.latest());
+        return 0;
+    }
+    if (!requestTofWait(request.mode)) {
+        std::printf("tof wait: TofTask did not answer within %u ms\n", static_cast<unsigned>(config::CLI_TOF_MERGE_WAIT_MS));
+        return 1;
+    }
+    const sf::TofIrqStatus status = sf::tof_irq_status.latest();
+    printTofWaitStatus(status);
+    if (status.last_result == static_cast<uint8_t>(sf::TofWaitResult::RefusedArmed)) {
+        std::printf("refused: the read method can be changed only while the craft is not armed\n");
+    }
+    return (status.last_result == static_cast<uint8_t>(sf::TofWaitResult::Applied)) ? 0 : 1;
+}
+
 int cmd_tof(int argc, char** argv)
 {
+    if (argc >= 2 && std::strcmp(argv[1], "irq") == 0) {
+        printTofIrqStatus(sf::tof_irq_status.latest());
+        return 0;
+    }
+    if (argc >= 2 && std::strcmp(argv[1], "wait") == 0) {
+        return cmd_tof_wait(argc, argv);
+    }
     if (argc < 2 || std::strcmp(argv[1], "merge") != 0) {
-        std::printf("usage: tof merge [<max 0-6> [<threshold>] [both]]  (experiment; disarmed only)\n");
+        std::printf("usage: tof merge [<max 0-6> [<threshold>] [both]] | tof irq | tof wait [irq|poll]  (experiment; changes only while disarmed)\n");
         return (argc < 2) ? 0 : 1;
     }
     const sf::TofMergeRequest request = sf::parseTofMergeArguments(argc, argv);
@@ -1869,7 +1982,7 @@ const CliCommand kCommands[] = {
     {"motor",   "motor [test <1-4> <0-100> [sec]|all <0-100> [sec]|sweep [duty% sec]|stop] — bench test (disarmed)", &cmd_motor},
     {"wifi",    "wifi [show|mode <sta|ap>|ssid <name>|pass <secret>] — telemetry WiFi", &cmd_wifi},
     {"magcal",  "magcal [start|stop|status|save|clear] — magnetometer calibration", &cmd_magcal},
-    {"tof",     "tof merge [<max 0-6> [<threshold>] [both]] — EXPERIMENT: VL53L3CX histogram merge setting (disarmed only)", &cmd_tof},
+    {"tof",     "tof merge [<max 0-6> [<threshold>] [both]] | tof irq | tof wait [irq|poll] — EXPERIMENT: VL53L3CX merge setting / GPIO1 interrupt lines / read method (changes: disarmed only)", &cmd_tof},
     {"stack",   "Show every task's stack usage in bytes (disarmed only)", &cmd_stack},
     {"reboot",  "Reboot the flight controller",                  &cmd_reboot},
 };

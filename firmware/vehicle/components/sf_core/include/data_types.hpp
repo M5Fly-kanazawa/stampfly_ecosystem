@@ -59,15 +59,17 @@ struct TofData {
     float signal_rate;    // Return signal rate [Mcps] (megacounts per second) / 反射信号レート [Mcps]（メガカウント毎秒）
     float ambient_rate;   // Ambient light rate [Mcps]                        / 環境光レート [Mcps]
     float sigma_mm;       // Range standard deviation estimate [mm]           / 距離の標準偏差の推定 [mm]
-    // EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample facts that tell a histogram-merge delay from other
-    // causes. All 0 for a sample that did not come from the driver. See logs/checkout/tof_merge_exp_20261123/.
-    // 実験用（exp/tof-merge-20261123。本線には入れない）: ヒストグラム併合による遅れを他の原因と見分けるための
-    // サンプルごとの事実。ドライバ由来でないサンプルでは 0。
+    // EXPERIMENT (exp/tof-merge-20261123, not for main): per-sample facts for the interrupt experiment (when the sensor said "done"
+    // against when the firmware noticed). All 0 for a sample that did not come from the driver. See
+    // logs/checkout/tof_interrupt_design_20261123/.
+    // 実験用（exp/tof-merge-20261123。本線には入れない）: 割り込みの実験（センサが「完了」と言った時刻と、ファームが気づいた時刻）
+    // のためのサンプルごとの事実。ドライバ由来でないサンプルでは 0。
     uint8_t  stream_count;     // Sensor frame counter (wraps at 256) / センサの測距の通し番号（256 で一周）
-    uint8_t  merge_count;      // Frames summed into this histogram (>= 1; 1 = no merge) / このヒストグラムに足されたフレーム数（1 以上。1 = 併合なし）
-    uint8_t  recom_wait;       // Frames left before merging restarts after a reset (0 = merging) / 併合のやり直し後、併合が再開するまでの残りフレーム数（0 = 併合中）
-    uint8_t  num_objects;      // Objects the driver detected / ドライバが検出した対象の数
     uint32_t processing_us;    // [us] from "data ready confirmed" to "read and post-processing done" / 「準備完了の確認」から「読み出しと後処理の完了」まで
+    uint32_t edge_wait_us;     // [us] last GPIO1 falling edge -> "data ready confirmed"; 65535 = no edge came with this sample / 最後の GPIO1 の立ち下がり -> 「準備完了の確認」。65535 = この標本に立ち下がりが付かなかった
+    uint8_t  irq_count;        // GPIO1 falling edges since the previous sample (saturating at 63) / 前の標本からの GPIO1 の立ち下がりの数（63 で飽和）
+    bool     woke_by_irq;      // the read was started by the interrupt wake-up (not by the 33 ms check) / 読みが割り込みの起床で始まった（33 ms の確認ではない）
+    uint32_t prev_clear_us;    // [us] the clear that followed the PREVIOUS sample: its stamp -> clear done (known only after publishing) / 「前の」標本の後のクリア: その刻印 -> クリア完了（発行の後でないと分からない）
 };
 
 /// Optical flow data from PMW3901 (100Hz)
@@ -142,10 +144,11 @@ struct SensorSnapshot {
     float    tof_front_sigma_mm;      // [mm]   front / 前方
     // EXPERIMENT (exp/tof-merge-20261123): the per-sample facts of TofData, bottom sensor / 実験用: TofData のサンプルごとの事実（底面）
     uint8_t  tof_stream_count;     // sensor frame counter / センサの測距の通し番号
-    uint8_t  tof_merge_count;      // frames merged (>= 1) / 併合されたフレーム数（1 以上）
-    uint8_t  tof_recom_wait;       // frames left before merging restarts / 併合の再開までの残りフレーム数
-    uint8_t  tof_num_objects;      // objects detected / 検出した対象の数
+    uint8_t  tof_irq_count;        // GPIO1 edges since the previous sample / 前の標本からの GPIO1 の立ち下がりの数
+    bool     tof_woke_by_irq;      // read started by the interrupt wake-up / 読みが割り込みの起床で始まった
     uint32_t tof_processing_us;    // [us] ready-confirmed to read-done / 準備完了の確認から読み出し完了まで
+    uint32_t tof_edge_wait_us;     // [us] last edge to ready-confirmed (65535 = unknown) / 最後の立ち下がりから準備完了の確認まで（65535 = 不明）
+    uint32_t tof_prev_clear_us;    // [us] the previous sample's clear time / 前の標本のクリアの時間
     // Per-sensor sample timestamps (the producing sensor's own stamp). The Data
     // Stream uses a CHANGE in these to detect "new sample" per sensor — the
     // shared snapshot timestamp below cannot tell which sensor updated.
@@ -1289,6 +1292,59 @@ struct TofMergeStatus {
     uint8_t  last_result;         // TofMergeResult
     uint16_t handled_count;
     uint32_t timestamp;           // [us]
+};
+
+/// EXPERIMENT (exp/tof-merge-20261123, not for main): CLI `tof wait irq|poll` -> TofTask request to change how the bottom ToF
+/// is read. TofTask checks that the craft is not armed when it executes (INV-3: the CLI only asks, the task decides).
+/// 実験用（本線には入れない）: CLI `tof wait irq|poll` -> TofTask の、下向き ToF の読み方の変更要求。
+/// ARM されていないことは実行するときに TofTask が確認する（INV-3: CLI は頼むだけで、判断と実行はタスク側）。
+struct TofWaitCommand {
+    uint8_t  mode;        // TofReadMode: 0 = poll every 33 ms, 1 = wake on the GPIO1 edge / 0 = 33 ms ごとの確認、1 = GPIO1 の立ち下がりで起こす
+    uint32_t timestamp;   // [us]
+};
+
+/// Outcome of the latest TofWaitCommand. / 直近の TofWaitCommand の結果。
+enum class TofWaitResult : uint8_t {
+    None         = 0,   // no command yet / まだ命令なし
+    Applied      = 1,   // the read method was changed / 読み方を変えた
+    RefusedArmed = 2,   // the craft is armed: nothing was changed / ARM 中: 何も変えていない
+    NoInterrupt  = 3,   // irq asked but the interrupt of the bottom sensor is not armed (sensor not ranging): stays polling / irq を求められたが下向きの割り込みが有効でない（センサが測距中でない）: 定周期のまま
+};
+
+/// Why TofTask went back to polling by itself. / ToF のタスクが自分で定周期の確認へ戻った理由。
+enum class TofIrqFallbackReason : uint8_t {
+    None     = 0,
+    Timeouts = 1,   // no edge for kTofIrqTimeoutFallbackCount waits in a row / 連続して立ち下がりが来なかった
+    Noise    = 2,   // noisy wake-ups in a row / 雑音による起床が連続した
+    Storm    = 3,   // too many edges between two loop passes: the pin's interrupt was switched off / ループの 2 周の間に立ち下がりが多すぎた: そのピンの割り込みを止めた
+};
+
+/// TofTask -> CLI: the read method, the interrupt lines and their counters (Latest). The line level is sampled by TofTask right
+/// before it reads the data-ready register, so the CLI never touches the I2C bus; `handled_count` counts every `tof wait` request
+/// handled (applied or refused).
+/// TofTask -> CLI: 読み方、割り込みの線とその累計（Latest）。線のレベルは ToF のタスクが準備完了のレジスタを読む直前に取る
+/// ので CLI は I2C バスに触れない。`handled_count` は処理した `tof wait` 要求の数（適用でも拒否でも数える）。
+struct TofIrqStatus {
+    uint8_t  mode;                    // TofReadMode in force / 有効な読み方
+    uint8_t  last_result;             // TofWaitResult
+    uint16_t handled_count;
+    uint8_t  last_fallback_reason;    // TofIrqFallbackReason of the latest automatic return / 直近の自動の復帰の理由
+    bool     bottom_irq_armed;        // the bottom interrupt is enabled / 下向きの割り込みが有効
+    bool     front_irq_armed;         // the front interrupt is enabled (front present only) / 前方の割り込みが有効（前方があるときだけ）
+    uint8_t  bottom_level;            // GPIO6 level sampled just before the last data-ready read (0 = low = done) / 直近の準備完了の読みの直前の GPIO6 のレベル
+    uint8_t  bottom_ready;            // the data-ready register read right after it (1 = ready) / その直後に読んだ準備完了のレジスタ
+    uint8_t  front_level;             // GPIO8 level sampled at the same moment of the front poll / 前方の確認の同じ瞬間の GPIO8 のレベル
+    uint8_t  front_ready;
+    uint32_t level_agree_count;       // bottom: checks where (level low) == (register ready) / 下向き: (Low) == (レジスタ完了) だった確認の数
+    uint32_t level_disagree_count;    // bottom: checks where they differed / 下向き: 食い違った確認の数
+    uint32_t bottom_edges;            // total falling edges seen on GPIO6 / GPIO6 の立ち下がりの累計
+    uint32_t front_edges;             // total falling edges seen on GPIO8 / GPIO8 の立ち下がりの累計
+    uint32_t last_edge_wait_us;       // the latest w of the bottom sensor (65535 = unknown) / 下向きの最新の待ち w（65535 = 不明）
+    uint32_t irq_wakes;               // wake-ups by the interrupt, total / 割り込みによる起床の累計
+    uint32_t noisy_wakes;             // wake-ups that found no data or too many edges / データ無し・立ち下がり過多の起床
+    uint32_t timeouts;                // waits that ended without an edge / 立ち下がり無しで終わった待ち
+    uint32_t fallbacks;               // automatic returns to polling / 定周期の確認への自動の復帰の回数
+    uint32_t timestamp;               // [us]
 };
 
 struct MotorTest {

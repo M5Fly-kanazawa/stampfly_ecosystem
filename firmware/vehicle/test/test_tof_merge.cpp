@@ -213,10 +213,10 @@ TEST(the_wire_entry_has_the_documented_layout)
     using sf::datastream::WireToFSample;
     ASSERT_TRUE(sizeof(WireToFSample) == 17);
     ASSERT_TRUE(offsetof(WireToFSample, timestamp_us) == 0 && offsetof(WireToFSample, processing_us) == 4);
-    ASSERT_TRUE(offsetof(WireToFSample, stream_count) == 6 && offsetof(WireToFSample, merge_count) == 7);
-    ASSERT_TRUE(offsetof(WireToFSample, recom_wait) == 8 && offsetof(WireToFSample, num_objects) == 9);
+    ASSERT_TRUE(offsetof(WireToFSample, stream_count) == 6 && offsetof(WireToFSample, edge_wait_us) == 7);
+    ASSERT_TRUE(offsetof(WireToFSample, irq_info) == 9);
     ASSERT_TRUE(offsetof(WireToFSample, range_status) == 10 && offsetof(WireToFSample, signal_q) == 11);
-    ASSERT_TRUE(offsetof(WireToFSample, ambient_q) == 13 && offsetof(WireToFSample, sigma_q) == 15);
+    ASSERT_TRUE(offsetof(WireToFSample, ambient_q) == 13 && offsetof(WireToFSample, prev_clear_us) == 15);
     ASSERT_TRUE(sf::datastream::kPktToFSample == 0x53);
 }
 
@@ -226,17 +226,19 @@ TEST(the_wire_entry_carries_the_snapshot_values_and_the_scales)
     snap.tof_timestamp     = 5000000;
     snap.tof_processing_us = 7300;
     snap.tof_stream_count  = 201;
-    snap.tof_merge_count   = 4;
-    snap.tof_recom_wait    = 2;
-    snap.tof_num_objects   = 1;
+    snap.tof_edge_wait_us  = 1250;
+    snap.tof_irq_count     = 1;
+    snap.tof_woke_by_irq   = true;
+    snap.tof_prev_clear_us = 2100;
     snap.tof_status        = 0;
     snap.tof_signal_rate   = 3.5f;     // x256 = 896
     snap.tof_ambient_rate  = 0.125f;   // x256 = 32
-    snap.tof_sigma_mm      = 2.25f;    // x16 = 36
+    snap.tof_sigma_mm      = 2.25f;    // no longer on the wire (the sigma slot is prev_clear_us) / もう電文に無い（sigma の枠は prev_clear_us）
     const sf::datastream::WireToFSample wire = sf::datastream::toWireToFSample(snap);
     ASSERT_TRUE(wire.timestamp_us == 5000000 && wire.processing_us == 7300);
-    ASSERT_TRUE(wire.stream_count == 201 && wire.merge_count == 4 && wire.recom_wait == 2 && wire.num_objects == 1);
-    ASSERT_TRUE(wire.signal_q == 896 && wire.ambient_q == 32 && wire.sigma_q == 36);
+    ASSERT_TRUE(wire.stream_count == 201 && wire.edge_wait_us == 1250 && wire.prev_clear_us == 2100);
+    ASSERT_TRUE(wire.irq_info == (0x80 | 0x40 | 1));   // layout bit, woke by interrupt, one edge / 並びのビット、割り込みで起床、立ち下がり 1 回
+    ASSERT_TRUE(wire.signal_q == 896 && wire.ambient_q == 32);
     ASSERT_TRUE(wire.timestamp_us - wire.processing_us == 5000000 - 7300);   // ready_us on the PC side / PC 側の ready_us
 }
 
@@ -246,9 +248,13 @@ TEST(the_wire_entry_saturates_and_never_wraps)
     snap.tof_processing_us = 70000;     // above 65535
     snap.tof_signal_rate   = 1000.0f;   // x256 above 65535
     snap.tof_ambient_rate  = -1.0f;     // negative: 0
-    snap.tof_sigma_mm      = 5000.0f;   // x16 above 65535
+    snap.tof_edge_wait_us  = 100000;    // above 65535
+    snap.tof_prev_clear_us = 70000;     // above 65535
+    snap.tof_irq_count     = 200;       // above the 6-bit field
     sf::datastream::WireToFSample wire = sf::datastream::toWireToFSample(snap);
-    ASSERT_TRUE(wire.processing_us == 65535 && wire.signal_q == 65535 && wire.ambient_q == 0 && wire.sigma_q == 65535);
+    ASSERT_TRUE(wire.processing_us == 65535 && wire.signal_q == 65535 && wire.ambient_q == 0);
+    ASSERT_TRUE(wire.edge_wait_us == 65535 && wire.prev_clear_us == 65535);
+    ASSERT_TRUE(wire.irq_info == (0x80 | 0x3F));   // the count saturates inside its 6 bits, the flag bits stay clean / 数は 6 ビットの中で飽和し、フラグのビットは汚れない
 
     snap.tof_signal_rate = std::nanf("");   // a NaN gives 0, not garbage / NaN はゴミでなく 0
     wire = sf::datastream::toWireToFSample(snap);

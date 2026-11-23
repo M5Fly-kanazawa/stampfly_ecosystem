@@ -409,12 +409,12 @@ void write_baro_height_row(const sf::SensorSnapshot& snap)
 void write_tof_sample_row(const sf::SensorSnapshot& snap)
 {
     std::FILE* f = sils_emu_flightlog_stream("tof_sample",
-        "timestamp_us,ready_us,processing_us,stream_count,merge_count,recom_wait,num_objects,range_status,signal_rate,ambient_rate,sigma_mm");
+        "timestamp_us,ready_us,processing_us,stream_count,edge_wait_us,irq_count,woke_by_irq,range_status,signal_rate,ambient_rate,prev_clear_us");
     if (f == nullptr) return;
-    std::fprintf(f, "%lld,%lld,%u,%d,%d,%d,%d,%d,%.7g,%.7g,%.7g\n", (long long)snap.tof_timestamp,
+    std::fprintf(f, "%lld,%lld,%u,%d,%u,%d,%d,%d,%.7g,%.7g,%u\n", (long long)snap.tof_timestamp,
         (long long)snap.tof_timestamp - (long long)snap.tof_processing_us, (unsigned)snap.tof_processing_us,
-        (int)snap.tof_stream_count, (int)snap.tof_merge_count, (int)snap.tof_recom_wait, (int)snap.tof_num_objects,
-        (int)snap.tof_status, (double)snap.tof_signal_rate, (double)snap.tof_ambient_rate, (double)snap.tof_sigma_mm);
+        (int)snap.tof_stream_count, (unsigned)snap.tof_edge_wait_us, (int)snap.tof_irq_count, snap.tof_woke_by_irq ? 1 : 0,
+        (int)snap.tof_status, (double)snap.tof_signal_rate, (double)snap.tof_ambient_rate, (unsigned)snap.tof_prev_clear_us);
 }
 
 void write_sensor_snapshot_rows()
