@@ -368,6 +368,7 @@ stampfly_ecosystem/
 |---------|------|
 | [📖 次のステップ](docs/next_step.md) | シミュレータの使い方、飛行前の確認、飛行方法、開発者向け機能 |
 | [🎛️ 送信機の使い方](docs/guides/controller.md) | メニュー操作、通信モードの切替、ペアリング、ボタンの役割 |
+| [🔁 最初の 1 周（AI と解析）](docs/guides/first-loop-with-ai.md) | 飛ばす → 記録を取る → AI と解析 → 値を設定してもう一度飛ばす |
 | [🧪 独自プログラム開発入門](docs/guides/custom_program.md) | 自分の制御則・推定器を書き、SILS で確認して実機で飛ばすまで |
 | [🧩 ブロックプログラミングガイド](docs/guides/block_programming.md) | ブラウザの Blockly でブロックを並べて飛ばす（`sf blocks`） |
 | [⌨️ sf コマンドリファレンス](docs/commands/README.md) | ビルド・書き込み・ログ取得など全コマンドの説明 |
@@ -761,6 +762,7 @@ The intent and responsibility of each directory is defined in [PROJECT_PLAN.md](
 |----------|-------------|
 | [📖 Next Steps](docs/next_step.md) | Using the simulator, pre-flight checks, how to fly, developer features |
 | [🎛️ Controller Guide](docs/guides/controller.md) | Menu operation, communication modes, pairing, what each button does |
+| [🔁 First Loop with AI](docs/guides/first-loop-with-ai.md) | Fly, record, analyze with an AI, set a value, fly again |
 | [🧪 Custom Program Guide](docs/guides/custom_program.md) | Write your own controller or estimator, verify it in SILS, fly it on the real drone |
 | [🧩 Block Programming Guide](docs/guides/block_programming.md) | Arrange blocks in the browser with Blockly and fly (`sf blocks`) |
 | [⌨️ sf Command Reference](docs/commands/README.md) | Every command: build, flash, log capture, and more |
