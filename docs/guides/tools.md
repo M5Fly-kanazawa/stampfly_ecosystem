@@ -37,7 +37,7 @@ sf log viz
 
 ## ログ取得（sf log wifi）400Hzテレメトリ
 
-StampFlyのWiFi APに接続してWiFi UDPで400Hzテレメトリをキャプチャし、**StampFlyフライトログ
+StampFlyのWiFi（SoftAP）に接続してWiFi UDPで400Hzテレメトリをキャプチャし、**StampFlyフライトログ
 v1一式**（`.sflog.zip`。信号ごとのCSVと`meta.json`/`schema.json`をzipにまとめたもの。以下
 「一式」）として保存します。USBシリアル経由の取得（旧`sf log capture`）は`vehicle_old`専用
 機能として廃止済みです。

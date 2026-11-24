@@ -14,7 +14,7 @@ StampFly のフライトログを取得し、`sf log viz` で可視化する手�
 ### 前提条件
 
 - 開発環境がセットアップ済み（`source setup_env.sh`）
-- StampFly が WiFi モードで起動している
+- StampFly が WiFi の SoftAP モード（`wifi.mode` = 1）で起動している。出荷時は `wifi.mode` = 0 でテレメトリが出ないので、初回に `param set wifi.mode 1` → `param save` → `reboot` が要る（[`sf-log.md`](../commands/sf-log.md) 3 章）
 - Python 3.x と必要なライブラリ（numpy, pandas, matplotlib）がインストール済み
 
 ## 2. ログ取得
@@ -213,7 +213,7 @@ subcommand reference.
 ### Prerequisites
 
 - Development environment set up (`source setup_env.sh`)
-- StampFly running in WiFi mode
+- StampFly running in WiFi SoftAP mode (`wifi.mode` = 1). With the factory `wifi.mode` = 0 no telemetry is sent, so the first time you need `param set wifi.mode 1` -> `param save` -> `reboot` (see [`sf-log.md`](../commands/sf-log.md) section 3)
 - Python 3.x with required libraries (numpy, pandas, matplotlib)
 
 ## 2. Log Capture

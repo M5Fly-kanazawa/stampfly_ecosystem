@@ -2,6 +2,8 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
+> **現行ファームウェアとの違い（注意）:** 本書は `wifi.mode` パラメータができる前の説明を含みます。現行のファームウェアでは、機体の WiFi は `wifi.mode`（起動時にだけ読まれる）で 0 = STA（ルータへ接続。資格情報が無ければ ESP-NOW のみでテレメトリなし）または 1 = SoftAP（機体が `StampFly-XXYY` を出す）のどちらか一方です（`firmware/vehicle/components/sf_comm/comm.cpp` の `startSta`／`startSoftAp`）。SoftAP の IP は `192.168.10.1`（本書の旧記述 `192.168.4.1` は置き換えた）。下の「AP と STA の同時動作」「SSID `StampFly`」の記述は現行ソースと一致しない可能性があり、未確認です。最初の 1 周の手順は [`../commands/sf-log.md`](../commands/sf-log.md) を参照してください。
+
 ## 1. 概要
 
 ### このドキュメントについて
@@ -24,7 +26,7 @@ WiFi STAモードは、StampFlyがWiFiルーター（アクセスポイント）
 | **インターネットアクセス** | OTA更新、クラウドロギング、NTP時刻同期 |
 | **複数環境対応** | 研究室と自宅など、複数のWiFi環境を保存 |
 | **群制御準備** | 複数ドローンを同じルーターに接続（将来） |
-| **APモード併用** | デバッグ用APモード（192.168.4.1）も維持 |
+| **APモード併用** | デバッグ用APモード（192.168.10.1）も維持 |
 
 ### 重要な仕様
 
@@ -127,7 +129,7 @@ WiFi Configuration:
   Mode: AP+STA
   Channel: 6
   AP SSID: StampFly
-  AP IP: 192.168.4.1
+  AP IP: 192.168.10.1
   STA Status: Connected
   STA IP: 192.168.1.123
   Connected to: Lab-WiFi
@@ -270,7 +272,7 @@ WiFi Configuration:
   Mode: AP+STA
   Channel: 6
   AP SSID: StampFly
-  AP IP: 192.168.4.1
+  AP IP: 192.168.10.1
   STA Status: Connected
   STA IP: 192.168.1.123
   Connected to: Lab-WiFi
@@ -292,7 +294,7 @@ wifi sta auto on
 - 研究室で起動: 自動的にLab-WiFiに接続
 - 自宅で起動: Lab-WiFiが不在のため、自動的にHome-WiFiに接続
 - 両環境でROS2開発が可能
-- APモード（192.168.4.1）も併用可能
+- APモード（192.168.10.1）も併用可能
 
 ### シナリオB: フィールドでの飛行（STA不要）
 
@@ -329,7 +331,7 @@ ros2 topic pub /stampfly/control ...
 ### シナリオD: APとSTAの併用
 
 **同時アクセス:**
-- PC-A: StampFly APに接続（192.168.4.1）→ デバッグ用
+- PC-A: StampFly APに接続（192.168.10.1）→ デバッグ用
 - PC-B: 同じルーターに接続（192.168.1.123）→ ROS2連携
 
 **用途:**
@@ -439,7 +441,7 @@ WiFi STA経由でTelnet CLIに接続できます。
 
 **APモード経由（StampFlyのAPに直接接続）:**
 ```bash
-telnet 192.168.4.1 23
+telnet 192.168.10.1 23
 ```
 
 **STAモード経由（同じWiFiルーターに接続）:**
@@ -451,14 +453,14 @@ telnet 192.168.1.123 23
 **ポート番号省略:**
 ```bash
 # 23番はTelnetデフォルトなので省略可能
-telnet 192.168.4.1
+telnet 192.168.10.1
 telnet 192.168.1.123
 ```
 
 ### macOS/Linuxの場合
 
 ```bash
-telnet 192.168.4.1
+telnet 192.168.10.1
 ```
 
 ### Windowsの場合
@@ -468,7 +470,7 @@ Telnetクライアントを有効化：
 2. 「Telnetクライアント」にチェック
 
 または、PuTTYを使用：
-- Host: 192.168.4.1
+- Host: 192.168.10.1
 - Port: 23
 - Connection type: Telnet
 
@@ -509,6 +511,8 @@ NVS Flash Encryptionを有効化してパスワードを保護：
 
 <a id="english"></a>
 
+> **Difference from the current firmware (note):** This guide partly predates the `wifi.mode` parameter. In the current firmware the vehicle's WiFi is one of two, chosen by `wifi.mode` (read only at boot): 0 = STA (joins a router; with no credentials it is ESP-NOW only with no telemetry) or 1 = SoftAP (the vehicle serves `StampFly-XXYY`) (`startSta`/`startSoftAp` in `firmware/vehicle/components/sf_comm/comm.cpp`). The SoftAP IP is `192.168.10.1` (the old `192.168.4.1` in this guide was replaced). The statements below about simultaneous AP and STA operation and the SSID `StampFly` may not match the current source and are unverified. For the first loop see [`../commands/sf-log.md`](../commands/sf-log.md).
+
 ## 1. Overview
 
 ### About This Document
@@ -531,7 +535,7 @@ WiFi STA mode allows StampFly to connect to a WiFi router (access point). This e
 | **Internet Access** | OTA updates, cloud logging, NTP time sync |
 | **Multi-Environment Support** | Save multiple WiFi configs (lab, home, etc.) |
 | **Swarm Control Preparation** | Connect multiple drones to same router (future) |
-| **AP Mode Coexistence** | Debug AP mode (192.168.4.1) maintained |
+| **AP Mode Coexistence** | Debug AP mode (192.168.10.1) maintained |
 
 ### Key Specifications
 
@@ -634,7 +638,7 @@ WiFi Configuration:
   Mode: AP+STA
   Channel: 6
   AP SSID: StampFly
-  AP IP: 192.168.4.1
+  AP IP: 192.168.10.1
   STA Status: Connected
   STA IP: 192.168.1.123
   Connected to: Lab-WiFi
@@ -677,7 +681,7 @@ wifi sta auto on
 - Boot at lab: Auto-connect to Lab-WiFi
 - Boot at home: Auto-connect to Home-WiFi (Lab-WiFi unavailable)
 - ROS2 development in both environments
-- AP mode (192.168.4.1) also available
+- AP mode (192.168.10.1) also available
 
 ### Scenario B: Field Flight (STA Not Needed)
 
@@ -726,7 +730,7 @@ Connect to Telnet CLI via WiFi STA:
 
 **Via AP Mode:**
 ```bash
-telnet 192.168.4.1 23
+telnet 192.168.10.1 23
 ```
 
 **Via STA Mode:**
@@ -737,7 +741,7 @@ telnet 192.168.1.123 23
 
 Port 23 is default for Telnet and can be omitted:
 ```bash
-telnet 192.168.4.1
+telnet 192.168.10.1
 telnet 192.168.1.123
 ```
 

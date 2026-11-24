@@ -264,14 +264,14 @@ sf build vehicle && sf flash vehicle -m
 |-----|-------|------------|
 | 飛行コマンド・問い合わせ（Tello 風テキスト） | UDP 8889 | `sf takeoff`・`sf land`・`sf battery` など（[飛行コマンド](commands/flight-commands.md)） |
 | 状態の表示（50Hz） | UDP 5005 | `sf telemetry`（`--web` でブラウザ表示） |
-| 400Hz の記録 | UDP 8890 | `sf log wifi` |
+| 400Hz の記録 | UDP 8890 | `sf log wifi`（出荷時の `wifi.mode` = 0 ではテレメトリが出ない。初回に `param set wifi.mode 1` → `param save` → `reboot` が要る。[`sf log`](commands/sf-log.md) 3 章） |
 
 ### ログキャプチャ
 
 | コマンド | 説明 |
 |---------|------|
 | `sf log wifi -d 30` | WiFi 経由でテレメトリを 30 秒間キャプチャ |
-| `sf log capture -d 60` | USB シリアル経由で 60 秒間キャプチャ |
+| `sf log convert <一式> --jsonl` | 一式（`.sflog.zip`）から旧形式 `.jsonl` を作る（`analysis/scripts/` の一部向け）。USB シリアル経由の取得（旧 `sf log capture`）は廃止済み |
 | `sf log list` | ログ一覧を表示 |
 | `sf log analyze` | フライトログを解析 |
 
@@ -601,14 +601,14 @@ The vehicle speaks only UDP over WiFi (there is no WebSocket or HTTP server). Se
 |---------|------|-----------------|
 | Flight commands and queries (Tello-style text) | UDP 8889 | `sf takeoff`, `sf land`, `sf battery`, ... ([flight commands](commands/flight-commands.md)) |
 | Live state display (50 Hz) | UDP 5005 | `sf telemetry` (`--web` for the browser) |
-| 400 Hz recording | UDP 8890 | `sf log wifi` |
+| 400 Hz recording | UDP 8890 | `sf log wifi` (with the factory `wifi.mode` = 0 no telemetry is sent; the first time you need `param set wifi.mode 1` -> `param save` -> `reboot`; see [`sf log`](commands/sf-log.md) section 3) |
 
 ### Log Capture
 
 | Command | Description |
 |---------|-------------|
 | `sf log wifi -d 30` | Capture telemetry over WiFi for 30 seconds |
-| `sf log capture -d 60` | Capture over USB serial for 60 seconds |
+| `sf log convert <bundle> --jsonl` | Make a legacy `.jsonl` from a bundle (`.sflog.zip`), for some `analysis/scripts/`. Capture over USB serial (the old `sf log capture`) has been removed |
 | `sf log list` | List logs |
 | `sf log analyze` | Analyze a flight log |
 
