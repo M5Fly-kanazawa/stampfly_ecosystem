@@ -19,8 +19,13 @@ quantifying, over the actual flight window, the chain POS_HOLD depends on:
   7. ToF 高さ (フロー速度スケール)
 
 Usage:
-  python3 analysis/scripts/poshold_analysis.py <log.jsonl> [out_dir]
-  python3 analysis/scripts/poshold_analysis.py --compare <pos.jsonl> <alt.jsonl> [out_dir]
+  python3 analysis/scripts/poshold_analysis.py <log> [out_dir]
+  python3 analysis/scripts/poshold_analysis.py --compare <pos_log> <alt_log> [out_dir]
+
+<log> is a flight-log bundle (.sflog.zip, what `sf log wifi` saves) or a legacy
+.jsonl. A bundle is converted in memory (same as `sf log convert --jsonl`).
+<log> は一式（`sf log wifi` が保存する .sflog.zip）または旧形式 .jsonl。
+一式は内部で変換して読む（`sf log convert --jsonl` と同じ変換）。
 """
 import sys, os, json, math
 import numpy as np
@@ -38,9 +43,26 @@ STATE_NAME = {0: "INIT", 1: "IDLE_GROUND", 2: "IDLE_HELD", 3: "ARMED_GROUND",
               4: "TAKEOFF", 5: "FLYING", 6: "LANDING"}
 
 
+def _bundle_to_tmp_jsonl(path):
+    """Convert a .sflog.zip / bundle folder to a temporary legacy JSONL; return its path.
+    一式を一時的な旧形式 JSONL に変換してそのパスを返す。"""
+    import tempfile
+    lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")
+    sys.path.insert(0, os.path.normpath(lib))
+    import sflog
+    tmp = tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False)
+    tmp.close()
+    sflog.bundle_to_jsonl(sflog.load(path), tmp.name)
+    return tmp.name
+
+
 def load(path):
-    """Group JSONL records by their "id" field."""
+    """Group JSONL records by their "id" field. A bundle is converted first.
+    JSONL を "id" ごとにまとめる。一式（.sflog.zip）は先に変換する。"""
     S = {}
+    tmp = None
+    if str(path).endswith(".sflog.zip") or os.path.isdir(path):
+        tmp = path = _bundle_to_tmp_jsonl(path)
     with open(path) as f:
         for line in f:
             line = line.strip()
@@ -51,6 +73,8 @@ def load(path):
             except Exception:
                 continue
             S.setdefault(d.get("id", "?"), []).append(d)
+    if tmp:
+        os.unlink(tmp)
     return S
 
 
