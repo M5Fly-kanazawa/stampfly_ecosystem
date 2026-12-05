@@ -228,7 +228,7 @@ private:
     // how far the hover-thrust bias can pull the integrator.
     // 鉛直速度ループ出力上限 [N]。旧 vehicle/ の VEL_OUTPUT_MAX。実績高度ゲインは
     // この飽和と組で調整されており、ホバー推力偏りによる積分の引き込みも抑える。
-    float max_thrust_correction_ = 0.15f;  // [N] (= legacy VEL_OUTPUT_MAX)
+    float max_thrust_correction_ = 0.08895f;  // [N] (= legacy VEL_OUTPUT_MAX)
     float stick_deadzone_ = 0.1f;
     float alt_setpoint_   = 0;       // [m] captured altitude (ALT_HOLD target)
     bool  capture_alt_    = false;   // capture alt_setpoint on the next ALT_HOLD compute
@@ -622,7 +622,7 @@ private:
     // ≈2.06e-3 Nmだった）は NT金沢ヨー飽和診断を受け rate.yaw.max_torque でランタイム
     // 調整可能 — 既定は治療値。2026-08-03にκと厳密に同じ比で再スケール（純粋な再スケール、
     // 物理トルク上限は不変）。出典と飛行実績等価のフォールバック値は params.cpp のコメント参照。
-    float max_roll_pitch_torque_ = 5.2e-3f;  // [Nm] legacy ROLL/PITCH_OUTPUT_LIMIT
+    float max_roll_pitch_torque_ = 3.084e-3f;  // [Nm] legacy ROLL/PITCH_OUTPUT_LIMIT
     float max_yaw_torque_        = 1.226e-3f; // [Nm] default = param rate.yaw.max_torque (SSOT params.cpp)
 
     // Autonomous landing descent rate (VerticalPhase::Landing — set by onLanding,

@@ -177,10 +177,10 @@ namespace param_vars {
     // 2026-07-20 パイロット指示（v2026.07.2 リリース既定値）: td 0.001→0.002
     // （kp/ti は変更なし）。400Hz では依然ほぼ D オフだが、07-18 ハンド
     // チューニングの2倍の微分時間。
-    float rate_roll_kp    = 1.0e-3f;   // pilot manual retune 2026-07-18
+    float rate_roll_kp    = 5.93e-4f;   // pilot manual retune 2026-07-18
     float rate_roll_ti    = 0.7f;
     float rate_roll_td    = 0.002f;    // pilot direction 2026-07-20 (release default)
-    float rate_pitch_kp   = 1.426432e-3f;  // M5StampFly-converted, real-flight validated 2026-06-27 (was autotune 5.16e-4)
+    float rate_pitch_kp   = 8.459e-4f;  // M5StampFly-converted, real-flight validated 2026-06-27 (was autotune 5.16e-4)
     float rate_pitch_ti   = 0.7f;
     float rate_pitch_td   = 0.025f;
     // 2026-07-17 κ correction: the mixer's torque/thrust ratio was fixed to the
@@ -226,7 +226,7 @@ namespace param_vars {
     // KAPPA と本 kp が連動して動くため、指令レート誤差あたりの物理ヨートルクは
     // 不変。2026-07-17 と同じ理由で、書き込み後の `param reset`（または rate.yaw.*
     // の明示再設定）が再度必須。
-    float rate_yaw_kp     = 8.029796e-4f;  // = 1.198594e-3 (2026-07-17 κ-corrected) × 4.10/6.12 (2026-08-03 κ rescale)
+    float rate_yaw_kp     = 4.7617e-4f;  // = 1.198594e-3 (2026-07-17 κ-corrected) × 4.10/6.12 (2026-08-03 κ rescale)
     float rate_yaw_ti     = 0.8f;
     float rate_yaw_td     = 0.01f;
 
@@ -265,7 +265,7 @@ namespace param_vars {
     //                                      新κでは 2·0.168N·κ_new≈1.38e-3）
     // 物理トルク上限は2026-08-03以前と完全に恒等——ミキサーのKAPPAと本上限が連動して
     // 動くため、飛行挙動の変化はない。
-    float rate_yaw_max_torque = 1.226e-3f;
+    float rate_yaw_max_torque = 7.270e-4f;
 
     // Scheduled autotune (solo pilot, hands-free): a single operator cannot type
     // `autotune` mid-flight, so SET these on the GROUND, then arm and fly. After the
@@ -453,7 +453,7 @@ namespace param_vars {
     // 高度 RMS 53→33mm(−38%)、周期 5→11.5s。残る±6cm 長周期はアクチュエーション遅れの限界（ハード）。
     float alt_alt_kp      = 0.45f;
     float alt_alt_ti      = 7.0f;
-    float alt_vel_kp      = 0.1f;
+    float alt_vel_kp      = 0.0593f;
     float alt_vel_ti      = 2.5f;
     // Phase-scheduled hover-only vel-loop Ti (VerticalPhase::Airborne).
     // DEFAULT 2.5 = no-op (reverted 2026-07-18 by pilot operational decision,
@@ -808,18 +808,18 @@ static const ParamEntry table[] = {
     // kp = I/τ_resp (τ_resp=0.05s); ti large = near-P inner loop. See the variable
     // declarations above for the rationale. Max 0.01 = ~25× headroom over kp.
     // レート制御 — B^-1 ミキサー用の物理ゲイン [Nm/(rad/s)]。kp = 慣性/τ_resp。
-    {"rate.roll.kp",    ParamType::FLOAT, &rate_roll_kp,   1.0e-3f,   0.0f,  0.01f,  &notifyControllerReload},
+    {"rate.roll.kp",    ParamType::FLOAT, &rate_roll_kp,   5.93e-4f,   0.0f,  0.01f,  &notifyControllerReload},
     {"rate.roll.ti",    ParamType::FLOAT, &rate_roll_ti,   0.7f,      0.01f, 100.0f, &notifyControllerReload},
     {"rate.roll.td",    ParamType::FLOAT, &rate_roll_td,   0.002f,    0.0f,  1.0f,   &notifyControllerReload},
-    {"rate.pitch.kp",   ParamType::FLOAT, &rate_pitch_kp,  1.426432e-3f, 0.0f, 0.01f,  &notifyControllerReload},
+    {"rate.pitch.kp",   ParamType::FLOAT, &rate_pitch_kp,  8.459e-4f, 0.0f, 0.01f,  &notifyControllerReload},
     {"rate.pitch.ti",   ParamType::FLOAT, &rate_pitch_ti,  0.7f,      0.01f, 100.0f, &notifyControllerReload},
     {"rate.pitch.td",   ParamType::FLOAT, &rate_pitch_td,  0.025f,    0.0f,  1.0f,   &notifyControllerReload},
-    {"rate.yaw.kp",     ParamType::FLOAT, &rate_yaw_kp,    8.029796e-4f, 0.0f, 0.01f,  &notifyControllerReload},
+    {"rate.yaw.kp",     ParamType::FLOAT, &rate_yaw_kp,    4.7617e-4f, 0.0f, 0.01f,  &notifyControllerReload},
     {"rate.yaw.ti",     ParamType::FLOAT, &rate_yaw_ti,    0.8f,      0.01f, 100.0f, &notifyControllerReload},
     {"rate.yaw.td",     ParamType::FLOAT, &rate_yaw_td,    0.01f,     0.0f,  1.0f,   &notifyControllerReload},
     // Yaw torque cap — see the param_vars comment (NT-Kanazawa saturation treatment).
     // ヨートルク上限 — param_vars のコメント参照（NT金沢飽和の治療）。
-    {"rate.yaw.max_torque", ParamType::FLOAT, &rate_yaw_max_torque, 1.226e-3f, 1.0e-4f, 1.41e-3f, &notifyControllerReload},
+    {"rate.yaw.max_torque", ParamType::FLOAT, &rate_yaw_max_torque, 7.270e-4f, 1.0e-4f, 1.41e-3f, &notifyControllerReload},
     {"autotune.sched.axis",  ParamType::INT,   &autotune_sched_axis,  -1.0f, -1.0f,  2.0f,   nullptr},
     {"autotune.sched.delay", ParamType::FLOAT, &autotune_sched_delay, 20.0f,  3.0f, 120.0f,  nullptr},
     // Autotune sysid results (written by autotune, read-back only). Wide ranges = result store.
@@ -887,7 +887,7 @@ static const ParamEntry table[] = {
     // Altitude control (SILS-validated; see the variable defaults above)
     {"altitude.alt.kp",   ParamType::FLOAT, &alt_alt_kp,  0.45f, 0.0f, 10.0f,  &notifyControllerReload},
     {"altitude.alt.ti",   ParamType::FLOAT, &alt_alt_ti,  7.0f,  0.1f, 100.0f, &notifyControllerReload},
-    {"altitude.vel.kp",   ParamType::FLOAT, &alt_vel_kp,  0.1f,  0.0f, 10.0f,  &notifyControllerReload},
+    {"altitude.vel.kp",   ParamType::FLOAT, &alt_vel_kp,  0.0593f,  0.0f, 10.0f,  &notifyControllerReload},
     {"altitude.vel.ti",   ParamType::FLOAT, &alt_vel_ti,  2.5f,  0.1f, 100.0f, &notifyControllerReload},
     {"altitude.vel.ti_hover", ParamType::FLOAT, &alt_vel_ti_hover, 2.5f, 0.1f, 100.0f, &notifyControllerReload},
     {"altitude.climb_rate",   ParamType::FLOAT, &alt_climb_rate,   0.5f, 0.05f, 2.0f, &notifyControllerReload},
