@@ -16,6 +16,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **sf CLI を積極的に使用すること** - ビルド、書き込み、診断などは `idf.py` を直接呼ぶのではなく `sf` コマンドを優先する
 - **制御系パラメータの変更提案は必ず数値的シミュレーションで裏付けてから行うこと** - PIDゲイン、フィルタ定数、制御リミット等の変更を提案する際、実際のフライトログデータを使ったシミュレーションで効果を定量的に確認してから提示する。「Tiを短くすれば改善する」のような定性的な推測だけで提案しない。シミュレーションの結果、逆効果であれば提案しない
 
+## ブランチと作業ツリーの運用（Branch and Worktree Rules）
+
+複数の Claude セッションが同時にこのリポジトリを触る。誰が何をしているかを見えるようにし、作業の重なりと置き去りを防ぐため、次のとおりにする（2026-11-27 制定）。作業ツリー（git worktree）とは、同じリポジトリの別のブランチを、別のフォルダに展開したものである。
+
+- **本体のクローンは main に置き、ユーザー専用とする。** セッションは本体のクローンでブランチを切り替えたり、ファイルを編集したりしない
+- **1 つの作業に 1 つのブランチと 1 つの作業ツリーを対応させる。** 作業ツリーは、本体のクローンと同じ階層の `stampfly_ecosystem.wt/` の下に、ブランチ名の `/` を `-` に替えた名前で作る。セッションの一時フォルダ（scratchpad、`/tmp`）には作らない。一時フォルダは再起動などで消え、作業ツリーの登録とコミットされていない変更が置き去りになるため
+  ```bash
+  git -C <本体のクローン> fetch origin
+  git -C <本体のクローン> worktree add -b fix/xxx <本体のクローン>/../stampfly_ecosystem.wt/fix-xxx origin/main
+  ```
+- **作業を始める前に重なりを確かめる。** `gh pr list` と `git worktree list` を見る。同じファイルや同じ機能を触る作業があれば、その持ち主のセッションかユーザーに確かめてから始める
+- **ブランチを作ったら、早めに push して下書きの PR（draft PR）を開く。** PR の一覧を、作業中のブランチの台帳とする。PR の説明には、目的、触る範囲、今の状態を書く。自動試験（GitHub Actions）もブランチごとに走る
+- **main への取り込みは PR だけで行う。** セッションは main へ直接 push しない。自動試験が通ったものを、ユーザーが承認して取り込む
+- **実験ブランチ（`exp/`、`tmp/`）は、終わったら結論を文書に残す。** そのうえで取り込むか、タグ `archive/<ブランチ名>` を付けてからブランチを消す
+- **取り込んだら、作業ツリーとブランチを消す**（`git worktree remove <パス>`、`git branch -d <名前>`）。フォルダが消えて登録だけ残った作業ツリーは `git worktree prune` で消す
+- 例外: ある版を調べるだけでコミットしない確認用の作業ツリーは、一時フォルダに作ってよい。使い終わったら、そのセッションのうちに `git worktree remove` で消す
+
 ## Build Environment
 
 ### ESP-IDF
@@ -400,7 +417,7 @@ StampFly Ecosystem is an educational/research platform for drone control enginee
 **Current Status:** Vehicle firmware supports ACRO/STABILIZE/ALT_HOLD/POS_HOLD, with POS_HOLD validated on real hardware (±6-7cm hold accuracy). Controller firmware is implemented and buildable.
 
 **保留案件: プラットフォームレイヤー分離リファクタリング**
-- ブランチ `refactor/platform-layer` で Phase 1〜3 まで進めていたが、mainの大幅改修と衝突するため一時保留（2026-04-07）
+- ブランチ `refactor/platform-layer` で Phase 1〜3 まで進めていたが、mainの大幅改修と衝突するため一時保留（2026-04-07）。ブランチは 2026-12-06 に削除し、タグ `archive/refactor/platform-layer` に残した（取り出しは `git checkout -b refactor/platform-layer archive/refactor/platform-layer`）
 - mainが一区切りついた時点で、最新mainから再開予定
 - 詳細は auto-memory の `project_platform_refactor_suspended.md` を参照
 
@@ -496,7 +513,7 @@ When developing this codebase, follow this order:
 
 ## 非公開文書の扱い
 
-学会原稿・申請書（科研費等）・個人の研究計画は、この公開リポジトリには置かない（履歴にも残さない、2026-09-05 に履歴から除去済み）。それらは手元の別の非公開リポジトリで管理する。この公開リポジトリ側から非公開リポジトリへのリンクやパスを書かない。クラウド版セッションは作業ブランチを origin に push するため、非公開文書の作業をこのリポジトリで開いてはならない。`.gitignore` の `docs/_private/`・`papers/`・`grants/` は置き間違え防止用である。手元では `git config core.hooksPath .githooks` を一度実行すると、`.githooks/pre-commit` がこれらのパスや申請書関連の語を含むコミットを拒否する。
+学会原稿・申請書（科研費等）・個人の研究計画は、この公開リポジトリには置かない（履歴にも残さない、2026-09-05 に履歴から除去済み）。それらは手元の別の非公開リポジトリで管理する。この公開リポジトリ側から非公開リポジトリへのリンクやパスを書かない。クラウド版セッションは作業ブランチを origin に push するため、非公開文書の作業をこのリポジトリで開いてはならない。`.gitignore` の `docs/_private/`・`papers/`・`grants/` は置き間違え防止用である。手元では `git config core.hooksPath .githooks` を一度実行すると、`.githooks/pre-commit` がこれらのパスや申請書関連の語を含むコミットを拒否する。同じフックは GPS の位置を持つ画像・動画のコミットも拒否し（exiftool が要る）、CI の `image-metadata.yml` も同じ検査をする。
 
 ## Reference
 

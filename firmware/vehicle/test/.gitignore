@@ -1,32 +1,11 @@
 # Build artifacts / ビルド成果物
-test_vehicle
-test_eskf_flip_hold
-test_flip_sequencer
-test_state_manager
+# Every host test builds to a binary named test_<name> with no extension
+# (see Makefile). Ignore them by pattern, so a new test, or a test built on
+# another branch, does not show up as an untracked file.
+# ホスト試験はすべて拡張子の無い実行ファイル test_<名前> になる（Makefile 参照）。
+# 名前の一覧でなく型で無視し、新しい試験や別のブランチで作った試験の実行ファイルが
+# 追跡外のファイルとして現れないようにする。
+test_*
+!test_*.*
 *.o
 *.out
-test_tilt_consistency
-test_sensor_freshness
-test_tof_silence
-test_tof_histogram_merge
-test_tof_health
-test_blind_landing
-test_takeoff_policy
-test_takeoff_landing_release
-test_thrust_excitation
-test_log_ring
-test_loop_timing
-test_step_timing
-test_battery_alert_policy
-test_api_arguments
-test_rotate_guidance
-test_nonfinite_guard
-test_param_range
-test_log_sink
-test_barometric_height
-test_failsafe
-test_pid_derivative
-test_yaw_heading_landing
-test_takeoff_hold_target
-test_param_boot_notice
-test_landing_position_hold
