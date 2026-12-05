@@ -663,13 +663,13 @@ $$|C(-1)| = k_p\left(1 + \frac{1}{\eta}\right) = 9\,k_p \qquad (\eta = 0.125,\; 
 
 | パラメータ | 変更前 | 既定 | 備考 |
 |------|------|------|------|
-| `altitude.alt.kp`（位置ループの比例ゲイン [1/s]） | 0.45 | **0.85** | 自動離陸の上昇（目標高さ → 上昇速度。離陸の上昇率 0.3 m/s で制限）、保持、高さの上限の手前で上昇速度を絞る計算に使われる。スティックで上昇・降下しているあいだは位置ループの出力を使わない |
+| `altitude.alt.kp`（位置ループの比例ゲイン [1/s]） | 0.45 | **0.85** | 自動離陸の上昇（目標高さ → 上昇速度。離陸の上昇率 0.3 m/s で制限）、保持、高さの上限を超えた側の降下（`limitClimbAboveCeiling`）に使われる。上限の手前の絞りは専用の定数（0.45 1/s）で、このゲインに従わない。スティックで上昇・降下しているあいだは位置ループの出力を使わない |
 | `altitude.vel.kp`（速度ループの比例ゲイン [N/(m/s)]） | 0.1 | **0.12** | 速度ループは自動離陸の上昇・保持・スティックの上昇・着陸の降下のすべてで、速度の目標に追従するのに使う |
 | `altitude.vel.ti_hover`（速度ループの積分時間 [s]、保持中） | 2.5 | **2.0** | 保持中（Airborne）だけに使う。離陸の上昇・着陸は `altitude.vel.ti`（2.5 s）で、2 つが異なるのでフェーズ別の切り替え（INV-1。`applyAltVelTiForPhase()`）が既定で初めて働く |
 
 `altitude.alt.ti`（7 s）と `altitude.vel.ti`（2.5 s）は変えていない。
 
-**波及（INV の確認で見つけた副作用）。** 高さの上限（1.2 m）の手前で上昇の指令を絞る計算 `room_rate = altitude.alt.kp × (上限 − 高さ)`（スティック・rc 誘導・API の上昇に効く。`pid_controller.cpp`）は、`altitude.alt.kp` をそのまま使う。0.45 → 0.85 で、この上限は約 1.9 倍になる: スティックの全開（`altitude.climb_rate` = 0.5 m/s）を絞り始める高さは、0.45 のとき約 0.09 m（0.5 m/s ÷ 0.45 = 1.11 m を上限から引いた高さ）で、高さ 0.6 m では 0.27 m/s まで絞られていた。0.85 では約 0.61 m まで絞られず、高さ 0.6 m でも 0.5 m/s で上がれる。SILS の `tof_silent_alt_climb` で、スティックで上がっている途中に ToF が止まったときの頂点が 0.858 → 1.102 m（線 1.1 m）になったのはこれが原因（絞りの上限 0.28 → 0.5 m/s）。実機で絞りが効いていたかは未確認。
+**波及（INV の確認で見つけた副作用）。** 高さの上限（1.2 m）の手前で上昇の指令を絞る計算（スティック・rc 誘導・API の上昇に効く。`pid_controller.cpp`）は、もとは `room_rate = altitude.alt.kp × (上限 − 高さ)` で、`altitude.alt.kp` をそのまま使っていた。0.45 → 0.85 で、この上限は約 1.9 倍になった: スティックの全開（`altitude.climb_rate` = 0.5 m/s）を絞り始める高さは、0.45 のとき約 0.09 m（0.5 m/s ÷ 0.45 = 1.11 m を上限から引いた高さ）で、高さ 0.6 m では 0.27 m/s まで絞られていた。0.85 では約 0.61 m まで絞られず、高さ 0.6 m でも 0.5 m/s で上がれる。SILS の `tof_silent_alt_climb` で、スティックで上がっている途中に ToF が止まったときの頂点が 0.858 → 1.102 m（線 1.1 m）になったのはこれが原因（絞りの上限 0.28 → 0.5 m/s）。**2026-12-05 の対策:** 絞りは専用の定数 `limits::kAltitudeCeilingTaperPerS`（0.45 1/s、`flight_limits.hpp`）を使い、`altitude.alt.kp` には従わない（上限の手前の安全の制限を、保持ループの調整から切り離す）。SILS の実測は、`tof_silent_alt_climb` の頂点が 1.102 → 0.872 m（線 1.1 m）、接地前の降下速度の最大が 0.729 m/s（線 0.95）。`alt_ceiling_stick` は alt_max 1.168 m、`alt_ceiling_stick_noise` は 1.185 m で、どちらも合格。上限 + 余裕を超えた側（`limitClimbAboveCeiling`）は、上限へ戻る降下に高度ループ自身の kp を使うままにした（意図した選択）。実機で絞りが効いていたかは未確認。
 
 **事実（根拠）**
 
@@ -1517,7 +1517,7 @@ The altitude control has two stages: a position PI (`altitude.alt.kp`, `altitude
 
 `altitude.alt.ti` (7 s) and `altitude.vel.ti` (2.5 s) are unchanged.
 
-**Ripple (a side effect found in the INV check).** The calculation that tapers a climb command below the altitude ceiling (1.2 m), `room_rate = altitude.alt.kp x (ceiling - height)` (it acts on the stick, rc guidance and the API climb; `pid_controller.cpp`), uses `altitude.alt.kp` directly. From 0.45 to 0.85 this limit becomes about 1.9 times larger: a full stick (`altitude.climb_rate` = 0.5 m/s) used to be tapered from a height of about 0.09 m upwards (1.2 m minus 0.5 / 0.45 = 1.11 m), and at 0.6 m it was limited to 0.27 m/s. With 0.85 it is not tapered below about 0.61 m, and at 0.6 m the craft may climb at 0.5 m/s. This is why, in SILS `tof_silent_alt_climb`, the peak after the ToF stopped during a stick climb rose from 0.858 to 1.102 m (line 1.1 m): the taper limit went from 0.28 to 0.5 m/s. Whether the taper was effective on a real craft is not confirmed.
+**Ripple (a side effect found in the INV check).** The calculation that tapers a climb command below the altitude ceiling (1.2 m) (it acts on the stick, rc guidance and the API climb; `pid_controller.cpp`) was originally `room_rate = altitude.alt.kp x (ceiling - height)`, using `altitude.alt.kp` directly. From 0.45 to 0.85 this limit became about 1.9 times larger: a full stick (`altitude.climb_rate` = 0.5 m/s) used to be tapered from a height of about 0.09 m upwards (1.2 m minus 0.5 / 0.45 = 1.11 m), and at 0.6 m it was limited to 0.27 m/s. With 0.85 it is not tapered below about 0.61 m, and at 0.6 m the craft may climb at 0.5 m/s. This is why, in SILS `tof_silent_alt_climb`, the peak after the ToF stopped during a stick climb rose from 0.858 to 1.102 m (line 1.1 m): the taper limit went from 0.28 to 0.5 m/s. **Fix of 2026-12-05:** the taper uses its own constant `limits::kAltitudeCeilingTaperPerS` (0.45 1/s, `flight_limits.hpp`) and no longer follows `altitude.alt.kp` (a safety limit near the ceiling, separated from the tuning of the hold loop). Measured in SILS: the peak of `tof_silent_alt_climb` went from 1.102 to 0.872 m (line 1.1 m), maximum descent speed 0.729 m/s (line 0.95); `alt_ceiling_stick` alt_max 1.168 m and `alt_ceiling_stick_noise` 1.185 m, both passing. The hard side above ceiling + margin (`limitClimbAboveCeiling`) still uses the loop's own kp for the descent back to the ceiling, deliberately. Whether the taper was effective on a real craft is not confirmed.
 
 **Facts (evidence)**
 

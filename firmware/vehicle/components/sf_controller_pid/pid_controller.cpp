@@ -364,14 +364,17 @@ float PidController::altitudeHoldClimbRate(float throttle_axis, float altitude)
     }
 
     // Altitude ceiling: no climb command at or above it, the target never rises above it, and below it a
-    // climb command is tapered to the speed the altitude loop itself would approach the ceiling with
-    // (kp x distance): a full-rate climb that is cut at the ceiling overshoots it and chatters around it
-    // (SILS alt_ceiling_stick: 1.13-1.44 m with a plain cut).
-    // 高度上限: 上限以上では上昇指令を出さず、目標も上限を超えさせず、上限より下では上昇指令を、高度ループ自身が
-    // 上限へ近づく速さ（kp × 距離）に絞る: 全速で上がって上限で切ると行き過ぎて上限のまわりで揺れる
-    // （SILS alt_ceiling_stick: 単純に切ると 1.13〜1.44 m）。
+    // climb command is tapered to kAltitudeCeilingTaperPerS x distance (a fixed safety gain, independent of
+    // altitude.alt.kp, so tuning the hold loop does not loosen it): a full-rate climb that is cut at the ceiling
+    // overshoots it and chatters around it (SILS alt_ceiling_stick: 1.13-1.44 m with a plain cut). The hard side above
+    // ceiling + margin (limitClimbAboveCeiling) deliberately keeps the loop's own kp for the descent back.
+    // 高度上限: 上限以上では上昇指令を出さず、目標も上限を超えさせず、上限より下では上昇指令を
+    // kAltitudeCeilingTaperPerS × 距離 に絞る（固定の安全のゲインで altitude.alt.kp に依存しないので、保持ループの
+    // 調整で絞りが緩まない）: 全速で上がって上限で切ると行き過ぎて上限のまわりで揺れる
+    // （SILS alt_ceiling_stick: 単純に切ると 1.13〜1.44 m）。上限 + 余裕を超えた側（limitClimbAboveCeiling）は、
+    // 戻りの降下に高度ループ自身の kp を使う（意図した選択）。
     if (climb_rate_sp > 0.0f) {
-        const float room_rate = alt_pos_.kp * (limits::kAltitudeCeilingM - altitude);   // [m/s], 0 at the ceiling / 上限で 0
+        const float room_rate = limits::kAltitudeCeilingTaperPerS * (limits::kAltitudeCeilingM - altitude);   // [m/s], 0 at the ceiling / 上限で 0
         climb_rate_sp = (room_rate > 0.0f) ? fminf(climb_rate_sp, room_rate) : 0.0f;
     }
     alt_setpoint_ = fminf(alt_setpoint_, limits::kAltitudeCeilingM);
