@@ -364,14 +364,17 @@ float PidController::altitudeHoldClimbRate(float throttle_axis, float altitude)
     }
 
     // Altitude ceiling: no climb command at or above it, the target never rises above it, and below it a
-    // climb command is tapered to the speed the altitude loop itself would approach the ceiling with
-    // (kp x distance): a full-rate climb that is cut at the ceiling overshoots it and chatters around it
-    // (SILS alt_ceiling_stick: 1.13-1.44 m with a plain cut).
-    // 高度上限: 上限以上では上昇指令を出さず、目標も上限を超えさせず、上限より下では上昇指令を、高度ループ自身が
-    // 上限へ近づく速さ（kp × 距離）に絞る: 全速で上がって上限で切ると行き過ぎて上限のまわりで揺れる
-    // （SILS alt_ceiling_stick: 単純に切ると 1.13〜1.44 m）。
+    // climb command is tapered to kAltitudeCeilingTaperPerS x distance (a fixed safety gain, independent of
+    // altitude.alt.kp, so tuning the hold loop does not loosen it): a full-rate climb that is cut at the ceiling
+    // overshoots it and chatters around it (SILS alt_ceiling_stick: 1.13-1.44 m with a plain cut). The hard side above
+    // ceiling + margin (limitClimbAboveCeiling) deliberately keeps the loop's own kp for the descent back.
+    // 高度上限: 上限以上では上昇指令を出さず、目標も上限を超えさせず、上限より下では上昇指令を
+    // kAltitudeCeilingTaperPerS × 距離 に絞る（固定の安全のゲインで altitude.alt.kp に依存しないので、保持ループの
+    // 調整で絞りが緩まない）: 全速で上がって上限で切ると行き過ぎて上限のまわりで揺れる
+    // （SILS alt_ceiling_stick: 単純に切ると 1.13〜1.44 m）。上限 + 余裕を超えた側（limitClimbAboveCeiling）は、
+    // 戻りの降下に高度ループ自身の kp を使う（意図した選択）。
     if (climb_rate_sp > 0.0f) {
-        const float room_rate = alt_pos_.kp * (limits::kAltitudeCeilingM - altitude);   // [m/s], 0 at the ceiling / 上限で 0
+        const float room_rate = limits::kAltitudeCeilingTaperPerS * (limits::kAltitudeCeilingM - altitude);   // [m/s], 0 at the ceiling / 上限で 0
         climb_rate_sp = (room_rate > 0.0f) ? fminf(climb_rate_sp, room_rate) : 0.0f;
     }
     alt_setpoint_ = fminf(alt_setpoint_, limits::kAltitudeCeilingM);
@@ -804,35 +807,27 @@ ControlOutput PidController::compute(
         // POS_HOLD: 位置カスケードがスティック傾き指令を上書きする — 中立は捕捉位置を保持し、
         // roll/pitch を倒すと「再配置」する（水平速度を指令、離すと新位置を再捕捉）。
         // computePositionHold 参照。Grounded 中は動かさない — 保持目標は（自動）離陸時に捕捉。
-        // Not during Landing: the autonomous descent uses direct stick tilt (or the
-        // level gate below), not the position cascade — keep the landing law uniform
-        // across modes (a POS_HOLD landing steers like STABILIZE).
-        // Landing 中は動かさない: 自動降下は位置カスケードでなく直接スティック傾き（下の
-        // 水平判定）を使い、着陸則をモード間で統一する（POS_HOLD 着陸も STABILIZE 同様に操縦）。
+        // LANDING keeps the cascade too (while landingPositionHoldActive(), 2026-12-06): a
+        // centred stick HOLDS the captured position through the descent (the hold target is the
+        // one of the FLYING phase, not re-captured), a deflected stick repositions. On a STALE
+        // link the cascade still runs but with centred sticks (landingHoldSetpoint): a stale
+        // stick is never used. Below the cutoff height the cascade stops and the tilt is the
+        // stick's (levelled by the gate below on a stale link).
+        // LANDING でもカスケードを続ける（landingPositionHoldActive() の間。2026-12-06）: 中立の
+        // スティックは降下の間も捕捉位置を保持し（目標は FLYING のものを引き継ぎ、取り直さない）、
+        // 倒せば再配置。リンク途絶中でもカスケードは動くが、スティックは中立として扱う
+        // （landingHoldSetpoint）: 古いスティックは使わない。打ち切り高度より下ではカスケードを止め、
+        // 傾きはスティックのもの（リンク途絶なら下の水平判定が水平にする）。
+        const bool landing_hold = phase_ == VerticalPhase::Landing && landingPositionHoldActive(state);
         if (current_mode_ >= FlightMode::POS_HOLD &&
             phase_ != VerticalPhase::Grounded &&
-            phase_ != VerticalPhase::Landing) {
-            computePositionHold(state, setpoint, euler.z, dt, roll_sp, pitch_sp);
+            (phase_ != VerticalPhase::Landing || landing_hold)) {
+            computePositionHold(state, landingHoldSetpoint(setpoint), euler.z, dt, roll_sp, pitch_sp);
         }
 
-        // Landing — the SINGLE level gate (INV-2). The pilot keeps roll/pitch/yaw while
-        // the command link is LIVE (a pilot-commanded landing is steerable, same vertical-
-        // only-auto principle as takeoff). If the link is STALE (comm-loss failsafe — no
-        // pilot), force LEVEL: stale sticks must not steer. Link-liveness = setpoint
-        // freshness, so no failsafe flag is threaded and it self-levels if the link drops
-        // mid-descent. roll_sp/pitch_sp already hold the stick tilt; zero them when stale.
-        // Landing — 単一の水平判定（INV-2）。リンク生存中はパイロットが roll/pitch/yaw を保つ
-        // （パイロット指令の着陸は操縦可、離陸と同じ鉛直のみ自動の思想）。リンク途絶（通信途絶
-        // フェイルセーフ＝パイロット不在）なら水平に強制: stale なスティックで操縦させない。生存
-        // 判定は設定点の新鮮さゆえフラグ配線不要、降下中にリンクが切れても自動で水平化する。
-        if (phase_ == VerticalPhase::Landing) {
-            const bool link_live = link_watch_.isFresh(kLandingLinkStaleUs);   // age < stale / 経過 < 窓
-            if (!link_live) {
-                roll_sp = 0.0f;
-                pitch_sp = 0.0f;
-                rate_sp_yaw = 0.0f;
-            }
-        }
+        // Landing — the SINGLE level gate (INV-2), see applyLandingLevelGate().
+        // Landing — 単一の水平判定（INV-2）。applyLandingLevelGate() 参照。
+        applyLandingLevelGate(landing_hold, roll_sp, pitch_sp, rate_sp_yaw);
 
         // @design architecture.md INV-1 — attitude trim at the single cascade
         //        confluence: equilibrium tilt added to the angle SETPOINT for EVERY
@@ -1702,6 +1697,63 @@ void PidController::resetDobStates(float current_thrust)
     dob_engage_count_ = 0;
 }
 
+/// Whether the position cascade runs in the LANDING phase: the mode is POS_HOLD or above, the downward ToF is alive (the altitude estimate is then believable, and the optical-flow
+/// conversion height with it) and the estimated height is above kLandingPositionHoldCutoffM (below it the estimator pins position and velocity at zero once the ground flag is set,
+/// and the flow sensor is at its worst). The link is NOT a condition: on a stale link the hold runs with centred sticks (landingHoldSetpoint), so INV-2 (a stale stick is never used) holds.
+/// LANDING で位置カスケードを動かすか: モードが POS_HOLD 以上、下向き ToF が動作（高度推定が信用でき、フローの換算の高さも）、推定高度が kLandingPositionHoldCutoffM より上
+/// （それ未満では接地フラグが立つと推定器が位置・速度を 0 に固定し、フローも最も悪い）。リンクは条件でない: 途絶中は中立のスティックで保持が動く（landingHoldSetpoint）ので、
+/// INV-2（古いスティックは使わない）は保たれる。
+/// @design detailed_design.md §3.1 FLYING → LANDING — a POS_HOLD landing holds the position down to the cutoff height [OK]
+/// @design architecture.md INV-1 — the horizontal law is the one cascade of the flight phases, not a parallel path [OK]
+/// @design architecture.md INV-2 — a stale stick is never used: the hold runs with centred sticks, below the cutoff the level gate acts [OK]
+bool PidController::landingPositionHoldActive(const StateEstimate& state) const
+{
+    if (current_mode_ < FlightMode::POS_HOLD || state.tof_silent) {
+        return false;
+    }
+    const float altitude = -state.position[2];   // NED z-down -> altitude up / NED の z は下向き -> 高度（上が正）
+    return altitude > kLandingPositionHoldCutoffM;
+}
+
+/// The setpoint the position cascade reads: in LANDING with a stale link the roll/pitch sticks are centred (a stale stick is never used); otherwise the setpoint as it is.
+/// 位置カスケードが読む設定点: リンク途絶の LANDING では roll/pitch スティックを中立にする（古いスティックは使わない）。それ以外はそのまま。
+/// @design architecture.md INV-2 — a stale stick is never used [OK]
+CommandSetpoint PidController::landingHoldSetpoint(const CommandSetpoint& setpoint) const
+{
+    CommandSetpoint centred = setpoint;
+    if (phase_ == VerticalPhase::Landing && !landingLinkLive()) {
+        centred.roll = 0.0f;
+        centred.pitch = 0.0f;
+    }
+    return centred;
+}
+
+/// Whether the command link is LIVE in the LANDING phase: the setpoint is fresher than kLandingLinkStaleUs (500 ms, R16). A never-received link is not live.
+/// LANDING でのリンク生存: 設定点が kLandingLinkStaleUs（500 ms, R16）より新しい。一度も来ていないリンクは生存でない。
+bool PidController::landingLinkLive() const
+{
+    return link_watch_.isFresh(kLandingLinkStaleUs);   // age < stale / 経過 < 窓
+}
+
+/// Landing — the SINGLE level gate (INV-2). While the link is LIVE the pilot keeps roll/pitch/yaw (a pilot-commanded landing is steerable, same vertical-only-auto principle as takeoff).
+/// On a STALE link (comm-loss failsafe, or an API-only flight with no transmitter) the stick is never used: yaw is zeroed always, and roll/pitch are zeroed unless the position hold ran
+/// (it already commanded them from centred sticks, landingHoldSetpoint). Link-liveness = setpoint freshness, so no failsafe flag is threaded and it self-levels if the link drops mid-descent.
+/// Landing — 単一の水平判定（INV-2）。リンク生存中はパイロットが roll/pitch/yaw を保つ（パイロット指令の着陸は操縦可、離陸と同じ鉛直のみ自動の思想）。リンク途絶（通信途絶フェイルセーフ、
+/// または送信機のない API だけの飛行）ではスティックを決して使わない: yaw は常に 0、roll/pitch は位置保持が動いていなければ 0（動いていれば中立のスティックで既に指令済み、landingHoldSetpoint）。
+/// 生存判定は設定点の新鮮さゆえフラグ配線不要、降下中にリンクが切れても自動で水平化する。
+/// @design architecture.md INV-2 — a stale stick is never used (hold with centred sticks, or level) [OK]
+void PidController::applyLandingLevelGate(bool position_hold_ran, float& roll_sp, float& pitch_sp, float& rate_sp_yaw) const
+{
+    if (phase_ != VerticalPhase::Landing || landingLinkLive()) {
+        return;
+    }
+    if (!position_hold_ran) {
+        roll_sp = 0.0f;
+        pitch_sp = 0.0f;
+    }
+    rate_sp_yaw = 0.0f;
+}
+
 void PidController::computePositionHold(const StateEstimate& state,
                                         const CommandSetpoint& setpoint, float yaw,
                                         float dt, float& roll_sp, float& pitch_sp)
@@ -2000,6 +2052,11 @@ void PidController::onLanding()
     applyAltVelTiForPhase();    // → climb ti (gentle, bounds windup) / climb ti へ（穏やか）
     resetDobStates(hover_thrust_);  // DOB is Airborne-only; re-seed for the next entry / DOBはAirborne限定、次回進入用に再シード
     landing_settle_t_ = 0.0f;   // near-ground settle ramp starts fresh / 着地アシストのランプを初期化
+    // The velocity guidance (Tello `rc`) ends with the landing command: its staleness decay runs only in the Airborne phase, so a velocity left in place would keep moving the craft
+    // through the descent now that the position hold runs in LANDING (the hold target stays where it is; a position guidance (mode 1) stops walking at its present point).
+    // 速度誘導（Tello `rc`）は着陸の命令で終わる: その鮮度減衰は Airborne でしか動かないので、残した速度は、LANDING でも位置保持が動くようになったいま、降下の間も機体を動かし続ける
+    // （保持の目標はそのまま。位置誘導（mode 1）は今の点で歩くのをやめる）。
+    guide_vx_ = guide_vy_ = guide_vz_ = guide_vyaw_ = 0.0f;
     blind_descent_.stop();   // the descent without a ToF starts fresh too / ToF なしの降下も仕切り直し
     blind_descent_.beginLanding();   // ... and so does the late-fall time of this LANDING / ... この LANDING の後半の低下の時間も数え直す
 

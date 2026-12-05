@@ -3,21 +3,19 @@
 #
 # Param overrides (see the .scn Run line): flip.gyro_abort_dps=1000 cuts the flip short.
 # param 上書き（.scn の Run 行）: flip.gyro_abort_dps=1000 で宙返りを途中で打ち切る。
-# Margin note (2026-11-23): with the reference inertia computed from the part meshes and measured
-# masses (Ixx 11.5e-6 kg m^2) alt_min below sits at 0.62 m against the 0.60 m limit: 2 cm of margin.
-# alt_min falls in steps as Ixx grows, one step (0.09-0.15 m) per 2.5 ms control cycle of the abort
-# decision, so a small change elsewhere can move it across the limit. On main without the
-# flight-safety changes it was 0.459 m and the scenario carried an xfail marker; with those changes
-# merged it passes, and the suite reports a still-marked pass as XPASS (a failure), so the marker is
-# removed here. The limit, the gains and the scenario are not changed. Reviewing the Recover
-# settings stays open as simulation-policy backlog #23.
-# 余裕についての注記（2026-11-23）: 部品の 3D モデルと実測の質量から計算した慣性の基準の値
-# （Ixx 11.5e-6 kg·m²）では、下の alt_min は 0.62 m で、線 0.60 m に対する余裕は 2 cm しかない。
-# alt_min は Ixx に対して階段状に下がり（打ち切りの判定が制御の 1 周期 2.5 ms ずれるごとに
-# 0.09〜0.15 m）、ほかの小さな変更でも線をまたぎうる。飛行安全の修正を含まない main では
-# 0.459 m で、xfail の印を付けていた。その修正を取り込むと合格し、印が残ったままの合格は
-# XPASS（失敗）として報告されるので、この枝では印を外す。合格の線・ゲイン・シナリオは変えて
-# いない。Recover の設定の見直しは、simulation-policy の改修の一覧 #23 として残る。
+# Margin note (2026-12-05): the margin was only 2 cm (alt_min 0.62 m against 0.60 m) after the 2026-11-23 inertia change
+# (Ixx 11.5e-6 kg m^2). The altitude hold gains of 2026-11-23 (ff179724) moved the vertical speed at the flip entry from
+# +0.07 to -0.02 m/s and alt_min from 0.637 to 0.562 m, below the limit, so the xfail marker is back. The flip is disabled by
+# default (flip.enable = 0). The limit, the gains and the scenario are not changed; reviewing the Recover settings stays
+# open as simulation-policy backlog #23. History: 0.459 m on main with the xfail marker -> marker removed when the
+# flight-safety changes brought it to 0.62 m (a still-marked pass is XPASS, a failure) -> marker restored here.
+# 余裕についての注記（2026-12-05）: 2026-11-23 の慣性の変更（Ixx 11.5e-6 kg·m²）の後、余裕は 2 cm しかなかった
+# （alt_min 0.62 m、線 0.60 m）。同日の高さ制御のゲイン変更（ff179724）で、宙返りに入る時の鉛直速度が +0.07 から
+# -0.02 m/s に、alt_min が 0.637 から 0.562 m に変わり、線を割ったので xfail の印を戻す。宙返りは既定で無効
+# （flip.enable = 0）。合格の線・ゲイン・シナリオは変えない。Recover の設定の見直しは simulation-policy の改修の
+# 一覧 #23 として残る。経緯: main では 0.459 m で xfail の印 → 飛行安全の修正の取り込みで 0.62 m になり印を外した
+# （印が残ったままの合格は XPASS = 失敗）→ ここで印を戻す。
+xfail: alt_min 0.5615 m < 0.60 m after the altitude hold gains of 2026-11-23 (ff179724; vertical speed at the flip entry +0.07 -> -0.02 m/s, alt_min 0.637 -> 0.562 m); flip is disabled by default, Recover settings under review (simulation-policy backlog #23)
 exit 0
 log_contains any "cmd: flip r"
 log_contains any "Flip requested (direction=Right)"

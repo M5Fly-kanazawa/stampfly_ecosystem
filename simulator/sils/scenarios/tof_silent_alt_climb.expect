@@ -2,7 +2,7 @@
 # ALT_HOLD のスティックで上昇中（約 0.8 m、約 0.3 m/s）に下向き ToF が出力停止
 #
 # Chain: auto-takeoff + stick climb → ToF output stops at ~0.8 m while rising at ~0.3 m/s → FLYING → LANDING (the pilot's
-# stick is ignored from now on) → the blind velocity loop stops the climb (peak 0.92 m, 0.12 m above the silence) and lets
+# stick is ignored from now on) → the blind velocity loop stops the climb (peak 0.87 m, 0.07 m above the silence) and lets
 # the craft down → touchdown (detector / impact cut) inside the 10 s limit → ARM is refused. A climb to 1.55 m at 0.57 m/s
 # (peak 1.79 m, touchdown 0.47 m/s) does not occur: the altitude ceiling bounds the stick climb at 1.2 m
 # and tapers it, so the climb at the silence is slower and lower. The fastest climb at a silence is the auto-takeoff
@@ -22,8 +22,8 @@ log_absent any "touchdown by time"
 order "in FLYING/ALT_HOLD → LANDING" "Blind landing: ToF silent"
 order "Blind landing: ToF silent" "Transition: LANDING → IDLE_GROUND"
 order "Transition: LANDING → IDLE_GROUND" "ARM rejected: downward ToF is silent"
-# The climb momentum is stopped: peak 0.92 m (measured, 0.12 m above the silence altitude of ~0.8 m). Bound 1.1 m.
-# 上昇の勢いは止まる: 最大 0.92 m（実測。出力停止高度の約 0.8 m から 0.12 m 上）。上限 1.1 m。
+# The climb momentum is stopped: peak 0.87 m (measured 2026-12-05, 0.07 m above the silence altitude of ~0.8 m). Bound 1.1 m.
+# 上昇の勢いは止まる: 最大 0.87 m（2026-12-05 の実測。出力停止高度の約 0.8 m から 0.07 m 上）。上限 1.1 m。
 metric alt_max < 1.1 in 14.4 23.8
 # Touchdown speed after that climb: measured 0.77 m/s (truth). Bound 0.95 m/s: the thrust of the descent without a ToF is at most
 # 0.95 x the support thrust (it cannot climb whatever the velocity estimate says), so once the velocity target is reached the
