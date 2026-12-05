@@ -116,6 +116,20 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
                                        ('arm_block', 'int', 'enum'),
                                        ('attitude_mismatch', 'int', '0/1'),
                                        ('attitude_verified', 'int', '0/1'))},
+    'tof_silence': {   'file': 'tof_silence.csv',
+                       'source': 'ToFSilence (0x4E)',
+                       'nominal_rate_hz': 50,
+                       'required': False,
+                       'columns': (   ('timestamp_us', 'int', 'us'),
+                                      ('vertical_velocity_up', 'float', 'm/s'),
+                                      ('vertical_rise_m', 'float', 'm'),
+                                      ('descent_thrust_ratio', 'float', '-'),
+                                      ('tof_silent', 'int', '0/1'),
+                                      ('tof_reason', 'int', 'enum'),
+                                      ('tof_altitude_reliable', 'int', '0/1'),
+                                      ('tof_invalid_stuck', 'int', '0/1'),
+                                      ('tof_status_stale', 'int', '0/1'),
+                                      ('mode_block', 'int', 'enum'))},
     'pilot': {   'file': 'pilot.csv',
                  'source': 'Control (0x42)',
                  'nominal_rate_hz': 50,
@@ -142,7 +156,11 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
                                    ('alt_vel_target', 'float', 'm/s'),
                                    ('climb_rate_cmd', 'float', 'm/s'),
                                    ('pos_setpoint_x', 'float', 'm'),
-                                   ('pos_setpoint_y', 'float', 'm'))},
+                                   ('pos_setpoint_y', 'float', 'm'),
+                                   ('thrust_excitation_state', 'int', 'bitfield'),
+                                   (   'thrust_excitation_amplitude',
+                                       'int',
+                                       '1/1000 of the hover thrust'))},
     'baro': {   'file': 'baro.csv',
                 'source': 'Baro (0x45)',
                 'nominal_rate_hz': 50,
@@ -150,6 +168,16 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
                 'columns': (   ('timestamp_us', 'int', 'us'),
                                ('altitude', 'float', 'm'),
                                ('pressure', 'float', 'Pa'))},
+    'baro_height': {   'file': 'baro_height.csv',
+                       'source': 'BaroHeight (0x52)',
+                       'nominal_rate_hz': 50,
+                       'required': False,
+                       'columns': (   ('timestamp_us', 'int', 'us'),
+                                      ('height', 'float', 'm'),
+                                      ('offset', 'float', 'm'),
+                                      ('valid', 'int', '0/1'),
+                                      ('learned', 'int', '0/1'),
+                                      ('offset_age', 'float', 's'))},
     'tof_bottom': {   'file': 'tof_bottom.csv',
                       'source': 'ToF bottom (0x44)',
                       'nominal_rate_hz': 30,
@@ -201,6 +229,80 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
                                  ('pid_yaw_kp', 'float', 'unitless (gain)'),
                                  ('pid_yaw_ti', 'float', 's'),
                                  ('pid_yaw_td', 'float', 's'))},
+    'tof_diagnostics': {   'file': 'tof_diagnostics.csv',
+                           'source': 'Status v4 (0x4F, 224 B)',
+                           'nominal_rate_hz': 1,
+                           'required': False,
+                           'columns': (   ('timestamp_us', 'int', 'us'),
+                                          ('bottom_range_status', 'int', 'enum'),
+                                          ('bottom_signal_rate', 'float', 'Mcps'),
+                                          ('bottom_ambient_rate', 'float', 'Mcps'),
+                                          ('bottom_sigma_mm', 'float', 'mm'),
+                                          ('front_range_status', 'int', 'enum'),
+                                          ('front_signal_rate', 'float', 'Mcps'),
+                                          ('front_ambient_rate', 'float', 'Mcps'),
+                                          ('front_sigma_mm', 'float', 'mm'))},
+    'loop_timing': {   'file': 'loop_timing.csv',
+                       'source': 'Status v4 (0x4F, 224 B)',
+                       'nominal_rate_hz': 1,
+                       'required': False,
+                       'columns': (   ('timestamp_us', 'int', 'us'),
+                                      ('imu_cycles', 'int', 'count'),
+                                      ('imu_period_max_us', 'int', 'us'),
+                                      ('imu_late_count', 'int', 'count'),
+                                      ('imu_busy_max_us', 'int', 'us'),
+                                      ('imu_over_budget_count', 'int', 'count'),
+                                      ('imu_last_late_us', 'int', 'us'),
+                                      ('imu_armed_cycles', 'int', 'count'),
+                                      ('imu_armed_period_max_us', 'int', 'us'),
+                                      ('imu_armed_late_count', 'int', 'count'),
+                                      ('imu_armed_busy_max_us', 'int', 'us'),
+                                      ('imu_armed_over_budget_count', 'int', 'count'),
+                                      ('control_cycles', 'int', 'count'),
+                                      ('control_period_max_us', 'int', 'us'),
+                                      ('control_late_count', 'int', 'count'),
+                                      ('control_busy_max_us', 'int', 'us'),
+                                      ('control_over_budget_count', 'int', 'count'),
+                                      ('control_last_late_us', 'int', 'us'),
+                                      ('control_armed_cycles', 'int', 'count'),
+                                      ('control_armed_period_max_us', 'int', 'us'),
+                                      ('control_armed_late_count', 'int', 'count'),
+                                      ('control_armed_busy_max_us', 'int', 'us'),
+                                      (   'control_armed_over_budget_count',
+                                          'int',
+                                          'count'))},
+    'nonfinite': {   'file': 'nonfinite.csv',
+                     'source': 'Status v4 (0x4F, 224 B)',
+                     'nominal_rate_hz': 1,
+                     'required': False,
+                     'columns': (   ('timestamp_us', 'int', 'us'),
+                                    ('checked_cycles', 'int', 'count'),
+                                    ('detected_cycles', 'int', 'count'),
+                                    ('estimate_input', 'int', 'count'),
+                                    ('setpoint_input', 'int', 'count'),
+                                    ('control_reference', 'int', 'count'),
+                                    ('control_output', 'int', 'count'),
+                                    ('mixer_output', 'int', 'count'),
+                                    ('motor_command', 'int', 'count'),
+                                    ('first_us', 'int', 'us'),
+                                    ('first_stage', 'int', 'enum'))},
+    'link_health': {   'file': 'link_health.csv',
+                       'source': 'Status v4 (0x4F, 224 B)',
+                       'nominal_rate_hz': 1,
+                       'required': False,
+                       'columns': (   ('timestamp_us', 'int', 'us'),
+                                      ('log_stream_overflow', 'int', 'count'),
+                                      ('send_drops', 'int', 'count'),
+                                      ('entry_drops', 'int', 'count'),
+                                      ('text_dropped_lines', 'int', 'count'))},
+    'text_log': {   'file': 'text_log.csv',
+                    'source': 'TextLog (0x51)',
+                    'nominal_rate_hz': None,
+                    'required': False,
+                    'columns': (   ('timestamp_us', 'int', 'us'),
+                                   ('truncated', 'int', '0/1'),
+                                   ('dropped_before', 'int', 'count'),
+                                   ('text', 'str', 'text'))},
     'eskf_cov': {   'file': 'eskf_cov.csv',
                     'source': 'ESKF P-diag (0x49)',
                     'nominal_rate_hz': None,
@@ -252,6 +354,12 @@ STREAMS = {   'imu': {   'file': 'imu.csv',
 COLUMN_NAMES = {
     name: [c[0] for c in info['columns']] for name, info in STREAMS.items()
 }
+
+# Trailing columns that a bundle from older firmware may lack (YAML `optional: true`):
+# check.py does not report them as missing. stream name -> [column names].
+# 旧ファームの一式に無いことがある末尾の列（YAML の `optional: true`）。check.py は欠落として
+# 報告しない。ストリーム名 -> [列名]。
+OPTIONAL_COLUMNS = {'ctrl_ref': ['thrust_excitation_state', 'thrust_excitation_amplitude']}
 
 # Streams that MUST be present in every v1 bundle (only imu.csv today --
 # every other stream is optional because not every firmware/scenario
@@ -845,12 +953,19 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                                               '前判定の阻害理由（ArmBlock、SystemMode.arm_block）。0=None（判定を通る）, '
                                               '1=Pairing, 2=Battery, 3=Calibrating, '
                                               '4=BenchRelevel, 5=TiltPending, '
-                                              '6=TiltMismatch。',
+                                              '6=TiltMismatch, 7=TofSilent（下向き ToF '
+                                              'の出力停止のエピソード中: 新サンプルが来ないか、推定器がまだ ToF '
+                                              'を取り込み直していない。ACRO を含む全モードで ARM を拒否）。',
                             'description_en': 'Pre-arm gate block reason (ArmBlock, '
                                               'SystemMode.arm_block). 0=None (gates '
                                               'pass), 1=Pairing, 2=Battery, '
                                               '3=Calibrating, 4=BenchRelevel, '
-                                              '5=TiltPending, 6=TiltMismatch.'},
+                                              '5=TiltPending, 6=TiltMismatch, '
+                                              '7=TofSilent (a downward-ToF silence '
+                                              'episode: no new samples, or the '
+                                              'estimator has not re-acquired the ToF '
+                                              'yet; ARM is refused in every mode, ACRO '
+                                              'included).'},
                         {   'name': 'attitude_mismatch',
                             'type': 'int',
                             'unit': '0/1',
@@ -867,6 +982,136 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                                               'judged and agrees '
                                               '(SystemStatus.attitude_verified). '
                                               'Required for ARM.'}],
+    'tof_silence': [   {   'name': 'timestamp_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': '機体起動基準のマイクロ秒タイムスタンプ（統合パケット最終サンプルの IMU '
+                                             '時刻）。',
+                           'description_en': 'Vehicle boot-relative microsecond '
+                                             'timestamp (IMU time of the unified '
+                                             "packet's last sample)."},
+                       {   'name': 'vertical_velocity_up',
+                           'type': 'float',
+                           'unit': 'm/s',
+                           'description_ja': '加速度計の積分に基づく鉛直速度の推定（上が正。ControllerStatus.vertical_velocity_up）。ToF '
+                                             'なし降下の速度ループが使う値で、ESKF '
+                                             'の速度ではない。制御器が最後に発行した値で、disarm '
+                                             '中は更新されない（flight_phase の flight_state '
+                                             'と合わせて読む）。',
+                           'description_en': 'Accelerometer-integral vertical velocity '
+                                             'estimate, up positive '
+                                             '(ControllerStatus.vertical_velocity_up). '
+                                             'The value the velocity loop of the '
+                                             'descent without a ToF uses, not the ESKF '
+                                             'velocity. The last value the controller '
+                                             'published; not updated while disarmed '
+                                             '(read together with '
+                                             'flight_phase.flight_state).'},
+                       {   'name': 'vertical_rise_m',
+                           'type': 'float',
+                           'unit': 'm',
+                           'description_ja': '機体が地上で最後に静止してからの上昇量の推定（ControllerStatus.vertical_rise_m。静止中は '
+                                             '0）。加速度の積分なのでオフセット誤差で時間とともにずれる。制御器が最後に発行した値で、disarm '
+                                             '中は更新されない。',
+                           'description_en': 'Estimated rise since the craft last '
+                                             'rested on the ground '
+                                             '(ControllerStatus.vertical_rise_m; 0 at '
+                                             'rest). An accelerometer integral, so an '
+                                             'offset error makes it drift with time. '
+                                             'The last value the controller published; '
+                                             'not updated while disarmed.'},
+                       {   'name': 'descent_thrust_ratio',
+                           'type': 'float',
+                           'unit': '-',
+                           'description_ja': 'ToF なし降下の指令推力 ÷ '
+                                             '支持推力（ControllerStatus.blind_thrust_ratio）。0 '
+                                             'は ToF なし降下をしていない。上限は '
+                                             '0.95（機体を支える推力より小さく、上昇できない）。',
+                           'description_en': 'Commanded thrust / support thrust of the '
+                                             'descent without a ToF '
+                                             '(ControllerStatus.blind_thrust_ratio). 0 '
+                                             '= no such descent. The ceiling is 0.95 '
+                                             '(below the thrust that holds the craft, '
+                                             'so it cannot climb).'},
+                       {   'name': 'tof_silent',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': '下向き ToF '
+                                             'の出力停止のエピソード中（FailsafeStatus.tof_silent）。新サンプルが '
+                                             '0.3 s 来ない、飛行中に無効サンプルだけが続く、または推定器がまだ ToF '
+                                             'を取り込み直していない間 1。',
+                           'description_en': 'A downward-ToF silence episode is in '
+                                             'progress (FailsafeStatus.tof_silent): no '
+                                             'new sample for 0.3 s, only invalid '
+                                             'samples while flying, or the estimator '
+                                             'has not re-acquired the ToF yet.'},
+                       {   'name': 'tof_reason',
+                           'type': 'int',
+                           'unit': 'enum',
+                           'description_ja': '出力停止の理由（ToFSilenceReason、FailsafeStatus.tof_reason）。0=None, '
+                                             '1=NoSample（新サンプルが来ない）, '
+                                             '2=InvalidStuck（飛行中に無効サンプルだけ）, '
+                                             '3=Reacquiring（サンプルは戻ったが推定器が取り込み直していない）, '
+                                             '4=StatusStale（failsafe_status '
+                                             '自体が更新されない。読む側が付ける）。tof_silent=0 のときは 0。',
+                           'description_en': 'Why the ToF is silent (ToFSilenceReason, '
+                                             'FailsafeStatus.tof_reason). 0=None, '
+                                             '1=NoSample, 2=InvalidStuck (only invalid '
+                                             'samples while flying), 3=Reacquiring '
+                                             '(samples are back, the estimator has not '
+                                             're-acquired the ToF), 4=StatusStale '
+                                             '(failsafe_status itself is not '
+                                             'refreshed; set by the reader). 0 while '
+                                             'tof_silent=0.'},
+                       {   'name': 'tof_altitude_reliable',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': 'ToF '
+                                             'の高度を信用できる（ToFHealth.altitude_reliable）: '
+                                             '推定器が小さなイノベーションでサンプルを連続して採用し、ToF '
+                                             'が一定時間生存している。',
+                           'description_en': 'The ToF altitude can be trusted '
+                                             '(ToFHealth.altitude_reliable): the '
+                                             'estimator adopted samples in a row with '
+                                             'a small innovation and the ToF has been '
+                                             'alive for a set time.'},
+                       {   'name': 'tof_invalid_stuck',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': '飛行中に無効サンプルだけが続いている（ToFHealth.invalid_stuck）。地上の無効は正常なので '
+                                             '0。',
+                           'description_en': 'Flying, and only invalid samples for a '
+                                             'set time (ToFHealth.invalid_stuck). 0 on '
+                                             'the ground, where invalid is normal.'},
+                       {   'name': 'tof_status_stale',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': 'failsafe_status 自体が更新されていない（表示用の判定。1 '
+                                             'のとき読む側は ToF を出力停止と扱う）。',
+                           'description_en': 'failsafe_status itself is no longer '
+                                             'refreshed (a display test; a reader '
+                                             'treats the ToF as silent while it is '
+                                             '1).'},
+                       {   'name': 'mode_block',
+                           'type': 'int',
+                           'unit': 'enum',
+                           'description_ja': '直近のフライトモード変更要求が拒否された理由（ModeBlock、SystemMode.mode_block）。0=None（拒否中の要求なし）, '
+                                             '1=TofSilent（地上で ALT_HOLD/POS_HOLD '
+                                             'を拒否。要求は持続し、エピソードが終わると自動で適用される）, '
+                                             '2=TofSwitchConsumed（飛行中のエピソードで '
+                                             'ALT_HOLD/POS_HOLD '
+                                             'を拒否。スイッチのエッジは消費され、パイロットが入れ直す必要がある）。',
+                           'description_en': 'Why the latest flight-mode change '
+                                             'request was refused (ModeBlock, '
+                                             'SystemMode.mode_block). 0=None (no '
+                                             'refused request pending), 1=TofSilent '
+                                             '(ALT_HOLD/POS_HOLD refused on the '
+                                             'ground; the request persists and applies '
+                                             'by itself when the episode ends), '
+                                             '2=TofSwitchConsumed (refused in flight '
+                                             'during an episode; the switch edge is '
+                                             'consumed and the pilot must flip the '
+                                             'switch again).'}],
     'pilot': [   {   'name': 'timestamp_us',
                      'type': 'int',
                      'unit': 'us',
@@ -977,7 +1222,37 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                         'unit': 'm',
                         'description_ja': '水平位置保持の目標位置 Y（POS_HOLD、NED 座標系）。',
                         'description_en': 'Position-hold target Y (POS_HOLD, NED '
-                                          'frame).'}],
+                                          'frame).'},
+                    {   'name': 'thrust_excitation_state',
+                        'type': 'int',
+                        'unit': 'bitfield',
+                        'description_ja': '推力励振の状態。下位 3 ビット（値 & 7）が状態（0 なし・1 待機・2 '
+                                          '立ち上げ・3 実行・4 立ち下げ）、ビット 3〜4 （値 >> 3）が波形（1 '
+                                          '多重正弦波・2 階段）。励振が動いていない間と、旧ファームと DISARM 中は '
+                                          '0。励振の信号そのものは記録せず、 '
+                                          '`protocol/spec/thrust_excitation.yaml` の表から '
+                                          'PC が再生成する（実行の始まりは `ctrl_output` '
+                                          'の推力の応答に合わせる）。',
+                        'description_en': 'State of the thrust excitation. The low 3 '
+                                          'bits (value & 7) are the state (0 none, 1 '
+                                          'standby, 2 ramp-up, 3 running, 4 ramp-down) '
+                                          'and bits 3 to 4 (value >> 3) the waveform '
+                                          '(1 multisine, 2 steps). 0 while no '
+                                          'excitation runs, on older firmware and '
+                                          'while disarmed. The signal itself is not '
+                                          'logged: the PC regenerates it from the '
+                                          'table of '
+                                          '`protocol/spec/thrust_excitation.yaml` (the '
+                                          'start of a run is aligned with the response '
+                                          'of the `ctrl_output` thrust).'},
+                    {   'name': 'thrust_excitation_amplitude',
+                        'type': 'int',
+                        'unit': '1/1000 of the hover thrust',
+                        'description_ja': '受理した推力励振の振幅（ホバー推力の千分率。10 % なら '
+                                          '100）。励振が動いていない間は 0。',
+                        'description_en': 'Amplitude of the accepted thrust excitation '
+                                          'in 1/1000 of the hover thrust (100 for 10 '
+                                          '%). 0 while no excitation runs.'}],
     'baro': [   {   'name': 'timestamp_us',
                     'type': 'int',
                     'unit': 'us',
@@ -986,9 +1261,22 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                 {   'name': 'altitude',
                     'type': 'float',
                     'unit': 'm',
-                    'description_ja': '気圧高度（相対値、基準は起動時気圧）。',
-                    'description_en': 'Barometric altitude (relative to the power-on '
-                                      'reference pressure).'},
+                    'description_ja': 'BMP280 の絶対の気圧高度 44330·(1 − '
+                                      '(p/101325)^0.1903)（起動時気圧に対する相対値ではない）。天候と場所で変わる '
+                                      '（実機ログで −50 m、−14 m、+80 m、+780 m を観測）。センサの変換は約 '
+                                      '13 Hz で本ストリームは 50 Hz のため、同じ値が 3〜4 '
+                                      '回繰り返す（新しい変換は気圧の変化で見分ける）。床からの高さは baro_height '
+                                      'ストリームを使う。',
+                    'description_en': 'ABSOLUTE pressure altitude of the BMP280, '
+                                      '44330·(1 − (p/101325)^0.1903) (not relative to '
+                                      'the power-on pressure). It depends on weather '
+                                      'and place (real logs read −50 m, −14 m, +80 m, '
+                                      '+780 m). The sensor converts at about 13 Hz '
+                                      'while this stream is 50 Hz, so each value '
+                                      'repeats 3-4 times (a new conversion is '
+                                      'recognised by a change of pressure). For the '
+                                      'height above the floor use the baro_height '
+                                      'stream.'},
                 {   'name': 'pressure',
                     'type': 'float',
                     'unit': 'Pa',
@@ -1001,6 +1289,46 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                                       'data_stream_wire.hpp: "hPa on the wire, Pa '
                                       'inside the firmware"), so the conversion '
                                       'multiplies by 100 before recording.'}],
+    'baro_height': [   {   'name': 'timestamp_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': '機体起動基準のマイクロ秒タイムスタンプ（気圧計サンプルの時刻）。',
+                           'description_en': 'Vehicle boot-relative microsecond '
+                                             'timestamp (time of the barometer '
+                                             'sample).'},
+                       {   'name': 'height',
+                           'type': 'float',
+                           'unit': 'm',
+                           'description_ja': '床からの気圧高度（オフセット補正済み）。valid=1 のときだけ有効。',
+                           'description_en': 'Barometric height above the floor, '
+                                             'offset-corrected; valid only when '
+                                             '`valid`=1.'},
+                       {   'name': 'offset',
+                           'type': 'float',
+                           'unit': 'm',
+                           'description_ja': 'ToF から学習したオフセット（プロペラの吹き下ろしとドリフトの分）。',
+                           'description_en': 'Offset learned from the ToF (the '
+                                             'propeller-wash term and the drift).'},
+                       {   'name': 'valid',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': '床のゼロを持つか、オフセットを学習済みで、height が有効。',
+                           'description_en': 'A floor zero is held or an offset is '
+                                             'learned, so `height` is valid.'},
+                       {   'name': 'learned',
+                           'type': 'int',
+                           'unit': '0/1',
+                           'description_ja': '最後の ARM 以降にオフセットを学習した。',
+                           'description_en': 'The offset was learned since the last '
+                                             'ARM.'},
+                       {   'name': 'offset_age',
+                           'type': 'float',
+                           'unit': 's',
+                           'description_ja': 'オフセットを最後に学習してからの経過時間（電文は 0.1 s 単位。−1 '
+                                             'は未学習）。',
+                           'description_en': 'Time since the offset was last learned '
+                                             '(0.1 s units on the wire; -1 = never '
+                                             'learned).'}],
     'tof_bottom': [   {   'name': 'timestamp_us',
                           'type': 'int',
                           'unit': 'us',
@@ -1097,10 +1425,15 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                       'type': 'float',
                       'unit': 'mA',
                       'description_ja': 'バッテリ電流。StatusPacket v3 (57B) 以降のみ送信。旧ファーム '
-                                        '（v1/v2）を読んだ場合はこの列が空欄になる。',
+                                        '（v1/v2）を読んだ場合はこの列が空欄になる。2026-10-30 の修正 '
+                                        '（シャント抵抗値 0.1 Ω → 0.01 Ω）より前のファームで記録した '
+                                        'ログの値は、真の電池電流の 1/10 である。',
                       'description_en': 'Battery current. Sent only by StatusPacket v3 '
                                         '(57B) and later; empty when the source '
-                                        'firmware only sent v1/v2.'},
+                                        'firmware only sent v1/v2. Logs recorded by '
+                                        'firmware before the 2026-10-30 fix (shunt '
+                                        'resistor 0.1 ohm -> 0.01 ohm) contain 1/10 of '
+                                        'the true battery current.'},
                   {   'name': 'flight_state',
                       'type': 'int',
                       'unit': 'enum',
@@ -1110,8 +1443,16 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                   {   'name': 'sensor_health',
                       'type': 'int',
                       'unit': 'bitmask',
-                      'description_ja': 'センサ健全性のビットマスク。',
-                      'description_en': 'Sensor health bitmask.'},
+                      'description_ja': 'センサ健全性（鮮度OK）のビットマスク。bit0 = IMU, bit1 = 地磁気, '
+                                        'bit2 = 気圧, bit3 = 下向き ToF, bit4 = オプティカルフロー, '
+                                        'bit5 = 電源モニタ, bit6 = 前方 ToF（任意センサ。非搭載・未検出なら常に '
+                                        '0。旧ログには bit6 がなく 0 と読める）。',
+                      'description_en': 'Sensor health (fresh-data) bitmask. bit0 = '
+                                        'IMU, bit1 = magnetometer, bit2 = barometer, '
+                                        'bit3 = bottom ToF, bit4 = optical flow, bit5 '
+                                        '= power monitor, bit6 = front ToF (optional; '
+                                        'always 0 when absent or not detected; older '
+                                        'logs have no bit6 and read as 0).'},
                   {   'name': 'eskf_status',
                       'type': 'int',
                       'unit': 'bitmask',
@@ -1175,6 +1516,435 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                       'unit': 's',
                       'description_ja': 'ヨーレート PID の微分時間。',
                       'description_en': 'Yaw-rate PID derivative time.'}],
+    'tof_diagnostics': [   {   'name': 'timestamp_us',
+                               'type': 'int',
+                               'unit': 'us',
+                               'description_ja': '機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは '
+                                                 'uptime_ms しか持たないため timestamp_us = '
+                                                 'uptime_ms * 1000。',
+                               'description_en': 'Vehicle boot-relative microsecond '
+                                                 'timestamp. The status packet only '
+                                                 'carries uptime_ms, so timestamp_us = '
+                                                 'uptime_ms * 1000.'},
+                           {   'name': 'bottom_range_status',
+                               'type': 'int',
+                               'unit': 'enum',
+                               'description_ja': '下向き ToF の最新サンプルの VL53LX range '
+                                                 'status。0 = 有効、254 = 全ターゲット無効、255 = '
+                                                 'ターゲットなし、その他はドライバのコード（たとえば 1 = '
+                                                 'シグマ不良、2 = 信号不良、4 = 範囲外）。',
+                               'description_en': 'VL53LX range status of the latest '
+                                                 'downward ToF sample. 0 = valid, 254 '
+                                                 '= every target invalid, 255 = no '
+                                                 "target, others are the driver's "
+                                                 'codes (for example 1 = sigma '
+                                                 'failure, 2 = signal failure, 4 = out '
+                                                 'of range).'},
+                           {   'name': 'bottom_signal_rate',
+                               'type': 'float',
+                               'unit': 'Mcps',
+                               'description_ja': '下向き ToF '
+                                                 'の反射信号レート（メガカウント毎秒）。小さいほど反射が弱く（遠い・暗色・斜めの面）、測距が不安定になる。ターゲットなしのとき '
+                                                 '0。',
+                               'description_en': 'Return signal rate of the downward '
+                                                 'ToF in megacounts per second. The '
+                                                 'smaller it is, the weaker the '
+                                                 'reflection (far, dark or slanted '
+                                                 'surface) and the less stable the '
+                                                 'range. 0 when there is no target.'},
+                           {   'name': 'bottom_ambient_rate',
+                               'type': 'float',
+                               'unit': 'Mcps',
+                               'description_ja': '下向き ToF '
+                                                 'の環境光レート（メガカウント毎秒）。日光や強い照明で大きくなり、信号レートに対して大きいと測距が乱れる。',
+                               'description_en': 'Ambient light rate of the downward '
+                                                 'ToF in megacounts per second. Grows '
+                                                 'in sunlight or strong lighting; a '
+                                                 'large value against the signal rate '
+                                                 'disturbs the range.'},
+                           {   'name': 'bottom_sigma_mm',
+                               'type': 'float',
+                               'unit': 'mm',
+                               'description_ja': '下向き ToF '
+                                                 'の距離の標準偏差の推定。大きいほど測距の不確かさが大きい。ターゲットなしのとき '
+                                                 '0。',
+                               'description_en': 'Estimated standard deviation of the '
+                                                 'downward ToF range. The larger, the '
+                                                 'more uncertain the range. 0 when '
+                                                 'there is no target.'},
+                           {   'name': 'front_range_status',
+                               'type': 'int',
+                               'unit': 'enum',
+                               'description_ja': '前方 ToF の最新サンプルの VL53LX range '
+                                                 'status。0 = 有効、254 = 全ターゲット無効、255 = '
+                                                 'ターゲットなし、その他はドライバのコード（たとえば 1 = '
+                                                 'シグマ不良、2 = 信号不良、4 = 範囲外）。前方センサが無いときは '
+                                                 '0 のまま（有効の意味ではない。sensor_health の bit6 '
+                                                 'で有無を判断する）。',
+                               'description_en': 'VL53LX range status of the latest '
+                                                 'front ToF sample. 0 = valid, 254 = '
+                                                 'every target invalid, 255 = no '
+                                                 "target, others are the driver's "
+                                                 'codes (for example 1 = sigma '
+                                                 'failure, 2 = signal failure, 4 = out '
+                                                 'of range). Stays 0 when the front '
+                                                 'sensor is absent (that does not mean '
+                                                 'valid; judge presence by '
+                                                 'sensor_health bit6).'},
+                           {   'name': 'front_signal_rate',
+                               'type': 'float',
+                               'unit': 'Mcps',
+                               'description_ja': '前方 ToF '
+                                                 'の反射信号レート（メガカウント毎秒）。小さいほど反射が弱く（遠い・暗色・斜めの面）、測距が不安定になる。ターゲットなしのとき '
+                                                 '0。',
+                               'description_en': 'Return signal rate of the front ToF '
+                                                 'in megacounts per second. The '
+                                                 'smaller it is, the weaker the '
+                                                 'reflection (far, dark or slanted '
+                                                 'surface) and the less stable the '
+                                                 'range. 0 when there is no target.'},
+                           {   'name': 'front_ambient_rate',
+                               'type': 'float',
+                               'unit': 'Mcps',
+                               'description_ja': '前方 ToF '
+                                                 'の環境光レート（メガカウント毎秒）。日光や強い照明で大きくなり、信号レートに対して大きいと測距が乱れる。',
+                               'description_en': 'Ambient light rate of the front ToF '
+                                                 'in megacounts per second. Grows in '
+                                                 'sunlight or strong lighting; a large '
+                                                 'value against the signal rate '
+                                                 'disturbs the range.'},
+                           {   'name': 'front_sigma_mm',
+                               'type': 'float',
+                               'unit': 'mm',
+                               'description_ja': '前方 ToF '
+                                                 'の距離の標準偏差の推定。大きいほど測距の不確かさが大きい。ターゲットなしのとき '
+                                                 '0。',
+                               'description_en': 'Estimated standard deviation of the '
+                                                 'front ToF range. The larger, the '
+                                                 'more uncertain the range. 0 when '
+                                                 'there is no target.'}],
+    'loop_timing': [   {   'name': 'timestamp_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': '機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms '
+                                             'しか持たないため timestamp_us = uptime_ms * '
+                                             '1000。',
+                           'description_en': 'Vehicle boot-relative microsecond '
+                                             'timestamp. The status packet only '
+                                             'carries uptime_ms, so timestamp_us = '
+                                             'uptime_ms * 1000.'},
+                       {   'name': 'imu_cycles',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: 数えた周期の実行開始の回数。',
+                           'description_en': 'ImuTask: Wakes counted.'},
+                       {   'name': 'imu_period_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ImuTask: 連続する 2 回の周期の実行開始の間隔の最大。400 Hz '
+                                             'の周期は 2500 us で、約 5000 us なら 400 Hz '
+                                             'のティックを 1 つ取りこぼした。',
+                           'description_en': 'ImuTask: Longest interval between two '
+                                             'wakes. The 400 Hz period is 2500 us; '
+                                             'about 5000 us means one 400 Hz tick was '
+                                             'missed.'},
+                       {   'name': 'imu_late_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: 間隔が 1.5 周期（3750 '
+                                             'us）を超えた回数（ティックの取りこぼし）。',
+                           'description_en': 'ImuTask: Intervals longer than 1.5 '
+                                             'periods (3750 us), i.e. missed ticks.'},
+                       {   'name': 'imu_busy_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ImuTask: '
+                                             '実行開始から次の待ちまでの最大（上位タスクに割り込まれた時間を含む）。',
+                           'description_en': 'ImuTask: Longest time from a wake to the '
+                                             'next wait (preemption by higher-priority '
+                                             'tasks included).'},
+                       {   'name': 'imu_over_budget_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: 処理が 1 周期（2500 us）を超えた周期の数。',
+                           'description_en': 'ImuTask: Cycles whose busy time exceeded '
+                                             'one period (2500 us).'},
+                       {   'name': 'imu_last_late_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ImuTask: 最後に実行開始が遅れた周期の時刻（機体起動基準。0 = '
+                                             'まだ無い）。',
+                           'description_en': 'ImuTask: Time of the latest late wake '
+                                             '(vehicle boot-relative; 0 = none yet).'},
+                       {   'name': 'imu_armed_cycles',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: ARM 中に始まった周期の数。',
+                           'description_en': 'ImuTask: Cycles that began while armed.'},
+                       {   'name': 'imu_armed_period_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ImuTask: ARM 中の実行開始の間隔の最大。',
+                           'description_en': 'ImuTask: Longest wake interval while '
+                                             'armed.'},
+                       {   'name': 'imu_armed_late_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: ARM 中に遅れた回数。',
+                           'description_en': 'ImuTask: Late wakes while armed.'},
+                       {   'name': 'imu_armed_busy_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ImuTask: ARM 中の処理時間の最大。',
+                           'description_en': 'ImuTask: Longest busy time while armed.'},
+                       {   'name': 'imu_armed_over_budget_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ImuTask: ARM 中に処理が 1 周期を超えた周期の数。',
+                           'description_en': 'ImuTask: Over-budget cycles while '
+                                             'armed.'},
+                       {   'name': 'control_cycles',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: 数えた周期の実行開始の回数。',
+                           'description_en': 'ControlTask: Wakes counted.'},
+                       {   'name': 'control_period_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ControlTask: 連続する 2 回の周期の実行開始の間隔の最大。400 '
+                                             'Hz の周期は 2500 us で、約 5000 us なら 400 Hz '
+                                             'のティックを 1 つ取りこぼした。',
+                           'description_en': 'ControlTask: Longest interval between '
+                                             'two wakes. The 400 Hz period is 2500 us; '
+                                             'about 5000 us means one 400 Hz tick was '
+                                             'missed.'},
+                       {   'name': 'control_late_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: 間隔が 1.5 周期（3750 '
+                                             'us）を超えた回数（ティックの取りこぼし）。',
+                           'description_en': 'ControlTask: Intervals longer than 1.5 '
+                                             'periods (3750 us), i.e. missed ticks.'},
+                       {   'name': 'control_busy_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ControlTask: '
+                                             '実行開始から次の待ちまでの最大（上位タスクに割り込まれた時間を含む）。',
+                           'description_en': 'ControlTask: Longest time from a wake to '
+                                             'the next wait (preemption by '
+                                             'higher-priority tasks included).'},
+                       {   'name': 'control_over_budget_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: 処理が 1 周期（2500 us）を超えた周期の数。',
+                           'description_en': 'ControlTask: Cycles whose busy time '
+                                             'exceeded one period (2500 us).'},
+                       {   'name': 'control_last_late_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ControlTask: 最後に実行開始が遅れた周期の時刻（機体起動基準。0 = '
+                                             'まだ無い）。',
+                           'description_en': 'ControlTask: Time of the latest late '
+                                             'wake (vehicle boot-relative; 0 = none '
+                                             'yet).'},
+                       {   'name': 'control_armed_cycles',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: ARM 中に始まった周期の数。',
+                           'description_en': 'ControlTask: Cycles that began while '
+                                             'armed.'},
+                       {   'name': 'control_armed_period_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ControlTask: ARM 中の実行開始の間隔の最大。',
+                           'description_en': 'ControlTask: Longest wake interval while '
+                                             'armed.'},
+                       {   'name': 'control_armed_late_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: ARM 中に遅れた回数。',
+                           'description_en': 'ControlTask: Late wakes while armed.'},
+                       {   'name': 'control_armed_busy_max_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': 'ControlTask: ARM 中の処理時間の最大。',
+                           'description_en': 'ControlTask: Longest busy time while '
+                                             'armed.'},
+                       {   'name': 'control_armed_over_budget_count',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'ControlTask: ARM 中に処理が 1 周期を超えた周期の数。',
+                           'description_en': 'ControlTask: Over-budget cycles while '
+                                             'armed.'}],
+    'nonfinite': [   {   'name': 'timestamp_us',
+                         'type': 'int',
+                         'unit': 'us',
+                         'description_ja': '機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms '
+                                           'しか持たないため timestamp_us = uptime_ms * 1000。',
+                         'description_en': 'Vehicle boot-relative microsecond '
+                                           'timestamp. The status packet only carries '
+                                           'uptime_ms, so timestamp_us = uptime_ms * '
+                                           '1000.'},
+                     {   'name': 'checked_cycles',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': '検査した ARM 中の制御周期の数。',
+                         'description_en': 'Armed control cycles checked.'},
+                     {   'name': 'detected_cycles',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': 'どれかの境界に有限でない値があった周期の数。',
+                         'description_en': 'Cycles in which any boundary held a '
+                                           'non-finite value.'},
+                     {   'name': 'estimate_input',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': '推定値の入力（姿勢・位置・速度・角速度の 13 個）が有限でなかった周期の数。',
+                         'description_en': 'Cycles in which the estimate input (13 '
+                                           'values) was not finite.'},
+                     {   'name': 'setpoint_input',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': '目標値の入力（パイロットの目標値 5 個と誘導目標 9 '
+                                           '個）が有限でなかった周期の数。',
+                         'description_en': 'Cycles in which the setpoint input (5 '
+                                           'pilot setpoint values and 9 guidance '
+                                           'target values) was not finite.'},
+                     {   'name': 'control_reference',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': '制御器の外側ループの出力（rate_ref・angle_ref の 5 '
+                                           '個）が有限でなかった周期の数。',
+                         'description_en': 'Cycles in which the outer-loop output '
+                                           '(rate_ref, angle_ref: 5 values) was not '
+                                           'finite.'},
+                     {   'name': 'control_output',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': '制御器の出力（推力とトルク 3 軸の 4 個）が有限でなかった周期の数。',
+                         'description_en': 'Cycles in which the controller output '
+                                           '(thrust and 3 torques: 4 values) was not '
+                                           'finite.'},
+                     {   'name': 'mixer_output',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': 'ミキサの出力（上下限の前の 4 モータの duty）が有限でなかった周期の数。',
+                         'description_en': 'Cycles in which the mixer output (4 duties '
+                                           'before the limits) was not finite.'},
+                     {   'name': 'motor_command',
+                         'type': 'int',
+                         'unit': 'count',
+                         'description_ja': 'モータへ渡す直前の duty が有限でなかった周期の数（そのモータには 0 '
+                                           'を渡す）。',
+                         'description_en': 'Cycles in which a duty about to go to a '
+                                           'motor was not finite (that motor gets 0).'},
+                     {   'name': 'first_us',
+                         'type': 'int',
+                         'unit': 'us',
+                         'description_ja': '最初の検出の時刻（機体起動基準。0 = まだ無い）。',
+                         'description_en': 'Time of the first detection (vehicle '
+                                           'boot-relative; 0 = none yet).'},
+                     {   'name': 'first_stage',
+                         'type': 'int',
+                         'unit': 'enum',
+                         'description_ja': '最初の検出の境界（0 = estimate_input、1 = '
+                                           'setpoint_input、2 = control_reference、3 = '
+                                           'control_output、4 = mixer_output、5 = '
+                                           'motor_command、255 = まだ無い）。',
+                         'description_en': 'Boundary of the first detection (0 = '
+                                           'estimate_input, 1 = setpoint_input, 2 = '
+                                           'control_reference, 3 = control_output, 4 = '
+                                           'mixer_output, 5 = motor_command, 255 = '
+                                           'none yet).'}],
+    'link_health': [   {   'name': 'timestamp_us',
+                           'type': 'int',
+                           'unit': 'us',
+                           'description_ja': '機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms '
+                                             'しか持たないため timestamp_us = uptime_ms * '
+                                             '1000。',
+                           'description_en': 'Vehicle boot-relative microsecond '
+                                             'timestamp. The status packet only '
+                                             'carries uptime_ms, so timestamp_us = '
+                                             'uptime_ms * 1000.'},
+                       {   'name': 'log_stream_overflow',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'log_stream リングが落とした 400 Hz サンプル数（Data '
+                                             'Stream が間に合って取り出せなかった）。0 でなければ 400 Hz '
+                                             'ストリームに seq の飛びがある。',
+                           'description_en': '400 Hz samples the log_stream ring '
+                                             'dropped (the Data Stream did not drain '
+                                             'it in time). When not 0 the 400 Hz '
+                                             'streams have seq gaps.'},
+                       {   'name': 'send_drops',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'sendto の失敗数（機体の送信側の数え方。PC '
+                                             'は通し番号の飛びとして欠落を見る）。',
+                           'description_en': 'sendto failures counted on the vehicle '
+                                             '(the PC sees the loss as a sequence '
+                                             'jump).'},
+                       {   'name': 'entry_drops',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': '統合パケットが満杯で棄却したエントリ数。0 '
+                                             'でなければ一部のストリームにサンプルが抜けている。',
+                           'description_en': 'Entries the unified packet refused '
+                                             'because it was full. When not 0 some '
+                                             'stream is missing samples.'},
+                       {   'name': 'text_dropped_lines',
+                           'type': 'int',
+                           'unit': 'count',
+                           'description_ja': 'テキストログ用リングが断った行数の合計（正確。text_log の '
+                                             'dropped_before の総和より大きいことがある: 1 行が運べる数は '
+                                             '255 まで）。',
+                           'description_en': 'Total of text lines the text-log ring '
+                                             'refused (exact; can exceed the sum of '
+                                             'text_log.dropped_before, which one line '
+                                             'carries up to 255).'}],
+    'text_log': [   {   'name': 'timestamp_us',
+                        'type': 'int',
+                        'unit': 'us',
+                        'description_ja': '行がログシンクに入った機体起動基準のマイクロ秒時刻（他のストリームと同じ時計。32 '
+                                          'ビットで巻き戻る）。 '
+                                          '行の順序はパケットの通し番号とパケット内の順序で復元済みで、時刻は同値の連続を含みうる。',
+                        'description_en': 'Vehicle boot-relative microsecond time at '
+                                          'which the line entered the log sink (the '
+                                          'same clock as the other streams; 32 bits, '
+                                          'wraps). The order of the rows is restored '
+                                          'from the packet sequence and the order '
+                                          'inside the packet; consecutive equal times '
+                                          'are possible.'},
+                    {   'name': 'truncated',
+                        'type': 'int',
+                        'unit': '0/1',
+                        'description_ja': '1 は行が機体で 1 行の上限（384 '
+                                          'バイト）に切り詰められたこと（切った行も改行で終わる）。',
+                        'description_en': '1 when the vehicle cut the line to its '
+                                          'limit of 384 bytes (a cut line still ends '
+                                          'with a newline).'},
+                    {   'name': 'dropped_before',
+                        'type': 'int',
+                        'unit': 'count',
+                        'description_ja': 'この行の直前に機体のログシンクが断った（満杯で入れなかった）行数。0 '
+                                          '以外のとき、その位置で行が抜けている。255 で飽和する（正確な合計は '
+                                          'link_health.text_dropped_lines）。',
+                        'description_en': "Lines the vehicle's log sink refused (ring "
+                                          'full) just before this line. When not 0 '
+                                          'lines are missing at this place. Saturates '
+                                          'at 255 (the exact total is '
+                                          'link_health.text_dropped_lines).'},
+                    {   'name': 'text',
+                        'type': 'str',
+                        'unit': 'text',
+                        'description_ja': 'ESP_LOG の 1 行（末尾の改行を除く。「I (12345) Tag: '
+                                          'message」の形。括弧内は機体のミリ秒）。 UTF-8 '
+                                          'として読めないバイトは置換文字になる。',
+                        'description_en': 'One ESP_LOG line without its trailing '
+                                          'newline, as "I (12345) Tag: message" (the '
+                                          'number in parentheses is vehicle '
+                                          'milliseconds). Bytes that are not UTF-8 '
+                                          'become replacement characters.'}],
     'eskf_cov': [   {   'name': 'timestamp_us',
                         'type': 'int',
                         'unit': 'us',

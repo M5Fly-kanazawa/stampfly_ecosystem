@@ -58,14 +58,21 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `ctrl_output` | `ctrl_output.csv` | ControlOutput400 (0x4B) | 400 Hz | - |
 | `flight_phase` | `flight_phase.csv` | FlightPhase400 (0x4C) | 400 Hz | - |
 | `flight_flags` | `flight_flags.csv` | FlightFlags (0x4D) | 50 Hz | - |
+| `tof_silence` | `tof_silence.csv` | ToFSilence (0x4E) | 50 Hz | - |
 | `pilot` | `pilot.csv` | Control (0x42) | 50 Hz | - |
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
+| `baro_height` | `baro_height.csv` | BaroHeight (0x52) | 50 Hz | - |
 | `tof_bottom` | `tof_bottom.csv` | ToF bottom (0x44) | 30 Hz | - |
 | `tof_front` | `tof_front.csv` | ToF front (0x47) | 30 Hz | - |
 | `flow` | `flow.csv` | Flow (0x43) | 100 Hz | - |
 | `mag` | `mag.csv` | Mag (0x46) | 25 Hz | - |
 | `status` | `status.csv` | Status (0x4F) | 1 Hz | - |
+| `tof_diagnostics` | `tof_diagnostics.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `loop_timing` | `loop_timing.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `nonfinite` | `nonfinite.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `link_health` | `link_health.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `text_log` | `text_log.csv` | TextLog (0x51) | (可変/事象駆動) | - |
 | `eskf_cov` | `eskf_cov.csv` | ESKF P-diag (0x49) | (可変/事象駆動) | - |
 | `truth` | `truth.csv` | sils/sim | (可変/事象駆動) | - |
 | `events` | `events.csv` | sils | (可変/事象駆動) | - |
@@ -199,9 +206,26 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `pilot_flip` | int | 0/1 | 送信機の FLIP ボタン（制御フラグ bit1）。 |
 | `flip_ready` | int | 0/1 | 制御器のフリップ実行条件 C2-C8 が成立（ControllerStatus.flip_ready）。 制御器が最後に発行した値で、disarm 中は更新されない（flight_phase の flight_state と合わせて読む）。 |
 | `flip_block_reason` | int | enum | フリップ不成立理由（FlipBlockReason）。0=None, 1=NotFlying, 2=TooLow, 3=NotSteady, 4=BatteryLow, 5=EstimatorUnhealthy, 6=Cooldown, 7=Busy, 8=SourceConflict, 9=Disabled（flip.enable=0）。flip_ready=0 のときのみ意味を持つ。 |
-| `arm_block` | int | enum | ARM 前判定の阻害理由（ArmBlock、SystemMode.arm_block）。0=None（判定を通る）, 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch。 |
+| `arm_block` | int | enum | ARM 前判定の阻害理由（ArmBlock、SystemMode.arm_block）。0=None（判定を通る）, 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch, 7=TofSilent（下向き ToF の出力停止のエピソード中: 新サンプルが来ないか、推定器がまだ ToF を取り込み直していない。ACRO を含む全モードで ARM を拒否）。 |
 | `attitude_mismatch` | int | 0/1 | 地上で推定姿勢が重力方向と不一致（SystemStatus.attitude_mismatch）。 |
 | `attitude_verified` | int | 0/1 | 地上で姿勢チェックが判定済みかつ一致（SystemStatus.attitude_verified）。ARM に必須。 |
+
+#### tof_silence（`tof_silence.csv`）
+
+由来: ToFSilence (0x4E) ／ 公称レート: 50 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ（統合パケット最終サンプルの IMU 時刻）。 |
+| `vertical_velocity_up` | float | m/s | 加速度計の積分に基づく鉛直速度の推定（上が正。ControllerStatus.vertical_velocity_up）。ToF なし降下の速度ループが使う値で、ESKF の速度ではない。制御器が最後に発行した値で、disarm 中は更新されない（flight_phase の flight_state と合わせて読む）。 |
+| `vertical_rise_m` | float | m | 機体が地上で最後に静止してからの上昇量の推定（ControllerStatus.vertical_rise_m。静止中は 0）。加速度の積分なのでオフセット誤差で時間とともにずれる。制御器が最後に発行した値で、disarm 中は更新されない。 |
+| `descent_thrust_ratio` | float | - | ToF なし降下の指令推力 ÷ 支持推力（ControllerStatus.blind_thrust_ratio）。0 は ToF なし降下をしていない。上限は 0.95（機体を支える推力より小さく、上昇できない）。 |
+| `tof_silent` | int | 0/1 | 下向き ToF の出力停止のエピソード中（FailsafeStatus.tof_silent）。新サンプルが 0.3 s 来ない、飛行中に無効サンプルだけが続く、または推定器がまだ ToF を取り込み直していない間 1。 |
+| `tof_reason` | int | enum | 出力停止の理由（ToFSilenceReason、FailsafeStatus.tof_reason）。0=None, 1=NoSample（新サンプルが来ない）, 2=InvalidStuck（飛行中に無効サンプルだけ）, 3=Reacquiring（サンプルは戻ったが推定器が取り込み直していない）, 4=StatusStale（failsafe_status 自体が更新されない。読む側が付ける）。tof_silent=0 のときは 0。 |
+| `tof_altitude_reliable` | int | 0/1 | ToF の高度を信用できる（ToFHealth.altitude_reliable）: 推定器が小さなイノベーションでサンプルを連続して採用し、ToF が一定時間生存している。 |
+| `tof_invalid_stuck` | int | 0/1 | 飛行中に無効サンプルだけが続いている（ToFHealth.invalid_stuck）。地上の無効は正常なので 0。 |
+| `tof_status_stale` | int | 0/1 | failsafe_status 自体が更新されていない（表示用の判定。1 のとき読む側は ToF を出力停止と扱う）。 |
+| `mode_block` | int | enum | 直近のフライトモード変更要求が拒否された理由（ModeBlock、SystemMode.mode_block）。0=None（拒否中の要求なし）, 1=TofSilent（地上で ALT_HOLD/POS_HOLD を拒否。要求は持続し、エピソードが終わると自動で適用される）, 2=TofSwitchConsumed（飛行中のエピソードで ALT_HOLD/POS_HOLD を拒否。スイッチのエッジは消費され、パイロットが入れ直す必要がある）。 |
 
 #### pilot（`pilot.csv`）
 
@@ -235,6 +259,8 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `climb_rate_cmd` | float | m/s | 操縦入力から生成した上昇率指令。 |
 | `pos_setpoint_x` | float | m | 水平位置保持の目標位置 X（POS_HOLD、NED 座標系）。 |
 | `pos_setpoint_y` | float | m | 水平位置保持の目標位置 Y（POS_HOLD、NED 座標系）。 |
+| `thrust_excitation_state` | int | bitfield | 推力励振の状態。下位 3 ビット（値 & 7）が状態（0 なし・1 待機・2 立ち上げ・3 実行・4 立ち下げ）、ビット 3〜4 （値 >> 3）が波形（1 多重正弦波・2 階段）。励振が動いていない間と、旧ファームと DISARM 中は 0。励振の信号そのものは記録せず、 `protocol/spec/thrust_excitation.yaml` の表から PC が再生成する（実行の始まりは `ctrl_output` の推力の応答に合わせる）。 |
+| `thrust_excitation_amplitude` | int | 1/1000 of the hover thrust | 受理した推力励振の振幅（ホバー推力の千分率。10 % なら 100）。励振が動いていない間は 0。 |
 
 #### baro（`baro.csv`）
 
@@ -243,8 +269,21 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | 列名 | 型 | 単位 | 説明 |
 |---|---|---|---|
 | `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。 |
-| `altitude` | float | m | 気圧高度（相対値、基準は起動時気圧）。 |
+| `altitude` | float | m | BMP280 の絶対の気圧高度 44330·(1 − (p/101325)^0.1903)（起動時気圧に対する相対値ではない）。天候と場所で変わる （実機ログで −50 m、−14 m、+80 m、+780 m を観測）。センサの変換は約 13 Hz で本ストリームは 50 Hz のため、同じ値が 3〜4 回繰り返す（新しい変換は気圧の変化で見分ける）。床からの高さは baro_height ストリームを使う。 |
 | `pressure` | float | Pa | 気圧。本書の SI 規約どおり Pa で統一する。電文上は hPa で 送られる（data_stream_wire.hpp の WireBaro 構造体コメント 「電文上は hPa、ファーム内部は Pa」参照）ため、変換時に ×100 して記録する。 |
+
+#### baro_height（`baro_height.csv`）
+
+由来: BaroHeight (0x52) ／ 公称レート: 50 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ（気圧計サンプルの時刻）。 |
+| `height` | float | m | 床からの気圧高度（オフセット補正済み）。valid=1 のときだけ有効。 |
+| `offset` | float | m | ToF から学習したオフセット（プロペラの吹き下ろしとドリフトの分）。 |
+| `valid` | int | 0/1 | 床のゼロを持つか、オフセットを学習済みで、height が有効。 |
+| `learned` | int | 0/1 | 最後の ARM 以降にオフセットを学習した。 |
+| `offset_age` | float | s | オフセットを最後に学習してからの経過時間（電文は 0.1 s 単位。−1 は未学習）。 |
 
 #### tof_bottom（`tof_bottom.csv`）
 
@@ -297,9 +336,9 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。Status パケットは uptime_ms しか持たないため timestamp_us = uptime_ms * 1000。 |
 | `uptime_ms` | int | ms | 起動からの経過時間。 |
 | `voltage` | float | V | バッテリ電圧。 |
-| `current_ma` | float | mA | バッテリ電流。StatusPacket v3 (57B) 以降のみ送信。旧ファーム （v1/v2）を読んだ場合はこの列が空欄になる。 |
+| `current_ma` | float | mA | バッテリ電流。StatusPacket v3 (57B) 以降のみ送信。旧ファーム （v1/v2）を読んだ場合はこの列が空欄になる。2026-10-30 の修正 （シャント抵抗値 0.1 Ω → 0.01 Ω）より前のファームで記録した ログの値は、真の電池電流の 1/10 である。 |
 | `flight_state` | int | enum | 飛行状態（FlightState、起動シーケンス〜飛行〜着陸）。 |
-| `sensor_health` | int | bitmask | センサ健全性のビットマスク。 |
+| `sensor_health` | int | bitmask | センサ健全性（鮮度OK）のビットマスク。bit0 = IMU, bit1 = 地磁気, bit2 = 気圧, bit3 = 下向き ToF, bit4 = オプティカルフロー, bit5 = 電源モニタ, bit6 = 前方 ToF（任意センサ。非搭載・未検出なら常に 0。旧ログには bit6 がなく 0 と読める）。 |
 | `eskf_status` | int | bitmask | ESKF 状態のビットマスク。bit0 = 推定器初期化済み。 |
 | `reset_reason` | int | enum | 起動時リセット理由（esp_reset_reason()）。1=POWERON, 3=SW, 4=PANIC, 5=INT_WDT, 6=TASK_WDT, 9=BROWNOUT 等。 |
 | `pid_roll_kp` | float | unitless (gain) | ロールレート PID の比例ゲイン（時刻付きで記録することで飛行中の 自動チューニングによる変更を追える）。 |
@@ -311,6 +350,93 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `pid_yaw_kp` | float | unitless (gain) | ヨーレート PID の比例ゲイン。 |
 | `pid_yaw_ti` | float | s | ヨーレート PID の積分時間。 |
 | `pid_yaw_td` | float | s | ヨーレート PID の微分時間。 |
+
+#### tof_diagnostics（`tof_diagnostics.csv`）
+
+由来: Status v4 (0x4F, 224 B) ／ 公称レート: 1 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms しか持たないため timestamp_us = uptime_ms * 1000。 |
+| `bottom_range_status` | int | enum | 下向き ToF の最新サンプルの VL53LX range status。0 = 有効、254 = 全ターゲット無効、255 = ターゲットなし、その他はドライバのコード（たとえば 1 = シグマ不良、2 = 信号不良、4 = 範囲外）。 |
+| `bottom_signal_rate` | float | Mcps | 下向き ToF の反射信号レート（メガカウント毎秒）。小さいほど反射が弱く（遠い・暗色・斜めの面）、測距が不安定になる。ターゲットなしのとき 0。 |
+| `bottom_ambient_rate` | float | Mcps | 下向き ToF の環境光レート（メガカウント毎秒）。日光や強い照明で大きくなり、信号レートに対して大きいと測距が乱れる。 |
+| `bottom_sigma_mm` | float | mm | 下向き ToF の距離の標準偏差の推定。大きいほど測距の不確かさが大きい。ターゲットなしのとき 0。 |
+| `front_range_status` | int | enum | 前方 ToF の最新サンプルの VL53LX range status。0 = 有効、254 = 全ターゲット無効、255 = ターゲットなし、その他はドライバのコード（たとえば 1 = シグマ不良、2 = 信号不良、4 = 範囲外）。前方センサが無いときは 0 のまま（有効の意味ではない。sensor_health の bit6 で有無を判断する）。 |
+| `front_signal_rate` | float | Mcps | 前方 ToF の反射信号レート（メガカウント毎秒）。小さいほど反射が弱く（遠い・暗色・斜めの面）、測距が不安定になる。ターゲットなしのとき 0。 |
+| `front_ambient_rate` | float | Mcps | 前方 ToF の環境光レート（メガカウント毎秒）。日光や強い照明で大きくなり、信号レートに対して大きいと測距が乱れる。 |
+| `front_sigma_mm` | float | mm | 前方 ToF の距離の標準偏差の推定。大きいほど測距の不確かさが大きい。ターゲットなしのとき 0。 |
+
+#### loop_timing（`loop_timing.csv`）
+
+由来: Status v4 (0x4F, 224 B) ／ 公称レート: 1 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms しか持たないため timestamp_us = uptime_ms * 1000。 |
+| `imu_cycles` | int | count | ImuTask: 数えた周期の実行開始の回数。 |
+| `imu_period_max_us` | int | us | ImuTask: 連続する 2 回の周期の実行開始の間隔の最大。400 Hz の周期は 2500 us で、約 5000 us なら 400 Hz のティックを 1 つ取りこぼした。 |
+| `imu_late_count` | int | count | ImuTask: 間隔が 1.5 周期（3750 us）を超えた回数（ティックの取りこぼし）。 |
+| `imu_busy_max_us` | int | us | ImuTask: 実行開始から次の待ちまでの最大（上位タスクに割り込まれた時間を含む）。 |
+| `imu_over_budget_count` | int | count | ImuTask: 処理が 1 周期（2500 us）を超えた周期の数。 |
+| `imu_last_late_us` | int | us | ImuTask: 最後に実行開始が遅れた周期の時刻（機体起動基準。0 = まだ無い）。 |
+| `imu_armed_cycles` | int | count | ImuTask: ARM 中に始まった周期の数。 |
+| `imu_armed_period_max_us` | int | us | ImuTask: ARM 中の実行開始の間隔の最大。 |
+| `imu_armed_late_count` | int | count | ImuTask: ARM 中に遅れた回数。 |
+| `imu_armed_busy_max_us` | int | us | ImuTask: ARM 中の処理時間の最大。 |
+| `imu_armed_over_budget_count` | int | count | ImuTask: ARM 中に処理が 1 周期を超えた周期の数。 |
+| `control_cycles` | int | count | ControlTask: 数えた周期の実行開始の回数。 |
+| `control_period_max_us` | int | us | ControlTask: 連続する 2 回の周期の実行開始の間隔の最大。400 Hz の周期は 2500 us で、約 5000 us なら 400 Hz のティックを 1 つ取りこぼした。 |
+| `control_late_count` | int | count | ControlTask: 間隔が 1.5 周期（3750 us）を超えた回数（ティックの取りこぼし）。 |
+| `control_busy_max_us` | int | us | ControlTask: 実行開始から次の待ちまでの最大（上位タスクに割り込まれた時間を含む）。 |
+| `control_over_budget_count` | int | count | ControlTask: 処理が 1 周期（2500 us）を超えた周期の数。 |
+| `control_last_late_us` | int | us | ControlTask: 最後に実行開始が遅れた周期の時刻（機体起動基準。0 = まだ無い）。 |
+| `control_armed_cycles` | int | count | ControlTask: ARM 中に始まった周期の数。 |
+| `control_armed_period_max_us` | int | us | ControlTask: ARM 中の実行開始の間隔の最大。 |
+| `control_armed_late_count` | int | count | ControlTask: ARM 中に遅れた回数。 |
+| `control_armed_busy_max_us` | int | us | ControlTask: ARM 中の処理時間の最大。 |
+| `control_armed_over_budget_count` | int | count | ControlTask: ARM 中に処理が 1 周期を超えた周期の数。 |
+
+#### nonfinite（`nonfinite.csv`）
+
+由来: Status v4 (0x4F, 224 B) ／ 公称レート: 1 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms しか持たないため timestamp_us = uptime_ms * 1000。 |
+| `checked_cycles` | int | count | 検査した ARM 中の制御周期の数。 |
+| `detected_cycles` | int | count | どれかの境界に有限でない値があった周期の数。 |
+| `estimate_input` | int | count | 推定値の入力（姿勢・位置・速度・角速度の 13 個）が有限でなかった周期の数。 |
+| `setpoint_input` | int | count | 目標値の入力（パイロットの目標値 5 個と誘導目標 9 個）が有限でなかった周期の数。 |
+| `control_reference` | int | count | 制御器の外側ループの出力（rate_ref・angle_ref の 5 個）が有限でなかった周期の数。 |
+| `control_output` | int | count | 制御器の出力（推力とトルク 3 軸の 4 個）が有限でなかった周期の数。 |
+| `mixer_output` | int | count | ミキサの出力（上下限の前の 4 モータの duty）が有限でなかった周期の数。 |
+| `motor_command` | int | count | モータへ渡す直前の duty が有限でなかった周期の数（そのモータには 0 を渡す）。 |
+| `first_us` | int | us | 最初の検出の時刻（機体起動基準。0 = まだ無い）。 |
+| `first_stage` | int | enum | 最初の検出の境界（0 = estimate_input、1 = setpoint_input、2 = control_reference、3 = control_output、4 = mixer_output、5 = motor_command、255 = まだ無い）。 |
+
+#### link_health（`link_health.csv`）
+
+由来: Status v4 (0x4F, 224 B) ／ 公称レート: 1 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ。ステータスパケットは uptime_ms しか持たないため timestamp_us = uptime_ms * 1000。 |
+| `log_stream_overflow` | int | count | log_stream リングが落とした 400 Hz サンプル数（Data Stream が間に合って取り出せなかった）。0 でなければ 400 Hz ストリームに seq の飛びがある。 |
+| `send_drops` | int | count | sendto の失敗数（機体の送信側の数え方。PC は通し番号の飛びとして欠落を見る）。 |
+| `entry_drops` | int | count | 統合パケットが満杯で棄却したエントリ数。0 でなければ一部のストリームにサンプルが抜けている。 |
+| `text_dropped_lines` | int | count | テキストログ用リングが断った行数の合計（正確。text_log の dropped_before の総和より大きいことがある: 1 行が運べる数は 255 まで）。 |
+
+#### text_log（`text_log.csv`）
+
+由来: TextLog (0x51) ／ 公称レート: (可変/事象駆動) ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 行がログシンクに入った機体起動基準のマイクロ秒時刻（他のストリームと同じ時計。32 ビットで巻き戻る）。 行の順序はパケットの通し番号とパケット内の順序で復元済みで、時刻は同値の連続を含みうる。 |
+| `truncated` | int | 0/1 | 1 は行が機体で 1 行の上限（384 バイト）に切り詰められたこと（切った行も改行で終わる）。 |
+| `dropped_before` | int | count | この行の直前に機体のログシンクが断った（満杯で入れなかった）行数。0 以外のとき、その位置で行が抜けている。255 で飽和する（正確な合計は link_health.text_dropped_lines）。 |
+| `text` | str | text | ESP_LOG の 1 行（末尾の改行を除く。「I (12345) Tag: message」の形。括弧内は機体のミリ秒）。 UTF-8 として読めないバイトは置換文字になる。 |
 
 #### eskf_cov（`eskf_cov.csv`）
 
@@ -439,14 +565,21 @@ Encoding utf-8, header row, no comment rows. Column 1 is always `timestamp_us` (
 | `ctrl_output` | `ctrl_output.csv` | ControlOutput400 (0x4B) | 400 Hz | - |
 | `flight_phase` | `flight_phase.csv` | FlightPhase400 (0x4C) | 400 Hz | - |
 | `flight_flags` | `flight_flags.csv` | FlightFlags (0x4D) | 50 Hz | - |
+| `tof_silence` | `tof_silence.csv` | ToFSilence (0x4E) | 50 Hz | - |
 | `pilot` | `pilot.csv` | Control (0x42) | 50 Hz | - |
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
+| `baro_height` | `baro_height.csv` | BaroHeight (0x52) | 50 Hz | - |
 | `tof_bottom` | `tof_bottom.csv` | ToF bottom (0x44) | 30 Hz | - |
 | `tof_front` | `tof_front.csv` | ToF front (0x47) | 30 Hz | - |
 | `flow` | `flow.csv` | Flow (0x43) | 100 Hz | - |
 | `mag` | `mag.csv` | Mag (0x46) | 25 Hz | - |
 | `status` | `status.csv` | Status (0x4F) | 1 Hz | - |
+| `tof_diagnostics` | `tof_diagnostics.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `loop_timing` | `loop_timing.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `nonfinite` | `nonfinite.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `link_health` | `link_health.csv` | Status v4 (0x4F, 224 B) | 1 Hz | - |
+| `text_log` | `text_log.csv` | TextLog (0x51) | (variable / event-driven) | - |
 | `eskf_cov` | `eskf_cov.csv` | ESKF P-diag (0x49) | (variable / event-driven) | - |
 | `truth` | `truth.csv` | sils/sim | (variable / event-driven) | - |
 | `events` | `events.csv` | sils | (variable / event-driven) | - |
@@ -580,9 +713,26 @@ Source: FlightFlags (0x4D) / Nominal rate: 50 Hz / Required: no
 | `pilot_flip` | int | 0/1 | Transmitter FLIP button (control flags bit1). |
 | `flip_ready` | int | 0/1 | Controller flip execution conditions C2-C8 hold (ControllerStatus.flip_ready). The last value the controller published; not updated while disarmed (read together with flight_phase.flight_state). |
 | `flip_block_reason` | int | enum | Why a flip is blocked (FlipBlockReason). 0=None, 1=NotFlying, 2=TooLow, 3=NotSteady, 4=BatteryLow, 5=EstimatorUnhealthy, 6=Cooldown, 7=Busy, 8=SourceConflict, 9=Disabled (flip.enable=0). Meaningful only when flip_ready=0. |
-| `arm_block` | int | enum | Pre-arm gate block reason (ArmBlock, SystemMode.arm_block). 0=None (gates pass), 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch. |
+| `arm_block` | int | enum | Pre-arm gate block reason (ArmBlock, SystemMode.arm_block). 0=None (gates pass), 1=Pairing, 2=Battery, 3=Calibrating, 4=BenchRelevel, 5=TiltPending, 6=TiltMismatch, 7=TofSilent (a downward-ToF silence episode: no new samples, or the estimator has not re-acquired the ToF yet; ARM is refused in every mode, ACRO included). |
 | `attitude_mismatch` | int | 0/1 | On the ground the estimated attitude disagrees with gravity (SystemStatus.attitude_mismatch). |
 | `attitude_verified` | int | 0/1 | On the ground the attitude check has judged and agrees (SystemStatus.attitude_verified). Required for ARM. |
+
+#### tof_silence (`tof_silence.csv`)
+
+Source: ToFSilence (0x4E) / Nominal rate: 50 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp (IMU time of the unified packet's last sample). |
+| `vertical_velocity_up` | float | m/s | Accelerometer-integral vertical velocity estimate, up positive (ControllerStatus.vertical_velocity_up). The value the velocity loop of the descent without a ToF uses, not the ESKF velocity. The last value the controller published; not updated while disarmed (read together with flight_phase.flight_state). |
+| `vertical_rise_m` | float | m | Estimated rise since the craft last rested on the ground (ControllerStatus.vertical_rise_m; 0 at rest). An accelerometer integral, so an offset error makes it drift with time. The last value the controller published; not updated while disarmed. |
+| `descent_thrust_ratio` | float | - | Commanded thrust / support thrust of the descent without a ToF (ControllerStatus.blind_thrust_ratio). 0 = no such descent. The ceiling is 0.95 (below the thrust that holds the craft, so it cannot climb). |
+| `tof_silent` | int | 0/1 | A downward-ToF silence episode is in progress (FailsafeStatus.tof_silent): no new sample for 0.3 s, only invalid samples while flying, or the estimator has not re-acquired the ToF yet. |
+| `tof_reason` | int | enum | Why the ToF is silent (ToFSilenceReason, FailsafeStatus.tof_reason). 0=None, 1=NoSample, 2=InvalidStuck (only invalid samples while flying), 3=Reacquiring (samples are back, the estimator has not re-acquired the ToF), 4=StatusStale (failsafe_status itself is not refreshed; set by the reader). 0 while tof_silent=0. |
+| `tof_altitude_reliable` | int | 0/1 | The ToF altitude can be trusted (ToFHealth.altitude_reliable): the estimator adopted samples in a row with a small innovation and the ToF has been alive for a set time. |
+| `tof_invalid_stuck` | int | 0/1 | Flying, and only invalid samples for a set time (ToFHealth.invalid_stuck). 0 on the ground, where invalid is normal. |
+| `tof_status_stale` | int | 0/1 | failsafe_status itself is no longer refreshed (a display test; a reader treats the ToF as silent while it is 1). |
+| `mode_block` | int | enum | Why the latest flight-mode change request was refused (ModeBlock, SystemMode.mode_block). 0=None (no refused request pending), 1=TofSilent (ALT_HOLD/POS_HOLD refused on the ground; the request persists and applies by itself when the episode ends), 2=TofSwitchConsumed (refused in flight during an episode; the switch edge is consumed and the pilot must flip the switch again). |
 
 #### pilot (`pilot.csv`)
 
@@ -616,6 +766,8 @@ Source: CtrlRef (0x48) / Nominal rate: 50 Hz / Required: no
 | `climb_rate_cmd` | float | m/s | Climb-rate command derived from pilot input. |
 | `pos_setpoint_x` | float | m | Position-hold target X (POS_HOLD, NED frame). |
 | `pos_setpoint_y` | float | m | Position-hold target Y (POS_HOLD, NED frame). |
+| `thrust_excitation_state` | int | bitfield | State of the thrust excitation. The low 3 bits (value & 7) are the state (0 none, 1 standby, 2 ramp-up, 3 running, 4 ramp-down) and bits 3 to 4 (value >> 3) the waveform (1 multisine, 2 steps). 0 while no excitation runs, on older firmware and while disarmed. The signal itself is not logged: the PC regenerates it from the table of `protocol/spec/thrust_excitation.yaml` (the start of a run is aligned with the response of the `ctrl_output` thrust). |
+| `thrust_excitation_amplitude` | int | 1/1000 of the hover thrust | Amplitude of the accepted thrust excitation in 1/1000 of the hover thrust (100 for 10 %). 0 while no excitation runs. |
 
 #### baro (`baro.csv`)
 
@@ -624,8 +776,21 @@ Source: Baro (0x45) / Nominal rate: 50 Hz / Required: no
 | Column | Type | Unit | Description |
 |---|---|---|---|
 | `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. |
-| `altitude` | float | m | Barometric altitude (relative to the power-on reference pressure). |
+| `altitude` | float | m | ABSOLUTE pressure altitude of the BMP280, 44330·(1 − (p/101325)^0.1903) (not relative to the power-on pressure). It depends on weather and place (real logs read −50 m, −14 m, +80 m, +780 m). The sensor converts at about 13 Hz while this stream is 50 Hz, so each value repeats 3-4 times (a new conversion is recognised by a change of pressure). For the height above the floor use the baro_height stream. |
 | `pressure` | float | Pa | Pressure, unified to Pa per this document's SI convention. The wire sends hPa (see the WireBaro struct comment in data_stream_wire.hpp: "hPa on the wire, Pa inside the firmware"), so the conversion multiplies by 100 before recording. |
+
+#### baro_height (`baro_height.csv`)
+
+Source: BaroHeight (0x52) / Nominal rate: 50 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp (time of the barometer sample). |
+| `height` | float | m | Barometric height above the floor, offset-corrected; valid only when `valid`=1. |
+| `offset` | float | m | Offset learned from the ToF (the propeller-wash term and the drift). |
+| `valid` | int | 0/1 | A floor zero is held or an offset is learned, so `height` is valid. |
+| `learned` | int | 0/1 | The offset was learned since the last ARM. |
+| `offset_age` | float | s | Time since the offset was last learned (0.1 s units on the wire; -1 = never learned). |
 
 #### tof_bottom (`tof_bottom.csv`)
 
@@ -678,9 +843,9 @@ Source: Status (0x4F) / Nominal rate: 1 Hz / Required: no
 | `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. The Status packet only carries uptime_ms, so timestamp_us = uptime_ms * 1000. |
 | `uptime_ms` | int | ms | Elapsed time since boot. |
 | `voltage` | float | V | Battery voltage. |
-| `current_ma` | float | mA | Battery current. Sent only by StatusPacket v3 (57B) and later; empty when the source firmware only sent v1/v2. |
+| `current_ma` | float | mA | Battery current. Sent only by StatusPacket v3 (57B) and later; empty when the source firmware only sent v1/v2. Logs recorded by firmware before the 2026-10-30 fix (shunt resistor 0.1 ohm -> 0.01 ohm) contain 1/10 of the true battery current. |
 | `flight_state` | int | enum | Flight state (FlightState enum: boot sequence, flight, landing, ...). |
-| `sensor_health` | int | bitmask | Sensor health bitmask. |
+| `sensor_health` | int | bitmask | Sensor health (fresh-data) bitmask. bit0 = IMU, bit1 = magnetometer, bit2 = barometer, bit3 = bottom ToF, bit4 = optical flow, bit5 = power monitor, bit6 = front ToF (optional; always 0 when absent or not detected; older logs have no bit6 and read as 0). |
 | `eskf_status` | int | bitmask | ESKF status bitmask. bit0 = estimator initialized. |
 | `reset_reason` | int | enum | Boot-time reset reason from esp_reset_reason(). E.g. 1=POWERON, 3=SW, 4=PANIC, 5=INT_WDT, 6=TASK_WDT, 9=BROWNOUT. |
 | `pid_roll_kp` | float | unitless (gain) | Roll-rate PID proportional gain (timestamped so an in-flight autotune/gain change over the flight can be traced). |
@@ -692,6 +857,93 @@ Source: Status (0x4F) / Nominal rate: 1 Hz / Required: no
 | `pid_yaw_kp` | float | unitless (gain) | Yaw-rate PID proportional gain. |
 | `pid_yaw_ti` | float | s | Yaw-rate PID integral time. |
 | `pid_yaw_td` | float | s | Yaw-rate PID derivative time. |
+
+#### tof_diagnostics (`tof_diagnostics.csv`)
+
+Source: Status v4 (0x4F, 224 B) / Nominal rate: 1 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. The status packet only carries uptime_ms, so timestamp_us = uptime_ms * 1000. |
+| `bottom_range_status` | int | enum | VL53LX range status of the latest downward ToF sample. 0 = valid, 254 = every target invalid, 255 = no target, others are the driver's codes (for example 1 = sigma failure, 2 = signal failure, 4 = out of range). |
+| `bottom_signal_rate` | float | Mcps | Return signal rate of the downward ToF in megacounts per second. The smaller it is, the weaker the reflection (far, dark or slanted surface) and the less stable the range. 0 when there is no target. |
+| `bottom_ambient_rate` | float | Mcps | Ambient light rate of the downward ToF in megacounts per second. Grows in sunlight or strong lighting; a large value against the signal rate disturbs the range. |
+| `bottom_sigma_mm` | float | mm | Estimated standard deviation of the downward ToF range. The larger, the more uncertain the range. 0 when there is no target. |
+| `front_range_status` | int | enum | VL53LX range status of the latest front ToF sample. 0 = valid, 254 = every target invalid, 255 = no target, others are the driver's codes (for example 1 = sigma failure, 2 = signal failure, 4 = out of range). Stays 0 when the front sensor is absent (that does not mean valid; judge presence by sensor_health bit6). |
+| `front_signal_rate` | float | Mcps | Return signal rate of the front ToF in megacounts per second. The smaller it is, the weaker the reflection (far, dark or slanted surface) and the less stable the range. 0 when there is no target. |
+| `front_ambient_rate` | float | Mcps | Ambient light rate of the front ToF in megacounts per second. Grows in sunlight or strong lighting; a large value against the signal rate disturbs the range. |
+| `front_sigma_mm` | float | mm | Estimated standard deviation of the front ToF range. The larger, the more uncertain the range. 0 when there is no target. |
+
+#### loop_timing (`loop_timing.csv`)
+
+Source: Status v4 (0x4F, 224 B) / Nominal rate: 1 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. The status packet only carries uptime_ms, so timestamp_us = uptime_ms * 1000. |
+| `imu_cycles` | int | count | ImuTask: Wakes counted. |
+| `imu_period_max_us` | int | us | ImuTask: Longest interval between two wakes. The 400 Hz period is 2500 us; about 5000 us means one 400 Hz tick was missed. |
+| `imu_late_count` | int | count | ImuTask: Intervals longer than 1.5 periods (3750 us), i.e. missed ticks. |
+| `imu_busy_max_us` | int | us | ImuTask: Longest time from a wake to the next wait (preemption by higher-priority tasks included). |
+| `imu_over_budget_count` | int | count | ImuTask: Cycles whose busy time exceeded one period (2500 us). |
+| `imu_last_late_us` | int | us | ImuTask: Time of the latest late wake (vehicle boot-relative; 0 = none yet). |
+| `imu_armed_cycles` | int | count | ImuTask: Cycles that began while armed. |
+| `imu_armed_period_max_us` | int | us | ImuTask: Longest wake interval while armed. |
+| `imu_armed_late_count` | int | count | ImuTask: Late wakes while armed. |
+| `imu_armed_busy_max_us` | int | us | ImuTask: Longest busy time while armed. |
+| `imu_armed_over_budget_count` | int | count | ImuTask: Over-budget cycles while armed. |
+| `control_cycles` | int | count | ControlTask: Wakes counted. |
+| `control_period_max_us` | int | us | ControlTask: Longest interval between two wakes. The 400 Hz period is 2500 us; about 5000 us means one 400 Hz tick was missed. |
+| `control_late_count` | int | count | ControlTask: Intervals longer than 1.5 periods (3750 us), i.e. missed ticks. |
+| `control_busy_max_us` | int | us | ControlTask: Longest time from a wake to the next wait (preemption by higher-priority tasks included). |
+| `control_over_budget_count` | int | count | ControlTask: Cycles whose busy time exceeded one period (2500 us). |
+| `control_last_late_us` | int | us | ControlTask: Time of the latest late wake (vehicle boot-relative; 0 = none yet). |
+| `control_armed_cycles` | int | count | ControlTask: Cycles that began while armed. |
+| `control_armed_period_max_us` | int | us | ControlTask: Longest wake interval while armed. |
+| `control_armed_late_count` | int | count | ControlTask: Late wakes while armed. |
+| `control_armed_busy_max_us` | int | us | ControlTask: Longest busy time while armed. |
+| `control_armed_over_budget_count` | int | count | ControlTask: Over-budget cycles while armed. |
+
+#### nonfinite (`nonfinite.csv`)
+
+Source: Status v4 (0x4F, 224 B) / Nominal rate: 1 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. The status packet only carries uptime_ms, so timestamp_us = uptime_ms * 1000. |
+| `checked_cycles` | int | count | Armed control cycles checked. |
+| `detected_cycles` | int | count | Cycles in which any boundary held a non-finite value. |
+| `estimate_input` | int | count | Cycles in which the estimate input (13 values) was not finite. |
+| `setpoint_input` | int | count | Cycles in which the setpoint input (5 pilot setpoint values and 9 guidance target values) was not finite. |
+| `control_reference` | int | count | Cycles in which the outer-loop output (rate_ref, angle_ref: 5 values) was not finite. |
+| `control_output` | int | count | Cycles in which the controller output (thrust and 3 torques: 4 values) was not finite. |
+| `mixer_output` | int | count | Cycles in which the mixer output (4 duties before the limits) was not finite. |
+| `motor_command` | int | count | Cycles in which a duty about to go to a motor was not finite (that motor gets 0). |
+| `first_us` | int | us | Time of the first detection (vehicle boot-relative; 0 = none yet). |
+| `first_stage` | int | enum | Boundary of the first detection (0 = estimate_input, 1 = setpoint_input, 2 = control_reference, 3 = control_output, 4 = mixer_output, 5 = motor_command, 255 = none yet). |
+
+#### link_health (`link_health.csv`)
+
+Source: Status v4 (0x4F, 224 B) / Nominal rate: 1 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp. The status packet only carries uptime_ms, so timestamp_us = uptime_ms * 1000. |
+| `log_stream_overflow` | int | count | 400 Hz samples the log_stream ring dropped (the Data Stream did not drain it in time). When not 0 the 400 Hz streams have seq gaps. |
+| `send_drops` | int | count | sendto failures counted on the vehicle (the PC sees the loss as a sequence jump). |
+| `entry_drops` | int | count | Entries the unified packet refused because it was full. When not 0 some stream is missing samples. |
+| `text_dropped_lines` | int | count | Total of text lines the text-log ring refused (exact; can exceed the sum of text_log.dropped_before, which one line carries up to 255). |
+
+#### text_log (`text_log.csv`)
+
+Source: TextLog (0x51) / Nominal rate: (variable / event-driven) / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond time at which the line entered the log sink (the same clock as the other streams; 32 bits, wraps). The order of the rows is restored from the packet sequence and the order inside the packet; consecutive equal times are possible. |
+| `truncated` | int | 0/1 | 1 when the vehicle cut the line to its limit of 384 bytes (a cut line still ends with a newline). |
+| `dropped_before` | int | count | Lines the vehicle's log sink refused (ring full) just before this line. When not 0 lines are missing at this place. Saturates at 255 (the exact total is link_health.text_dropped_lines). |
+| `text` | str | text | One ESP_LOG line without its trailing newline, as "I (12345) Tag: message" (the number in parentheses is vehicle milliseconds). Bytes that are not UTF-8 become replacement characters. |
 
 #### eskf_cov (`eskf_cov.csv`)
 

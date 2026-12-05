@@ -42,11 +42,11 @@ void start_all();
 
 /// Handle of the ControlTask, registered by the task itself at startup
 /// (xTaskGetCurrentTaskHandle). ImuTask reads this to wake ControlTask after each
-/// estimate. Returns nullptr until ControlTask has run its setup. Replaces the old
-/// extern global g_control_task_handle (R3: no extern task handles).
+/// estimate. Returns nullptr until ControlTask has run its setup. Exposed through
+/// this accessor, not an extern global (R3: no extern task handles).
 /// ControlTask のハンドル。タスク自身が起動時に登録する（xTaskGetCurrentTaskHandle）。
-/// ImuTask が推定後に ControlTask を起こすために読む。ControlTask の setup 実行前は
-/// nullptr。旧 extern グローバル g_control_task_handle を置き換える（R3: extern 排除）。
+/// ImuTask が推定後に ControlTask に通知して実行を再開させるために読む。ControlTask の setup 実行前は
+/// nullptr。extern グローバルでなくこのアクセサで公開する（R3: extern 排除）。
 TaskHandle_t control_handle();
 
 /// True once ImuTask has finished initializing the BMI270 on the shared SPI bus
@@ -61,6 +61,16 @@ TaskHandle_t control_handle();
 /// CS パルスが重なると両スレーブが MISO を駆動（電気的競合・読み値化け）する。
 /// 初期化の直列化で競合を構造的に排除する。
 bool imu_spi_init_done();
+
+/// Write every line waiting in the log sink to the console now (blocks until done). Call
+/// it before something that ends the program (esp_restart) so the last messages are not
+/// lost. Not for the 400 Hz tasks: a console write can wait. Does nothing until LogTask has
+/// installed the sink (before that, ESP_LOG already writes straight to the console).
+/// ログシンクで待っている行をすべて今コンソールへ書く（終わるまで待つ）。プログラムを終わらせる
+/// 処理（esp_restart）の前に呼び、最後のメッセージを失わないようにする。400 Hz のタスクからは
+/// 呼ばない: コンソールへの書き込みは待たされうる。LogTask がシンクを入れるまでは何もしない
+/// （それ以前の ESP_LOG は既に直接コンソールへ出ている）。
+void flush_log_sink();
 
 }  // namespace tasks
 }  // namespace sf

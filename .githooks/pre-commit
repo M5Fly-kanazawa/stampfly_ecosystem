@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# StampFly Ecosystem — private-document guard git hook.
+# StampFly Ecosystem — private-document and image-location guard git hook.
 #
 # Refuse to commit files that belong outside this public repository
-# (conference manuscripts, grant applications, personal plans). These paths
+# (conference manuscripts, grant applications, personal plans), and images or
+# videos that carry a GPS position (see the check near the end). These paths
 # were removed from the history on 2026-09-05 and must never come back, even
 # on a working branch: cloud sessions push working branches to origin.
 #
-# 非公開文書（学会原稿・申請書・個人計画）に属するファイルのコミットを拒否する。
+# 非公開文書（学会原稿・申請書・個人計画）に属するファイルと、GPS の位置を持つ画像・動画
+# （末尾近くの検査）のコミットを拒否する。
 # これらのパスは 2026-09-05 に履歴から除去済みで、作業ブランチであっても戻して
 # はならない（クラウド版セッションは作業ブランチを自動で origin へ push する）。
 #
@@ -35,12 +37,50 @@ while IFS= read -r f; do
     if git diff --cached -U0 -- "$f" | grep -E '^\+' | grep -qE "$BLOCKED_WORDS"; then bad_words="${bad_words}  ${f}"$'\n'; fi
 done < <(git diff --cached --name-only --diff-filter=ACMR)
 
+# Images and videos whose metadata holds a GPS position (a phone photo records
+# where it was taken). Photos with GPS were published from 2026-07-16 until
+# 2026-11-26; the same check runs in CI (.github/workflows/image-metadata.yml).
+# The staged content is checked, not the working file. Needs exiftool; without
+# it this check is skipped with a notice and CI still catches the file.
+# 位置情報（GPS）をメタデータに持つ画像・動画（スマートフォンの写真は撮影場所を記録する）。
+# 2026-07-16〜2026-11-26 に GPS 付きの写真を公開していた。同じ検査を CI でも行う
+# （.github/workflows/image-metadata.yml）。作業ファイルでなくステージした内容を調べる。
+# exiftool が要る。無ければ知らせて飛ばし、CI が検出する。
+MEDIA_FILES='\.(jpe?g|png|heic|heif|tiff?|webp|dng|mov|mp4)$'
+GPS_CONDITION='$GPSLatitude or $GPSPosition or $GPSCoordinates'
+bad_gps=""
+media="$(git diff --cached --name-only --diff-filter=ACMR | grep -iE "$MEDIA_FILES" || true)"
+if [ -n "$media" ]; then
+    if command -v exiftool >/dev/null 2>&1; then
+        while IFS= read -r f; do
+            # Capture the output instead of testing the pipeline: exiftool stops reading
+            # early, and under pipefail the SIGPIPE of `git show` would hide a hit.
+            # パイプの終了コードでなく出力で判定する: exiftool は途中で読むのをやめ、
+            # pipefail のもとでは `git show` の SIGPIPE が検出を隠してしまう。
+            hit="$(git show ":$f" 2>/dev/null | exiftool -q -q -fast -if "$GPS_CONDITION" -p 'gps' - 2>/dev/null || true)"
+            if [ "$hit" = "gps" ]; then
+                bad_gps="${bad_gps}  ${f}"$'\n'
+            fi
+        done <<< "$media"
+    else
+        echo "pre-commit: exiftool not found, GPS check of images skipped (CI checks them)" >&2
+        echo "pre-commit: exiftool が無いので画像の GPS の検査を飛ばした（CI が検査する）" >&2
+    fi
+fi
+
 if [ -n "$bad_paths" ] || [ -n "$bad_words" ]; then
     echo "pre-commit: refusing to commit private documents into the public repository" >&2
     echo "pre-commit: 非公開文書は公開リポジトリにコミットできません（別の非公開リポジトリへ）" >&2
     [ -n "$bad_paths" ] && { echo "  blocked paths / 対象外パス:" >&2; printf '%s' "$bad_paths" >&2; }
     [ -n "$bad_words" ] && { echo "  grant-related words added in / 申請書関連の語を含む追加行:" >&2; printf '%s' "$bad_words" >&2; }
     echo "  (bypass only when certain: git commit --no-verify)" >&2
+    exit 1
+fi
+if [ -n "$bad_gps" ]; then
+    echo "pre-commit: refusing images or videos that carry a GPS position" >&2
+    echo "pre-commit: 位置情報（GPS）を持つ画像・動画はコミットできません" >&2
+    printf '%s' "$bad_gps" >&2
+    echo "  remove it / 消し方の例: exiftool -gps:all= -overwrite_original <file>（動画は -all=）" >&2
     exit 1
 fi
 exit 0

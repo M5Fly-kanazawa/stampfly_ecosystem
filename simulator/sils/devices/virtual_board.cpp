@@ -25,6 +25,7 @@
  */
 
 #include "virtual_board.hpp"
+#include <string>
 
 #include <cmath>
 #include <cstdlib>
@@ -420,6 +421,12 @@ void sils_board_set_wind(float fx, float fy, float fz)
     g_plant->setWind(sf::math::Vec3{fx, fy, fz});
 }
 
+void sils_board_hold_battery_voltage(float volts)
+{
+    if (g_plant == nullptr) return;
+    g_plant->holdBatteryVoltage(volts);
+}
+
 void sils_board_set_motor_health(int motor, float gain)
 {
     if (g_plant == nullptr) return;
@@ -430,6 +437,44 @@ void sils_board_set_imu_bias(float ax, float ay, float az, float gx, float gy, f
 {
     if (g_plant == nullptr) return;
     g_plant->setImuBias(sf::math::Vec3{ax, ay, az}, sf::math::Vec3{gx, gy, gz});
+}
+
+void sils_board_set_tof_silent(int silent)
+{
+    sils_vl53::set_silent(silent != 0);
+}
+
+void sils_board_set_tof_invalid(int invalid)
+{
+    sils_vl53::set_invalid(invalid != 0);
+}
+
+void sils_board_set_tof_deadzone(int enabled)
+{
+    sils_vl53::set_deadzone(enabled != 0);
+}
+
+void sils_board_set_tof_offline(int offline)
+{
+    sils_vl53::set_offline(offline != 0);
+}
+
+int sils_board_set_baro(const char* key, float value)
+{
+    if (g_plant == nullptr) return 1;
+    const std::string name(key);
+    sils::BaroModelConfig config = g_plant->baroConfig();
+    config.enable = true;
+    if      (name == "offset")  config.offset_m = value;
+    else if (name == "drift")   config.drift_mps = value;
+    else if (name == "wash")    config.wash_m = value;
+    else if (name == "noise")   config.white_sigma_m = value;
+    else if (name == "slow")    config.slow_sigma_m = value;
+    else if (name == "typical") config = sils::BaroModel::typical(value);
+    else if (name == "off")     config = sils::BaroModelConfig{};
+    else return 0;
+    g_plant->configureBaro(config);
+    return 1;
 }
 
 void sils_board_handle_place(float carry_alt_m, float place_x_ned, float place_y_ned,

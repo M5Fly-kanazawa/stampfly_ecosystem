@@ -49,7 +49,7 @@ IDLE_GROUND
 - ARM/DISARMはアクション（モードではない）
 - 親状態が共通処理を保証
 - TAKEOFF/LANDINGは専用モード（離着陸マネージャーが統括）
-- FLIP は 2026-09-16 に専用シーケンス状態として導入。他のシーケンス（AUTO_LAND 等）は将来拡張可能
+- FLIP は専用シーケンス状態として実装する。他のシーケンス（AUTO_LAND 等）は将来拡張可能
 - FAILSAFEは状態ではなくイベント — フェイルセーフコンポーネントが `system.alert` を発行し、状態管理が既存モードへの遷移で対応する
 
 ### 遷移条件
@@ -58,9 +58,9 @@ IDLE_GROUND
 |------|---------|
 | INIT → IDLE_GROUND | 初期化完了 |
 | IDLE_GROUND ↔ IDLE_HELD | ToF距離による自動判定 |
-| IDLE_GROUND → ARMED_GROUND | ARMアクション（ボタン or コントローラ） |
-| ARMED_GROUND → TAKEOFF | **ALT_HOLD/POS_HOLD: ARM 自体がトリガ**（スロットル入力不要）。短いスプール/整定ドウェル（0.3s, モータはゼロ）の後、自動離陸シーケンス開始: 固定上昇率＋水平姿勢で**目標高度 0.5m**（地面効果回避, config）まで。**ACRO/STABILIZE: 手動スロットル入力**（生スロットル＝推力、自動離陸なし） |
-| TAKEOFF → FLYING | 離陸完了。**ALT/POS: 制御器が目標高度 0.5m を捕捉して通知**（運動量による行き過ぎでなく目標値を捕捉）。**ACRO/STABILIZE: ToF 空中検知（0.15m）**。なお ToF 空中検知 0.15m は ESKF 鉛直ハンドオフ（ImuTask, クラスB）に役割分離され、ALT/POS の離陸完了判定には用いない |
+| IDLE_GROUND → ARMED_GROUND | ARMアクション（ボタン or コントローラ or CLI）。CLI の ARM は STABILIZE・ACRO のときだけ（ALT_HOLD/POS_HOLD の ARM は自動離陸が始まるため。詳細は `detailed_design.md` §3.1「CLI の入力列」） |
+| ARMED_GROUND → TAKEOFF | **ALT_HOLD/POS_HOLD: ARM 自体がトリガ**（スロットル入力不要）。短いスプール/整定ドウェル（0.3s, モータはゼロ）の後、自動離陸シーケンス開始: 固定上昇率＋水平姿勢で**目標高度 0.5m**（地面効果回避, config）まで。**ACRO/STABILIZE: 手動スロットル入力**（生スロットル＝推力、自動離陸なし）、**または、スロットルが閾値以下のまま浮いたとき、健全な下向き ToF が 5 cm を超える有効な高さを 1 s 途切れずに示す**（detailed_design.md §3.1） |
+| TAKEOFF → FLYING | 離陸完了。**ALT/POS: 制御器が目標高度 0.5m を捕捉して通知**（運動量による行き過ぎでなく目標値を捕捉）。**ACRO/STABILIZE: ToF 空中検知（0.15m）**。なお ESKF 鉛直ハンドオフ（ImuTask, クラスB）は ToF 空中検知 0.15m（接地フラグ）から分離され、専用のより低い高さ `kEstimatorReleaseHeightM`（0.08 m）で行う。ALT/POS の離陸完了判定には用いない |
 | サブモード切替 | コントローラからのモード切替コマンド。**地上（IDLE_GROUND/ARMED_GROUND）と FLYING で受理**（設置時の変更が最も安全なため。INIT/TAKEOFF/LANDING/IDLE_HELD 中は拒否し、遷移完了後に適用） |
 | FLYING → FLIP | API `flip x`（x = l/r/f/b）またはコントローラ FLIP ボタンの立ち上がり。実行条件（高度・姿勢・速度・電池電圧・推定器の健全性・前回からの間隔）を制御器が判定し、不成立なら遷移しない（詳細は §7） |
 | FLIP → FLYING | 宙返り完了、または打ち切り後の回復完了 |
@@ -68,7 +68,7 @@ IDLE_GROUND
 | LANDING → IDLE_GROUND | 着陸完了（ToF 接地検出 → 本当の DISARM、モータゼロ） |
 | FLYING → ARMED_GROUND | 静かに着陸 / タッチアンドゴー |
 | FLYING → IDLE_GROUND | **衝突検知**（緊急 DISARM）or **ACRO/STABILIZE でのパイロット DISARM**（手動推力モードは自動着陸を持たないため即カット）or **緊急停止**（API `emergency`／着陸中の再 DISARM＝中断）|
-| ARMED_GROUND → IDLE_GROUND | DISARMアクション（地上は常に即カット）。地上で姿勢推定が重力と不一致の場合は自動 DISARM（§9）。いずれも ESKF をリセットして再水平化（再校正はしない） |
+| ARMED_GROUND → IDLE_GROUND | DISARMアクション（地上は常に即カット。送信機・API・CLI のどの入力源からも、誰が ARM したかを問わず受理する）。地上で姿勢推定が重力と不一致の場合は自動 DISARM（§9）。いずれも ESKF をリセットして再水平化（再校正はしない）。**DISARM はどの経路でも最優先:** 機体が ARM 済みの状態から地上へ戻ったら、API の後回しの列に並んでいた行は全て取り消される（再 ARM・再離陸しない。`detailed_design.md` §3.1） |
 
 ### ペアリング状態（PairingState）
 
@@ -91,9 +91,9 @@ PairingState（FlightState と並行）
 | 任意 → Pairing（再ペアリング）| ボタン長押し3秒（IDLE_GROUND / IDLE_HELD）。既存ペアを破棄して再探索 |
 
 **制約:**
-- PAIRING 突入は IDLE_GROUND / IDLE_HELD（地上または手持ち）で可能（2026-09-12: 手に持った
-  ままボタンを押すのが利用者にとって一般的な操作のため IDLE_HELD からの突入も認めた。ARM は
-  従来どおり IDLE_GROUND 限定のままで、**Pairing 中は ARM 要求を拒否**するので、この変更は
+- PAIRING 突入は IDLE_GROUND / IDLE_HELD（地上または手持ち）で可能（手に持った
+  ままボタンを押すのが利用者にとって一般的な操作のため IDLE_HELD からの突入も認める。ARM は
+  IDLE_GROUND 限定で、**Pairing 中は ARM 要求を拒否**するので、IDLE_HELD からの突入は
   モータ起動の安全性に影響しない）。
 - ハンドシェイクは**相互 MAC 学習**: 機体が自 MAC を PairingPacket で広告 → コントローラが学習して
   機体 MAC 宛に ControlPacket をユニキャスト送信 → 機体が受信パケットの src MAC を相手側として確定。
@@ -143,7 +143,7 @@ PairingState（FlightState と並行）
 |--------|------|------|--------|------|
 | IMU | BMI270 | SPI | 400Hz | 姿勢推定の主センサ |
 | 地磁気 | BMM150 | I2C | 25Hz | ヨー推定（研究対象） |
-| 気圧 | BMP280 | I2C | 50Hz | 高度推定（ToF範囲外） |
+| 気圧 | BMP280 | I2C | 50Hz | 床基準の気圧高度（観測専用。制御・推定・接地判定は使わない） |
 | ToF（下面） | VL53L3CX | I2C | 30Hz | 高度計測 |
 | ToF（前面） | VL53L3CX | I2C | 30Hz | 障害物検知・SLAM・ナビゲーション |
 | OpticalFlow | PMW3901 | SPI | 100Hz | 水平位置推定 |
@@ -172,8 +172,8 @@ PairingState（FlightState と並行）
 | CLI | コマンド操作 | USB Serial / TCP | Yes |
 | コマンド受信 | RC入力、API | ESP-NOW / UDP | Yes |
 
-- 機体側からWebSocketは撤去（UDP統一、ブロッキングリスク排除）
-- ブラウザ表示は `sf telemetry --web`（UDP→SSE 変換プロキシ。WebSocket の stdlib 等価）で対応
+- 機体に WebSocket サーバは無い（UDP に統一、ブロッキングリスク排除）
+- ブラウザ表示は `sf telemetry --web`（UDP→SSE 変換プロキシ）で行う
 - スマホ対応は専用アプリ or WebApp
 
 ### ペアリング（混信対策）
@@ -207,7 +207,7 @@ PairingState を参照。
 
 ### Tello API: flip コマンド
 
-Tello SDK 互換 API の `flip l/r/f/b`（宙返り）に対応する（2026-09-16。設計の詳細は
+Tello SDK 互換 API の `flip l/r/f/b`（宙返り）に対応する（設計の詳細は
 `docs/plans/flip-maneuver-plan.md` を参照）。
 
 | 項目 | 内容 |
@@ -243,8 +243,10 @@ Tello SDK 互換 API の `flip l/r/f/b`（宙返り）に対応する（2026-09-
 | 異常角速度 | 800 deg/s × 連続2回 | 自動DISARM（状態 FLIP の間は無視。宙返りの回転は墜落ではないため。衝撃 3.0G の判定は FLIP 中も有効） |
 | 通信途絶 | 500ms | ホバリング維持3秒 → 自動着陸 |
 | LiPo低電圧 | ≤3.4V | ブザー警告のみ |
+| LiPo危険電圧 | <3.0V | 空中なら自動着陸（宙返りの間は FLYING に戻った後）。離陸の最中（TAKEOFF）は、健全な下向き ToF が機体は床を離れたと示している（接地の帯 5 cm を超える有効な高さを読んでいる）ときだけ自動着陸し、示していなければすぐモータを止める（DISARM）。床の上で始めた着陸は機体を浮かせうるため。ToF が出力停止のときは自動着陸。地上と着陸中は変化なし |
 | USB給電 | ≤3.3V | ARM禁止 |
 | 地上での姿勢推定と重力の不一致 | 暫定: 10° × 0.5s 継続（LPF 1.0s、`safety.tilt_check.*`） | 判定が通るまで ARM禁止（IDLE_GROUND）・自動DISARM（ARMED_GROUND）・推定器リセットで再水平化（再校正はしない、detailed_design §3 注10） |
+| 下向き ToF の出力停止（エピソード） | 新サンプルが 0.3 s（候補値）来ない、または空中で無効サンプルだけが続く（飛行中は 0.5 s、離陸中は上昇 5 cm の後 0.15 s、LANDING は最後の有効な高さが 0.10 m 以上のとき。候補値。地上の無効は正常）。**終わりは「サンプルが届いた」でなく「推定器が ToF を取り込み直した」**（小さなイノベーションでの採用が 10 回連続、かつ ToF が 1 s 生存） | ARMED_GROUND は DISARM。**ALT_HOLD・POS_HOLD・自動離陸は自動着陸（LANDING）**。降下は ToF なし: 推力の上限は 支持推力（加速度計で較正）× 0.95 で重さ未満、速度推定が何であれ上昇できない。速度推定を信用できる間（最後のリセットから 2 s）は速度ループ（PI）、超えたら上限の一定推力。降下 5 s 後から推力を下げる後半の低下と、LANDING に入ってから 10 s（候補値）の時間切れもある。接地は加速度計（衝撃のあとの静止、または床が機体を支えている。ToF 出力停止中の LANDING での 3 G の衝撃は非常でなく接地）。**ACRO・STABILIZE は強制着陸しない**（LED・音で警告、パイロットが飛び続ける）。エピソード中は ARM（**ACRO を含む全モード**）と ALT_HOLD・POS_HOLD への切り替えを拒否（ACRO・STABILIZE の手動飛行は ToF 故障でも可能だが、着陸後の次の ARM は拒否）。飛行中に拒否したスイッチのエッジは消費し、復帰後はパイロットが入れ直す。FLIP 中に始まったエピソードは FLIP 終了時に判断する。failsafe_status が 1 s 更新されなければ読む側は出力停止と扱う。**ARM されていない間（INIT・IDLE_GROUND・IDLE_HELD）だけ、TofTask がセンサを XSHUT でリセットして初期化をやり直す**（起動時に立ち上がらなかった場合を含む。出力停止が 2 s 続いた後、以後 10 s ごと、候補値。ARM 中は試行しない。復帰後は取り込み直しの後で ARM 可）（detailed_design §3 注12） |
 | ESKF発散 | 位置100m or 速度50m/s | ESKFリセット |
 
 ## 10. 教育・拡張性要件
@@ -315,7 +317,7 @@ IDLE_GROUND
 - ARM/DISARM are actions (not modes)
 - Parent state guarantees common behavior
 - TAKEOFF/LANDING are dedicated modes (managed by Takeoff/Landing Manager)
-- FLIP was introduced as a dedicated sequence state on 2026-09-16. Other sequences (AUTO_LAND, etc.) remain extensible for future use
+- FLIP is a dedicated sequence state. Other sequences (AUTO_LAND, etc.) remain extensible for future use
 - FAILSAFE is an event, not a state — Failsafe component publishes `system.alert`, State Management responds with mode transitions
 
 ### Transition Conditions
@@ -324,8 +326,8 @@ IDLE_GROUND
 |------------|---------|
 | INIT → IDLE_GROUND | Initialization complete |
 | IDLE_GROUND ↔ IDLE_HELD | Automatic detection by ToF distance |
-| IDLE_GROUND → ARMED_GROUND | ARM action (button or controller) |
-| ARMED_GROUND → TAKEOFF | Throttle input |
+| IDLE_GROUND → ARMED_GROUND | ARM action (button, controller or CLI). The CLI ARM only in STABILIZE / ACRO (an ARM in ALT_HOLD / POS_HOLD starts an auto-takeoff; see `detailed_design.md` §3.1 "CLI input columns") |
+| ARMED_GROUND → TAKEOFF | Throttle input (ACRO / STABILIZE), or the healthy downward ToF shows the craft off the floor (valid heights above 5 cm for 1 s without a break) |
 | TAKEOFF → FLYING | Takeoff complete (altitude threshold reached) |
 | FLYING sub-mode switch | Mode switch command from controller |
 | FLYING → FLIP | API `flip x` (x = l/r/f/b) or a rising edge of the controller's FLIP button. The controller evaluates the execution conditions (altitude, attitude, velocity, battery voltage, estimator health, time since the last Flip) and does not transition if they are not met (see §7) |
@@ -334,7 +336,7 @@ IDLE_GROUND
 | LANDING → IDLE_GROUND | Landing complete (ToF touchdown detection → the real DISARM, motors zero) |
 | FLYING → ARMED_GROUND | Soft landing / touch-and-go |
 | FLYING → IDLE_GROUND | **Crash detection** (emergency DISARM) or **pilot DISARM in ACRO/STABILIZE** (manual-thrust modes have no auto-landing, so cut immediately) or **emergency stop** (API `emergency` / a second DISARM while landing = abort) |
-| ARMED_GROUND → IDLE_GROUND | DISARM action (on the ground always an immediate cut) |
+| ARMED_GROUND → IDLE_GROUND | DISARM action (on the ground always an immediate cut; accepted from the transmitter, the API and the CLI alike, whoever armed the craft). **DISARM wins by every route:** when the craft goes from an armed state back to the ground, every line parked in the API's deferred queue is dropped (no re-ARM, no re-takeoff; `detailed_design.md` §3.1) |
 
 ### Pairing State (PairingState)
 
@@ -359,9 +361,9 @@ PairingState (parallel to FlightState)
 
 **Constraints:**
 - Pairing can be entered from IDLE_GROUND / IDLE_HELD (on the ground or held in hand)
-  (2026-09-12: allowed from IDLE_HELD too, since pressing the button while holding the
-  vehicle is the common way users start pairing. ARM is still IDLE_GROUND-only, and
-  **ARM requests are rejected while Pairing**, so this does not affect motor-start safety).
+  (IDLE_HELD is allowed too, since pressing the button while holding the
+  vehicle is the common way users start pairing. ARM is IDLE_GROUND-only, and
+  **ARM requests are rejected while Pairing**, so entering from IDLE_HELD does not affect motor-start safety).
 - The handshake is **mutual MAC learning**: the vehicle advertises its own MAC via PairingPacket →
   the controller learns it and unicasts ControlPackets to the vehicle MAC → the vehicle fixes the
   received packet's src MAC as its peer.
@@ -411,7 +413,7 @@ PairingState (parallel to FlightState)
 |--------|------|-----|------|---------|
 | IMU | BMI270 | SPI | 400Hz | Primary sensor for attitude estimation |
 | Magnetometer | BMM150 | I2C | 25Hz | Yaw estimation (research target) |
-| Barometer | BMP280 | I2C | 50Hz | Altitude estimation (beyond ToF range) |
+| Barometer | BMP280 | I2C | 50Hz | Floor-relative barometric height (observation only; not used by control, estimation or touchdown detection) |
 | ToF (bottom) | VL53L3CX | I2C | 30Hz | Altitude measurement |
 | ToF (front) | VL53L3CX | I2C | 30Hz | Obstacle detection, SLAM, navigation |
 | Optical Flow | PMW3901 | SPI | 100Hz | Horizontal position estimation |
@@ -440,8 +442,8 @@ All sensors retained (important for IoT educational material to have full sensor
 | CLI | Command operation | USB Serial / TCP | Yes |
 | Command Receive | RC input, API | ESP-NOW / UDP | Yes |
 
-- WebSocket removed from vehicle (UDP unified, eliminates blocking risk)
-- Browser display via `sf telemetry --web` (UDP→SSE conversion proxy, stdlib equivalent of WebSocket)
+- The vehicle has no WebSocket server (UDP unified, eliminates blocking risk)
+- Browser display via `sf telemetry --web` (UDP→SSE conversion proxy)
 - Smartphone support via dedicated app or WebApp
 
 ### Pairing (Crosstalk Prevention)
@@ -475,7 +477,7 @@ the §2 State Model for details.
 
 ### Tello API: the flip command
 
-Supports the Tello SDK-compatible `flip l/r/f/b` command (2026-09-16; see
+Supports the Tello SDK-compatible `flip l/r/f/b` command (see
 `docs/plans/flip-maneuver-plan.md` for the design).
 
 | Item | Content |
@@ -511,9 +513,11 @@ Task mapping for new responsibilities (Failsafe, Takeoff/Landing Manager, etc.) 
 | Abnormal angular rate | 800 deg/s × 2 consecutive | Auto DISARM (ignored while in state FLIP, since the flip's rotation is not a crash; the 3.0G impact check stays active during FLIP) |
 | Communication loss | 500ms | Hover hold 3s → auto landing |
 | LiPo low voltage | ≤3.4V | Buzzer warning only |
+| LiPo critical voltage | <3.0V | Automatic landing when airborne (after the return to FLYING during a flip). During the takeoff (TAKEOFF) the craft lands only if the healthy downward ToF shows that it is off the floor (valid heights above the 5 cm ground band); without that evidence the motors are cut at once (DISARM), because a landing that starts on the floor can float the craft up. A silent ToF lands. No change on the ground and while landing |
 | USB power | ≤3.3V | ARM prohibited |
 | Attitude estimate vs gravity on the ground | Provisional: 10 deg for 0.5 s (1.0 s LPF, `safety.tilt_check.*`) | ARM prohibited until the check passes (IDLE_GROUND), auto-DISARM (ARMED_GROUND), re-level by estimator reset (no recalibration; detailed_design §3 note 10) |
 | ESKF divergence | Position 100m or velocity 50m/s | ESKF reset |
+| Downward-ToF silence (episode) | No new sample for 0.3 s (candidate), or only invalid samples in the air (0.5 s while flying; 0.15 s in a takeoff once the craft has risen 5 cm; in LANDING only while the last valid height was at least 0.10 m; candidates; invalid on the ground is normal). It ends when the estimator has RE-ACQUIRED the ToF (10 consecutive samples adopted with a small innovation and the ToF alive for 1 s), not when a sample merely arrives | ARMED_GROUND: DISARM. **ALT_HOLD / POS_HOLD / auto-takeoff: auto-landing (LANDING)**, descending without a ToF (the thrust ceiling is 0.95 x the support thrust calibrated by the accelerometer, below the weight, so the craft cannot climb whatever the velocity estimate says; a velocity loop (PI) while the estimate is trusted (2 s after its last reset), the constant ceiling thrust after that; a late fall of the thrust from 5 s into the descent and a 10 s time limit counted from the entry into LANDING; touchdown by the accelerometer - impact then stillness, or the floor holding the craft up, and the 3 G impact in such a LANDING is the touchdown and not an emergency). **ACRO / STABILIZE: no forced landing** (LED + tone warning, the pilot flies on). During an episode ARM (**every mode, ACRO included**) and a switch into ALT_HOLD / POS_HOLD are refused; a refused switch edge is consumed in flight (the pilot flips the switch again after recovery) and persists on the ground. An episode that began during FLIP is decided when FLIP ends. A failsafe status not refreshed for 1 s reads as silent on the reader side. **Only while the craft is not armed (INIT / IDLE_GROUND / IDLE_HELD) TofTask resets the sensor through XSHUT and initialises it again** (also when it did not come up at boot; after 2 s of silence, then every 10 s, candidates; no attempt while armed; once it is back, ARM is possible after the re-acquisition) (detailed_design §3 note 12) |
 
 ## 10. Education and Extensibility Requirements
 

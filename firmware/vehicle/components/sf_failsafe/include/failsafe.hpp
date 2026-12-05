@@ -8,8 +8,8 @@
 
 /**
  * @file failsafe.hpp
- * @brief Failsafe monitor — impact, comm timeout, voltage checks
- *        フェイルセーフモニター — 衝撃検出、通信タイムアウト、電圧監視
+ * @brief Failsafe monitor — impact, comm timeout, downward-ToF silence, voltage checks
+ *        フェイルセーフモニター — 衝撃検出、通信タイムアウト、下向き ToF 出力停止、電圧監視
  *
  * Monitors safety-critical conditions and publishes SystemAlert
  * to the system_alert topic when thresholds are exceeded.
@@ -25,6 +25,8 @@
 #pragma once
 
 #include "flight_state.hpp"
+#include "sensor_freshness.hpp"
+#include "battery_alert_policy.hpp"
 #include <cstdint>
 
 namespace sf {
@@ -56,7 +58,7 @@ FailsafeConfig loadFailsafeConfigFromParams();
 /// フェイルセーフモニター: 通信タイムアウトと電池の監視（10Hz, PowerTask）。
 /// IMU レートの監視（衝撃/ジャイロ異常）は下の ImuAnomalyDetector が担い、
 /// ImuTask が 400Hz でサンプル毎に与える — 10Hz の latest() 覗き見では
-/// ミリ秒オーダーの墜落スパイクをほぼ確実に取りこぼしていた。
+/// ミリ秒オーダーの墜落スパイクをほぼ確実に取りこぼす。
 class Failsafe {
 public:
     /// Initialize failsafe with default thresholds
@@ -76,22 +78,38 @@ private:
     /// 通信タイムアウトをチェックする
     void checkCommTimeout();
 
+    /// Raise COMM_LOST on the rising edge and re-raise it while the link stays lost
+    /// 通信途絶の立ち上がりで COMM_LOST を発報し、途絶が続く間は再発報する
+    void raiseCommLost(uint32_t age_ms);
+
+    /// Judge the downward-ToF silence EPISODE (no NEW sample for sf::limits::kTofSilenceUs, only
+    /// invalid samples while flying, or the estimator has not re-acquired the ToF: facts from
+    /// tof_health), publish the level on failsafe_status every update and raise
+    /// AlertType::TOF_SILENT while armed.
+    /// 下向き ToF の出力停止「エピソード」（sf::limits::kTofSilenceUs の間新サンプル無し、飛行中に
+    /// 無効サンプルだけ、または推定器が ToF を取り込み直していない: tof_health の事実）を判定し、
+    /// 毎回 failsafe_status にレベルを発行し、ARM 中は AlertType::TOF_SILENT を発報する。
+    void checkTofSilence();
+
     /// Check battery voltage
     /// バッテリー電圧をチェックする
     void checkBattery();
 
+    /// Re-raise period of a standing alert: the checks run at 10 Hz, so 10 updates = about once a
+    /// second (level semantics: an alert consumed in a state that ignores it is not lost).
+    /// 継続中のアラートの再発報周期: 監視は 10 Hz なので 10 回 = 約 1 秒ごと（レベル意味論:
+    /// 無視する状態で消費されたアラートが失われない）。
+    static constexpr uint8_t kReraiseEveryNUpdates = 10;
+
     FailsafeConfig config_;
     bool comm_lost_        = false;   // Comm lost flag / 通信途絶フラグ
-    // Separate warning/emergency battery latches: a shared latch meant that once
-    // the 3.4V warning fired, the 3.0V emergency could never escalate. Both clear
-    // on voltage recovery (with hysteresis) so a later sag re-raises.
-    // 電池の警告/危険ラッチを分離: 共有ラッチだと 3.4V 警告発報後に 3.0V 危険へ
-    // エスカレーションできなかった。電圧回復（ヒステリシス付き）で両方クリアし、
-    // 後の電圧低下で再発報できるようにする。
-    bool batt_warning_     = false;   // 3.4V warning latched / 低電圧警告ラッチ
-    bool batt_emergency_   = false;   // 3.0V emergency latched / 危険電圧ラッチ
+    sf::SilenceWatch comm_watch_;     // Time since the last new setpoint / 最後の新 setpoint からの経過
+    sf::SilenceWatch tof_watch_;      // Time since the downward ToF last produced a NEW sample / 下向き ToF の最後の新サンプルからの経過
+    uint8_t tof_alert_cooldown_ = 0;  // updates until the next TOF_SILENT (re-)raise; 0 = raise now / 次の TOF_SILENT 発報までの更新回数（0=今発報）
+    // Battery WARNING / EMERGENCY timing (re-raised while the voltage stays low, see battery_alert_policy.hpp).
+    // 電池の WARNING / EMERGENCY のタイミング（電圧が低い間は再発報する。battery_alert_policy.hpp 参照）。
+    BatteryAlertPolicy battery_policy_;
     uint8_t comm_reraise_count_ = 0;  // re-raise divider while comm stays lost / 喪失継続中の再発報分周
-    uint8_t batt_reraise_count_ = 0;  // re-raise divider for the in-flight low-battery warble / 低電圧警告の再発報分周
 };
 
 /// IMU-rate anomaly detector: impact (high-G) and gyro-anomaly (tumble) checks,

@@ -46,8 +46,10 @@
 #include "emu_flightlog.hpp"     // StampFly flight-log v1 bundle recorder (SILS_EMU_FLIGHTLOG)
 #include "emu_realtime.hpp"      // P6 stage 1: wall-clock pacing (SILS_EMU_REALTIME)
 #include "rc_stdin.hpp"          // P6 stage 1: live RC-over-stdin (SILS_EMU_RC_STDIN)
+#include "nonfinite_guard.hpp"   // sf::nonFiniteStageName (final nonfinite line)
 #include "flight_state.hpp"      // sf::flightStateName / sf::flightModeName (STATE HUD line)
 #include "sf_math.hpp"           // sf::math::Quat (STATE HUD line: attitude → Euler)
+#include "tasks.hpp"             // sf::tasks::flush_log_sink() before _Exit
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -58,7 +60,11 @@ namespace {
 sils::Plant g_plant;
 int64_t    g_last_step_us = 0;
 
-constexpr float kGroundZ = 0.013f;   // body rest height on the ground (ENU up)
+// Start clearance above the resting height [m]: the craft is released this far above the
+// floor and settles onto the ground standoff (Plant::restHeightM()).
+// 静止高さの上の開始クリアランス [m]: 床からこの分だけ上で放し、地上の底上げ
+// （Plant::restHeightM()）へ着地して静止する。
+constexpr float kStartClearanceM = 0.0027f;
 
 // P6 stage 1 (keyboard-piloted SILS): print a one-line HUD state row at ~30Hz,
 // ONLY in realtime mode (a non-realtime batch run would flood stdout with
@@ -141,6 +147,7 @@ void on_advance(int64_t now_us)
     sils_rc_stdin_tick(now_us);
     if (sils_rc_stdin_quit_requested()) {
         std::printf("[emu] 'quit' received via RC-over-stdin — shutting down\n");
+        sf::tasks::flush_log_sink();   // lines still in the log sink would be lost by _Exit / シンクに残る行は _Exit で失われる
         std::fflush(stdout);
         std::fflush(stderr);
         // Same rationale as the normal end-of-run _Exit(0) below: the firmware's
@@ -164,31 +171,6 @@ void on_advance(int64_t now_us)
 sils::Plant::Config plant_config_from_env()
 {
     sils::Plant::Config cfg;   // defaults: noise OFF (clean path unchanged)
-
-    // SILS_EMU_PLANT_PROFILE selects a named plant-fidelity profile BEFORE the per-knob
-    // overrides below (so --torque-authority etc. still win). Unset / "default" = the
-    // pre-fit plant (torque_authority 1.0, no extra delay, no slew limit).
-    // "flip_fit_2026_10" = SSOT calibration set plant_fit_flip_2026_10 (fitted to ONE real
-    // roll-flip log; opt-in because it moves many non-flip metrics, simulation-policy.md §5).
-    // SILS_EMU_PLANT_PROFILE は名前付きプラント忠実度プロファイルを選ぶ。以下の個別ノブの
-    // 上書きより「前」に適用するので --torque-authority 等は優先される。未設定/"default" =
-    // フィット前のプラント。"flip_fit_2026_10" = SSOT の plant_fit_flip_2026_10（ロール軸の
-    // 宙返りログ 1 本にフィット。宙返り以外の多くの指標を動かすのでオプトイン）。
-    if (const char* pp = std::getenv("SILS_EMU_PLANT_PROFILE")) {
-        const std::string profile(pp);
-        if (profile == "flip_fit_2026_10") {
-            cfg.torque_authority = sils_params::plant_fit::TORQUE_AUTHORITY;
-            cfg.motor_delay_ms   = sils_params::plant_fit::MOTOR_DELAY_MS;
-            cfg.motor_slew_per_s = sils_params::plant_fit::MOTOR_SLEW_PER_S;
-            std::printf("[emu] plant profile = flip_fit_2026_10 (torque_authority %.2f, "
-                        "motor_delay %.1f ms, motor_slew %.1f duty/s)\n",
-                        cfg.torque_authority, cfg.motor_delay_ms, cfg.motor_slew_per_s);
-        } else if (profile != "default" && !profile.empty()) {
-            std::fprintf(stderr, "[emu] unknown SILS_EMU_PLANT_PROFILE '%s' "
-                         "(known: default, flip_fit_2026_10)\n", pp);
-            std::exit(2);
-        }
-    }
 
     // Battery sag/discharge model ON for the closed-loop emulator: the full firmware
     // runs power_task and reads the live INA3221 voltage to compensate thrust→duty,
@@ -273,10 +255,26 @@ sils::Plant::Config plant_config_from_env()
     // 済みのファーム＋実機の組み合わせとの、未計測の差の暫定的な代理値。ベンチ V-ω-T
     // 同時計測が済めば 1.0 に戻せる見込み（plant.hpp の Config::thrust_efficiency
     // コメントおよび docs/architecture/simulation-policy.md バックログ#3 参照）。
+    //
+    // UPDATE (2026-10-30): the default is now sils_params::plant::THRUST_EFFICIENCY =
+    // 1.0 (SSOT bench_2026_10_15). The plant uses the bench Ct with the measured R_out(D)
+    // drive, which removes the two-motor-family mismatch the 0.7133 above papered over
+    // (see plant.hpp's Config::thrust_efficiency comment).
+    // 追記（2026-10-30）: 既定値は sils_params::plant::THRUST_EFFICIENCY = 1.0（SSOT
+    // bench_2026_10_15）。プラントはベンチの Ct と実測 R_out(D) 駆動を使い、上の 0.7133 が
+    // 帳尻を合わせていた「2 モータ族の不一致」は解消した（plant.hpp の
+    // Config::thrust_efficiency コメント参照）。
+    // UPDATE (2026-10-31): the default is now sils_params::plant::THRUST_EFFICIENCY = 0.976,
+    // determined from the flight hover balance (299 hover samples in 9 flight logs; see
+    // plant.hpp's Config::thrust_efficiency comment).
+    // 追記（2026-10-31）: 既定値は sils_params::plant::THRUST_EFFICIENCY = 0.976。飛行ログの
+    // ホバー釣り合い（9 本の飛行ログの 299 サンプル）から決定（plant.hpp の
+    // Config::thrust_efficiency コメント参照）。
     if (const char* te = std::getenv("SILS_EMU_THRUST_EFF")) {
         float eff = (float)std::atof(te);
         if (eff > 0.0f) { cfg.thrust_efficiency = eff;
-            std::printf("[emu] thrust efficiency override = %.3f (default 0.7133)\n", cfg.thrust_efficiency); }
+            std::printf("[emu] thrust efficiency override = %.3f (default %.4f)\n", cfg.thrust_efficiency,
+                        sils_params::plant::THRUST_EFFICIENCY); }
     }
     // SILS_EMU_TORQUE_AUTHORITY overrides the plant's roll/pitch differential-torque
     // authority (Config::torque_authority; NET vertical thrust is unaffected — see
@@ -317,22 +315,18 @@ sils::Plant::Config plant_config_from_env()
     // L=14.7/8.4/11.0ms（roll/pitch/yaw）、現状 SILS に明示的なむだ時間は無い。既定 OFF。
     if (const char* md = std::getenv("SILS_EMU_MOTOR_DELAY")) {
         float delay_ms = (float)std::atof(md);
-        // >= 0 so 0 can switch the delay off even under SILS_EMU_PLANT_PROFILE=flip_fit_2026_10.
-        // 0 以上: SILS_EMU_PLANT_PROFILE=flip_fit_2026_10 の下でも 0 で遅れを切れる。
         if (delay_ms >= 0.0f) { cfg.motor_delay_ms = delay_ms;
-            std::printf("[emu] motor transport delay override = %.2f ms (fitted profile %.2f)\n",
-                        cfg.motor_delay_ms, sils_params::plant_fit::MOTOR_DELAY_MS); }
+            std::printf("[emu] motor transport delay override = %.2f ms\n", cfg.motor_delay_ms); }
     }
-    // SILS_EMU_MOTOR_SLEW = duty slew-rate limit [duty/s] (Config::motor_slew_per_s; flip-log
-    // fit 2026-10-02, fitted value sils_params::plant_fit::MOTOR_SLEW_PER_S via the
-    // flip_fit_2026_10 profile; default 0 = off).
-    // SILS_EMU_MOTOR_SLEW = duty スルーレート制限 [duty/s]（宙返りログのフィット、フィット値は
-    // プロファイル flip_fit_2026_10 経由の plant_fit::MOTOR_SLEW_PER_S、既定 0 = OFF）。
+    // SILS_EMU_MOTOR_SLEW = duty slew-rate limit [duty/s] (Config::motor_slew_per_s;
+    // default 0 = off; the 2026-10-02 flip-log fit was retired 2026-10-31).
+    // SILS_EMU_MOTOR_SLEW = duty スルーレート制限 [duty/s]（既定 0 = OFF。2026-10-02 の
+    // 宙返りログのフィットは 2026-10-31 に退役）。
     if (const char* sl = std::getenv("SILS_EMU_MOTOR_SLEW")) {
         float v = (float)std::atof(sl);
         if (v >= 0.0f) { cfg.motor_slew_per_s = v;
-            std::printf("[emu] motor duty slew limit override = %.2f duty/s (fitted profile %.2f)\n",
-                        cfg.motor_slew_per_s, sils_params::plant_fit::MOTOR_SLEW_PER_S); }
+            std::printf("[emu] motor duty slew limit override = %.2f duty/s\n",
+                        cfg.motor_slew_per_s); }
     }
     // SILS_EMU_IMU_GYRO_RANGE_DPS / SILS_EMU_IMU_ACCEL_RANGE_G override the plant's
     // IMU measurement-range saturation (Config::imu_gyro_range_dps/imu_accel_range_g,
@@ -376,6 +370,26 @@ sils::Plant::Config plant_config_from_env()
                     n2 ? " (band-limited) + ToF/baro obs" : "");
     }
     return cfg;
+}
+
+// Fault injection: write a value that is not finite (NaN, infinity) into a float parameter,
+// past the range check that params::set_float applies to every value that reaches the vehicle
+// (the CLI, the API, the NVS load). Only this SILS driver does so, to test the non-finite number
+// check downstream of the parameters; the check of the vehicle itself stays as it is. The
+// parameter's change callback runs as it does after a set.
+// 故障注入: 有限でない値（NaN・無限大）を、float パラメータへ範囲検査を通さずに書き込む。
+// 範囲検査（params::set_float）は機体に届くすべての値（CLI・API・NVS の読み込み）に掛かる。
+// それを通さないのはこの SILS の駆動部だけで、パラメータより下流の有限でない数の検査を試すため。
+// 機体側の検査はそのまま。変更コールバックは、設定の後と同じく呼ぶ。
+bool injectNonFiniteFloatParam(const sf::params::ParamEntry& entry, float value)
+{
+    *static_cast<float*>(entry.value_ptr) = value;
+    std::printf("[emu] PARAMS_FILE: '%s'=%g written without the range check (fault injection)\n",
+                entry.name, static_cast<double>(value));
+    if (entry.callback) {
+        entry.callback();
+    }
+    return true;
 }
 
 }  // namespace
@@ -435,7 +449,7 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "[emu] plant init failed (model: %s)\n", model_path);
         return 1;
     }
-    g_plant.setStartHeight(kGroundZ);
+    g_plant.setStartHeight(g_plant.restHeightM() + kStartClearanceM);
     sils_board_attach_plant(&g_plant);
 
     sils::rtos::Scheduler::instance().set_on_advance(on_advance);
@@ -510,7 +524,7 @@ int main(int argc, char** argv)
     // ファイル（1行1個、'#' コメント可）。各行を型に正しいセッタで適用（型は SSOT テーブル
     // params::entry で引く）→ float/bool/int を正しい呼び出しで範囲検証付き設定。上の env
     // 上書きと同じタイミング窓。未設定なら既定のまま。GUI のパラメータパネルが再ビルド無しで
-    // 走行に値を渡す経路。
+    // 実行に値を渡す経路。
     if (const char* path = std::getenv("SILS_EMU_PARAMS_FILE")) {
         std::ifstream pf(path);
         if (!pf) {
@@ -522,25 +536,41 @@ int main(int argc, char** argv)
                 size_t hash = line.find('#');
                 if (hash != std::string::npos) line.erase(hash);   // strip comment
                 std::istringstream ls(line);
-                std::string name; double value;
-                if (!(ls >> name >> value)) continue;              // blank / malformed
+                // The value is read as text and converted with strtod, which (unlike the stream
+                // extraction) also accepts "nan" and "inf": a run can set a parameter to a value that
+                // is not finite, to test the non-finite number check.
+                // 値は文字列で読み strtod で変換する。strtod は（ストリーム抽出と違い）"nan"・"inf" も
+                // 受け付けるので、有限でない値をパラメータに設定して、有限でない数の検査を試せる。
+                std::string name; std::string value_text;
+                if (!(ls >> name >> value_text)) continue;         // blank / malformed
+                char* value_end = nullptr;
+                const double value = std::strtod(value_text.c_str(), &value_end);
+                if (value_end == value_text.c_str()) continue;     // malformed / 数として読めない
                 // Look up the param's type in the SSOT table.
                 // パラメータの型を SSOT テーブルで引く。
-                bool found = false;
-                sf::params::ParamType type = sf::params::ParamType::FLOAT;
+                const sf::params::ParamEntry* found = nullptr;
                 for (int i = 0; i < sf::params::count(); ++i) {
                     const sf::params::ParamEntry* e = sf::params::entry(i);
-                    if (e && name == e->name) { type = e->type; found = true; break; }
+                    if (e && name == e->name) { found = e; break; }
                 }
-                if (!found) {
+                if (found == nullptr) {
                     std::printf("[emu] PARAMS_FILE: unknown param '%s' — skipped\n", name.c_str());
                     continue;
                 }
+                const sf::params::ParamType type = found->type;
                 bool ok = false;
                 switch (type) {
-                    case sf::params::ParamType::FLOAT: ok = sf::params::set_float(name.c_str(), (float)value); break;
-                    case sf::params::ParamType::BOOL:  ok = sf::params::set_bool(name.c_str(), value != 0.0);  break;
-                    case sf::params::ParamType::INT:   ok = sf::params::set_int(name.c_str(), (int32_t)value); break;
+                    case sf::params::ParamType::FLOAT:
+                        ok = std::isfinite(value)
+                                 ? sf::params::set_float(name.c_str(), (float)value)
+                                 : injectNonFiniteFloatParam(*found, (float)value);
+                        break;
+                    case sf::params::ParamType::BOOL:
+                        ok = std::isfinite(value) && sf::params::set_bool(name.c_str(), value != 0.0);
+                        break;
+                    case sf::params::ParamType::INT:
+                        ok = std::isfinite(value) && sf::params::set_int(name.c_str(), (int32_t)value);
+                        break;
                 }
                 if (ok) ++applied;
                 else std::printf("[emu] PARAMS_FILE: '%s'=%g rejected (out of range?)\n", name.c_str(), value);
@@ -551,10 +581,10 @@ int main(int argc, char** argv)
 
     // Flight-log bundle: snapshot the LIVE rate-loop gains (SSOT params, after
     // every override above) into the bundle's gains.json sidecar — this is the
-    // gain set `sf sils sysid-gate` must replay to reconstruct the rate loop's
-    // torque output. No-op unless SILS_EMU_FLIGHTLOG was set.
+    // gain set a rate-loop replay (tools/log_analyzer/rate_sysid.py) needs to
+    // reconstruct the rate loop's torque output. No-op unless SILS_EMU_FLIGHTLOG was set.
     // フライトログ一式: 上の全上書き適用後の実ゲイン（SSOT params）を一式の
-    // gains.json sidecar へ書く — sf sils sysid-gate の再生に必須。
+    // gains.json sidecar へ書く — レートループの再生（tools/log_analyzer/rate_sysid.py）に必要。
     // SILS_EMU_FLIGHTLOG 未設定なら no-op。
     sils_emu_flightlog_write_gains();
 
@@ -589,6 +619,26 @@ int main(int argc, char** argv)
                 sm.state, sm.sub_mode, (int)sm.armed,
                 sf::sensor_imu.latest().timestamp, est.timestamp);
 
+    // Non-finite numbers seen on the control path while armed (nonfinite_status, the same facts the
+    // CLI `status` shows). `sf sils scenario` reads this line: a scenario passes only if no cycle
+    // held a NaN / infinity, unless its .expect says otherwise (nonfinite <count>).
+    // ARM 中に制御経路で見つかった有限でない数（nonfinite_status、CLI の `status` と同じ事実）。
+    // `sf sils scenario` がこの行を読む: .expect に別の指定（nonfinite <回数>）が無い限り、NaN・無限大が
+    // 1 周期もなかったシナリオだけが合格する。
+    const sf::NonFiniteStatus nonfinite = sf::nonfinite_status.latest();
+    std::printf("[emu] nonfinite: detected %u of %u armed cycles, first boundary: %s\n",
+                nonfinite.detected_cycles, nonfinite.checked_cycles,
+                sf::nonFiniteStageName(nonfinite.detected_cycles == 0 ? sf::kNonFiniteNoStage
+                                                                      : nonfinite.first_stage));
+    std::printf("[emu] nonfinite cycles per boundary: estimate %u, setpoint %u, reference %u, "
+                "controller %u, mixer %u, motor %u\n",
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::EstimateInput)],
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::SetpointInput)],
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::ControlReference)],
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::ControlOutput)],
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::MixerOutput)],
+                nonfinite.stage_count[static_cast<size_t>(sf::NonFiniteStage::MotorCommand)]);
+
     // Exit WITHOUT running static destructors — same rationale (and pattern) as
     // emu_main_generic.cpp: the firmware's singletons are designed to live for the
     // MCU's whole power-on life and are never destructed on real hardware (the
@@ -608,6 +658,7 @@ int main(int argc, char** argv)
     // する（実行自体は正しく完了し、この時点で全判定/ログアサーションは既に合格
     // 済み）。_Exit は「MCU の電源断」を模し、emu_main_generic.cpp と同じくクリーン
     // かつ忠実。
+    sf::tasks::flush_log_sink();   // lines still in the log sink would be lost by _Exit / シンクに残る行は _Exit で失われる
     std::fflush(stdout);
     std::fflush(stderr);
     std::_Exit(0);

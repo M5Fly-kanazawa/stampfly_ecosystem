@@ -81,6 +81,21 @@ public:
         float dt
     ) = 0;
 
+    /// Observe link liveness for ONE cycle, in every flight state (armed or not)
+    /// 1 周期分のリンク生存の観測。飛行状態（ARM 中か否か）に関わらず毎周期呼ぶ
+    ///
+    /// The control task calls this every cycle BEFORE the arm gate, because compute() runs
+    /// only while armed: a stamp watcher that is fed only by compute() would see nothing
+    /// during a long DISARM and could misjudge a dead link as alive (stamps wrap every
+    /// 71.6 min). Default no-op for controllers that do no staleness judgement.
+    /// 制御タスクは ARM の gate より「前」に毎周期これを呼ぶ。compute() は ARM 中しか走らず、
+    /// compute() だけが与える時刻印の監視器は長い DISARM の間なにも見られず、途絶したリンクを
+    /// 生存と誤判定しうる（時刻印は 71.6 分で巻き戻る）ため。鮮度判定をしない制御器は既定 no-op。
+    ///
+    /// @param state    Current state estimate (its timestamp is "now") / 現在の推定値（時刻印が「今」）
+    /// @param setpoint Latest setpoint / 最新のセットポイント
+    virtual void observeLinks(const StateEstimate& state, const CommandSetpoint& setpoint) {}
+
     // =========================================================================
     // Reset
     // リセット
@@ -147,14 +162,48 @@ public:
 
     /// Whether the ALT/POS auto-takeoff has captured its target altitude. The task
     /// layer publishes this on controller_status; the state machine uses it to drive
-    /// TAKEOFF → FLYING for auto-takeoff (decoupled from the ToF 0.15m airborne edge,
-    /// which is the ESKF vertical handoff only — 2026-06-14 redesign). Default false
+    /// TAKEOFF → FLYING for auto-takeoff (decoupled from the ToF 0.15m airborne edge of the
+    /// ground flag; the ESKF vertical handoff has its own lower height, kEstimatorReleaseHeightM). Default false
     /// (controllers without an altitude loop fall back to ToF airborne detection).
     /// ALT/POS 自動離陸が目標高度を捕捉したか。タスク層が controller_status で publish し、
-    /// 状態機械が自動離陸の TAKEOFF→FLYING を駆動する（ToF 0.15m 空中エッジ＝ESKF 鉛直
-    /// ハンドオフ専用とは分離 — 2026-06-14 再設計）。既定 false（高度ループを持たない制御器は
+    /// 状態機械が自動離陸の TAKEOFF→FLYING を駆動する（接地フラグの ToF 0.15m 空中エッジとは
+    /// 分離。ESKF 鉛直ハンドオフは専用のより低い高さ kEstimatorReleaseHeightM）。既定 false（高度ループを持たない制御器は
     /// ToF 空中検知にフォールバック）。
     virtual bool isTakeoffComplete() const { return false; }
+
+    /// Vertical velocity estimate [m/s], up positive, from the controller's own estimator (short
+    /// accelerometer integral while the ToF is silent; while the ToF is healthy a second-order observer that
+    /// follows the ESKF vertical velocity). The task layer publishes it on controller_status for the touchdown
+    /// detector of the descent without a ToF. Default 0.
+    /// 制御器自身の推定器による鉛直速度 [m/s]（上が正。ToF が出力停止の間は加速度計の積分、ToF が健全な間は
+    /// ESKF の鉛直速度に追従する 2 次のオブザーバ）。タスク層が ToF なし降下の接地検出器のために controller_status で
+    /// publish する。既定 0。
+    virtual float verticalVelocityUp() const { return 0.0f; }
+
+    /// Commanded thrust / support thrust while the blind descent runs, 0 otherwise. Published like
+    /// verticalVelocityUp(). Default 0.
+    /// ToF なし降下の間は 指令推力 ÷ 支持推力、それ以外は 0。verticalVelocityUp() と同様に publish する。既定 0。
+    virtual float blindThrustRatio() const { return 0.0f; }
+
+    /// Horizontal hold target of the position cascade (NED north, east [m]). Returns false when the
+    /// controller holds no captured target (not in POS_HOLD, or the capture is still pending); the task
+    /// layer publishes it on controller_status. Default false (controllers without a position hold).
+    /// 位置カスケードの水平の保持目標（NED の北・東 [m]）。取り込み済みの目標を持たないとき（POS_HOLD でない、
+    /// または取り込みがまだ保留中）は false を返す。タスク層が controller_status で publish する。
+    /// 既定 false（位置保持を持たない制御器）。
+    virtual bool positionHoldTarget(float& north_m, float& east_m) const
+    {
+        (void)north_m;
+        (void)east_m;
+        return false;
+    }
+
+    /// Estimated rise since the craft last rested on the ground [m] (integral of the vertical velocity
+    /// estimate; 0 at rest). Published like verticalVelocityUp(); the ToF health tracker uses it to tell a craft
+    /// that has left the floor from one still in the sensor's dead zone. Default 0.
+    /// 機体が地上に最後に静止してからの上昇量の推定 [m]（鉛直速度の推定の積分。静止中は 0）。verticalVelocityUp()
+    /// と同様に publish する。ToF 健全性トラッカーが、床を離れた機体とセンサの不感帯にまだいる機体を区別するのに使う。既定 0。
+    virtual float verticalRiseM() const { return 0.0f; }
 
     /// Guidance/API position+yaw target (R11). Only meaningful in POS_HOLD —
     /// implementations may ignore it in other modes. Pilot stick MOVEMENT
@@ -185,6 +234,20 @@ public:
     /// The task layer publishes it. Default: none.
     /// 完了ステップドサイン点の一回限り取得。publish はタスク層。既定: なし。
     virtual bool fetchSysidResult(SysidFreqResult& out) { return false; }
+
+    /// Thrust excitation (API `sysid thrust ...`): add a small signal to the total thrust while the altitude loop stays
+    /// closed. The request (including Cancel) is judged at the next compute(); the answer is read back through
+    /// fillDiagnostics(). Default no-op: a controller that does not implement it is never excited.
+    /// 推力励振（API `sysid thrust ...`）: 高さのループを閉じたまま総推力へ小さな信号を足す。要求（Cancel を含む）は
+    /// 次の compute() で判断し、答えは fillDiagnostics() で読み返す。既定 no-op: 実装しない制御器は励振されない。
+    /// @design detailed_design.md §3 — thrust excitation [OK]
+    virtual void startThrustExcitation(const ThrustExcitationCommand& command) {}
+
+    /// Copy the controller's diagnostic facts into the status that the task layer publishes: the thrust excitation state and
+    /// the control references (altitude and horizontal targets) of the 50 Hz log. Default: leaves the status untouched.
+    /// 制御器の診断の事実を、タスク層が発行する状態へ写す: 推力励振の状態と、50 Hz の記録用の制御目標（高さと水平の目標）。
+    /// 既定: 状態に触れない。
+    virtual void fillDiagnostics(ControllerStatus& status) const {}
 
     // =========================================================================
     // Live Parameter Reload

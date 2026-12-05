@@ -63,7 +63,7 @@ stampfly-ecosystem/
 ├── landing/           # 公開サイトのランディングページ（§3）
 ├── .mkdocs/           # docs/ を公開サイトにするための設定（§3）
 ├── .github/           # CI（§14）
-├── .githooks/         # 非公開文書の混入を防ぐ pre-commit・節目の pre-push
+├── .githooks/         # 非公開文書と GPS 付き画像の混入を防ぐ pre-commit・節目の pre-push
 ├── install.sh / install.bat / setup_env.sh / setup_env.bat   # 導入と環境の入口（§12）
 └── pyproject.toml / requirements.txt / requirements-docs.txt # Python パッケージ定義
 ```
@@ -93,6 +93,7 @@ docs/
 ├── DOCUMENT_INDEX.md  # 全文書の目録（日英）
 ├── architecture/      # システム構成・設計判断・シミュレーション方針・Tello 互換 API 参照
 ├── reference/         # 仕様から生成される参照文書（flight-log-format.md）
+├── hardware/          # ハードウェアの資料（schematics/ = M5Stack の回路図 PDF を受け取ったまま置く）
 ├── guides/            # 利用者向けガイド（安全・送信機・独自プログラム・ログ可視化・環境更新 等）
 ├── commands/          # sf CLI コマンドリファレンス
 ├── setup/             # OS 別セットアップ
@@ -107,9 +108,13 @@ docs/
 - `architecture/`: タスク分割・周期・優先度、vehicle / controller / protocol 間の責務境界、設計判断の背景。
   シミュレーション方針は `architecture/simulation-policy.md` を正とする
 - `reference/`: 手で書かない。`protocol/tools/` が仕様から生成する（§5）
+- `hardware/`: 機体のハードウェアの資料。`schematics/` に回路図の PDF（主基板・P3 に付く小基板・オプティカルフロー基板）を
+  変更せずに置き、`README.md` に一覧と取り込みの記録を書く。ピン割り当て・電源系統を確かめるときの基準とする。
+  `mcu-memory.md` にマイコンモジュールのメモリの仕様と今のファームでの使われ方を書く
 - `plans/`: 機能ごとの計画・見直し文書。状態（計画中／実装中／実装済み／見直し中）を冒頭に書く
 - `events/`: `stampfly_workshop/`（Workshop。§4 の `firmware/workshop/` と対）、`dxh2026/`、`sci_tutorial_2026/`
-  （いずれも L0 `ws::` API 上の実習。L0 の API・レッスン更新後に再検証が要る）
+  （いずれも L0 `ws::` API 上の実習。L0 の API・レッスン更新後に再検証が要る）。
+  ほかに `flight_experience/`（操縦体験会で配る A4 パンフレットと操縦ガイド。実習は含まない）
 - プロトコルの文章仕様は `protocol/README.md`（メッセージ一覧・オフセット表）と
   `docs/reference/flight-log-format.md` にある。`docs/protocol/` は置かない
 
@@ -197,7 +202,7 @@ Tello 互換の外部 API（UDP:8889 のテキストコマンド）はコンポ�
 旧世代の機体ファームウェア（`sf_hal_*`/`sf_algo_*`/`sf_svc_*` の層分け命名、実飛行 87 回、2026-07-05 に凍結）は
 **2026-09-13 に削除した**（タグ `archive/2026-09-13`）。同時に、SILS の `emu_vehicle_old` と `vehicle_old` 専用の
 シナリオ（`console_cli`・`hover_espnow`・`hover_alt`・`hover_long`）、`sf build/sils` の `vehicle_old` ターゲット、
-`sf params check` の参照、`vehicle_old` 専用だった Python SDK `lib/stampfly/`（TCP 23＋WebSocket 80 前提）も削除した。
+`sf params check` の参照、`vehicle_old` 専用だった Python SDK `lib/stampfly/` も削除した。
 
 ### firmware/controller/
 操縦用コントローラ（送信機）側のファームウェア。人間の意思を信号に変換する HMI。
@@ -255,18 +260,19 @@ protocol/
 ├── spec/
 │   ├── messages.yaml      # ESP-NOW ControlPacket/PairingPacket の正
 │   ├── flight_log.yaml    # 標準フライトログ一式（.sflog.zip）の正: ストリーム名・列名・単位・レート
-│   ├── espnow_tdma.yaml   # 実装からの逆文書化（生成・検査の対象外）
-│   └── websocket.yaml     # 同上
+│   ├── thrust_excitation.yaml # 鉛直の推力励振の波形表の正: 多重正弦波の周波数・位相・立ち上げの長さ（2026-11-23）
+│   └── espnow_tdma.yaml   # 実装からの逆文書化（生成・検査の対象外）
 └── tools/
     ├── gen_flight_log.py  # flight_log.yaml → lib/sflog/schema.py と docs/reference/flight-log-format.md を生成（--check で鮮度検査）
+    ├── gen_thrust_excitation.py # thrust_excitation.yaml → firmware/vehicle/components/sf_core/include/thrust_excitation_table.hpp と tools/sysid/thrust_excitation_table.py を生成（--check で鮮度検査）
     └── check_messages.py  # messages.yaml ⇔ firmware/common/protocol/include/espnow_protocol.hpp の整合検査
 ```
 
 - 仕様の正は `spec/` に置く。**生成物は消費側に置く**（Python は `lib/sflog/schema.py`、参照文書は
   `docs/reference/`）。`protocol/generated/` は置かない
 - 「正」を名乗る仕様には整合検査を付ける。`flight_log.yaml` は `gen_flight_log.py --check`、
-  `messages.yaml` は `check_messages.py`。いずれも CI（§14）で実行する
-- `espnow_tdma.yaml`・`websocket.yaml` は firmware 実装から書き起こした文書であり、生成・検査の対象ではない
+  `messages.yaml` は `check_messages.py`、`thrust_excitation.yaml` は `gen_thrust_excitation.py --check`。いずれも CI（§14）で実行する
+- `espnow_tdma.yaml` は firmware 実装から書き起こした文書であり、生成・検査の対象ではない
 
 ---
 
@@ -295,7 +301,7 @@ analysis/
 ├── scripts/     # 再現性重視の解析処理・指標算出（案件別のサブディレクトリを持つ）
 ├── datasets/    # 小規模なサンプルログ（flightlog/, sysid/, motor_sweep_*/）
 ├── notes/       # 調査ノート
-└── reports/     # 生成された図・結果。原則 git 管理しない（例外: rate_sysid_reference/）。以前の out/ は統合
+└── reports/     # 生成された図・結果。git 管理しない。以前の out/ は統合
 ```
 
 ---
@@ -309,7 +315,7 @@ analysis/
 tools/
 ├── README.md
 ├── calibration/       # sf cal
-├── log_analyzer/      # sf log（wifi / convert / analyze / viz / list / info）。UDP 取得 udp_capture.py を含む
+├── log_analyzer/      # sf log（wifi / convert / analyze / viz / video / list / info / stats。stats の実体は lib/sflog/stats.py）。UDP 取得 udp_capture.py を含む。replay_video/ = sf log video（出力は logs/videos/）
 ├── params_audit/      # sf params check / generate
 ├── sysid/             # sf sysid（同定・自動調整）
 ├── flasher_gui/       # sf flasher（GUI 書き込み）。書き込み処理の本体は lib/sfcli/commands/flash.py
@@ -322,7 +328,8 @@ tools/
 └── extract_snippets.py  # 教材コードの抜き出し（sf 非経由）
 ```
 
-- sf を経由しない補助は上記 4 つに限り、増やすときは本節に追記する
+- sf を経由しない補助は上記 4 つと、次の 1 つに限り、増やすときは本節に追記する
+  - `simulator/shared/assets/meshes/tools/`: プロペラの 3 次元形状ファイルを作る開発用の補助スクリプト（`build_propeller.py`）と、その照合・試験。利用者に提供する道具ではなく資産の生成用なので sf のコマンドにしない（2026-11-23 開発者の決定）。使い方は `simulator/shared/README.md`
 - 書き込み・ログ取得の実装は sf CLI 側にある（以前の `flashing/` は空のまま 2026-09-12 に削除、`log_capture/` は不在）
 
 ---
@@ -337,6 +344,8 @@ lib/
 ```
 
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
+
+- 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API を話す `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。
@@ -353,7 +362,7 @@ lib/
 simulator/
 ├── genesis/    # Genesis 物理エンジン版（高精度物理・物理量ベース制御）
 ├── sandbox/    # STL 分割・WebGL ビューア等の実験
-├── shared/     # 機体モデル・設定・シナリオ（assets/configs/scenarios）を各シミュレータが共有
+├── shared/     # 機体モデル・設定・シナリオ（assets/configs/scenarios）を各シミュレータが共有。プロペラの形状データと生成スクリプトは assets/meshes/（README は shared/README.md）
 ├── sils/       # Software-in-the-Loop 本体（決定論的・ESP-IDF ホストビルド）
 ├── tests/      # シミュレータ横断のテスト
 ├── tools/      # シミュレータ間比較などの補助
@@ -393,7 +402,8 @@ simulator/
 - 同梱する資産にはライセンス全文のファイルとバージョンの記録を必ず添える
 - 現在の同梱資産: `lib/sfcli/assets/vendor/blockly/`（LICENSE, VERSION.txt）、
   `simulator/shared/assets/vendor/three/`（README に出典と MIT 表記）、
-  `tools/log_analyzer/vendor/plotly.min.js`（`plotly.min.js.LICENSE.txt`）
+  `tools/log_analyzer/vendor/plotly.min.js`（`plotly.min.js.LICENSE.txt`）、
+  `tools/log_analyzer/replay_video/vendor/three/`（three.js r160、`LICENSE`・`VERSION.txt`）
 - Python の依存は `pyproject.toml` / `requirements*.txt` で管理し、同梱しない
 
 ---
@@ -406,6 +416,7 @@ simulator/
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |
 | `deploy-pages.yml` | ランディングと docs サイトの配信 |
+| `image-metadata.yml` | 追跡中の画像・動画に GPS の位置が無いことの検査（画像の変更があるときだけ実行。pre-commit と同じ検査） |
 
 静的解析（lint・型検査）は導入していない。整合性の担保は上記の生成物鮮度検査と再確認試験で行う。
 

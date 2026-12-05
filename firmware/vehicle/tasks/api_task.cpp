@@ -42,12 +42,13 @@
  * でコマンド行を注入する — パーサ/実行系は「同一コード」が動き（Code Identity）、
  * バイト輸送だけを迂回する。応答は常にログにも出す（expect 判定と実機デバッグ用）。
  *
- * @publisher  api_command (flight verbs), command_target (guidance)
+ * @publisher  api_command (flight verbs), command_target (guidance), sysid_command, thrust_excitation_command
  * @subscriber system_mode, system_status, estimate_state, sensor_power, controller_status
  * @design requirements.md §7 — コマンド受信 (RC入力、API) / TelloAPI      [OK]
  * @design architecture.md §5 — コマンドフロー UDP/API                    [OK]
  * @design architecture.md §3 — R11 Guidance topic 契約 (command_target)  [OK]
  * @design docs/plans/flip-maneuver-plan.md §4.4 — API `flip l/r/f/b`     [OK]
+ * @design detailed_design.md §3 注13 — 待機中の emergency/stop 即時処理    [OK]
  */
 
 #include <atomic>
@@ -66,10 +67,16 @@
 
 #include "topics.hpp"
 #include "config.hpp"
+#include "flight_limits.hpp"   // sf::limits::kAltitudeCeilingM (shared altitude ceiling)
 #include "flight_state.hpp"
+#include "tof_silence_policy.hpp"   // sf::flightModeNeedsAltitude (ALT_HOLD / POS_HOLD)
 #include "params.hpp"        // autotune applies gains live / 自動チューンのライブ適用
 #include "autotune.hpp"      // onboard fit + tune / オンボード同定＋設計
 #include "tello_state.hpp"   // UDP:8890 state-string builder / 状態文字列ビルダ
+#include "api_arguments.hpp" // range checks of the parsed numbers / 解析した数の範囲検査
+#include "thrust_excitation.hpp"   // reason names of `sysid thrust ...` / `sysid thrust ...` の理由の名前
+#include "rotate_guidance.hpp" // guidance yaw target and wait of cw / ccw / cw・ccw の誘導ヨー目標と待ち時間
+#include "sf_math.hpp"       // sf::math::wrapAngleRad, kPi
 
 static const char* TAG = "ApiTask";
 
@@ -81,20 +88,65 @@ namespace {
 
 constexpr uint16_t kApiPort        = 8889;    // Tello SDK port / Tello SDK ポート
 constexpr int      kPollMs         = 20;      // main loop poll / 主ループ周期
+// Poll period inside waitUntil [ms]: how often the predicate is evaluated AND the command
+// sources are read, so an `emergency` / `stop` that arrives while a command blocks waits at
+// most this long plus the processing time. The predicate period is 50 ms:
+// 2.5 times the idle-loop latency (kPollMs = 20 ms), 1/240 of the 12 s takeoff timeout.
+// (SILS only: its socket shim yields one tick per recvfrom, so the period reads 51 ms there.
+// With 49 ms all 51 older scenarios were bit-identical to before; with 50 ms 11 API scenarios
+// move by that 1 ms per poll and still pass.)
+// waitUntil 内のポーリング周期 [ms]: 述語の評価とコマンド源の読み取りの周期。待機中に届いた
+// `emergency` / `stop` の待ち時間は最大でこれ＋処理時間。述語周期は 50 ms:
+// 待機していないときの遅れ（kPollMs = 20 ms）の 2.5 倍、離陸タイムアウト 12 s の 1/240。
+// （SILS のみ: ソケットシムは recvfrom ごとに 1 tick 譲るので周期は 51 ms に見える。49 ms なら
+// 既存 51 シナリオが変更前と完全一致、50 ms だと API 系 11 本が 1 回あたり 1 ms ずれる。全て PASS。）
+constexpr int      kWaitPollMs     = 50;
+// Capacity of the deferred-command queue: commands that arrive while another command is
+// blocking, other than `emergency` / `stop`, wait here and run in arrival order afterwards.
+// 8 = the injection ring size (kInjectSlots), larger than the lwIP UDP receive mailbox
+// (default 6) the same commands would otherwise have queued in. CANDIDATE value.
+// 後回しコマンド待ち行列の容量: 別のコマンドが待機中に届いた `emergency` / `stop` 以外の
+// コマンドをここで待たせ、後で到着順に実行する。8 = 注入リングのサイズ（kInjectSlots）で、
+// 同じコマンドが他に溜まりうる lwIP の UDP 受信メールボックス（既定 6）より大きい。候補値。
+constexpr int      kDeferredSlots  = 8;
 constexpr float    kMoveMinCm      = 10.0f;   // Tello: 20; we allow finer indoor moves
 constexpr float    kMoveMaxCm      = 300.0f;  // single-move clamp [cm] / 1回の移動上限
 constexpr float    kAltMinM        = 0.2f;    // target altitude floor / 目標高度下限
-constexpr float    kAltMaxM        = 2.0f;    // target altitude ceiling (indoor) / 上限
+// Target altitude ceiling [m] — shared with the controller's auto-takeoff target through
+// sf::limits. CANDIDATE value, basis in flight_limits.hpp.
+// 目標高度の上限 [m] — 制御器の自動離陸目標と sf::limits で共有。
+// 候補値、根拠は flight_limits.hpp。
+constexpr float    kAltMaxM        = sf::limits::kAltitudeCeilingM;
 constexpr float    kDefaultSpeed   = 0.3f;    // [m/s] guidance approach / 既定接近速度
-// Takeoff altitude is no longer an API constant: the auto-takeoff (controller-owned,
-// unified with manual RC) climbs to its target, and cmdTakeoff holds whatever altitude
-// FLYING was reached at (decision ④, 2026-06-14).
-// 離陸高度はもう API 定数ではない: 自動離陸（制御器所有・手動 RC と統一）が目標まで
-// 上昇し、cmdTakeoff は FLYING 到達時の高度を保持する（確定④, 2026-06-14）。
+// The takeoff altitude is not an API constant: the auto-takeoff (controller-owned, the same
+// climb as a transmitter ARM) climbs to sf::limits::kAutoTakeoffTargetAltitudeM, and cmdTakeoff
+// seeds its guidance target at that altitude, so the craft holds it even when the climb was
+// declared complete by its time limit below the target.
+// 離陸高度は API 定数ではない: 自動離陸（制御器所有・送信機の ARM と同じ上昇）が
+// sf::limits::kAutoTakeoffTargetAltitudeM まで上昇し、cmdTakeoff は誘導目標をその高度で
+// 初期化する。上昇が目標に届かないまま時間切れで完了した場合も、機体はその高度を保持する。
 constexpr float    kReachRadiusM   = 0.15f;   // move "reached" tolerance / 到達判定半径
-constexpr float    kReachYawRad    = 0.17f;   // ~10 deg yaw tolerance / ヨー到達判定
 constexpr uint32_t kTakeoffTimeoutMs = 12000;
 constexpr uint32_t kLandTimeoutMs    = 20000;
+constexpr uint32_t kLandConfirmMs    = 500;     // wait for a land from ARMED_GROUND to take effect / ARMED_GROUND からの着陸が効くのを待つ上限
+// Reply for a command whose number is not finite or outside its range.
+// 数が有限でない、または範囲外のコマンドへの応答。
+constexpr const char* kOutOfRangeReply = "error out of range";
+// Reply for a wait that ended because the flight ended (see waitUntil), and for the lines that were parked behind it.
+// 飛行が終わったために打ち切った待機（waitUntil 参照）と、その後ろに置かれていた行への応答。
+constexpr const char* kFlightEndedReply          = "error flight ended";
+constexpr const char* kFlightEndedCancelledReply = "error cancelled: flight ended";
+constexpr float    kDegreesToRadians = sf::math::kPi / 180.0f;
+constexpr float    kSpeedMinCmPerSec = 10.0f;    // Tello `speed` range [cm/s] / Tello `speed` の範囲
+constexpr float    kSpeedMaxCmPerSec = 100.0f;
+constexpr float    kGoSpeedMinMps    = 0.1f;     // `go` speed clamp [m/s] / `go` の速度クランプ
+constexpr float    kGoSpeedMaxMps    = 1.0f;
+constexpr uint32_t kSysidMarginMs    = 1000;     // wait after the excitation ends [ms] / 励振の終了後に待つ時間
+// Margin added to the wait of a thrust excitation [ms]: the end ramp (at most 0.5 s), an abort ramp (0.25 s) and a poll. CANDIDATE.
+// 推力励振の待機に足す余裕 [ms]: 終わりの立ち下げ（最大 0.5 s）・打ち切りの立ち下げ（0.25 s）・ポーリング。候補値。
+constexpr uint32_t kThrustExciteWaitMarginMs = 2000;
+constexpr const char* kThrustExcitationUsage =
+    "error usage: sysid thrust multisine <amp%> <s> | step <amp%> <half_period_s> <count> | stop";
 constexpr float    kBattEmptyV     = 3.3f;    // 0% / 100% mapping for battery?
 constexpr float    kBattFullV      = 4.2f;
 
@@ -106,7 +158,7 @@ constexpr float    kBattFullV      = 4.2f;
 constexpr float    kRcHorizVelDef  = 0.4f;    // [m/s] fallback if param missing / param 既定
 constexpr float    kRcClimbRateDef = 0.5f;    // [m/s] up   fallback / 上昇 既定
 constexpr float    kRcDescentRateDef = 0.5f;  // [m/s] down fallback / 降下 既定
-constexpr float    kRcYawRateMax   = 1.0f;    // [rad/s] at ±100 (= guide_yaw_rate_max_)
+constexpr float    kRcYawRateMax   = sf::rotate_guidance::kYawRateLimitRadPerSec;  // [rad/s] at ±100 (= guide_yaw_rate_max_, one constant)
 
 // =============================================================================
 // SILS / test injection — a tiny critical-section FIFO of command lines.
@@ -142,12 +194,44 @@ bool popInjected(char* out, size_t out_len)
 }
 
 // =============================================================================
+// Deferred commands — lines read while another command is blocking in waitUntil.
+// 後回しコマンド — 別のコマンドが waitUntil で待機中に読み取った行。
+// =============================================================================
+// While a command blocks (takeoff / land / move ...), waitUntil keeps reading the command
+// sources so `emergency` and `stop` act at once. Every other line is parked here, in
+// arrival order, and the main loop runs it after the blocking command has replied — the
+// same order in which they would have waited in the socket / injection ring.
+// Single task only (ApiTask), so plain indices suffice.
+// コマンドが待機中（takeoff / land / move ...）も waitUntil はコマンド源を読み続け、
+// `emergency` と `stop` を即座に実行する。それ以外の行は到着順にここへ置き、待機中だった
+// コマンドの応答後に主ループが実行する — ソケット/注入リングで待たせた場合と同じ順序。
+// ApiTask 単独で使うので素の添字でよい。
+struct DeferredLine {
+    char        text[kInjectLen];
+    sockaddr_in from;        // sender, valid when from_udp / 送信元（from_udp のとき有効）
+    bool        from_udp;
+};
+DeferredLine g_deferred[kDeferredSlots];
+int          g_deferred_head = 0;   // write index / 書込位置
+int          g_deferred_tail = 0;   // read index  / 読出位置
+
+// What ended the last waitUntil early (None = it did not), read by waitFailureText().
+// 直近の waitUntil を途中で打ち切った原因（None = 打ち切られていない）。waitFailureText() が読む。
+enum class WaitInterrupt : uint8_t { None, Emergency, Stop, Land, FlightEnded };
+WaitInterrupt g_wait_interrupt = WaitInterrupt::None;
+
+// Forward declaration: defined after cmdStop (it needs cmdStop and cmdEmergency).
+// 前方宣言: cmdStop の後で定義（cmdStop と cmdEmergency を使うため）。
+bool servicePendingCommands();
+void cancelDeferredLines(const char* reason_text);   // defined after deferLine / deferLine の後で定義
+
+// =============================================================================
 // API session state / API セッション状態
 // =============================================================================
 
 bool        g_sdk_mode = false;       // "command" received / "command" 受信済み
 int         g_sock = -1;              // UDP socket (HW) / UDP ソケット（実機）
-sockaddr_in g_client = {};            // last sender (reply target) / 返信先
+sockaddr_in g_client = {};            // reply target of the line being processed / 処理中の行の返信先
 bool        g_have_client = false;
 
 // Guidance target bookkeeping — moves compose on the TARGET (Tello-style).
@@ -177,6 +261,39 @@ std::atomic<uint32_t> g_client_ip{0};       // network byte order / ネットワ
 std::atomic<bool>     g_client_known{false};
 std::atomic<int>      g_flight_time_s{0};
 
+// Receive one datagram without blocking (MSG_DONTWAIT: the loop must keep draining SILS
+// injections; a parked blocking receive would starve them) and mirror its sender for the
+// state stream. It does NOT touch the reply target (g_client): each line is answered at its own
+// sender (see ReplyTarget), so a line read while another command blocks cannot redirect that
+// command's reply. Returns false when nothing is pending or there is no socket.
+// 1 データグラムをブロックせず受信（MSG_DONTWAIT: ループは SILS 注入の drain を続ける必要があり、
+// ブロッキング受信のパークはそれを飢餓させる）し、送信元を状態ストリーム用にミラーする。返信先
+// （g_client）には触れない: 各行はその送信元へ返信する（ReplyTarget 参照）ので、別のコマンドの
+// 待機中に読んだ行が、そのコマンドの返信先を書き換えることはない。何も届いていない、またはソケットが
+// 無いとき false。
+bool receiveDatagram(char* line, size_t line_size, sockaddr_in& from)
+{
+    if (g_sock < 0) {
+        return false;
+    }
+    socklen_t from_len = sizeof(from);
+    const ssize_t received = ::recvfrom(g_sock, line, line_size - 1, MSG_DONTWAIT,
+                                        reinterpret_cast<sockaddr*>(&from), &from_len);
+    if (received <= 0) {
+        return false;
+    }
+    line[received] = '\0';
+    // Mirror the client IP for TelloStateTask (UDP:8890 state stream).
+    // Publishing it here means the stream starts the moment a client
+    // sends anything — exactly when djitellopy connect() waits for state.
+    // TelloStateTask 用にクライアント IP をミラー（UDP:8890 状態ストリーム）。
+    // ここで公開することで、クライアントが何か送った瞬間＝djitellopy connect() が
+    // 状態を待つ瞬間にストリームが始まる。
+    g_client_ip.store(from.sin_addr.s_addr, std::memory_order_relaxed);
+    g_client_known.store(true, std::memory_order_release);
+    return true;
+}
+
 // batteryPercent — 1S LiPo voltage → 0..100% (shared by `battery?` and the state
 // stream so the two never drift). 3.3V = 0%, 4.2V = 100%, clamped.
 // batteryPercent — 1S LiPo 電圧 → 0..100%（`battery?` と状態ストリームで共有しドリフト防止）。
@@ -202,6 +319,36 @@ void reply(const char* text)
     }
 }
 
+// Scope in which reply() answers the given sender instead of the current reply target; the
+// previous target is restored on exit. `from == nullptr` (an injected line) leaves it unchanged.
+// Used so that every line — executed at once, deferred or cancelled — is answered at its OWN
+// sender, and a command that blocks keeps answering its original sender.
+// このスコープの間、reply() は現在の返信先でなく指定の送信元へ返信し、抜けると元の返信先に戻す。
+// `from == nullptr`（注入行）は変更しない。実行・後回し・取り消しのどの行も「自分の」送信元へ
+// 返信し、待機中のコマンドは元の送信元へ返信し続けるようにするため。
+class ReplyTarget {
+public:
+    explicit ReplyTarget(const sockaddr_in* from)
+        : saved_client_(g_client), saved_have_client_(g_have_client)
+    {
+        if (from != nullptr) {
+            g_client      = *from;
+            g_have_client = true;
+        }
+    }
+    ~ReplyTarget()
+    {
+        g_client      = saved_client_;
+        g_have_client = saved_have_client_;
+    }
+    ReplyTarget(const ReplyTarget&)            = delete;
+    ReplyTarget& operator=(const ReplyTarget&) = delete;
+
+private:
+    sockaddr_in saved_client_;
+    bool        saved_have_client_;
+};
+
 // -----------------------------------------------------------------------------
 // Topic helpers / トピックヘルパ
 // -----------------------------------------------------------------------------
@@ -225,99 +372,406 @@ void publishApiVerb(sf::ApiCmd verb, sf::FlightMode mode = sf::FlightMode::POS_H
                              0});
 }
 
-void publishGuidance(float speed)
+// Publish the guidance target with the heading `yaw_rad` (the final goal, or a point on the way to
+// it during a turn — see cmdRotate).
+// 誘導目標を向き `yaw_rad`（最終の目標、または回頭中はそこへ向かう途中の点 — cmdRotate 参照）で
+// publish する。
+void publishGuidanceYaw(float speed, float yaw_rad)
 {
     sf::GuidanceTarget t{};
     t.position[0] = g_target_ned[0];
     t.position[1] = g_target_ned[1];
     t.position[2] = g_target_ned[2];
-    t.yaw         = g_target_yaw;
+    t.yaw         = yaw_rad;
     t.speed       = speed;
     t.mode        = 1;
     t.timestamp   = static_cast<uint32_t>(esp_timer_get_time());
     sf::command_target.publish(t);
 }
 
-// Wait until `pred` returns true, polling at the loop period. Returns false on
-// timeout. The API task may block here — it owns no control-path deadline.
-// pred が真になるまでループ周期でポーリング。タイムアウトで false。本タスクは
-// 制御経路の締切を持たないためブロックしてよい。
-template <typename Pred>
-bool waitUntil(uint32_t timeout_ms, Pred pred)
+void publishGuidance(float speed)
 {
+    publishGuidanceYaw(speed, g_target_yaw);
+}
+
+// True while the craft is still in the flight a move / rotate / flip / excitation belongs to
+// (FLYING, or FLIP inside a flip). Any other state means the flight has ended: a pilot's
+// DISARM or landing, a failsafe landing, an emergency.
+// 移動・回頭・flip・励振が属する飛行の中に機体がまだいる間 true（FLYING、または flip 中の
+// FLIP）。それ以外の状態は飛行が終わったことを意味する: パイロットの DISARM・着陸、
+// フェイルセーフの着陸、emergency。
+bool isFlightContinuing()
+{
+    const sf::FlightState state = currentState();
+    return state == sf::FlightState::FLYING || state == sf::FlightState::FLIP;
+}
+
+// True in the five states in which the motors are armed (ARMED_GROUND, TAKEOFF, FLYING, LANDING, FLIP).
+// モータが ARM されている 5 つの状態（ARMED_GROUND・TAKEOFF・FLYING・LANDING・FLIP）なら true。
+bool isArmedState(sf::FlightState state)
+{
+    return state == sf::FlightState::ARMED_GROUND || state == sf::FlightState::TAKEOFF ||
+           state == sf::FlightState::FLYING || state == sf::FlightState::LANDING ||
+           state == sf::FlightState::FLIP;
+}
+
+// The flight state seen by the previous watchDisarmEdge() call / 前回の watchDisarmEdge() が見た飛行状態。
+sf::FlightState g_watched_state = sf::FlightState::INIT;
+
+// The one place that drops the parked lines when the craft goes from armed back to the ground, whatever caused it (a
+// transmitter DISARM, the on-board button, the CLI `disarm` / `emergency`, the API, a failsafe, the abort of a takeoff, the
+// end of a landing): the lines were issued for the flight that has ended, and a parked `takeoff` would otherwise ARM the
+// craft again. The decision stays in StateManager (INV-3): this only watches the published state and manages the task's own queue.
+// Called at every poll of waitUntil (before its predicate, so a state that the predicate treats as the end of the wait is
+// seen first) and at every pass of the main loop. A line that arrives after the edge is not touched.
+// 機体が armed から地上へ戻ったとき、原因を問わず（送信機の DISARM・機体のボタン・CLI の `disarm` / `emergency`・API・
+// フェイルセーフ・離陸の中止・着陸の完了）、後回しの行を捨てる唯一の場所: それらの行は終わった飛行のために出されたもので、
+// 残ると後回しの `takeoff` が機体をまた ARM してしまう。判断は StateManager が持ったまま（INV-3）: ここは発行済みの状態を
+// 観測し、自タスクの待ち行列を管理するだけ。waitUntil の各ポーリング（述語より前。述語が待機の終わりとみなす状態を先に見る
+// ため）と主ループの各周回で呼ぶ。エッジより後に届いた行には触れない。
+// @design detailed_design.md §3.1 — DISARM drops the parked API lines [OK]
+void watchDisarmEdge()
+{
+    const sf::FlightState now_state = currentState();
+    const bool disarmed = isArmedState(g_watched_state) && !isArmedState(now_state);
+    g_watched_state = now_state;
+    if (disarmed) {
+        ESP_LOGW(TAG, "craft disarmed - parked lines cancelled");
+        cancelDeferredLines(kFlightEndedCancelledReply);
+    }
+}
+
+// End the wait in progress because the flight ended, and drop the lines parked behind it: they
+// were issued for that flight, and a parked `takeoff` would otherwise ARM the craft again.
+// 進行中の待機を、飛行が終わったために打ち切り、その後ろに置かれた行を捨てる: それらはその
+// 飛行のために出された行で、後回しの `takeoff` が残ると機体をまた ARM してしまう。
+void endWaitByFlightEnd()
+{
+    ESP_LOGW(TAG, "flight ended during a wait - parked lines cancelled");
+    g_wait_interrupt = WaitInterrupt::FlightEnded;
+    cancelDeferredLines(kFlightEndedCancelledReply);
+}
+
+// Wait until `pred` returns true, polling at kWaitPollMs. Returns false on timeout OR when
+// an `emergency` / `stop` (or a `land` in ARMED_GROUND) read during the wait ended it early (see g_wait_interrupt and
+// waitFailureText). With `ends_with_flight` the wait also ends early, returning false, as soon as
+// the craft is no longer in flight (isFlightContinuing), so a move / rotate / flip / excitation
+// does not run to its timeout after the flight is over. The API task may block here — it owns no
+// control-path deadline — but it must stay reachable for the commands that cancel what it waits for.
+// pred が真になるまで kWaitPollMs 周期でポーリング。タイムアウト、または待機中に読んだ
+// `emergency` / `stop`（または ARMED_GROUND での `land`）で早期に打ち切られたとき false（g_wait_interrupt と waitFailureText
+// 参照）。`ends_with_flight` のときは、機体が飛行中でなくなった（isFlightContinuing）時点でも待機を打ち切って
+// false を返し、移動・回頭・flip・励振が飛行の終わった後でタイムアウトまで続かないようにする。
+// 本タスクは制御経路の締切を持たないためブロックしてよいが、待っている対象を取り消すコマンドには応答できる状態を保つ。
+template <typename Pred>
+bool waitUntil(uint32_t timeout_ms, Pred pred, bool ends_with_flight = false)
+{
+    g_wait_interrupt = WaitInterrupt::None;
     const uint32_t start = static_cast<uint32_t>(esp_timer_get_time() / 1000);
     while (static_cast<uint32_t>(esp_timer_get_time() / 1000) - start < timeout_ms) {
+        watchDisarmEdge();   // before pred(): see the edge first / pred() より前: エッジを先に見る
         if (pred()) {
             return true;
         }
-        vTaskDelay(pdMS_TO_TICKS(50));
+        if (ends_with_flight && !isFlightContinuing()) {
+            endWaitByFlightEnd();
+            return false;
+        }
+        if (servicePendingCommands()) {
+            return false;   // emergency / stop took over / emergency か stop が引き取った
+        }
+        vTaskDelay(pdMS_TO_TICKS(kWaitPollMs));
     }
     return false;
+}
+
+// Sequence number of the last thrust-excitation command published (0 = none yet); ApiTask is the only publisher.
+// 最後に発行した推力励振の命令の通し番号（0 = まだ無い）。発行するのは ApiTask だけ。
+uint32_t g_thrust_excitation_sequence = 0;
+
+// Ask the controller to stop a waiting or running thrust excitation (it ramps out). Harmless when none runs.
+// 待機中・実行中の推力励振を止めるよう制御器へ頼む（立ち下げて止まる）。動いていなければ無害。
+void cancelThrustExcitation()
+{
+    sf::ThrustExcitationCommand command{};
+    command.kind = static_cast<uint8_t>(sf::ThrustExcitationKind::Cancel);
+    command.sequence = ++g_thrust_excitation_sequence;
+    command.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::thrust_excitation_command.publish(command);
+}
+
+// Reply text for a waitUntil that returned false: the interrupting command (`emergency`, `stop` or `land`), the end of the
+// flight, else the caller's timeout text.
+// false を返した waitUntil の応答文字列: 打ち切ったコマンド（`emergency`・`stop`・`land`）、飛行の終わり、なければ呼び出し側のタイムアウト文。
+const char* waitFailureText(const char* timeout_text)
+{
+    switch (g_wait_interrupt) {
+        case WaitInterrupt::Emergency: return "error interrupted by emergency";
+        case WaitInterrupt::Stop:      return "error interrupted by stop";
+        case WaitInterrupt::Land:      return "error cancelled by land";
+        case WaitInterrupt::FlightEnded: return kFlightEndedReply;
+        default:                       return timeout_text;
+    }
 }
 
 // -----------------------------------------------------------------------------
 // Flight verbs / 飛行 verb
 // -----------------------------------------------------------------------------
 
-void cmdTakeoff()
+// Yaw angle [rad] of an estimate (quaternion → ZYX yaw), the same formula the guidance
+// seed and the rotate predicate use.
+// 推定値のヨー角 [rad]（クォータニオン → ZYX ヨー）。cmdTakeoff・回頭の述語と同じ式。
+float estimateYaw(const sf::StateEstimate& est)
+{
+    const float w = est.attitude[0], x = est.attitude[1];
+    const float y = est.attitude[2], z = est.attitude[3];
+    return atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
+}
+
+// Seed the guidance target at the altitude `down_m` (NED down [m], negative above the origin) and the
+// CURRENT heading, and publish it. The horizontal part is the point `hold_ned` (north, east [m]) when
+// one is given, else the CURRENT position. Shared by cmdTakeoff (the auto-takeoff target altitude, the
+// controller's hold point) and cmdStop (the altitude the craft is at, where it is).
+// 誘導目標を高度 `down_m`（NED の下向き [m]、原点より上は負）と「現在」の向きで初期化して publish する。
+// 水平の部分は、`hold_ned`（北・東 [m]）が与えられればその点、なければ「現在」の位置。cmdTakeoff
+// （自動離陸の目標高度、制御器の保持点）と cmdStop（いまの高度、いまの位置）が共有する。
+void seedGuidance(float down_m, const float* hold_ned = nullptr)
+{
+    const sf::StateEstimate est = sf::estimate_state.latest();
+    g_target_ned[0] = (hold_ned != nullptr) ? hold_ned[0] : est.position[0];
+    g_target_ned[1] = (hold_ned != nullptr) ? hold_ned[1] : est.position[1];
+    g_target_ned[2] = down_m;
+    g_target_yaw    = estimateYaw(est);
+    g_target_valid  = true;
+    publishGuidance(g_default_speed);
+}
+
+// Seed the guidance target where the craft is, altitude included, so it holds there.
+// 誘導目標を、高度も含めて機体のいる場所に初期化し、その場に保持させる。
+void seedGuidanceAtCurrentPose()
+{
+    seedGuidance(sf::estimate_state.latest().position[2]);
+}
+
+// Reply text for a pre-arm reason (SystemMode.arm_block) that refuses a takeoff; nullptr for None.
+// ARM 前判定の理由（SystemMode.arm_block）に対する takeoff 拒否の応答文字列。None なら nullptr。
+const char* armBlockRefusalText(sf::ArmBlock block)
+{
+    switch (block) {
+        case sf::ArmBlock::Pairing:      return "error pairing in progress";
+        case sf::ArmBlock::Battery:      return "error battery unsafe - USB power or low voltage";
+        case sf::ArmBlock::Calibrating:  return "error calibrating - keep the craft still";
+        case sf::ArmBlock::BenchRelevel: return "error bench motor test active";
+        case sf::ArmBlock::TiltPending:  return "error attitude check pending - wait a moment";
+        case sf::ArmBlock::TiltMismatch: return "error attitude mismatch - place the craft level";
+        case sf::ArmBlock::TofSilent:    return "error tof silent - check the sensor";
+        case sf::ArmBlock::None:
+        default:                         return nullptr;
+    }
+}
+
+// Reason text when a takeoff must be refused before the verb is published, else nullptr. The pre-arm
+// reason is the one StateManager publishes (single source, StateManager::evaluateArmBlock): a takeoff
+// that its ARM would refuse is answered at once instead of waiting for the takeoff timeout, and leaves
+// nothing behind. The ToF silence applies on the ground in any state (nobody can see the climb); the
+// other reasons only in IDLE_GROUND, the state in which ARM is evaluated (a craft already in ARMED_GROUND is armed).
+// takeoff を verb の publish 前に拒否すべきときの理由文字列。なければ nullptr。ARM 前判定の理由は
+// StateManager が発行したもの（単一の情報源、StateManager::evaluateArmBlock）: ARM が拒否する takeoff を、
+// 離陸のタイムアウトまで待たずにすぐ応答し、何も残さない。ToF の出力停止は地上のどの状態でも適用
+// （上昇を誰も見られない）、他の理由は ARM を判定する状態 IDLE_GROUND でだけ適用（ARMED_GROUND は ARM 済み）。
+const char* takeoffRefusalText()
 {
     const sf::FlightState st = currentState();
     if (st != sf::FlightState::IDLE_GROUND && st != sf::FlightState::ARMED_GROUND) {
-        reply("error not on ground");
-        return;
+        return "error not on ground";
     }
     if (!sf::system_status.latest().calibrated) {
-        reply("error calibrating - keep the craft still");
+        return "error calibrating - keep the craft still";
+    }
+    const auto block = static_cast<sf::ArmBlock>(sf::system_mode.latest().arm_block);
+    if (block == sf::ArmBlock::TofSilent || st == sf::FlightState::IDLE_GROUND) {
+        return armBlockRefusalText(block);
+    }
+    return nullptr;
+}
+
+// Wait for the auto-takeoff chain (ARM → TAKEOFF climb → FLYING). If the chain was entered
+// (ARMED_GROUND or TAKEOFF seen) and the craft is then back on the ground or landing, the
+// state machine aborted the climb (e.g. the ToF went silent): stop waiting. The abort can
+// last only a few ms in LANDING, so IDLE_GROUND counts too. Returns waitUntil's result.
+// 自動離陸の鎖（ARM → TAKEOFF 上昇 → FLYING）を待つ。鎖に入った（ARMED_GROUND か TAKEOFF を
+// 見た）後に地上復帰か LANDING になっていれば、状態機械が上昇を中止した（例: ToF が出力停止）:
+// 待つのをやめる。中止後の LANDING が数 ms で終わることがあるので IDLE_GROUND も数える。
+// waitUntil の結果を返す。
+bool waitTakeoffChain()
+{
+    bool chain_entered = false;
+    return waitUntil(kTakeoffTimeoutMs, [&chain_entered] {
+        const sf::FlightState now_state = currentState();
+        if (now_state == sf::FlightState::ARMED_GROUND ||
+            now_state == sf::FlightState::TAKEOFF) {
+            chain_entered = true;
+        }
+        const bool aborted = chain_entered &&
+                             (now_state == sf::FlightState::LANDING ||
+                              now_state == sf::FlightState::IDLE_GROUND);
+        return now_state == sf::FlightState::FLYING || aborted;
+    });
+}
+
+// Seed the guidance target after an auto-takeoff: the auto-takeoff target altitude (NED down =
+// -altitude) and the controller's horizontal hold point, read from controller_status. The hold point
+// is the one the controller captured at the takeoff (the point where the estimator released its
+// ground pin); the climb's drift is not taken into the target. A controller that publishes no hold
+// point (position_hold_valid false) leaves the target at the current position, as before. One log
+// line gives the target and its offset from the estimate of this moment.
+// 自動離陸の後の誘導目標を初期化する: 自動離陸の目標高度（NED 下向き = -高度）と、controller_status
+// から読む制御器の水平の保持点。保持点は、制御器が離陸のときに取り込んだ点（推定器が地上の固定を解いた
+// 点）で、上昇中のずれは目標に取り込まない。保持点を publish しない制御器（position_hold_valid が false）
+// では、従来どおり現在の位置を目標にする。目標と、この瞬間の推定の位置とのずれを 1 行のログに出す。
+void seedGuidanceAtTakeoffHold()
+{
+    const sf::ControllerStatus controller = sf::controller_status.latest();
+    const float* hold_ned = controller.position_hold_valid ? controller.position_hold_ned : nullptr;
+    seedGuidance(-sf::limits::kAutoTakeoffTargetAltitudeM, hold_ned);   // NED down = -altitude / NED 下向き = -高度
+
+    const sf::StateEstimate est = sf::estimate_state.latest();
+    ESP_LOGI(TAG, "Takeoff hold: target N %.3f E %.3f m (%s), estimate N %.3f E %.3f m, target - estimate N %.3f E %.3f m",
+             static_cast<double>(g_target_ned[0]), static_cast<double>(g_target_ned[1]),
+             controller.position_hold_valid ? "controller hold point" : "current estimate",
+             static_cast<double>(est.position[0]), static_cast<double>(est.position[1]),
+             static_cast<double>(g_target_ned[0] - est.position[0]),
+             static_cast<double>(g_target_ned[1] - est.position[1]));
+}
+
+void cmdTakeoff()
+{
+    const char* refusal = takeoffRefusalText();
+    if (refusal != nullptr) {
+        reply(refusal);
         return;
     }
     publishApiVerb(sf::ApiCmd::Takeoff, sf::FlightMode::POS_HOLD);
 
-    // Wait for the auto-takeoff chain (ARM → TAKEOFF climb → FLYING).
-    // 自動離陸の鎖（ARM → TAKEOFF 上昇 → FLYING）を待つ。
-    if (!waitUntil(kTakeoffTimeoutMs,
-                   [] { return currentState() == sf::FlightState::FLYING; })) {
-        reply("error takeoff timeout");
+    if (!waitTakeoffChain()) {
+        reply(waitFailureText("error takeoff timeout"));
+        return;
+    }
+    if (currentState() != sf::FlightState::FLYING) {
+        reply("error takeoff aborted");
         return;
     }
 
-    // Seed the guidance target at the CURRENT pose — FLYING means the auto-takeoff
-    // has already climbed to and captured its target altitude, so we simply hold it.
-    // The climb routine and target altitude are now UNIFIED with manual RC takeoff
-    // (the controller owns both, decision ④); the API no longer commands its own
-    // takeoff height. Composing subsequent moves from the TARGET starts here.
-    // 誘導目標を「現在」の姿勢で初期化する — FLYING は自動離陸が既に目標高度まで上昇・
-    // 捕捉したことを意味するので、そのまま保持する。上昇ルーチンと目標高度は手動 RC 離陸と
-    // 統一された（制御器が両方を所有, 確定④）。API は自前の離陸高度を指令しない。以降の
-    // 移動合成はこの「目標」から始まる。
-    const sf::StateEstimate est = sf::estimate_state.latest();
-    g_target_ned[0] = est.position[0];
-    g_target_ned[1] = est.position[1];
-    g_target_ned[2] = est.position[2];   // hold the auto-takeoff altitude / 離陸後高度を保持
-    {
-        const float w = est.attitude[0], x = est.attitude[1];
-        const float y = est.attitude[2], z = est.attitude[3];
-        g_target_yaw = atan2f(2.0f * (w * z + x * y),
-                              1.0f - 2.0f * (y * y + z * z));
-    }
-    g_target_valid = true;
-    publishGuidance(g_default_speed);
+    // FLYING ends the auto-takeoff, which holds its target altitude from here on (the same as
+    // after a transmitter ARM), also when its time limit ended the climb below the target.
+    // Seed the guidance target at the auto-takeoff target altitude and the current heading, so the
+    // craft keeps climbing to it, and at the controller's horizontal hold point, NOT at the
+    // estimate of this moment: the drift of the climb stays corrected, as after a transmitter ARM.
+    // Composing subsequent moves from the TARGET starts here.
+    // FLYING で自動離陸が終わり、以降は目標高度を保持する（送信機の ARM の後と同じ）。上昇が
+    // 時間切れで目標に届かずに終わった場合も同じ。誘導目標を、自動離陸の目標高度と現在の向き
+    // （機体が目標まで上昇を続けるようにする）、水平は制御器の保持点で初期化する。この瞬間の
+    // 推定の位置にはしない: 上昇中に生じたずれは、送信機の ARM の後と同じく戻される。
+    // 以降の移動合成はこの「目標」から始まる。
+    seedGuidanceAtTakeoffHold();
     reply("ok");
 }
 
+// True when `mode` (one reading of system_mode) says the craft is in ARMED_GROUND in an altitude mode (ALT_HOLD / POS_HOLD): the motors have begun to spool on the floor and StateManager answers a land request with an immediate DISARM
+// (detailed_design.md §3 note 13). In a manual mode it does not: the craft may already be lifting off (the request is refused). Takes ONE reading, so the state and the mode come from the same instant.
+// `mode`（system_mode の 1 回の読み）が、ARMED_GROUND にいて高度モード（ALT_HOLD / POS_HOLD）であることを示すとき true: モータは床の上でスプールを始めており、StateManager は着陸要求に即時 DISARM で応える
+// （detailed_design.md §3 注13）。手動モードでは違う: 機体はもう浮き始めているかもしれない（要求は拒否する）。状態とモードが同じ瞬間のものになるよう、読みは 1 回だけ受け取る。
+bool isSpoolingInAltitudeMode(const sf::SystemMode& mode)
+{
+    return static_cast<sf::FlightState>(mode.state) == sf::FlightState::ARMED_GROUND &&
+           sf::flightModeNeedsAltitude(static_cast<sf::FlightMode>(mode.sub_mode));
+}
+
+// The same test on a fresh reading of system_mode.
+// system_mode を新たに 1 回読んで同じ判定をする。
+bool isSpoolingInAltitudeMode()
+{
+    return isSpoolingInAltitudeMode(sf::system_mode.latest());
+}
+
+// True once the craft has left TAKEOFF (for waitUntil).
+// 機体が TAKEOFF を抜けたら true（waitUntil 用）。
+bool hasLeftTakeoff()
+{
+    return currentState() != sf::FlightState::TAKEOFF;
+}
+
+// True when a `land` has finished: the craft is on the ground, or it entered TAKEOFF (a `land` issued from ARMED_GROUND lost the race against the auto-takeoff: StateManager ignores a land request in TAKEOFF and the `land` must be issued again after the takeoff).
+// `land` が済んだら true: 機体が地上にいる、または TAKEOFF に入った（ARMED_GROUND から出した `land` が自動離陸との競合に負けた: StateManager は TAKEOFF での着陸要求を無視するので、離陸の後でもう一度出す必要がある）。
+bool hasLandedOrTookOff()
+{
+    const sf::FlightState state = currentState();
+    return state == sf::FlightState::IDLE_GROUND || state == sf::FlightState::TAKEOFF;
+}
+
+// `land`. A request that arrives while the craft is in TAKEOFF (e.g. the auto-takeoff an RC ARM started: no blocking command is waiting for it) is held until the takeoff has ended, as the one parked during a `takeoff` wait is
+// (detailed_design.md §3 note 13); how the takeoff ended decides the answer: FLYING -> the landing is issued; LANDING -> that landing is waited for; on the ground -> "error not flying". A land issued from ARMED_GROUND is answered "ok" only once the
+// craft is on the ground; if the craft entered TAKEOFF in between, StateManager has ignored it, and it is issued again after the takeoff.
+// `land`。機体が TAKEOFF にいる間に届いた要求（例: RC の ARM が始めた自動離陸。待機中のコマンドは無い）は、`takeoff` の待機中に後回しにした行と同じく、離陸が終わるまで保留する（detailed_design.md §3 注13）。
+// 離陸の終わり方が応答を決める: FLYING -> 着陸を発行する、LANDING -> その着陸を待つ、地上 -> "error not flying"。ARMED_GROUND から出した `land` は、機体が地上に降りてから "ok" を返す。
+// その間に TAKEOFF へ移っていたら StateManager が無視しているので、離陸の後でもう一度出す。
+// @design detailed_design.md §3.1 — FLYING -> LANDING / ARMED_GROUND -> IDLE_GROUND (land request) [OK]
 void cmdLand()
 {
-    if (!sf::isAirborne(currentState())) {
-        reply("error not flying");
-        return;
+    while (true) {
+        if (!hasLeftTakeoff() && !waitUntil(kTakeoffTimeoutMs, hasLeftTakeoff)) {
+            reply(waitFailureText("error land timeout"));
+            return;
+        }
+        // The spool of an altitude mode counts: StateManager answers the land request with an immediate DISARM.
+        // 高度モードのスプール中も受け付ける: StateManager は着陸要求に即時 DISARM で応える。
+        const sf::SystemMode mode = sf::system_mode.latest();
+        if (!sf::isAirborne(static_cast<sf::FlightState>(mode.state)) && !isSpoolingInAltitudeMode(mode)) {
+            reply("error not flying");
+            return;
+        }
+        g_target_valid = false;   // guidance ends with the flight / 誘導は飛行と共に終了
+        publishApiVerb(sf::ApiCmd::Land);
+        if (!waitUntil(kLandTimeoutMs, hasLandedOrTookOff)) {
+            reply(waitFailureText("error land timeout"));
+            return;
+        }
+        if (currentState() == sf::FlightState::IDLE_GROUND) {
+            reply("ok");
+            return;
+        }
     }
-    g_target_valid = false;   // guidance ends with the flight / 誘導は飛行と共に終了
-    publishApiVerb(sf::ApiCmd::Land);
-    if (waitUntil(kLandTimeoutMs,
-                  [] { return currentState() == sf::FlightState::IDLE_GROUND; })) {
-        reply("ok");
-    } else {
-        reply("error land timeout");
+}
+
+// Altitude safety clamp of the guidance target. Same convention as the move-distance clamp in
+// cmdMove(): clamp to the limit and still let the caller reply "ok" (the move is shorter than
+// asked), log a warning.
+// 誘導目標の高度安全クランプ。cmdMove() の移動距離クランプと同じ流儀: 上限へクランプし、
+// 呼び出し側は "ok" を返せる（移動は要求より短くなる）。警告をログに出す。
+void clampTargetAltitude()
+{
+    if (-g_target_ned[2] < kAltMinM) {
+        g_target_ned[2] = -kAltMinM;
     }
+    if (-g_target_ned[2] > kAltMaxM) {
+        g_target_ned[2] = -kAltMaxM;
+        ESP_LOGW(TAG, "target altitude clamped to the %.2f m ceiling",
+                 static_cast<double>(kAltMaxM));
+    }
+}
+
+// Block until the estimate is inside the tolerance sphere around the guidance target, or the
+// timeout expires. Returns true when reached.
+// 推定が誘導目標まわりの許容球に入るまで、またはタイムアウトまでブロックする。到達で true。
+bool waitTargetReached(uint32_t timeout_ms)
+{
+    return waitUntil(timeout_ms, [] {
+        const sf::StateEstimate e = sf::estimate_state.latest();
+        const float dn = e.position[0] - g_target_ned[0];
+        const float de = e.position[1] - g_target_ned[1];
+        const float dd = e.position[2] - g_target_ned[2];
+        return sqrtf(dn * dn + de * de + dd * dd) < kReachRadiusM;
+    }, true);
 }
 
 // Relative move in the TELLO body frame (x fwd, y LEFT, z UP, cm), rotated into
@@ -330,9 +784,14 @@ void cmdMove(float fwd_cm, float left_cm, float up_cm, float speed_mps)
         reply("error not flying");
         return;
     }
+    // A non-finite number must never be composed into the target (inf * 0 = NaN); dist is
+    // checked too because squaring a huge finite number overflows to inf.
+    // 有限でない数を目標へ合成してはならない（inf * 0 = NaN）。巨大な有限値は 2 乗で inf に
+    // あふれるので、dist も検査する。
     float dist = sqrtf(fwd_cm * fwd_cm + left_cm * left_cm + up_cm * up_cm);
-    if (dist < kMoveMinCm) {
-        reply("error out of range");
+    if (!sf::api_arguments::allFinite({fwd_cm, left_cm, up_cm, speed_mps, dist}) ||
+        dist < kMoveMinCm) {
+        reply(kOutOfRangeReply);
         return;
     }
     // Tello accepts moves up to 500 cm; we clamp the ACTUAL travel to the indoor-safe
@@ -356,9 +815,7 @@ void cmdMove(float fwd_cm, float left_cm, float up_cm, float speed_mps)
     g_target_ned[1] += sy * fwd_m + cy * (-left_m);   // E
     g_target_ned[2] -= up_m;                          // D (up = -D)
 
-    // Altitude safety clamp / 高度安全クランプ
-    if (-g_target_ned[2] < kAltMinM) g_target_ned[2] = -kAltMinM;
-    if (-g_target_ned[2] > kAltMaxM) g_target_ned[2] = -kAltMaxM;
+    clampTargetAltitude();
 
     publishGuidance(speed_mps);
 
@@ -368,16 +825,38 @@ void cmdMove(float fwd_cm, float left_cm, float up_cm, float speed_mps)
     // 許容球内に入ったか検証する。
     const uint32_t timeout_ms =
         static_cast<uint32_t>((dist * 0.01f / speed_mps) * 1000.0f) + 6000;
-    const bool reached = waitUntil(timeout_ms, [] {
-        const sf::StateEstimate e = sf::estimate_state.latest();
-        const float dn = e.position[0] - g_target_ned[0];
-        const float de = e.position[1] - g_target_ned[1];
-        const float dd = e.position[2] - g_target_ned[2];
-        return sqrtf(dn * dn + de * de + dd * dd) < kReachRadiusM;
-    });
-    reply(reached ? "ok" : "error move timeout");
+    reply(waitTargetReached(timeout_ms) ? "ok" : waitFailureText("error move timeout"));
 }
 
+// Wait for the turn to `goal_rad` (unwrapped heading), moving the guidance target ahead of the
+// craft as it turns (rotate_guidance.hpp). Returns true when the turn completed. `published_rad`
+// is the unwrapped target last handed to the controller; it ends at the goal unless the wait
+// was cut short.
+// `goal_rad`（アンラップした向き）への回頭を待ち、機体が回るにつれて誘導目標をその前へ進める
+// （rotate_guidance.hpp）。回頭が完了したら true。`published_rad` は最後に制御器へ渡した
+// アンラップ済みの目標で、待機が途中で打ち切られない限り最終の向きで終わる。
+bool waitTurnComplete(float goal_rad, float start_heading_rad, float& published_rad)
+{
+    float heading_rad = start_heading_rad;
+    const uint32_t timeout_ms = sf::rotate_guidance::rotateTimeoutMs(goal_rad - start_heading_rad);
+    return waitUntil(timeout_ms, [&] {
+        heading_rad = sf::rotate_guidance::unwrapHeading(
+            heading_rad, estimateYaw(sf::estimate_state.latest()));
+        const float next_rad = sf::rotate_guidance::nextGuidanceYaw(goal_rad, heading_rad, published_rad);
+        if (next_rad != published_rad) {
+            published_rad = next_rad;
+            publishGuidanceYaw(g_default_speed, sf::math::wrapAngleRad(published_rad));
+        }
+        return sf::rotate_guidance::isYawTurnComplete(goal_rad, heading_rad);
+    }, true);
+}
+
+// `cw` / `ccw`: turn by `delta_yaw_rad` (cw = +) from the previous TARGET heading, so repeated
+// turns accumulate on the target and not on the estimate. The turn is a full `delta` in the
+// commanded direction for every angle up to 360 degrees; replies "ok" when it is complete.
+// `cw` / `ccw`: 直前の「目標」の向きから `delta_yaw_rad`（cw = +）だけ回る。連続した回頭は
+// 推定値でなく目標に累積する。回頭は 360 度までのどの角度でも、指令の向きに `delta` ちょうど。
+// 完了したら "ok" を返す。
 void cmdRotate(float delta_yaw_rad, float speed_unused)
 {
     (void)speed_unused;
@@ -385,25 +864,34 @@ void cmdRotate(float delta_yaw_rad, float speed_unused)
         reply("error not flying");
         return;
     }
-    g_target_yaw += delta_yaw_rad;
-    while (g_target_yaw >  3.14159265f) g_target_yaw -= 6.2831853f;
-    while (g_target_yaw < -3.14159265f) g_target_yaw += 6.2831853f;
-    publishGuidance(g_default_speed);
+    if (!sf::api_arguments::allFinite({delta_yaw_rad})) {
+        reply(kOutOfRangeReply);
+        return;
+    }
+    // The final heading, unwrapped around the measured one: the previous target is at most the
+    // tolerance away from the heading, so the turn is counted from where the craft is.
+    // 最終の向き。測った向きのまわりでアンラップする: 直前の目標は向きから高々許容差しか
+    // 離れていないので、回頭は機体のいる向きから数える。
+    const float start_heading_rad = estimateYaw(sf::estimate_state.latest());
+    const float goal_rad = sf::rotate_guidance::composeFinalHeading(start_heading_rad, g_target_yaw,
+                                                                    delta_yaw_rad);
+    g_target_yaw = sf::math::wrapAngleRad(goal_rad);
 
-    const bool reached = waitUntil(8000, [] {
-        const sf::StateEstimate e = sf::estimate_state.latest();
-        const float w = e.attitude[0], x = e.attitude[1];
-        const float y = e.attitude[2], z = e.attitude[3];
-        float yaw = atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
-        float err = g_target_yaw - yaw;
-        while (err >  3.14159265f) err -= 6.2831853f;
-        while (err < -3.14159265f) err += 6.2831853f;
-        return fabsf(err) < kReachYawRad;
-    });
-    reply(reached ? "ok" : "error rotate timeout");
+    float published_rad = start_heading_rad;
+    const bool reached = waitTurnComplete(goal_rad, start_heading_rad, published_rad);
+    // A turn that timed out leaves the controller on the point it was last given, so the target
+    // bookkeeping follows it (a stop or emergency has already set its own).
+    // 時間切れの回頭では制御器は最後に渡された点に居るので、目標の帳簿もそれに合わせる
+    // （stop・emergency は既に自分の値を設定済み）。
+    if (!reached && g_wait_interrupt == WaitInterrupt::None) {
+        g_target_yaw = sf::math::wrapAngleRad(published_rad);
+    }
+    reply(reached ? "ok" : waitFailureText("error rotate timeout"));
 }
 
-void cmdStop()
+// Returns true when the stop was accepted (the target was re-set), false when rejected.
+// 停止を受理した（目標を置き直した）とき true、拒否したとき false。
+bool cmdStop()
 {
     // Require an active API target, like move/rotate: once the pilot cancels
     // guidance (or a mode change does), the API must NOT silently re-grab control
@@ -413,17 +901,198 @@ void cmdStop()
     // takeoff/go で明示的に再係合する (M-3)。
     if (currentState() != sf::FlightState::FLYING || !g_target_valid) {
         reply("error not flying or guidance released - takeoff/go to re-engage");
+        return false;
+    }
+    // Halt: re-target the spot AND heading we are at right now (the cascade brakes for us).
+    // The heading matters when stop interrupts a rotate: left alone, the old target yaw
+    // would keep the craft turning.
+    // 停止: いまいる位置と向きを目標にし直す（ブレーキはカスケードが掛ける）。回頭中の stop
+    // では向きが要る: 放置すると古い目標ヨーが機体を回し続ける。
+    seedGuidanceAtCurrentPose();
+    reply("ok");
+    return true;
+}
+
+// Emergency: never behind any other gate — cut the motors through the state machine.
+// 緊急停止: 他の判定の後ろに置かない — 状態機械経由でモータを止める。
+void cmdEmergency()
+{
+    g_target_valid = false;
+    publishApiVerb(sf::ApiCmd::Emergency);
+    reply("ok");
+}
+
+// -----------------------------------------------------------------------------
+// Reading commands while another command blocks (waitUntil) / 待機中のコマンド読み取り
+// -----------------------------------------------------------------------------
+
+// Remove trailing whitespace/newlines in place; returns the new length.
+// 末尾の空白・改行をその場で除去し、新しい長さを返す。
+size_t trimLine(char* line)
+{
+    size_t n = std::strlen(line);
+    while (n > 0 && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) {
+        line[--n] = '\0';
+    }
+    return n;
+}
+
+// Park a line for the main loop (see DeferredLine). A full queue refuses it with a reply.
+// 行を主ループ用に置く（DeferredLine 参照）。満杯なら応答で拒否する。
+void deferLine(const char* text, const sockaddr_in* from)
+{
+    if (g_deferred_head - g_deferred_tail >= kDeferredSlots) {
+        ESP_LOGW(TAG, "deferred queue full - dropped: %s", text);
+        const ReplyTarget target(from);
+        reply("error busy");
         return;
     }
-    // Halt: re-target the spot we are at right now (the cascade brakes for us).
-    // 停止: いまいる位置を目標にし直す（ブレーキはカスケードが掛ける）。
-    const sf::StateEstimate est = sf::estimate_state.latest();
-    g_target_ned[0] = est.position[0];
-    g_target_ned[1] = est.position[1];
-    g_target_ned[2] = est.position[2];
-    g_target_valid  = true;
-    publishGuidance(g_default_speed);
+    DeferredLine& slot = g_deferred[g_deferred_head % kDeferredSlots];
+    std::strncpy(slot.text, text, kInjectLen - 1);
+    slot.text[kInjectLen - 1] = '\0';
+    slot.from_udp = (from != nullptr);
+    if (from != nullptr) {
+        slot.from = *from;
+    }
+    ++g_deferred_head;
+}
+
+// Discard every parked line without running it, answering each at its OWN sender with
+// `reason_text`. Called when an emergency / accepted stop ends a wait: the parked lines were
+// issued before it and belong to the operation it cancelled — replaying them afterwards could
+// take off again right after an emergency.
+// 後回しにした行を全て実行せずに捨て、それぞれ「自分の」送信元へ reason_text を返信する。
+// emergency / 受理された stop が待機を終わらせたときに呼ぶ: 後回しの行はそれより前に出されたもので、
+// 取り消された操作に属する — 後で再生すると emergency の直後に再離陸しうる。
+void cancelDeferredLines(const char* reason_text)
+{
+    while (g_deferred_tail < g_deferred_head) {
+        const DeferredLine& parked = g_deferred[g_deferred_tail % kDeferredSlots];
+        ESP_LOGW(TAG, "deferred line cancelled: %s", parked.text);
+        const ReplyTarget target(parked.from_udp ? &parked.from : nullptr);
+        reply(reason_text);
+        ++g_deferred_tail;
+    }
+}
+
+// True for a Tello `rc a b c d` line (continuous manual control, fire-and-forget).
+// Tello `rc a b c d` の行（連続マニュアル操作、撃ちっぱなし）なら true。
+bool isRcLine(const char* line)
+{
+    return std::strncmp(line, "rc ", 3) == 0;
+}
+
+// Wait (at most kLandConfirmMs) until the craft is no longer in ARMED_GROUND, after a land request was published there. Returns true when it is on the ground (IDLE_GROUND: StateManager cut the motors); false when it entered TAKEOFF
+// (StateManager ignores a land request in TAKEOFF: the request lost the race against the auto-takeoff) or when nothing changed in time. A plain poll, not waitUntil: the caller is already inside a wait.
+// ARMED_GROUND で着陸要求を出した後、機体が ARMED_GROUND を抜けるまで（最長 kLandConfirmMs）待つ。地上（IDLE_GROUND: StateManager がモータを止めた）なら true。TAKEOFF に入った（StateManager は TAKEOFF での着陸要求を無視する:
+// 要求が自動離陸との競合に負けた）か、時間内に変わらなかったなら false。waitUntil ではなく素のポーリング: 呼び出し側が既に待機の中にいるため。
+bool waitLandOnFloorConfirmed()
+{
+    const uint32_t start = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+    while (currentState() == sf::FlightState::ARMED_GROUND &&
+           static_cast<uint32_t>(esp_timer_get_time() / 1000) - start < kLandConfirmMs) {
+        vTaskDelay(pdMS_TO_TICKS(kWaitPollMs));
+    }
+    return currentState() == sf::FlightState::IDLE_GROUND;
+}
+
+// A `land` that arrives while the craft is still in ARMED_GROUND (the motors have begun to turn on the floor, the spool of the auto-takeoff; the wait is the `takeoff` chain): there is no height to land from, so the request is the immediate
+// DISARM (StateManager::notifyLandingRequest). Once the craft is confirmed on the ground (waitLandOnFloorConfirmed) the line is answered here, "ok" as `emergency` is (the motors have stopped), and the wait ends (the waiting `takeoff`
+// replies "error cancelled by land"). The lines parked before it are dropped, as `emergency` drops them (each answered "error cancelled by land"): they were issued before the `land` and a parked `takeoff` would otherwise ARM the craft again right after
+// the DISARM. If the craft entered TAKEOFF in between (or did not change in time), the request was not carried out: the line is parked like a `land` read in TAKEOFF, the wait goes on, and the `land` runs after the takeoff has ended (the waiting
+// `takeoff` replies as the takeoff ended; cmdLand answers the parked `land`). Returns true when the line ended the wait.
+// 機体がまだ ARMED_GROUND の間に届いた `land`（モータは床の上で回り始めたところ、自動離陸のスプール中。待機は `takeoff` の鎖）: 降りる高さが無いので、要求は即時 DISARM（StateManager::notifyLandingRequest）。
+// 機体が地上にいると確かめてから（waitLandOnFloorConfirmed）、行はここで応答する: `emergency` と同じ "ok"（モータは止まった）。待機を終える（待っていた `takeoff` は "error cancelled by land" を返す）。
+// それより前に後回しにした行は `emergency` と同じく捨てる（それぞれに "error cancelled by land" を返す）: `land` より前に出された行で、後回しの `takeoff` が残ると、DISARM の直後にまた ARM する。
+// その間に TAKEOFF へ移っていた（または時間内に変わらなかった）なら要求は実行されていない: TAKEOFF で読んだ `land` と同じく行を後回しにして待機を続け、`land` は離陸が終わってから実行する
+// （待っていた `takeoff` は離陸の終わり方どおりに応答し、後回しの `land` には cmdLand が応える）。待機を終えたとき true。
+// @design detailed_design.md §3.1 — ARMED_GROUND -> IDLE_GROUND (land request) [OK]
+bool landOnFloorDuringWait(const sockaddr_in* from)
+{
+    g_target_valid = false;   // guidance ends with the flight / 誘導は飛行と共に終了
+    publishApiVerb(sf::ApiCmd::Land);
+    ESP_LOGI(TAG, "cmd: land (during a blocking command, ARMED_GROUND)");   // after the publish, not between the read of the state and the publish / 発行の後。状態を読んでから発行するまでの間には置かない
+    if (!waitLandOnFloorConfirmed()) {
+        ESP_LOGI(TAG, "land not carried out on the floor (the craft entered TAKEOFF) -> parked");
+        deferLine("land", from);
+        return false;
+    }
+    cancelDeferredLines("error cancelled by land");   // a parked `takeoff` must not ARM the craft again after the DISARM / 後回しの `takeoff` が、DISARM の後にまた ARM してはならない
     reply("ok");
+    g_wait_interrupt = WaitInterrupt::Land;
+    return true;
+}
+
+// Handle one line read during a wait. `emergency` and `stop` run at once through the same
+// functions processLine uses, each answered at its own sender, and drop the parked lines
+// (cancelDeferredLines). An `rc` line is DROPPED, not parked: it is a stale operator input
+// the moment the wait ends, and replaying it would steer the craft with old sticks. Anything
+// else is deferred, including a `land` read while the craft is in TAKEOFF (it runs after the takeoff has ended), except a `land` read while the craft is in ARMED_GROUND in an altitude mode
+// (landOnFloorDuringWait: the immediate DISARM, answered at once once the craft is on the ground, and the wait ends; if the craft entered TAKEOFF meanwhile it is parked like the others). Returns true when the line ended the wait (an emergency, an accepted stop, or that `land`). A rejected stop (not flying: it is takeoff / land / flip that is waiting) only gets
+// its error reply, the parked lines stay and the wait goes on.
+// 待機中に読んだ 1 行を処理する。`emergency` と `stop` は processLine と同じ関数で即実行し
+// （返信は各自の送信元へ）、後回しの行を捨てる（cancelDeferredLines）。`rc` の行は後回しにせず
+// 「捨てる」: 待機が終わった時点で古い操作入力であり、再生すると古いスティックで機体を操縦して
+// しまう。それ以外は後回し。その行が待機を終わらせたとき（emergency、または受理された stop）true。
+// 拒否された stop（飛行中でない: takeoff / land / flip の待機中）は拒否の応答だけ返し、後回しの行は
+// 残して待機を続ける。機体が TAKEOFF にいる間に読んだ `land` も後回しにして（離陸が終わってから実行する）、高度モードの ARMED_GROUND にいる間に読んだ `land` だけは、即時 DISARM をその場で、機体が地上に降りてから応答して待機を終える（landOnFloorDuringWait。その間に TAKEOFF へ移っていたら他と同じく後回しにする）。
+bool dispatchDuringWait(char* line, const sockaddr_in* from)
+{
+    if (trimLine(line) == 0) {
+        return false;
+    }
+    if (isRcLine(line)) {
+        return false;   // dropped: fire-and-forget, no reply / 破棄: 撃ちっぱなしで応答なし
+    }
+    const ReplyTarget target(from);
+    if (std::strcmp(line, "emergency") == 0) {
+        ESP_LOGI(TAG, "cmd: %s (during a blocking command)", line);
+        cmdEmergency();                       // cut the motors first / まずモータを止める
+        cancelDeferredLines("error cancelled by emergency");
+        g_wait_interrupt = WaitInterrupt::Emergency;
+        return true;
+    }
+    if (std::strcmp(line, "stop") == 0) {
+        ESP_LOGI(TAG, "cmd: %s (during a blocking command)", line);
+        if (cmdStop()) {
+            cancelDeferredLines("error cancelled by stop");
+            g_wait_interrupt = WaitInterrupt::Stop;
+            return true;
+        }
+        return false;
+    }
+    if (std::strcmp(line, "land") == 0 && isSpoolingInAltitudeMode()) {
+        return landOnFloorDuringWait(from);
+    }
+    if (std::strcmp(line, "sysid thrust stop") == 0) {   // acts at once, like `stop`: the waiting command answers "aborted: cancelled" / `stop` と同じく即実行。待っている命令が "aborted: cancelled" を返す
+        ESP_LOGI(TAG, "cmd: %s (during a blocking command)", line);
+        cancelThrustExcitation();
+        reply("ok");
+        return false;
+    }
+    deferLine(line, from);
+    return false;
+}
+
+// Read every pending command line (injection ring, then UDP) without blocking; see
+// dispatchDuringWait. Returns true when the wait must end.
+// 保留中のコマンド行を全て（注入リング、次に UDP）ブロックせず読む。dispatchDuringWait
+// 参照。待機を終えるべきとき true。
+bool servicePendingCommands()
+{
+    char line[kInjectLen];
+    while (popInjected(line, sizeof(line))) {
+        if (dispatchDuringWait(line, nullptr)) {
+            return true;
+        }
+    }
+    sockaddr_in from = {};
+    while (receiveDatagram(line, sizeof(line), from)) {
+        if (dispatchDuringWait(line, &from)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // -----------------------------------------------------------------------------
@@ -530,15 +1199,16 @@ bool flipPreflight(const char* direction_token, sf::FlipDirection& dir, sf::Flig
 // DISARM/emergency/IMPACT は FLYING でなく IDLE_GROUND へ落ちる。
 void waitFlipOutcome()
 {
-    if (!waitUntil(500, [] { return currentState() == sf::FlightState::FLIP; })) {
-        reply("error flip: rejected");
+    if (!waitUntil(500, [] { return currentState() == sf::FlightState::FLIP; }, true)) {
+        reply(waitFailureText("error flip: rejected"));
         return;
     }
     if (!waitUntil(3000, [] { return currentState() != sf::FlightState::FLIP; })) {
-        reply("error flip: timeout");
+        reply(waitFailureText("error flip: timeout"));
         return;
     }
     if (currentState() != sf::FlightState::FLYING) {
+        cancelDeferredLines(kFlightEndedCancelledReply);   // the flight is over / 飛行は終わった
         reply("error flip: aborted disarmed");
         return;
     }
@@ -610,6 +1280,15 @@ void cmdRc(float a, float b, float c, float d)
     t.vz   = (c >= 0.0f) ? (c / 100.0f) * vup     // up   [m/s] / 上昇
                          : (c / 100.0f) * vdn;    // down [m/s] / 降下
     t.vyaw = (d / 100.0f) * kRcYawRateMax;        // yaw rate cw+ [rad/s] / ヨーレート
+
+    // Altitude ceiling: at or above it, an upward command is dropped to zero climb (the
+    // craft holds; descending and horizontal motion stay available). Altitude = -NED z.
+    // 高度上限: 上限以上では上昇指令を上昇ゼロに落とす（保持。降下・水平移動は可能）。
+    // 高度 = −NED z。
+    const float altitude_m = -sf::estimate_state.latest().position[2];
+    if (t.vz > 0.0f && altitude_m >= kAltMaxM) {
+        t.vz = 0.0f;
+    }
     t.timestamp = static_cast<uint32_t>(esp_timer_get_time());
     sf::command_target.publish(t);
     // No reply — Tello rc is fire-and-forget. / 応答なし（rc は撃ちっぱなし）。
@@ -800,7 +1479,11 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
     // 使用。最終プラントは実測データにフィットするため、これは初期推定であり飛行パラメータ
     // ではない。飛行レートゲインは実測移植値(params.cpp)で慣性導出ではないため、ここで別名に
     // すべき慣性 SSOT は存在しない (L-13)。
-    static const float kSpecInertia[3] = {9.16e-6f, 13.3e-6f, 20.4e-6f};
+    // Values follow control/models/stampfly_physical.yaml (2026-11-23: computed from the
+    // part STL meshes and measured masses; before: 2-point suspension 9.16/13.3/20.4e-6).
+    // 値は control/models/stampfly_physical.yaml に従う（2026-11-23: 部品の STL と実測質量
+    // からの試算値。以前は2点吊り法の 9.16/13.3/20.4e-6）。
+    static const float kSpecInertia[3] = {11.5e-6f, 15.3e-6f, 22.6e-6f};
     static const float kFreqsHz[] = {2.0f, 3.0f, 4.5f, 7.0f, 10.0f,
                                      14.0f, 20.0f, 27.0f, 35.0f};
     constexpr int kNumFreqs = sizeof(kFreqsHz) / sizeof(kFreqsHz[0]);
@@ -836,7 +1519,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         // この点の結果（seq エッジ）を余裕付きで待つ。
         const bool got = waitUntil(
             static_cast<uint32_t>(dur * 1000.0f) + 1500,
-            [last_seq] { return sf::sysid_result.latest().seq != last_seq; });
+            [last_seq] { return sf::sysid_result.latest().seq != last_seq; }, true);
         if (!got || currentState() != sf::FlightState::FLYING) {
             reply("error autotune aborted (excitation failed or not flying)");
             return;
@@ -884,17 +1567,17 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
                      static_cast<double>(gph * 57.29578f),
                      static_cast<double>(coh));
         }
-        // NOTE: do NOT re-cue here. An earlier version re-published AutotuneStart after
-        // every point to keep the buzzer audible; but each cue plays a ~0.9 s BLOCKING
-        // warble in NotifyTask, and the high-freq points (~0.8 s) out-paced it, FILLING
+        // NOTE: do NOT re-cue here. Re-publishing AutotuneStart after
+        // every point would keep the buzzer audible; but each cue plays a ~0.9 s BLOCKING
+        // warble in NotifyTask, and the high-freq points (~0.8 s) would out-pace it, FILLING
         // the depth-8 notify_command queue (which drops on overflow) — so the final
-        // AutotuneOk/Fail cue was silently dropped and yaw showed white-then-nothing.
+        // AutotuneOk/Fail cue would be silently dropped and yaw would show white-then-nothing.
         // The white LED already persists for the whole sweep via its 30 s safety
         // timeout, so the end cue (green/red) just needs the queue clear here.
-        // ここで再合図しない。旧版は各点で AutotuneStart を再発行したが、各合図は NotifyTask で
+        // ここで再合図しない。各点で AutotuneStart を再発行すると、各合図は NotifyTask で
         // 約0.9秒のブロッキング・ワーブルを鳴らし、高周波点(約0.8秒)が追い越して深さ8の
         // notify_command キューを満杯化(満杯時ドロップ)→ 最後の Ok/Fail 合図が落ち、yaw が
-        // 「白→無」になっていた。白LEDは開始時の30秒タイマで掃引中ずっと維持されるため、
+        // 「白→無」になる。白LEDは開始時の30秒タイマで掃引中ずっと維持されるため、
         // 終了の緑/赤はキューを空けておけば確実に出る。
     }
 
@@ -999,11 +1682,11 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         return;
     }
     // Accept the achieved PM if it MEETS-OR-EXCEEDS the target (a higher PM is more damped =
-    // SAFER). Reject only an UNDER-margin design (PM below target). This was an equality gate
-    // |PM-target|>5, which wrongly rejected an over-damped design — yaw at wc=18 lands at
+    // SAFER). Reject only an UNDER-margin design (PM below target). An equality gate
+    // |PM-target|>5 would wrongly reject an over-damped design — yaw at wc=18 lands at
     // PM~80 (PI-only already exceeds 60, so td clips to 0), which is safe, not a failure.
     // 達成PMが目標以上なら採用（高PM=より減衰=安全）。目標未満だけ棄却。等値判定は過減衰設計を
-    // 誤棄却していた（yaw wc=18 は PM~80 で安全）。
+    // 誤棄却してしまう（yaw wc=18 は PM~80 で安全）。
     if (tune.pm_deg < pm_deg - 5.0f) {
         sf::params::set_float(rk_rej, 6.0f);
         reply("error phase margin below target - gains unchanged");
@@ -1021,11 +1704,11 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
     // torque effectiveness then drives oscillation. Reject thin-GM designs
     // before LIVE apply (H-1). gm_valid=false means no −180° crossing in the
     // sweep → GM effectively infinite → SAFE, so do not reject that (L-15).
-    // ALL axes use 6 dB. (Yaw once used 8 dB to hedge a hypothesised reaction-torque RHP
+    // ALL axes use 6 dB. (Yaw needs no larger floor for a hypothesised reaction-torque RHP
     // zero — refuted on hardware, tau_z≈0; the yaw plant is the same uniform 3-param model
-    // and its GM is trustworthy, so it needs no special floor.)
-    // 全軸 6dB。（yaw は以前、反トルク RHP 零点を見込んで 8dB にしていたが実機で反証(tau_z≈0)。
-    // yaw も同じ3パラモデルで GM は信頼でき、特別な下限は不要。）
+    // and its GM is trustworthy.)
+    // 全軸 6dB。（yaw に反トルク RHP 零点を見込んだ大きめの下限（8dB 等）は不要: 実機で反証済み(tau_z≈0)。
+    // yaw も同じ3パラモデルで GM は信頼できる。）
     static const float kMinGmDb[3] = {6.0f, 6.0f, 6.0f};   // roll, pitch, yaw [dB]
     if (tune.gm_valid && tune.gm_db < kMinGmDb[axis]) {
         sf::params::set_float(rk_rej, 7.0f);
@@ -1098,19 +1781,408 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
 }
 
 // -----------------------------------------------------------------------------
+// Commands with numbers. Every number parsed from a line is checked at this boundary
+// (sf::api_arguments) before a command uses it; a non-finite or out-of-range number is
+// answered kOutOfRangeReply (`rc`, fire-and-forget, is ignored silently).
+// 数を伴うコマンド。行から解析した数は、コマンドが使う前にこの境界で検査する
+// （sf::api_arguments）。有限でない数・範囲外の数には kOutOfRangeReply を返す
+// （撃ちっぱなしの `rc` は黙って無視する）。
+// -----------------------------------------------------------------------------
+
+// `speed x` — set the session cruise speed for the verb moves (Tello: 10-100 cm/s, clamped).
+// `speed?` is a query and was already routed. Returns true when the line was a `speed` line.
+// `speed x` — verb 移動の巡航速度を設定（Tello: 10〜100 cm/s、範囲外はクランプ）。
+// `speed?` はクエリで先に振り分け済み。`speed` の行だったとき true。
+bool handleSpeedLine(const char* line)
+{
+    float speed_cm_per_sec = 0.0f;
+    if (std::sscanf(line, "speed %f", &speed_cm_per_sec) != 1) {
+        return false;
+    }
+    if (!sf::api_arguments::allFinite({speed_cm_per_sec})) {
+        reply(kOutOfRangeReply);
+        return true;
+    }
+    if (speed_cm_per_sec < kSpeedMinCmPerSec) speed_cm_per_sec = kSpeedMinCmPerSec;
+    if (speed_cm_per_sec > kSpeedMaxCmPerSec) speed_cm_per_sec = kSpeedMaxCmPerSec;
+    g_default_speed = speed_cm_per_sec * 0.01f;   // cm/s → m/s
+    reply("ok");
+    return true;
+}
+
+// `rc a b c d` — continuous manual control (fire-and-forget). Parsed early since it arrives
+// at a high rate. Returns true when the line was an `rc` line.
+// `rc a b c d` — 連続マニュアル操作（撃ちっぱなし）。高レートで来るため先に解析。
+// `rc` の行だったとき true。
+bool handleRcLine(const char* line)
+{
+    float roll = 0, pitch = 0, throttle = 0, yaw = 0;
+    if (std::sscanf(line, "rc %f %f %f %f", &roll, &pitch, &throttle, &yaw) != 4) {
+        return false;
+    }
+    if (sf::api_arguments::allFinite({roll, pitch, throttle, yaw})) {
+        cmdRc(roll, pitch, throttle, yaw);
+    }
+    return true;
+}
+
+// `cw <deg>` / `ccw <deg>` — Tello: cw = clockwise (viewed from above) = +yaw in NED; the angle
+// is 1-360 degrees. Returns true when `verb` is a rotate verb.
+// `cw <deg>` / `ccw <deg>` — Tello: cw = 上から見て時計回り = NED では +yaw。角度は 1〜360 度。
+// `verb` が回頭の verb のとき true。
+bool handleRotateVerb(const char* verb, float angle_degrees)
+{
+    const bool clockwise = std::strcmp(verb, "cw") == 0;
+    if (!clockwise && std::strcmp(verb, "ccw") != 0) {
+        return false;
+    }
+    if (!sf::api_arguments::isRotateAngleInRange(angle_degrees)) {
+        reply(kOutOfRangeReply);
+        return true;
+    }
+    cmdRotate((clockwise ? angle_degrees : -angle_degrees) * kDegreesToRadians, 0);
+    return true;
+}
+
+// `up|down|left|right|forward|back <cm>` — one-axis move in the Tello body frame (x forward,
+// y LEFT, z UP). Returns true when `verb` is a move verb.
+// `up|down|left|right|forward|back <cm>` — Tello 機体座標（x前・y左・z上）の 1 軸移動。
+// `verb` が移動の verb のとき true。
+bool handleMoveVerb(const char* verb, float distance_cm)
+{
+    float forward_cm = 0, left_cm = 0, up_cm = 0;
+    if      (std::strcmp(verb, "up") == 0)      { up_cm      =  distance_cm; }
+    else if (std::strcmp(verb, "down") == 0)    { up_cm      = -distance_cm; }
+    else if (std::strcmp(verb, "left") == 0)    { left_cm    =  distance_cm; }
+    else if (std::strcmp(verb, "right") == 0)   { left_cm    = -distance_cm; }
+    else if (std::strcmp(verb, "forward") == 0) { forward_cm =  distance_cm; }
+    else if (std::strcmp(verb, "back") == 0)    { forward_cm = -distance_cm; }
+    else { return false; }
+    cmdMove(forward_cm, left_cm, up_cm, g_default_speed);
+    return true;
+}
+
+// `go x y z speed` — x forward, y left, z up [cm], speed [cm/s] (Tello frame); the speed is
+// clamped to 0.1-1.0 m/s.
+// `go x y z speed` — x前・y左・z上 [cm]、speed [cm/s]（Tello 座標）。速度は 0.1〜1.0 m/s にクランプ。
+void cmdGo(float forward_cm, float left_cm, float up_cm, float speed_cm_per_sec)
+{
+    if (!sf::api_arguments::allFinite({forward_cm, left_cm, up_cm, speed_cm_per_sec})) {
+        reply(kOutOfRangeReply);
+        return;
+    }
+    float speed = speed_cm_per_sec * 0.01f;
+    if (speed < kGoSpeedMinMps) speed = kGoSpeedMinMps;
+    if (speed > kGoSpeedMaxMps) speed = kGoSpeedMaxMps;
+    cmdMove(forward_cm, left_cm, up_cm, speed);
+}
+
+// `sysid <roll|pitch|yaw> <doublet|chirp> <amp_dps> <dur_s>` — rate-loop identification
+// excitation while hovering (see SysidCommand). Waits for the duration so the calling script
+// brackets its log capture; the wait is abortable (`emergency`, `stop`, the end of the flight).
+// The amplitude and duration must be finite, positive and within what the controller takes
+// unchanged (sf::api_arguments), otherwise a mistyped number would hold ApiTask for minutes.
+// `sysid <軸> <doublet|chirp> <振幅 dps> <継続 s>` — ホバー中のレートループ同定励振
+// （SysidCommand 参照）。呼び出しスクリプトのログ取得区間と揃うよう継続時間だけ待つ。待機は
+// 打ち切れる（`emergency`・`stop`・飛行の終わり）。振幅と継続時間は有限・正で、制御器が変更せずに
+// 受け取る範囲内であること。さもないと打ち間違いの数が ApiTask を数分間止める。
+void cmdSysid(const char* axis_name, const char* waveform_name, float amplitude_dps, float duration_s)
+{
+    if (currentState() != sf::FlightState::FLYING) {
+        reply("error not flying");
+        return;
+    }
+    uint8_t axis;
+    if      (std::strcmp(axis_name, "roll") == 0)  axis = 0;
+    else if (std::strcmp(axis_name, "pitch") == 0) axis = 1;
+    else if (std::strcmp(axis_name, "yaw") == 0)   axis = 2;
+    else { reply("error bad axis"); return; }
+    uint8_t waveform;
+    if      (std::strcmp(waveform_name, "doublet") == 0) waveform = 0;
+    else if (std::strcmp(waveform_name, "chirp") == 0)   waveform = 1;
+    else { reply("error bad waveform"); return; }
+    if (!sf::api_arguments::isSysidRangeValid(amplitude_dps, duration_s)) {
+        reply(kOutOfRangeReply);
+        return;
+    }
+
+    sf::SysidCommand cmd{};
+    cmd.axis      = axis;
+    cmd.waveform  = waveform;
+    cmd.amplitude = amplitude_dps * kDegreesToRadians;   // dps → rad/s
+    cmd.duration  = duration_s;
+    cmd.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::sysid_command.publish(cmd);
+
+    const uint32_t wait_ms = static_cast<uint32_t>(duration_s * 1000.0f) + kSysidMarginMs;
+    const uint32_t start_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+    const bool finished = waitUntil(wait_ms + kWaitPollMs, [start_ms, wait_ms] {
+        return static_cast<uint32_t>(esp_timer_get_time() / 1000) - start_ms >= wait_ms;
+    }, true);
+    reply(finished ? "ok" : waitFailureText("error sysid timeout"));
+}
+
+// -----------------------------------------------------------------------------
+// `sysid thrust multisine <amp%> <s>` / `sysid thrust step <amp%> <half_period_s> <count>` / `sysid thrust stop`
+// — thrust excitation for the vertical identification (detailed_design.md §3, "thrust excitation").
+// Unlike the rate-axis `sysid` (a fixed wait that always answers "ok"), this waits for the controller's
+// answer: accepted (acknowledged by sequence number), then finished / rejected / aborted, and replies with the reason.
+// 鉛直の同定のための推力励振（detailed_design.md §3「推力励振」）。レート軸の `sysid`（固定時間の待ちで常に "ok"）と違い、
+// 制御器の答え（通し番号で受理を確認 → 満了・拒否・打ち切り）を待ち、理由つきで応答する。
+//
+// @design detailed_design.md §3 — thrust excitation: API wait and reply [OK]
+// -----------------------------------------------------------------------------
+
+// Log one line for a finished request and reply: "ok" for a completed run, otherwise the error text with the reason.
+// 終わった要求の 1 行をログに出して応答する: 満了なら "ok"、そうでなければ理由つきのエラー文。
+void replyThrustExcitationOutcome(const sf::ControllerStatus& status)
+{
+    const auto result = static_cast<sf::ThrustExcitationResult>(status.thrust_excitation_result);
+    const auto reason = static_cast<sf::ThrustExcitationReason>(status.thrust_excitation_reason);
+    const char* reason_name = sf::thrustExcitationReasonName(reason);
+    ESP_LOGI(TAG, "Thrust excitation end: result=%u reason=%u (%s) elapsed=%u ms",
+             static_cast<unsigned>(status.thrust_excitation_result), static_cast<unsigned>(status.thrust_excitation_reason),
+             reason_name, static_cast<unsigned>(status.thrust_excitation_elapsed_ms));
+    char text[64];
+    switch (result) {
+        case sf::ThrustExcitationResult::Completed:
+            reply("ok");
+            return;
+        case sf::ThrustExcitationResult::Rejected:
+            std::snprintf(text, sizeof(text), "error excitation rejected: %s", reason_name);
+            break;
+        case sf::ThrustExcitationResult::Aborted:
+            std::snprintf(text, sizeof(text), "error excitation aborted: %s", reason_name);
+            break;
+        default:
+            std::snprintf(text, sizeof(text), "error excitation timeout");
+            break;
+    }
+    reply(text);
+}
+
+// Publish the request and wait for the controller to acknowledge it. Returns false (after the reply) when it was not acknowledged.
+// 要求を発行し、制御器が受理の応答をするのを待つ。応答されなかったら（返信した後に）false。
+bool publishAndAcknowledgeThrustExcitation(sf::ThrustExcitationCommand command)
+{
+    command.sequence = ++g_thrust_excitation_sequence;
+    command.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::thrust_excitation_command.publish(command);
+    const uint32_t sequence = command.sequence;
+    const bool acknowledged = waitUntil(sf::limits::kThrustExciteAckTimeoutMs + kWaitPollMs, [sequence] {
+        return sf::controller_status.latest().thrust_excitation_ack >= sequence;
+    }, true);
+    if (!acknowledged) {
+        cancelThrustExcitation();   // a request that was not seen must not start later / 見られなかった要求が後から始まってはならない
+        reply(waitFailureText("error excitation timeout"));
+    }
+    return acknowledged;
+}
+
+void cmdThrustExcitation(const sf::ThrustExcitationCommand& command)
+{
+    if (currentState() != sf::FlightState::FLYING) {
+        reply("error excitation rejected: not_flying");
+        return;
+    }
+    if (sf::controller_status.latest().thrust_excitation_state != static_cast<uint8_t>(sf::ThrustExcitationState::None)) {
+        reply("error excitation rejected: busy");
+        return;
+    }
+    if (!publishAndAcknowledgeThrustExcitation(command)) {
+        return;
+    }
+    const sf::ControllerStatus accepted = sf::controller_status.latest();
+    if (accepted.thrust_excitation_result != static_cast<uint8_t>(sf::ThrustExcitationResult::Running)) {
+        replyThrustExcitationOutcome(accepted);   // rejected at the start / 開始で拒否
+        return;
+    }
+    ESP_LOGI(TAG, "Thrust excitation accepted: kind=%u amplitude=%u permille", static_cast<unsigned>(accepted.thrust_excitation_waveform),
+             static_cast<unsigned>(accepted.thrust_excitation_amplitude_permille));
+    const float wait_s = sf::limits::kThrustExciteStartSettleTimeoutS + sf::thrustExcitationNominalLengthS(command);
+    const uint32_t wait_ms = static_cast<uint32_t>(wait_s * 1000.0f) + kThrustExciteWaitMarginMs;
+    const bool finished = waitUntil(wait_ms, [] {
+        return sf::controller_status.latest().thrust_excitation_state == static_cast<uint8_t>(sf::ThrustExcitationState::None);
+    }, true);
+    if (!finished) {
+        cancelThrustExcitation();   // interrupted by stop / emergency / the end of the flight, or timed out / stop・emergency・飛行の終わりで打ち切られた、またはタイムアウト
+        reply(waitFailureText("error excitation timeout"));
+        return;
+    }
+    replyThrustExcitationOutcome(sf::controller_status.latest());
+}
+
+// Parse a line that starts with "sysid thrust". Returns true when it was one (answered or executed).
+// "sysid thrust" で始まる行を解析する。そうだったとき true（応答または実行済み）。
+bool handleThrustExcitationLine(const char* line)
+{
+    constexpr size_t kPrefixLength = 12;   // length of "sysid thrust" / "sysid thrust" の長さ
+    if (std::strncmp(line, "sysid thrust", kPrefixLength) != 0 || (line[kPrefixLength] != ' ' && line[kPrefixLength] != '\0')) {
+        return false;
+    }
+    char kind_name[16] = {};
+    float first = 0, second = 0, third = 0;
+    const int parsed = std::sscanf(line + kPrefixLength, " %15s %f %f %f", kind_name, &first, &second, &third);
+    if (parsed == 1 && std::strcmp(kind_name, "stop") == 0) {
+        cancelThrustExcitation();
+        reply("ok");
+        return true;
+    }
+    sf::ThrustExcitationCommand command{};
+    command.amplitude_percent = first;
+    if (parsed == 3 && std::strcmp(kind_name, "multisine") == 0) {
+        command.kind = static_cast<uint8_t>(sf::ThrustExcitationKind::Multisine);
+        command.duration_s = second;
+    } else if (parsed == 4 && std::strcmp(kind_name, "step") == 0) {
+        command.kind = static_cast<uint8_t>(sf::ThrustExcitationKind::Steps);
+        command.half_period_s = second;
+        command.count = sf::api_arguments::isThrustExcitationCountValid(third) ? static_cast<uint16_t>(third) : 0;
+    } else {
+        reply(kThrustExcitationUsage);
+        return true;
+    }
+    const bool numbers_ok = sf::api_arguments::isThrustExcitationNumberValid(first) &&
+                            sf::api_arguments::isThrustExcitationNumberValid(second) &&
+                            (command.kind == static_cast<uint8_t>(sf::ThrustExcitationKind::Multisine) || command.count >= 1);
+    if (!numbers_ok) {
+        reply(kOutOfRangeReply);
+        return true;
+    }
+    cmdThrustExcitation(command);
+    return true;
+}
+
+// `autotune <roll|pitch|yaw> [wc_radps] [pm_deg]` — onboard autotune. Returns true when the
+// line was an `autotune` line.
+// `autotune <軸> [ωc] [PM]` — オンボード自動チューン。`autotune` の行だったとき true。
+bool handleAutotuneLine(const char* line)
+{
+    char axis_name[16] = {};
+    float crossover = 0, phase_margin_deg = 0;
+    if (std::strncmp(line, "autotune", 8) != 0 ||
+        std::sscanf(line, "autotune %15s %f %f", axis_name, &crossover, &phase_margin_deg) < 1) {
+        return false;
+    }
+    uint8_t axis;
+    if      (std::strcmp(axis_name, "roll") == 0)  axis = 0;
+    else if (std::strcmp(axis_name, "pitch") == 0) axis = 1;
+    else if (std::strcmp(axis_name, "yaw") == 0)   axis = 2;
+    else { reply("error bad axis"); return true; }
+    if (!sf::api_arguments::allFinite({crossover, phase_margin_deg})) {
+        reply(kOutOfRangeReply);
+        return true;
+    }
+    // Default wc: 25 rad/s for roll/pitch; 18 for yaw. Yaw's empirically low control
+    // authority + low-SNR identification make a conservative crossover the safe choice
+    // (NOT a reaction-zero limit — that was refuted). An explicit wc arg overrides.
+    // 既定 wc: roll/pitch=25、yaw=18（yaw は操縦権限が低く同定SNRも低いため保守的に。零点制限ではない）。
+    const float wc_def = (axis == 2) ? 18.0f : 25.0f;
+    const float wc = (crossover > 1.0f && crossover < 100.0f) ? crossover : wc_def;
+    const float pm = (phase_margin_deg > 20.0f && phase_margin_deg < 80.0f) ? phase_margin_deg : 60.0f;
+    cmdAutotune(axis, wc, pm);
+    return true;
+}
+
+// True for the verbs that take one number: the six moves and the two rotations. Only these get
+// the out-of-range reply; any other word stays an unknown command.
+// 数を 1 つ取る verb（移動 6 つと回頭 2 つ）なら true。範囲外の応答はこれらだけで、
+// それ以外の語は不明なコマンドのまま。
+bool isOneNumberVerb(const char* verb)
+{
+    static const char* const kVerbs[] = {"up", "down", "left", "right", "forward", "back", "cw", "ccw"};
+    for (const char* known : kVerbs) {
+        if (std::strcmp(verb, known) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Lines of the form `<verb> <numbers...>` other than `speed` / `rc`: moves, rotation, `go`,
+// `autotune`, `sysid`. Returns true when the line was one of them (answered or executed).
+// `<verb> <数...>` の形の行（`speed` / `rc` 以外）: 移動・回頭・`go`・`autotune`・`sysid`。
+// そのどれかだったとき true（応答または実行済み）。
+bool handleNumberedLine(const char* line)
+{
+    char verb[16] = {};
+    char waveform_name[16] = {};
+    float a = 0, b = 0, c = 0, d = 0;
+    if (handleThrustExcitationLine(line)) {
+        return true;
+    }
+    if (std::sscanf(line, "sysid %15s %15s %f %f", verb, waveform_name, &a, &b) == 4) {
+        cmdSysid(verb, waveform_name, a, b);
+        return true;
+    }
+    if (handleAutotuneLine(line)) {
+        return true;
+    }
+    const int parsed = std::sscanf(line, "%15s %f %f %f %f", verb, &a, &b, &c, &d);
+    if (parsed == 2 && isOneNumberVerb(verb)) {
+        if (!sf::api_arguments::allFinite({a})) {
+            reply(kOutOfRangeReply);
+            return true;
+        }
+        return handleRotateVerb(verb, a) || handleMoveVerb(verb, a);
+    }
+    if (parsed == 5 && std::strcmp(verb, "go") == 0) {
+        cmdGo(a, b, c, d);
+        return true;
+    }
+    return false;
+}
+
+// Lines that are a fixed word and carry no number to check: the camera toggles, `flip`, the mission pads.
+// Returns true when the line was one of them (answered or executed).
+// 数の検査が要らない、決まった語の行: カメラの切り替え・`flip`・ミッションパッド。
+// そのどれかだったとき true（応答または実行済み）。
+bool handleFixedVerbLine(const char* line)
+{
+    // Camera commands — StampFly has no camera, but reply "ok" so video-aware Tello
+    // programs that merely toggle the stream (without reading frames) keep running.
+    // The 11111 video port is never opened; get_frame_read() would just see nothing.
+    // カメラ系 — StampFly にカメラは無いが、ストリームを切り替えるだけ（フレームを読まない）の
+    // Tello プログラムが止まらないよう "ok" を返す。映像ポート 11111 は開かない。
+    if (std::strcmp(line, "streamon") == 0 || std::strcmp(line, "streamoff") == 0) {
+        reply("ok");
+        return true;
+    }
+    // flip <l/r/f/b> — Tello-compatible single-axis 360-degree flip
+    // (flip-maneuver-plan.md §4.4). Any malformed "flip ..." line also lands here
+    // (prefix match) so it reports "bad direction" rather than falling
+    // through to "unknown command".
+    // flip <l/r/f/b> — Tello 互換の単軸360度宙返り（plan §4.4）。
+    // 不正な "flip ..." 行も（前方一致で）ここに来るため "unknown command" でなく
+    // "bad direction" を返す。
+    if (std::strncmp(line, "flip", 4) == 0) {
+        char dir_tok[8] = {};
+        std::sscanf(line, "flip %7s", dir_tok);
+        cmdFlip(dir_tok);
+        return true;
+    }
+    // Mission pads — a Tello EDU/RoboMaster-TT-only feature we do not implement.
+    // ミッションパッドは EDU/RoboMaster TT 専用機能で未対応。
+    if (std::strcmp(line, "mon") == 0 || std::strcmp(line, "moff") == 0 ||
+        std::strncmp(line, "mdirection", 10) == 0) {
+        reply("error mission pads not supported");
+        return true;
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
 // processLine — parse + execute one command line (shared HW / SILS path).
 // processLine — 1 コマンド行の解析＋実行（実機 / SILS 共通経路）。
 // -----------------------------------------------------------------------------
 void processLine(char* line)
 {
     // Trim trailing whitespace/newlines / 末尾の空白・改行を除去
-    size_t n = std::strlen(line);
-    while (n > 0 && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) {
-        line[--n] = '\0';
-    }
-    if (n == 0) return;
+    if (trimLine(line) == 0) return;
     ESP_LOGI(TAG, "cmd: %s", line);
 
+    // Emergency first — never behind any other gate, the command-mode gate included.
+    // emergency は最優先 — コマンドモードの判定を含め、他の判定の後ろに置かない。
+    if (std::strcmp(line, "emergency") == 0) { cmdEmergency(); return; }
     if (std::strcmp(line, "command") == 0) {
         g_sdk_mode = true;
         reply("ok");
@@ -1121,155 +2193,35 @@ void processLine(char* line)
         return;
     }
 
-    // Emergency first — never behind any other gate.
-    // emergency は最優先 — 他の判定の後ろに置かない。
-    if (std::strcmp(line, "emergency") == 0) {
-        g_target_valid = false;
-        publishApiVerb(sf::ApiCmd::Emergency);
-        reply("ok");
-        return;
-    }
     if (std::strcmp(line, "takeoff") == 0) { cmdTakeoff(); return; }
     if (std::strcmp(line, "land") == 0)    { cmdLand();    return; }
-    if (std::strcmp(line, "stop") == 0)    { cmdStop();    return; }
+    if (std::strcmp(line, "stop") == 0)    { (void)cmdStop(); return; }
     if (std::strchr(line, '?') != nullptr) { cmdQuery(line); return; }
 
-    // Camera commands — StampFly has no camera, but reply "ok" so video-aware Tello
-    // programs that merely toggle the stream (without reading frames) keep running.
-    // The 11111 video port is never opened; get_frame_read() would just see nothing.
-    // カメラ系 — StampFly にカメラは無いが、ストリームを切り替えるだけ（フレームを読まない）の
-    // Tello プログラムが止まらないよう "ok" を返す。映像ポート 11111 は開かない。
-    if (std::strcmp(line, "streamon") == 0 || std::strcmp(line, "streamoff") == 0) {
-        reply("ok");
+    if (handleFixedVerbLine(line) || handleSpeedLine(line) || handleRcLine(line)) {
         return;
     }
-    // flip <l/r/f/b> — Tello-compatible single-axis 360-degree flip
-    // (flip-maneuver-plan.md §4.4, decision reversed 2026-09-16 from the
-    // 2026-06-23 refusal). Any malformed "flip ..." line still lands here
-    // (same prefix match as the old refusal block) so it reports "bad
-    // direction" rather than falling through to "unknown command".
-    // flip <l/r/f/b> — Tello 互換の単軸360度宙返り（plan §4.4、2026-06-23の
-    // 拒否判断を2026-09-16に撤回）。不正な "flip ..." 行も（旧・拒否ブロックと
-    // 同じ前方一致で）ここに来るため "unknown command" でなく "bad direction"
-    // を返す。
-    if (std::strncmp(line, "flip", 4) == 0) {
-        char dir_tok[8] = {};
-        std::sscanf(line, "flip %7s", dir_tok);
-        cmdFlip(dir_tok);
-        return;
-    }
-    // Mission pads — a Tello EDU/RoboMaster-TT-only feature we do not implement.
-    // ミッションパッドは EDU/RoboMaster TT 専用機能で未対応。
-    if (std::strcmp(line, "mon") == 0 || std::strcmp(line, "moff") == 0 ||
-        std::strncmp(line, "mdirection", 10) == 0) {
-        reply("error mission pads not supported");
-        return;
-    }
-
-    // speed x — set the session cruise speed for the verb moves (Tello: 10–100 cm/s).
-    // `speed?` is a query and was already routed above. / verb 移動の巡航速度を設定。
-    {
-        float sx = 0;
-        if (std::sscanf(line, "speed %f", &sx) == 1) {
-            if (sx < 10.0f)  sx = 10.0f;
-            if (sx > 100.0f) sx = 100.0f;
-            g_default_speed = sx * 0.01f;   // cm/s → m/s
-            reply("ok");
-            return;
-        }
-    }
-
-    // rc a b c d — continuous manual control (fire-and-forget). Parse early since it
-    // arrives at a high rate. / 連続マニュアル操作（撃ちっぱなし）。高レートで来るため先に解析。
-    {
-        float ra = 0, rb = 0, rc_ = 0, rd = 0;
-        if (std::sscanf(line, "rc %f %f %f %f", &ra, &rb, &rc_, &rd) == 4) {
-            cmdRc(ra, rb, rc_, rd);
-            return;
-        }
-    }
-
-    // Moves: <verb> <cm> / 移動: <verb> <cm>
-    char verb[16] = {};
-    float a = 0, b = 0, c = 0, d = 0;
-    const int got = std::sscanf(line, "%15s %f %f %f %f", verb, &a, &b, &c, &d);
-    const float deg2rad = 0.017453293f;
-    if (got == 2) {
-        if (std::strcmp(verb, "up") == 0)      { cmdMove(0, 0,  a, g_default_speed); return; }
-        if (std::strcmp(verb, "down") == 0)    { cmdMove(0, 0, -a, g_default_speed); return; }
-        if (std::strcmp(verb, "left") == 0)    { cmdMove(0,  a, 0, g_default_speed); return; }
-        if (std::strcmp(verb, "right") == 0)   { cmdMove(0, -a, 0, g_default_speed); return; }
-        if (std::strcmp(verb, "forward") == 0) { cmdMove( a, 0, 0, g_default_speed); return; }
-        if (std::strcmp(verb, "back") == 0)    { cmdMove(-a, 0, 0, g_default_speed); return; }
-        // Tello: cw = clockwise (viewed from above) = +yaw in NED.
-        // Tello: cw = 上から見て時計回り = NED では +yaw。
-        if (std::strcmp(verb, "cw") == 0)      { cmdRotate( a * deg2rad, 0); return; }
-        if (std::strcmp(verb, "ccw") == 0)     { cmdRotate(-a * deg2rad, 0); return; }
-    }
-    // autotune <roll|pitch|yaw> [wc_radps] [pm_deg] — onboard autotune.
-    // autotune <軸> [ωc] [PM] — オンボード自動チューン。
-    if (std::sscanf(line, "autotune %15s %f %f", verb, &a, &b) >= 1 &&
-        std::strncmp(line, "autotune", 8) == 0) {
-        uint8_t axis;
-        if      (std::strcmp(verb, "roll") == 0)  axis = 0;
-        else if (std::strcmp(verb, "pitch") == 0) axis = 1;
-        else if (std::strcmp(verb, "yaw") == 0)   axis = 2;
-        else { reply("error bad axis"); return; }
-        // Default wc: 25 rad/s for roll/pitch; 18 for yaw. Yaw's empirically low control
-        // authority + low-SNR identification make a conservative crossover the safe choice
-        // (NOT a reaction-zero limit — that was refuted). An explicit wc arg overrides.
-        // 既定 wc: roll/pitch=25、yaw=18（yaw は操縦権限が低く同定SNRも低いため保守的に。零点制限ではない）。
-        const float wc_def = (axis == 2) ? 18.0f : 25.0f;
-        const float wc = (a > 1.0f && a < 100.0f) ? a : wc_def;
-        const float pm = (b > 20.0f && b < 80.0f) ? b : 60.0f;
-        cmdAutotune(axis, wc, pm);
-        return;
-    }
-
-    // sysid <roll|pitch|yaw> <doublet|chirp> <amp_dps> <dur_s> — rate-loop
-    // identification excitation while hovering (see SysidCommand). Blocks for
-    // the duration so the calling script naturally brackets its log capture.
-    // sysid … — ホバー中のレートループ同定励振（SysidCommand 参照）。継続時間
-    // ブロックするため、呼び出しスクリプトのログ取得区間と自然に揃う。
-    char wave[16] = {};
-    if (std::sscanf(line, "sysid %15s %15s %f %f", verb, wave, &a, &b) == 4) {
-        if (currentState() != sf::FlightState::FLYING) {
-            reply("error not flying");
-            return;
-        }
-        uint8_t axis;
-        if      (std::strcmp(verb, "roll") == 0)  axis = 0;
-        else if (std::strcmp(verb, "pitch") == 0) axis = 1;
-        else if (std::strcmp(verb, "yaw") == 0)   axis = 2;
-        else { reply("error bad axis"); return; }
-        uint8_t waveform;
-        if      (std::strcmp(wave, "doublet") == 0) waveform = 0;
-        else if (std::strcmp(wave, "chirp") == 0)   waveform = 1;
-        else { reply("error bad waveform"); return; }
-
-        sf::SysidCommand cmd{};
-        cmd.axis      = axis;
-        cmd.waveform  = waveform;
-        cmd.amplitude = a * 0.017453293f;   // dps → rad/s
-        cmd.duration  = b;
-        cmd.timestamp = static_cast<uint32_t>(esp_timer_get_time());
-        sf::sysid_command.publish(cmd);
-
-        const uint32_t wait_ms = static_cast<uint32_t>(b * 1000.0f) + 1000;
-        vTaskDelay(pdMS_TO_TICKS(wait_ms));
-        reply("ok");
-        return;
-    }
-
-    if (got == 5 && std::strcmp(verb, "go") == 0) {
-        // go x y z speed — x fwd, y left, z up [cm], speed [cm/s] (Tello frame)
-        float speed = d * 0.01f;
-        if (speed < 0.1f) speed = 0.1f;
-        if (speed > 1.0f) speed = 1.0f;
-        cmdMove(a, b, c, speed);
+    if (handleNumberedLine(line)) {
         return;
     }
     reply("error unknown command");
+}
+
+// Run the commands parked by dispatchDuringWait, oldest first, before anything newer is read
+// (keeps the arrival order). A line may block and park more; those run in this same loop.
+// dispatchDuringWait が後回しにした行を、新しい行を読む前に古いものから実行する（到着順を
+// 保つ）。行が待機して更に後回しを積むことがあり、それも同じループで実行される。
+void runDeferredCommands()
+{
+    char line[kInjectLen];
+    while (g_deferred_tail < g_deferred_head) {
+        const DeferredLine& parked = g_deferred[g_deferred_tail % kDeferredSlots];
+        std::strncpy(line, parked.text, sizeof(line) - 1);
+        line[sizeof(line) - 1] = '\0';
+        const ReplyTarget target(parked.from_udp ? &parked.from : nullptr);   // own sender / 自分の送信元
+        ++g_deferred_tail;
+        processLine(line);
+    }
 }
 
 }  // namespace
@@ -1380,6 +2332,13 @@ void ApiTask(void* /*pvParameters*/)
             }
         }
 
+        // 1a. Commands parked while a blocking command ran, oldest first, unless the craft was
+        // disarmed meanwhile (watchDisarmEdge drops them: DISARM wins over every parked line).
+        // 1a. 待機コマンドの実行中に後回しにした行を古いものから。ただしその間に機体が DISARM
+        // されていたら捨てる（watchDisarmEdge。DISARM は後回しのどの行よりも優先）。
+        watchDisarmEdge();
+        runDeferredCommands();
+
         // 1. SILS/test injections / SILS・テスト注入
         while (popInjected(line, sizeof(line))) {
             processLine(line);
@@ -1387,31 +2346,12 @@ void ApiTask(void* /*pvParameters*/)
 
         // 2. UDP datagrams (one command per datagram, Tello-style)
         // 2. UDP データグラム（1 データグラム = 1 コマンド、Tello 流）
-        if (g_sock >= 0) {
-            sockaddr_in from = {};
-            socklen_t from_len = sizeof(from);
-            // MSG_DONTWAIT (per-call non-blocking): the loop must keep draining
-            // SILS injections; a parked blocking receive would starve them.
-            // MSG_DONTWAIT（呼び出し単位の非ブロッキング）: ループは SILS 注入の
-            // drain を続ける必要があり、ブロッキング受信のパークはそれを飢餓させる。
-            const ssize_t r = ::recvfrom(g_sock, line, sizeof(line) - 1, MSG_DONTWAIT,
-                                         reinterpret_cast<sockaddr*>(&from),
-                                         &from_len);
-            if (r > 0) {
-                line[r] = '\0';
-                g_client = from;          // reply to the latest sender / 最新送信者へ返信
-                g_have_client = true;
-                // Mirror the client IP for TelloStateTask (UDP:8890 state stream).
-                // Publishing it here means the stream starts the moment a client
-                // sends anything — exactly when djitellopy connect() waits for state.
-                // TelloStateTask 用にクライアント IP をミラー（UDP:8890 状態ストリーム）。
-                // ここで公開することで、クライアントが何か送った瞬間＝djitellopy connect() が
-                // 状態を待つ瞬間にストリームが始まる。
-                g_client_ip.store(from.sin_addr.s_addr, std::memory_order_relaxed);
-                g_client_known.store(true, std::memory_order_release);
-                processLine(line);
-                continue;                 // drain quickly when commands queue up
-            }
+        sockaddr_in from = {};
+        if (receiveDatagram(line, sizeof(line), from)) {
+            g_client      = from;     // reply to this line's sender / この行の送信元へ返信
+            g_have_client = true;
+            processLine(line);
+            continue;                 // drain quickly when commands queue up / コマンドが溜まっているときは素早く処理する
         }
 
         vTaskDelay(pdMS_TO_TICKS(kPollMs));

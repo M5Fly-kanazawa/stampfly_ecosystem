@@ -117,7 +117,7 @@ inline constexpr uint32_t STACK_POWER     = 4096;
 inline constexpr uint32_t STACK_BUTTON    = 4096;
 inline constexpr uint32_t STACK_NOTIFY    = 4096;
 inline constexpr uint32_t STACK_CLI       = 8192;
-inline constexpr uint32_t STACK_LOG       = 4096;
+inline constexpr uint32_t STACK_LOG       = 6144;   // writes the log sink to the console (printf needs ~1.5 KB) / ログシンクをコンソールへ書く（printf は約 1.5 KB 要る）
 inline constexpr uint32_t STACK_API       = 6144;   // Tello-style network API
 inline constexpr uint32_t STACK_TELLO_STATE = 4096; // Tello UDP:8890 state stream
 
@@ -130,6 +130,15 @@ inline constexpr uint32_t STACK_TELLO_STATE = 4096; // Tello UDP:8890 state stre
 
 inline constexpr float IMU_DT     = 0.0025f;   // 400Hz
 inline constexpr uint32_t IMU_PERIOD_US = 2500;  // 400Hz loop period [us] (= IMU_DT·1e6)
+
+// Per-step time of the 400Hz ImuTask cycle (read, predict, each observation update, rest) and the
+// observation mix of the over-budget cycles, logged every 60 s. Enabling it adds clock reads and
+// bookkeeping to the 400Hz path; on the real craft the over-budget cycles became about 3 times as
+// frequent. Leave it false for flight; set it true only to diagnose.
+// 400Hz の ImuTask の 1 周期の工程別の所要時間（読み出し・予測・観測更新ごと・残り）と、周期超過（処理時間が 2500 µs を超えた周期）の
+// 観測の組み合わせを、60 秒ごとにログへ出す。有効にすると 400Hz の経路に時計の読み出しと集計が加わり、
+// 実機では周期超過が約 3 倍に増えた。飛行では false のままにし、診断のときだけ true にする。
+inline constexpr bool IMU_STEP_TIMING_ENABLED = false;
 inline constexpr float OPTFLOW_DT = 0.01f;     // 100Hz
 inline constexpr float MAG_DT     = 0.04f;     // 25Hz
 inline constexpr float BARO_DT    = 0.02f;     // 50Hz
@@ -140,8 +149,8 @@ inline constexpr float TOF_DT     = 0.033f;    // 30Hz
 // this window (= 4 missed IMU cycles), the IMU pipeline is considered stalled
 // and ControlTask forces the motors to zero. Without this, a dead IMU would
 // leave the LEDC outputs frozen at the last written duty (flyaway).
-// ControlTask 起床ウォッチドッグ: ControlTask は通常、IMU 周期（2.5ms）毎の ImuTask
-// 通知で起きる。この窓（= IMU 4 周期分）内に通知が来なければ IMU パイプライン停止と
+// ControlTask 実行開始ウォッチドッグ: ControlTask は通常、IMU 周期（2.5ms）毎の ImuTask
+// 通知で実行を再開する。この窓（= IMU 4 周期分）内に通知が来なければ IMU パイプライン停止と
 // みなし、モータを強制的にゼロへ。これが無いと IMU 死亡時に LEDC 出力が最後の duty で
 // 固着する（フライアウェイ）。
 inline constexpr uint32_t CONTROL_NOTIFY_TIMEOUT_MS = 10;  // = 4 × IMU period
@@ -190,6 +199,19 @@ inline constexpr float CALIB_STILL_ACCEL_NORM_MIN = 9.3f;   // [m/s²] EMA |acce
 inline constexpr float CALIB_STILL_ACCEL_NORM_MAX = 10.3f;  // [m/s²] EMA |accel| max
 inline constexpr float CALIB_STILL_ACCEL_VAR_MAX  = 0.05f;  // [(m/s²)²] window variance max
 inline constexpr float CALIB_STILL_EMA_ALPHA      = 0.05f;  // EMA factor (~3Hz @400Hz)
+
+// Level check on the completed calibration window (@design detailed_design.md §3 note 10).
+// Real craft sit at about 1-2 deg on a bench. The calibration removes gravity from body
+// Z only, so a tilted craft (e.g. on its side after a crash) would seed a gravity
+// component as accel bias. The tilt guard safety.tilt_check.max_deg is 10 deg, and a
+// calibration at tilt θ later placed level leaves an attitude error of about θ, so this
+// limit must stay well below 10 deg.
+// 完了した校正窓の水平チェック（@design detailed_design.md §3 注10）。実機は机上で約 1〜2 度
+// 傾く。校正は重力を機体 Z からのみ除去するので、傾いた機体（墜落後の横倒し等）では重力
+// 成分が加速度バイアスとして種付けされる。傾き検査 safety.tilt_check.max_deg は 10 度で、
+// 傾き θ で校正して後で水平に置くと姿勢誤差が約 θ 残るため、この上限は 10 度より十分
+// 小さく保つこと。
+inline constexpr float CALIB_LEVEL_MAX_DEG        = 5.0f;   // [deg] max tilt of mean accel from body -Z
 
 // Bias deadband: if the measured boot bias is below these magnitudes it is treated as
 // negligible and NOT seeded into the estimator — the calibration stays a true no-op
@@ -256,12 +278,12 @@ inline constexpr int BUZZER_LEDC_TIMER   = 1;
 // so 0.5 means the pilot has advanced the stick toward/above hover — a deliberate
 // intent to lift off. ALT_HOLD/POS_HOLD do NOT use this: there ARM itself triggers
 // the auto-takeoff (see ARMED_GROUND_SPOOL_US below), so the pilot need not time
-// the stick (Tello-like). 2026-06-14 redesign.
+// the stick (Tello-like).
 // 手動離陸スロットル閾値（ACRO/STABILIZE 専用, mode < ALT_HOLD）。正規化スロットル
 // (0=中央/アイドル..1=全上げ)。ARMED_GROUND でこれを超えると離陸開始。ホバーは≈0.54
 // ゆえ 0.5 は意図的な上げ＝離陸意思。ALT_HOLD/POS_HOLD はこれを使わない: そこでは ARM
 // 自体が自動離陸をトリガする（下の ARMED_GROUND_SPOOL_US 参照）ため、パイロットは
-// スティックのタイミングを計る必要がない（Tello 風）。2026-06-14 再設計。
+// スティックのタイミングを計る必要がない（Tello 風）。
 inline constexpr float TAKEOFF_THROTTLE_THRESH = 0.5f;
 
 // Auto-takeoff spool/settle dwell for ALT_HOLD/POS_HOLD [us]. On ARM the craft
@@ -295,20 +317,49 @@ inline constexpr uint32_t ARMED_GROUND_SPOOL_US = 300000;  // 0.3 s
 inline constexpr uint32_t SENSOR_HEALTH_STALE_US = 500000;  // 0.5 s
 
 // =============================================================================
+// Optional I2C sensor initialisation retry (BMM150 / BMP280 / INA3221)
+// Optional な I2C センサの初期化再試行（BMM150 / BMP280 / INA3221）
+// =============================================================================
+
+// A transient I2C error at boot (the MCU restarted while the sensors stayed
+// powered, and several tasks start talking on the shared bus at once) must not
+// leave an Optional sensor disabled until the next boot. Each task therefore
+// tries to initialise its sensor up to this many times (first try included),
+// waiting the delay below between tries; only after all tries fail is the
+// sensor treated as absent (hardware_init.md §5).
+// 起動時の一時的な I2C エラー（マイコンだけが再起動してセンサが通電したまま、かつ
+// 複数タスクが共有バスで同時に通信を始める）で、Optional なセンサが次の起動まで
+// 無効のままになってはならない。各タスクはセンサの初期化を最大この回数（初回を含む）
+// 試み、試行の間は下の時間だけ待つ。全回失敗して初めてセンサ不在として扱う
+// （hardware_init.md §5）。
+inline constexpr int      OPTIONAL_SENSOR_INIT_MAX_ATTEMPTS = 3;
+inline constexpr uint32_t OPTIONAL_SENSOR_INIT_RETRY_DELAY_MS = 20;
+
+// =============================================================================
 // Power Monitor (INA3221) Wiring
 // 電源モニタ（INA3221）配線
 // =============================================================================
 
 // The StampFly board wires the 1S LiPo to INA3221 channel index 1 (= chip
 // channel 2). The driver default (index 0) is an UNCONNECTED rail and reads
-// 0.00 V — this exact porting omission disabled the battery failsafe and the
-// thrust→duty sag compensation on every flight until 2026-06-11. Value is the
-// legacy vehicle/'s flight-proven POWER_BATTERY_CHANNEL.
+// 0.00 V, which would disable the battery failsafe and the
+// thrust→duty sag compensation. Value is the legacy vehicle/'s flight-proven
+// POWER_BATTERY_CHANNEL.
 // StampFly 基板は 1S LiPo を INA3221 のチャネル index 1（=チップのチャネル 2）に
-// 配線している。ドライバ既定値（index 0）は未接続レールで 0.00 V を読む — この
-// 移植漏れにより 2026-06-11 まで全フライトで電池フェイルセーフと電圧低下の補償が無効
-// だった。値は旧 vehicle/ の飛行実績 POWER_BATTERY_CHANNEL。
+// 配線している。ドライバ既定値（index 0）は未接続レールで 0.00 V を読み、
+// 電池フェイルセーフと電圧低下の補償が無効になってしまう。値は旧 vehicle/ の
+// 飛行実績 POWER_BATTERY_CHANNEL。
 inline constexpr uint8_t POWER_BATTERY_CHANNEL = 1;
+
+// Battery-path shunt resistor on INA3221 channel 2 (R12 in the StampFly v1.0
+// schematic): 0.01 ohm. Current resolution is 40 uV / 0.01 ohm = 4 mA per count,
+// full scale about +/-16.4 A. Assuming 0.1 ohm would report 1/10 of the true
+// battery current.
+// INA3221 チャネル 2 の電池経路シャント抵抗（StampFly v1.0 回路図の R12）:
+// 0.01 Ω。電流分解能は 40 µV / 0.01 Ω = 1 カウントあたり 4 mA、フルスケールは
+// 約 ±16.4 A。0.1 Ω と仮定すると、電池電流を真値の
+// 1/10 で報告してしまう。
+inline constexpr float POWER_BATTERY_SHUNT_OHM = 0.01f;
 
 // =============================================================================
 // Bench Motor Test (CLI `motor test|all|sweep|stop`)
@@ -360,7 +411,7 @@ inline constexpr int MOTOR_SWEEP_MAX_DUTY_PCT = 80;
 // sampling time after the transient-skip half-window to average a handful of
 // 10Hz power samples; ceiling bounds the CLI command's total blocking time.
 // Worst case = MOTOR_SWEEP_BASELINE_US (1s) + 4 x (ceiling + MOTOR_SWEEP_REST_US
-// (1s)) = 1 + 4 x (10 + 1) = 45 s. That worst case is now abortable mid-run
+// (1s)) = 1 + 4 x (10 + 1) = 45 s. That worst case is abortable mid-run
 // (see collectPower()/tcpAbortRequested() in cli_task.cpp — any input on the
 // TCP session that issued the sweep stops it immediately), so this bound is a
 // hard cap, not a wait every operator eats in full.
@@ -369,7 +420,7 @@ inline constexpr int MOTOR_SWEEP_MAX_DUTY_PCT = 80;
 // 合計ブロック時間を抑える。最悪ケース = MOTOR_SWEEP_BASELINE_US（1秒）+
 // 4×（上限 + MOTOR_SWEEP_REST_US（1秒））= 1 + 4×(10+1) = 45秒。この最悪ケースは
 // 実行中に中断可能（cli_task.cpp の collectPower()/tcpAbortRequested() 参照 —
-// スイープを発行した TCP セッションへの入力で即座に停止）になったので、この値は
+// スイープを発行した TCP セッションへの入力で即座に停止）なので、この値は
 // 上限であって操縦者が毎回丸ごと待つ時間ではない。
 inline constexpr float MOTOR_SWEEP_MIN_SEC = 1.0f;
 inline constexpr float MOTOR_SWEEP_MAX_SEC = 10.0f;
@@ -434,5 +485,20 @@ inline constexpr uint32_t MOTOR_SWEEP_POLL_MS = 20;  // 20 ms
 // 「閾値未満」と誤判定し、健全なスイープを誤って中断しないため。sf_notify 自身の
 // 低電圧ガード定数（kVoltageValidMin, notify.cpp）と同じ値。
 inline constexpr float MOTOR_SWEEP_VOLTAGE_VALID_MIN = 0.1f;
+
+// CLI flight commands (`arm`, `disarm`, `emergency`, `mode`; cli_task.cpp). The CLI publishes the
+// request on api_command and StateTask (one cycle = 20 ms) decides, so the command polls system_mode
+// to report the outcome. The wait is bounded: a refused request leaves no change to wait for, so it
+// costs the whole window; the window is 6 StateTask cycles. After a successful `mode` on the ground the
+// command waits CLI_MODE_SETTLE_MS (3 StateTask cycles) and reads the mode again, because the mode
+// arbitration re-applies the transmitter's switch position within one cycle.
+// CLI の飛行命令（`arm`・`disarm`・`emergency`・`mode`、cli_task.cpp）。CLI は api_command に要求を
+// 出し、判断は StateTask（1 周期 = 20 ms）が行うので、命令は system_mode を見て結果を報告する。待ちには
+// 上限がある: 拒否された要求は待つ変化が起きないので窓の全体を使う。窓は StateTask 6 周期。地上で
+// `mode` が受理された後は CLI_MODE_SETTLE_MS（StateTask 3 周期）待ってモードを読み直す。モード調停が
+// 1 周期以内に送信機のスイッチ位置を再適用するため。
+inline constexpr uint32_t CLI_REQUEST_POLL_MS = 10;
+inline constexpr uint32_t CLI_REQUEST_WAIT_MS = 120;
+inline constexpr uint32_t CLI_MODE_SETTLE_MS  = 60;
 
 }  // namespace config

@@ -59,6 +59,8 @@ void EskfCore::reset()
     ba_ = {0, 0, 0};
     bg_nominal_ = {0, 0, 0};   // re-anchored by the next calibration seed / 次の校正種付けで再固定
     ang_rate_ = {0, 0, 0};
+    since_tof_s_     = kNeverS;   // no ToF reading, no release yet (flow-height window) / ToF の読みも解除もまだ無い（フローの高さの窓）
+    since_release_s_ = kNeverS;
 
     // Initialize P with config standard deviations
     // 設定の標準偏差でPを初期化
@@ -121,9 +123,10 @@ void EskfCore::resetPositionVelocity()
     have_flow_vel_ = false;
     flow_vel_lpf_  = {0, 0, 0};
     a_kin_ned_     = {0, 0, 0};
+    since_release_s_ = 0.0f;   // the flow-height window opens (flowHeightM) / フローの高さの窓が開く（flowHeightM）
     for (int i = 0; i < 3; i++) {
         P_.set_diag(POS_X + i, cfg_.init_pos_std * cfg_.init_pos_std);
-        P_.set_diag(VEL_X + i, cfg_.init_vel_std * cfg_.init_vel_std);
+        P_.set_diag(VEL_X + i, cfg_.release_vel_std * cfg_.release_vel_std);   // the release value, not the boot one / 起動時でなく解除の値
         // Zero cross-covariance with position/velocity
         // 位置/速度のクロス共分散をゼロ化
         for (int j = 0; j < N; j++) {
@@ -191,12 +194,18 @@ void EskfCore::holdAttitudeCorrection(bool hold)
     // 再開: detailed_design.md §3（FLIP → FLYING 行）の単一 verb
     // ResumeAttitudeCorrection に対応する3つの処理をまとめて行う。
     attitude_correction_held_ = false;
+    reacquireVertical();   // (b) + (c) below, shared with the end of a ToF silence / 下の (b)(c)。ToF 出力停止の終わりと共有
+    ESP_LOGI(TAG, "Attitude correction resumed");
+}
 
+void EskfCore::reacquireVertical()
+{
     // (b) Inflate the vertical (POS_Z/VEL_Z) covariance — the estimate is kept, but its
     // confidence is reset to "uncertain" because the accel-attitude/ToF corrections
-    // that normally bound the vertical channel were off for the maneuver's duration.
-    // (b) 鉛直（POS_Z/VEL_Z）共分散を膨張 — 推定値は保持するが、マニューバ継続中は
-    // 鉛直チャネルを抑える加速度姿勢/ToF 補正が止まっていたため、自信は「不確か」に戻す。
+    // that normally bound the vertical channel were off for the maneuver's (or the ToF
+    // silence's) duration.
+    // (b) 鉛直（POS_Z/VEL_Z）共分散を膨張 — 推定値は保持するが、マニューバ（または ToF 出力停止）
+    // 継続中は鉛直チャネルを抑える加速度姿勢/ToF 補正が止まっていたため、自信は「不確か」に戻す。
     const uint16_t vertical_mask = (1u << POS_Z) | (1u << VEL_Z);
     inflateCovariance(vertical_mask);
 
@@ -207,8 +216,7 @@ void EskfCore::holdAttitudeCorrection(bool hold)
     tof_gate_suspended_ = true;
     tof_gate_suspended_elapsed_s_ = 0.0f;
 
-    ESP_LOGI(TAG, "Attitude correction resumed, vertical covariance inflated, "
-                  "ToF gate suspended for re-acquisition");
+    ESP_LOGI(TAG, "Vertical covariance inflated, ToF gate suspended for re-acquisition");
 }
 
 // =============================================================================
@@ -221,6 +229,11 @@ void EskfCore::holdAttitudeCorrection(bool hold)
 void EskfCore::predict(const Vec3& accel_raw, const Vec3& gyro_raw, float dt)
 {
     accel_lpf_dt_ = dt;   // for the accel-attitude LPF (same IMU cycle) / accel 姿勢 LPF 用
+
+    // Clocks of the flow-height window; saturating, so a long flight never overflows them.
+    // フローの高さの窓の時計。飽和させるので、長い飛行でもあふれない。
+    since_tof_s_     = (since_tof_s_     < kNeverS) ? since_tof_s_     + dt : kNeverS;
+    since_release_s_ = (since_release_s_ < kNeverS) ? since_release_s_ + dt : kNeverS;
 
     // Flip re-acquisition timeout (flip-maneuver-plan.md §3.6): predict() runs every
     // IMU cycle regardless of the hold state, so it is the natural clock for the
@@ -420,14 +433,14 @@ void EskfCore::scalarUpdate(const float H[N], float innovation, float R_val)
     // vector, (I−Khᵀ)P(I−Khᵀ)ᵀ + R·KKᵀ expands (using hᵀP = wᵀ by symmetry and
     // hᵀPh + R = S) to exactly:
     //   P' = P − K wᵀ − w Kᵀ + S·K Kᵀ
-    // — three rank-1 terms, ~4·N²/2 multiply-adds. The previous literal
-    // (I−KH)P(I−KH)ᵀ double-contraction was O(N⁴) ≈ 54 000 multiply-adds per
+    // — three rank-1 terms, ~4·N²/2 multiply-adds. A literal
+    // (I−KH)P(I−KH)ᵀ double-contraction would be O(N⁴) ≈ 54 000 multiply-adds per
     // scalar observation (flow alone calls this 200×/s).
     // Joseph 共分散更新の「ランク1」展開形。h が行ベクトルのとき
     // (I−Khᵀ)P(I−Khᵀ)ᵀ + R·KKᵀ は（対称性より hᵀP = wᵀ、hᵀPh + R = S を使い）
     // 厳密に P' = P − K wᵀ − w Kᵀ + S·K Kᵀ の3つのランク1項に展開できる
-    // （~4·N²/2 積和）。従来の (I−KH)P(I−KH)ᵀ の逐語的二重縮約は O(N⁴) ≈
-    // 1観測あたり5.4万積和だった（フローだけで毎秒200回呼ぶ）。
+    // （~4·N²/2 積和）。(I−KH)P(I−KH)ᵀ を逐語的に二重縮約すると O(N⁴) ≈
+    // 1観測あたり5.4万積和になる（フローだけで毎秒200回呼ぶ）。
     for (int i = 0; i < N; i++) {
         for (int j = i; j < N; j++) {
             const float val = P_(i, j)
@@ -554,13 +567,13 @@ void EskfCore::vectorUpdate3(const float H[3][N], const float innov[3], float R_
     // sparsity twice: M = K·H is nonzero ONLY in the support columns, so
     // (M·P)(i,j) needs only the support ROWS of P. Those rows are snapshotted
     // first because the in-place update overwrites them. Cost: N·M·3 (build M)
-    // + N·N·M (apply) ≈ 1 600 multiply-adds for M = 6 — the previous literal
-    // expansion of (I−KH) was ~14 000 per call, at 400Hz.
+    // + N·N·M (apply) ≈ 1 600 multiply-adds for M = 6 — a literal
+    // expansion of (I−KH) would be ~14 000 per call, at 400Hz.
     // 共分散更新 P' = (I − K·H)·P = P − (K·H)·P。H の列疎性を二重に利用する:
     // M = K·H の非ゼロはサポート列のみ → (M·P)(i,j) は P のサポート「行」しか
     // 要らない。その行はインプレース更新で上書きされるため先にスナップショット
-    // する。コスト: N·M·3（M 構築）+ N·N·M（適用）≈ M=6 で 1,600 積和 — 従来の
-    // (I−KH) の逐語展開は 1 回あたり ~14,000 積和を 400Hz で回していた。
+    // する。コスト: N·M·3（M 構築）+ N·N·M（適用）≈ M=6 で 1,600 積和 — (I−KH) を
+    // 逐語展開すると 1 回あたり ~14,000 積和（400Hz で呼ぶ）になる。
     // Sized for the worst case n_cols = N (~900B each on the 16KB ImuTask
     // stack); the practical Jacobians here use 3–6 columns.
     // 最悪 n_cols = N でも収まるサイズ（各 ~900B、ImuTask スタックは 16KB）。
@@ -597,7 +610,13 @@ void EskfCore::vectorUpdate3(const float H[3][N], const float innov[3], float R_
 
 void EskfCore::updateToF(float distance)
 {
+    last_tof_ = ToFObservation{};   // not adopted until the sample passes every gate / 全判定を通るまで未採用
     if (!cfg_.use_tof) return;
+
+    // Keep the reading for the flow-height window (flowHeightM), before the gates: the window wants the raw reading even when the fusion rejects it.
+    // フローの高さの窓（flowHeightM）のために読みを保つ（判定の前）: 融合が棄却しても、窓は生の読みを使いたい。
+    last_tof_distance_m_ = distance;
+    since_tof_s_         = 0.0f;
 
     // Tilt check / 傾きチェック
     Vec3 euler = q_.to_euler();
@@ -615,6 +634,7 @@ void EskfCore::updateToF(float distance)
     // Innovation: y = -height - pos_z (NED: z down)
     // イノベーション: y = -height - pos_z（NED: z下向き）
     float innovation = -height - pos_.z;
+    last_tof_.innovation_m = fabsf(innovation);
 
     // Absolute innovation gate — normally always on, EXCEPT for one sample right
     // after ResumeAttitudeCorrection (flip-maneuver-plan.md §3.6): the held window
@@ -629,13 +649,14 @@ void EskfCore::updateToF(float distance)
     if (!tof_gate_suspended_ && fabsf(innovation) > cfg_.tof_innov_gate) return;
 
     if (tof_gate_suspended_) {
-        ESP_LOGI(TAG, "ToF re-acquired after flip window (innovation=%.3fm)",
+        ESP_LOGI(TAG, "ToF re-acquired after a flip window / ToF silence (innovation=%.3fm)",
                  static_cast<double>(innovation));
         tof_gate_suspended_ = false;
         tof_gate_suspended_elapsed_s_ = 0.0f;
     }
 
     scalarUpdate(H, innovation, cfg_.tof_noise * cfg_.tof_noise);
+    last_tof_.adopted = true;
 }
 
 void EskfCore::updateToFVelocity(float distance, float dt)
@@ -945,13 +966,13 @@ void EskfCore::setSensorEnabled(int group, bool enabled)
     // group: 0=TOF, 1=BARO, 2=MAG calibration gate, 3=FLOW.
     // Group 2 drives the calibration gate (mag_calib_gate_), NOT cfg_.use_mag:
     // the param enable comes from setConfig()/reloadParams(), and writing
-    // cfg_.use_mag here would be undone by the next reload — exactly the bug L-5
-    // fixes. The mag's param enable and calibration gate are separate; mag fuses
+    // cfg_.use_mag here would be undone by the next reload.
+    // The mag's param enable and calibration gate are separate; mag fuses
     // only when both hold. (TOF/BARO/FLOW have a single gate, so they map to cfg_.)
     // group: 0=TOF, 1=BARO, 2=MAG 校正判定, 3=FLOW。group 2 は校正判定
     // (mag_calib_gate_) を駆動し cfg_.use_mag は触らない: param 有効化は
     // setConfig()/reloadParams() 由来で、ここで cfg_.use_mag を書くと次の reload で
-    // 取り消される（L-5 が直すバグそのもの）。mag の param 有効化と校正判定は別物で、
+    // 取り消される。mag の param 有効化と校正判定は別物で、
     // 両方成立時のみ融合する。（TOF/BARO/FLOW は単一判定ゆえ cfg_ に対応。）
     switch (group) {
         case 0: cfg_.use_tof   = enabled; break;
@@ -995,6 +1016,18 @@ void EskfCore::recomputeActiveMask()
     }
 }
 
+float EskfCore::flowHeightM() const
+{
+    constexpr float kMinFlowHeightM = 0.02f;   // the floor of the conversion height (as before) / 換算の高さの下限（従来どおり）
+    float height_m = -pos_.z;
+    const bool in_window = since_release_s_ < cfg_.flow_tof_height_window_s;
+    if (in_window && since_tof_s_ < cfg_.flow_tof_max_age_s) {
+        const Vec3 euler = q_.to_euler();
+        height_m = last_tof_distance_m_ * cosf(euler.x) * cosf(euler.y);
+    }
+    return height_m < kMinFlowHeightM ? kMinFlowHeightM : height_m;
+}
+
 void EskfCore::setFreezeAccelBias(bool freeze)
 {
     freeze_accel_bias_ = freeze;
@@ -1015,13 +1048,13 @@ void EskfCore::setAttitudeFromGravity(const Vec3& accel_avg)
     // f = [+g·sinθ, 0, −g·cosθ]. Hence:
     //   roll  = atan2(−ay, −az)   (= φ)
     //   pitch = atan2(+ax, sqrt(ay² + az²))   (= θ)
-    // (The previous atan2(ay, −az) / atan2(−ax, …) returned −φ/−θ — the sign
+    // (atan2(ay, −az) / atan2(−ax, …) would return −φ/−θ — the sign
     // confusion between specific force f and gravity g.)
     // 「加速度計の測定値」の方向から roll/pitch を計算（静止時 f = −重力(機体)）。水平静止で
     // accel_avg ≈ [0,0,−g]。真のロール +φ では f = [0, −g·sinφ, −g·cosφ]、
     // 真のピッチ +θ では f = [+g·sinθ, 0, −g·cosθ]。よって:
     //   roll  = atan2(−ay, −az)（= φ）、pitch = atan2(+ax, √(ay²+az²))（= θ）。
-    // （従来の atan2(ay,−az)/atan2(−ax,…) は −φ/−θ を返していた — 加速度計の測定値 f と重力 g の
+    // （atan2(ay,−az)/atan2(−ax,…) は −φ/−θ を返してしまう — 加速度計の測定値 f と重力 g の
     // 符号取り違え。）
     float roll  = atan2f(-accel_avg.y, -accel_avg.z);
     float pitch = atan2f(accel_avg.x,

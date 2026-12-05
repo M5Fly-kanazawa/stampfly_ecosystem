@@ -34,6 +34,7 @@
 | [commands/sf-build.md](commands/sf-build.md) | `sf build` - ファームウェアビルド |
 | [commands/sf-flash.md](commands/sf-flash.md) | `sf flash` - ファームウェア書き込み |
 | [commands/sf-monitor.md](commands/sf-monitor.md) | `sf monitor` - シリアルモニタ |
+| [commands/sf-hub.md](commands/sf-hub.md) | `sf hub` - USB ハブのポート電源制御 |
 | [commands/sf-log.md](commands/sf-log.md) | `sf log` - ログキャプチャ・解析 |
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - シミュレータ |
 | [commands/sf-cal.md](commands/sf-cal.md) | `sf cal` - センサキャリブレーション |
@@ -47,6 +48,9 @@
 | [architecture/control-allocation-migration.md](architecture/control-allocation-migration.md) | 制御配分マイグレーション |
 | [architecture/coordinate-systems.md](architecture/coordinate-systems.md) | 座標系の定義 |
 | [architecture/stampfly-parameters.md](architecture/stampfly-parameters.md) | 物理パラメータリファレンス |
+| [hardware/schematics/README.md](hardware/schematics/README.md) | 回路図（主基板・P3 に付く小基板・オプティカルフロー基板）の一覧と取り込みの記録 |
+| [hardware/mcu-memory.md](hardware/mcu-memory.md) | マイコンモジュール（M5StampS3）のメモリの仕様と、今のファームウェアでの使われ方 |
+| [hardware/tof-vl53l3cx.md](hardware/tof-vl53l3cx.md) | ToF センサ VL53L3CX の実機の測定記録（1 回の読み出し時間の内訳、測距の上限） |
 | [architecture/genesis-integration.md](architecture/genesis-integration.md) | Genesis シミュレータ統合 |
 | [architecture/simulation-policy.md](architecture/simulation-policy.md) | シミュレーション方針の正 — 3層構造・モデル一致の合否判定・SILSプラント改修の残作業 |
 
@@ -62,6 +66,7 @@
 | [guides/flight-log-viz.md](guides/flight-log-viz.md) | フライトログ可視化チュートリアル |
 | [guides/block_programming.md](guides/block_programming.md) | ブロックプログラミングガイド（`sf blocks`）|
 | [guides/custom_program.md](guides/custom_program.md) | 独自プログラム開発入門（`sf app`、L1 Topic API） |
+| [guides/usb-hub-power-cycle.md](guides/usb-hub-power-cycle.md) | USB ハブの電源切り入れで StampS3 を抜き差しなしで書き込み・起動（StarTech HB31C3A1CPD3 + uhubctl、macOS で検証） |
 | [setup/wifi-sta.md](setup/wifi-sta.md) | WiFi STA モードセットアップ |
 | [architecture/tello-api-reference.md](architecture/tello-api-reference.md) | Tello 互換 API リファレンス |
 
@@ -126,6 +131,7 @@
 | [firmware/vehicle/docs/coding_and_education.md](../firmware/vehicle/docs/coding_and_education.md) | コーディング方針・教育計画 |
 | [firmware/vehicle/docs/development_roadmap.md](../firmware/vehicle/docs/development_roadmap.md) | 開発ロードマップ・SILS→実機ワークフロー |
 | [firmware/vehicle/docs/hardware_init.md](../firmware/vehicle/docs/hardware_init.md) | ハードウェア初期化設計（BSP・起動シーケンス） |
+| [firmware/vehicle/docs/hardware_checkout.md](../firmware/vehicle/docs/hardware_checkout.md) | 実機確認手順（プロペラなしの机上から低空飛行までの段階別手順と結果表） |
 
 上記6文書に加え、`firmware/vehicle/docs/` にはフライト調査・不具合診断ノート（`poshold_journey.md`、`feature_status.md`、`operation_manual.md`、`topic_reference.md`、`control_theory_overview.md`、`yaw_axis_model.md` 等、計約28ファイル）が格納されている。
 
@@ -246,6 +252,7 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [commands/sf-build.md](commands/sf-build.md) | `sf build` - Build firmware |
 | [commands/sf-flash.md](commands/sf-flash.md) | `sf flash` - Flash firmware |
 | [commands/sf-monitor.md](commands/sf-monitor.md) | `sf monitor` - Serial monitor |
+| [commands/sf-hub.md](commands/sf-hub.md) | `sf hub` - USB hub port power control |
 | [commands/sf-log.md](commands/sf-log.md) | `sf log` - Log capture and analysis |
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - Simulator |
 | [commands/sf-cal.md](commands/sf-cal.md) | `sf cal` - Sensor calibration |
@@ -259,6 +266,9 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [architecture/control-allocation-migration.md](architecture/control-allocation-migration.md) | Control allocation migration |
 | [architecture/coordinate-systems.md](architecture/coordinate-systems.md) | Coordinate system definitions |
 | [architecture/stampfly-parameters.md](architecture/stampfly-parameters.md) | Physical parameters reference |
+| [hardware/schematics/README.md](hardware/schematics/README.md) | Schematics (main board, the small board on P3, optical-flow board): list and import record |
+| [hardware/mcu-memory.md](hardware/mcu-memory.md) | Memory specification of the microcontroller module (M5StampS3) and how the current firmware uses it |
+| [hardware/tof-vl53l3cx.md](hardware/tof-vl53l3cx.md) | Measurement record of the ToF sensor VL53L3CX on the vehicle (time split of one read, ranging limit) |
 | [architecture/genesis-integration.md](architecture/genesis-integration.md) | Genesis simulator integration |
 | [architecture/simulation-policy.md](architecture/simulation-policy.md) | Authoritative simulation policy — three-layer structure, model-identity gate, SILS plant retrofit backlog |
 
@@ -274,6 +284,7 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [guides/flight-log-viz.md](guides/flight-log-viz.md) | Flight log visualization tutorial |
 | [guides/block_programming.md](guides/block_programming.md) | Block programming guide (`sf blocks`) |
 | [guides/custom_program.md](guides/custom_program.md) | Custom program development guide (`sf app`, L1 Topic API) |
+| [guides/usb-hub-power-cycle.md](guides/usb-hub-power-cycle.md) | Flashing and booting a StampS3 without unplugging, by power-cycling a USB hub port (StarTech HB31C3A1CPD3 + uhubctl, verified on macOS) |
 | [setup/wifi-sta.md](setup/wifi-sta.md) | WiFi STA mode setup |
 | [architecture/tello-api-reference.md](architecture/tello-api-reference.md) | Tello-compatible API reference |
 
@@ -335,6 +346,7 @@ Full design document set for the current firmware. The six canonical documents:
 | [firmware/vehicle/docs/coding_and_education.md](../firmware/vehicle/docs/coding_and_education.md) | Coding policy and education plan |
 | [firmware/vehicle/docs/development_roadmap.md](../firmware/vehicle/docs/development_roadmap.md) | Development roadmap and SILS-to-real-hardware workflow |
 | [firmware/vehicle/docs/hardware_init.md](../firmware/vehicle/docs/hardware_init.md) | Hardware initialization design (BSP, boot sequence) |
+| [firmware/vehicle/docs/hardware_checkout.md](../firmware/vehicle/docs/hardware_checkout.md) | Hardware checkout procedure (staged, from the propeller-free bench to low flight, with a results sheet) |
 
 Beyond these six, `firmware/vehicle/docs/` also holds flight-investigation and debugging notes (`poshold_journey.md`, `feature_status.md`, `operation_manual.md`, `topic_reference.md`, `control_theory_overview.md`, `yaw_axis_model.md`, etc. — about 28 files total).
 

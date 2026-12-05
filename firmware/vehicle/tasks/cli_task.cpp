@@ -8,18 +8,18 @@
 
 /**
  * @file cli_task.cpp
- * @brief CLI + parameter access task (USB-CDC serial console)
- *        CLI + パラメータアクセスタスク（USB-CDC シリアルコンソール）
+ * @brief CLI + parameter access task (USB serial console)
+ *        CLI + パラメータアクセスタスク（USB シリアルコンソール）
  *
  * Owns the interactive serial console. Registers a small command set via the
  * ESP-IDF console registry — `param` (list/get/set/save), `status`, `reboot` — then
- * starts the USB-CDC REPL, which reads the serial line in its own task. Commands are
+ * starts the USB REPL, which reads the serial line in its own task. Commands are
  * held in a static {name, help, func} table and registered in a loop (R6: registry
  * pattern, no extern global console pointer). The CLI is a ground/bring-up tool and
  * is not on the flight-critical path.
  *
  * 対話式シリアルコンソールを所有する。ESP-IDF コンソールレジストリに小さなコマンド集
- * （param(list/get/set/save)・status・reboot）を登録し、USB-CDC REPL を起動する。REPL は
+ * （param(list/get/set/save)・status・reboot）を登録し、USB REPL を起動する。REPL は
  * 自前のタスクでシリアル行を読む。コマンドは静的な {name, help, func} テーブルに持ち、
  * ループで登録する（R6: レジストリパターン、extern グローバルのコンソールポインタを作らない）。
  * CLI は地上/ブリングアップ用ツールで、飛行クリティカル経路には載らない。
@@ -27,9 +27,11 @@
  * @subscriber system_mode, sensor_power, sensor_health, pairing_state, pairing_complete,
  *             pairing_diag
  * @publisher button_event (CLI `pair` injects a LongPress3s gesture fact)
+ * @publisher api_command (CLI `arm` / `disarm` / `emergency` / `mode` publish a flight request; StateTask decides)
  * @design architecture.md §6 — CLITask: CLI + Parameters              [OK]
  * @design architecture.md §3 — R6 CLI command registry pattern         [OK]
  * @design detailed_design.md §8 — CLITask                            [OK]
+ * @design detailed_design.md §3.1 — CLI input columns (arm / disarm / emergency / mode)  [OK]
  */
 
 #include <cstdio>
@@ -45,14 +47,20 @@
 #include "esp_mac.h"       // esp_read_mac(ESP_MAC_WIFI_SOFTAP) for `mac` / `mac` の SoftAP BSSID 読み
 #include "esp_console.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"   // internal-RAM free size for `status`
 #include "nvs.h"       // wifi credentials (CLI writes, sf_comm reads at boot)
 #include "lwip/sockets.h"   // TCP CLI server (requirements §7: CLI over TCP)
 #include <cerrno>
 
 #include "topics.hpp"
+#include "barometric_height_estimator.hpp"   // kBaroHeightFlag* (the CLI shows the barometric height)
+#include "tasks.hpp"      // flush_log_sink()
 #include "params.hpp"
 #include "flight_state.hpp"
+#include "failsafe_status_guard.hpp"   // a stale failsafe_status reads as ToF silent
 #include "config.hpp"
+#include "nonfinite_guard.hpp"   // nonFiniteStageName() for `status`
+#include "tof_silence_policy.hpp"   // flightModeNeedsAltitude(): why `arm` is refused (display only)
 
 static const char* TAG = "CLITask";
 
@@ -228,8 +236,22 @@ const char* armBlockDescription(sf::ArmBlock block)
         case sf::ArmBlock::BenchRelevel: return "bench motor test / re-level - wait";
         case sf::ArmBlock::TiltPending:  return "tilt check pending - keep still";
         case sf::ArmBlock::TiltMismatch: return "tilt mismatch - place level";
+        case sf::ArmBlock::TofSilent:    return "downward ToF silent / not re-acquired - check the sensor, wait ~1 s after it returns";
         case sf::ArmBlock::None:
         default:                         return "none";
+    }
+}
+
+/// Short operator-facing description of a flight-mode refusal reason (for `status`).
+/// フライトモード拒否理由の操作者向け短い説明（`status` 用）。
+const char* modeBlockDescription(sf::ModeBlock block)
+{
+    switch (block) {
+        case sf::ModeBlock::TofSilent: return "ALT_HOLD/POS_HOLD need the downward ToF - silence episode in progress; applies by itself when it ends";
+        case sf::ModeBlock::TofSwitchConsumed:
+            return "ALT_HOLD/POS_HOLD refused IN FLIGHT (ToF silence) - the switch request was consumed: flip the switch again after the ToF recovers";
+        case sf::ModeBlock::None:
+        default:                       return "none";
     }
 }
 
@@ -252,13 +274,10 @@ const char* flipBlockDescription(sf::FlipBlockReason reason)
     }
 }
 
-/// `status` — flight state / mode / arm, pairing, attitude, altitude, battery, sensors.
-/// `status` — フライト状態/モード/ARM、ペアリング、姿勢、高度、電池、センサ。
-int cmd_status(int argc, char** argv)
+/// `status`, first part: state, mode, armed, pairing, attitude, altitude, battery, sensors.
+/// `status` の前半: 状態、モード、ARM、ペアリング、姿勢、高度、電池、センサ。
+static void printStatusBasics(const sf::SystemMode& mode)
 {
-    (void)argc;
-    (void)argv;
-    const sf::SystemMode mode = sf::system_mode.latest();
     const sf::PowerData power = sf::sensor_power.latest();
     const sf::SensorHealth health = sf::sensor_health.latest();
     const sf::PairingStatus pairing = sf::pairing_state.latest();
@@ -276,7 +295,12 @@ int cmd_status(int argc, char** argv)
     std::printf("battery : %.2f V, %.0f mA\n", power.voltage, power.current);
     std::printf("sensors : present=0x%02X healthy=0x%02X\n",
                 health.present_mask, health.healthy_mask);
+}
 
+/// `status`, second part: why ARM / a mode request / the downward ToF is refused or silent.
+/// `status` の中盤: ARM・モード要求・下向き ToF が拒否または出力停止の理由。
+static void printStatusRefusals(const sf::SystemMode& mode)
+{
     // Pre-arm: the ESP_LOGW "ARM rejected" lines go to the serial console only, so show the
     // published reason (StateManager::evaluateArmBlock, SystemMode.arm_block) — what a WiFi
     // (TCP) CLI user sees to understand why ARM is refused. Read-only fact display.
@@ -289,6 +313,138 @@ int cmd_status(int argc, char** argv)
     } else {
         std::printf("prearm  : BLOCKED (%s)\n", armBlockDescription(block));
     }
+
+    // Flight-mode refusal reason (SystemMode.mode_block): shown only while a refused request is
+    // pending (an ALT_HOLD/POS_HOLD request while the downward ToF is silent).
+    // フライトモード拒否の理由（SystemMode.mode_block）: 拒否された要求があるときだけ表示する
+    // （下向き ToF の出力停止中の ALT_HOLD・POS_HOLD 要求）。
+    const auto mode_block = static_cast<sf::ModeBlock>(mode.mode_block);
+    if (mode_block != sf::ModeBlock::None) {
+        std::printf("modeblock: REFUSED (%s)\n", modeBlockDescription(mode_block));
+    }
+    // The ToF-silence episode, with the age of the failsafe_status stamp (a status nobody refreshes reads
+    // as silent). Stateless: the stamp's age is computed here, so this command observes nothing and the two
+    // CLI tasks (serial, TCP) share no guard state.
+    // ToF 出力停止のエピソードと、failsafe_status の時刻印の経過（誰も更新しない状態は出力停止と読む）。
+    // 状態を持たない: 時刻印の経過をここで計算するので、このコマンドは何も観測せず、2 つの CLI タスク
+    // （シリアル・TCP）は保護の状態を共有しない。
+    const sf::FailsafeStatus tof_status = sf::failsafe_status.latest();
+    const uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
+    const bool stale = sf::isFailsafeStatusStaleForDisplay(now_us, tof_status.timestamp);
+    if (tof_status.tof_silent || stale) {
+        const sf::ToFSilenceReason reason = stale ? sf::ToFSilenceReason::StatusStale
+                                                  : static_cast<sf::ToFSilenceReason>(tof_status.tof_reason);
+        std::printf("tof     : SILENT - %s (altitude not vouched for; status stamp age %d ms)\n",
+                    sf::toFSilenceReasonName(reason),
+                    static_cast<int>(sf::timestampAgeUs(now_us, tof_status.timestamp) / 1000));
+    }
+}
+
+/// Microseconds per millisecond (the loop timing is kept in microseconds, shown in milliseconds).
+/// 1 ミリ秒あたりのマイクロ秒（周期は µs で保持し、ms で表示する）。
+static constexpr double kMicrosecondsPerMillisecond = 1000.0;
+
+/// Microseconds per second (the first-detection time is kept in microseconds, shown in seconds).
+/// 1 秒あたりのマイクロ秒（最初の検出の時刻は µs で保持し、秒で表示する）。
+static constexpr double kMicrosecondsPerSecond = 1000000.0;
+
+/// One line of the 400Hz loop timing: the cycles counted, the longest period between two wakes, the
+/// wakes later than 1.5 periods (a missed 400Hz tick), and the longest/over-budget busy time.
+/// 400Hz ループ周期の 1 行: 数えた周期、連続する周期の実行開始の最長の間隔、1.5 周期を超えて始まった実行開始（400Hz ティックの
+/// 取りこぼし）、最長の処理時間と 1 周期を超えた回数。
+static void printLoopTimingLine(const char* task_name, const char* scope_name, uint32_t cycles,
+                                uint32_t period_max_us, uint32_t late_count, uint32_t busy_max_us,
+                                uint32_t over_budget_count)
+{
+    std::printf("          %-7s %-5s: cycles %lu, period max %.2f ms, late %lu, busy max %.2f ms, over budget %lu\n",
+                task_name, scope_name, static_cast<unsigned long>(cycles),
+                static_cast<double>(period_max_us) / kMicrosecondsPerMillisecond, static_cast<unsigned long>(late_count),
+                static_cast<double>(busy_max_us) / kMicrosecondsPerMillisecond, static_cast<unsigned long>(over_budget_count));
+}
+
+/// `status`, loop part: how well ImuTask and ControlTask keep the 2.5 ms period (since boot; the
+/// "armed" row counts only the cycles that began while armed).
+/// `status` のループ部分: ImuTask と ControlTask が 2.5 ms の周期をどれだけ守れているか（起動以降。
+/// 「armed」の行は ARM 中に始まった周期だけ）。
+static void printLoopTiming()
+{
+    const sf::LoopTiming imu     = sf::imu_loop_timing.latest();
+    const sf::LoopTiming control = sf::control_loop_timing.latest();
+    if (imu.cycles == 0 && control.cycles == 0) {
+        std::printf("loop    : no timing published yet\n");
+        return;
+    }
+    std::printf("loop    : 400Hz period %lu us; late = a wake more than 1.5 periods after the previous one\n",
+                static_cast<unsigned long>(config::IMU_PERIOD_US));
+    printLoopTimingLine("imu", "all", imu.cycles, imu.period_max_us, imu.late_count,
+                        imu.busy_max_us, imu.over_budget_count);
+    printLoopTimingLine("imu", "armed", imu.armed_cycles, imu.armed_period_max_us, imu.armed_late_count,
+                        imu.armed_busy_max_us, imu.armed_over_budget_count);
+    printLoopTimingLine("control", "all", control.cycles, control.period_max_us, control.late_count,
+                        control.busy_max_us, control.over_budget_count);
+    printLoopTimingLine("control", "armed", control.armed_cycles, control.armed_period_max_us,
+                        control.armed_late_count, control.armed_busy_max_us,
+                        control.armed_over_budget_count);
+}
+
+/// `status`, finite-number part: whether NaN / infinity appeared on the control path while armed, and
+/// where it first appeared. Read-only fact display (nonfinite_status).
+/// `status` の有限性の部分: ARM 中に制御経路へ NaN・無限大が現れたか、最初にどこに現れたか。読み取り専用の
+/// 事実表示（nonfinite_status）。
+static void printNonFinite()
+{
+    const sf::NonFiniteStatus status = sf::nonfinite_status.latest();
+    if (status.checked_cycles == 0) {
+        std::printf("finite  : no armed cycle checked yet\n");
+        return;
+    }
+    if (status.detected_cycles == 0) {
+        std::printf("finite  : all control values finite (%lu armed cycles checked)\n",
+                    static_cast<unsigned long>(status.checked_cycles));
+        return;
+    }
+    std::printf("finite  : NON-FINITE in %lu of %lu armed cycles; first at %s, %.3f s after boot\n",
+                static_cast<unsigned long>(status.detected_cycles),
+                static_cast<unsigned long>(status.checked_cycles),
+                sf::nonFiniteStageName(status.first_stage),
+                static_cast<double>(status.first_us) / kMicrosecondsPerSecond);
+    const auto cycles_at = [&status](sf::NonFiniteStage stage) {
+        return static_cast<unsigned long>(status.stage_count[static_cast<size_t>(stage)]);
+    };
+    std::printf("          cycles per boundary: estimate %lu, setpoint %lu, reference %lu, "
+                "controller %lu, mixer %lu, motor %lu\n",
+                cycles_at(sf::NonFiniteStage::EstimateInput), cycles_at(sf::NonFiniteStage::SetpointInput),
+                cycles_at(sf::NonFiniteStage::ControlReference), cycles_at(sf::NonFiniteStage::ControlOutput),
+                cycles_at(sf::NonFiniteStage::MixerOutput), cycles_at(sf::NonFiniteStage::MotorCommand));
+}
+
+/// `status`, heap part: free internal RAM, the lowest it has been since boot, and the largest single
+/// block. MALLOC_CAP_INTERNAL alone also counts instruction-only IRAM, which a task stack or a
+/// buffer cannot use; adding MALLOC_CAP_8BIT keeps only byte-accessible internal RAM (what
+/// xTaskCreate and malloc draw from). Display only: the calls take the heap lock briefly
+/// (largest block walks all blocks), and the 400 Hz tasks do not allocate.
+/// `status` のヒープ部分: 内蔵 RAM の空き、起動以降の最小値、最大の連続ブロック。MALLOC_CAP_INTERNAL だけだと
+/// 命令専用の IRAM も数えるが、タスクのスタックやバッファには使えない。MALLOC_CAP_8BIT を足すと、バイト
+/// 単位で読み書きできる内蔵 RAM（xTaskCreate や malloc が使う領域）だけになる。表示のみ。
+static void printHeap()
+{
+    constexpr uint32_t kUsableInternalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    std::printf("heap    : internal free %lu B, minimum since boot %lu B, largest block %lu B\n",
+                static_cast<unsigned long>(heap_caps_get_free_size(kUsableInternalCaps)),
+                static_cast<unsigned long>(heap_caps_get_minimum_free_size(kUsableInternalCaps)),
+                static_cast<unsigned long>(heap_caps_get_largest_free_block(kUsableInternalCaps)));
+}
+
+/// `status` — flight state / mode / arm, pairing, attitude, altitude, battery, sensors, the
+/// refusal reasons and the flip gate.
+/// `status` — フライト状態/モード/ARM、ペアリング、姿勢、高度、電池、センサ、拒否の理由、宙返りの判定。
+int cmd_status(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    const sf::SystemMode mode = sf::system_mode.latest();
+    printStatusBasics(mode);
+    printStatusRefusals(mode);
 
     // Flip gate: the controller's published fact (ControllerStatus.flip_ready /
     // flip_block_reason, C2-C8) — the same one the FLIP button and the API read, so
@@ -303,6 +459,9 @@ int cmd_status(int argc, char** argv)
         std::printf("flip    : BLOCKED (%s)\n", flipBlockDescription(
                     static_cast<sf::FlipBlockReason>(controller.flip_block_reason)));
     }
+    printLoopTiming();
+    printNonFinite();
+    printHeap();
     return 0;
 }
 
@@ -332,11 +491,31 @@ int cmd_sensor(int argc, char** argv)
         std::printf("mag  : [%.1f %.1f %.1f] uT\n", snap.mag[0], snap.mag[1], snap.mag[2]);
     }
     if (all || std::strcmp(which, "baro") == 0) {
-        std::printf("baro : %.1f Pa  alt %.2f m\n", snap.baro_pressure, snap.baro_altitude);
+        std::printf("baro : %.1f Pa  alt %.2f m (absolute)\n", snap.baro_pressure, snap.baro_altitude);
+        // Floor-relative height (observation only): the age is the time since the offset was last learned from the ToF.
+        // 床基準の高さ（観測専用）: 経過時間は、オフセットを最後に ToF から学習してからの時間。
+        const bool height_learned = (snap.baro_height_flags & sf::kBaroHeightFlagLearned) != 0;
+        std::printf("       height %.2f m  offset %.2f m  %s%s", snap.baro_height, snap.baro_offset,
+                    (snap.baro_height_flags & sf::kBaroHeightFlagValid) ? "valid" : "not valid",
+                    height_learned ? "" : ", offset not learned\n");
+        if (height_learned) {
+            std::printf(", offset age %.1f s\n", snap.baro_offset_age_decis / sf::kBaroAgeDecisPerSecond);
+        }
     }
     if (all || std::strcmp(which, "tof") == 0) {
         std::printf("tof  : %.3f m  status=%u valid=%s\n", snap.tof_distance, snap.tof_status,
                     snap.tof_valid ? "yes" : "no");
+        // Front ToF is optional: show its reading only while sensor_health reports it
+        // present (it is cleared when the sensor is absent or was disabled after failures).
+        // 前方 ToF は任意センサ: sensor_health が present と報告している間だけ値を表示する
+        // （未搭載、または連続失敗で停止した場合は present が落ちる）。
+        const uint8_t front_bit = 1u << static_cast<int>(sf::SensorId::TofFront);
+        if (sf::sensor_health.latest().present_mask & front_bit) {
+            std::printf("tof_f: %.3f m  status=%u\n", snap.tof_front_distance,
+                        snap.tof_front_status);
+        } else {
+            std::printf("tof_f: absent\n");
+        }
     }
     if (all || std::strcmp(which, "flow") == 0) {
         std::printf("flow : dx=%d dy=%d squal=%u\n", snap.flow_dx, snap.flow_dy, snap.flow_squal);
@@ -485,6 +664,225 @@ int cmd_pair(int argc, char** argv)
     return 0;
 }
 
+// =============================================================================
+// Flight commands: arm / disarm / emergency / mode
+// 飛行命令: arm / disarm / emergency / mode
+//
+// Each command publishes ONE request on api_command (a fact: "the operator asked"); StateTask,
+// through the StateManager, decides and executes (INV-3). The command then polls system_mode for
+// a short, bounded time to report what happened. The checks here only choose the words of the
+// report; they never decide. The transmitter's messages (command_setpoint, pilot_request) are not
+// touched, so the communication-loss watch is not affected.
+// 各命令は api_command に要求を 1 つ出し（事実:「操作者が求めた」）、判断と実行は StateTask が
+// StateManager を通して行う（INV-3）。その後、命令は system_mode を短い有限の時間だけ見て結果を報告する。
+// ここでの検査は報告の言葉を選ぶだけで、判断はしない。送信機の電文（command_setpoint・pilot_request）には
+// 触れないので、通信途絶の見張りには影響しない。
+// =============================================================================
+
+/// True when the published state is one of the armed states.
+/// 発行された状態が armed の状態のどれかなら true。
+bool isArmedMode(const sf::SystemMode& mode)
+{
+    return sf::isArmed(static_cast<sf::FlightState>(mode.state));
+}
+
+/// Publish one flight request on api_command (the StateTask reads it).
+/// api_command に飛行の要求を 1 つ出す（StateTask が読む）。
+void publishFlightRequest(sf::ApiCmd command, sf::FlightMode mode = sf::FlightMode::STABILIZE)
+{
+    sf::ApiCommand request{};
+    request.command   = static_cast<uint8_t>(command);
+    request.mode      = static_cast<uint8_t>(mode);
+    request.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::api_command.publish(request);
+}
+
+/// Poll system_mode every CLI_REQUEST_POLL_MS until `reached` is true or CLI_REQUEST_WAIT_MS has
+/// passed; returns the last reading. The handlers keep no state, so the USB and TCP consoles can run them at once.
+/// `reached` が真になるか CLI_REQUEST_WAIT_MS が過ぎるまで CLI_REQUEST_POLL_MS ごとに system_mode を読み、
+/// 最後の読みを返す。ハンドラは状態を持たないので、USB と TCP のコンソールが同時に実行してよい。
+template <typename Predicate>
+sf::SystemMode waitForSystemMode(Predicate reached)
+{
+    sf::SystemMode latest = sf::system_mode.latest();
+    for (uint32_t waited_ms = 0; !reached(latest) && waited_ms < config::CLI_REQUEST_WAIT_MS;
+         waited_ms += config::CLI_REQUEST_POLL_MS) {
+        vTaskDelay(pdMS_TO_TICKS(config::CLI_REQUEST_POLL_MS));
+        latest = sf::system_mode.latest();
+    }
+    return latest;
+}
+
+/// Why an ARM was not accepted, in the order the StateManager judges: the state, the flight mode
+/// (the CLI arms only in STABILIZE / ACRO), then the pre-arm gates (the `prearm` line of `status`).
+/// ARM が受理されなかった理由。StateManager が判断する順に: 状態、飛行モード（CLI が ARM するのは
+/// STABILIZE / ACRO だけ）、ARM 前判定（`status` の `prearm` 行）。
+void printArmRefusal(const sf::SystemMode& mode)
+{
+    const auto state       = static_cast<sf::FlightState>(mode.state);
+    const auto flight_mode = static_cast<sf::FlightMode>(mode.sub_mode);
+    const auto block       = static_cast<sf::ArmBlock>(mode.arm_block);
+    if (state != sf::FlightState::IDLE_GROUND) {
+        std::printf("refused: ARM needs IDLE_GROUND (state is %s)\n", sf::flightStateName(state));
+    } else if (sf::flightModeNeedsAltitude(flight_mode)) {
+        std::printf("refused: the CLI arms only in STABILIZE or ACRO (mode is %s: an ARM there starts an "
+                    "auto-takeoff) - use `mode stabilize` or `mode acro`\n", sf::flightModeName(flight_mode));
+    } else if (block != sf::ArmBlock::None) {
+        std::printf("refused: %s\n", armBlockDescription(block));
+    } else {
+        std::printf("not armed yet (state %s): see `status`\n", sf::flightStateName(state));
+    }
+}
+
+/// `arm` — request ARM. Accepted only in STABILIZE / ACRO (an ARM in ALT_HOLD / POS_HOLD starts an
+/// auto-takeoff) and when the pre-arm gates pass; no transmitter packet is needed.
+/// `arm` — ARM を要求する。STABILIZE / ACRO のときだけ（ALT_HOLD / POS_HOLD の ARM は自動離陸を始める）、
+/// かつ ARM 前判定を通ったときだけ受理される。送信機の電文は要らない。
+int cmd_arm(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    const sf::SystemMode before = sf::system_mode.latest();
+    publishFlightRequest(sf::ApiCmd::ArmManual);
+    const sf::SystemMode after = waitForSystemMode(isArmedMode);
+    if (isArmedMode(before)) {
+        std::printf("no change: already armed (state %s)\n",
+                    sf::flightStateName(static_cast<sf::FlightState>(before.state)));
+    } else if (isArmedMode(after)) {
+        std::printf("ok: armed (state %s, mode %s)\n",
+                    sf::flightStateName(static_cast<sf::FlightState>(after.state)),
+                    sf::flightModeName(static_cast<sf::FlightMode>(after.sub_mode)));
+    } else {
+        printArmRefusal(after);
+    }
+    return 0;
+}
+
+/// Report what a DISARM / emergency request did to the state.
+/// DISARM・非常停止の要求が状態に何をしたかを報告する。
+void printMotorStopResult(const sf::SystemMode& before, const sf::SystemMode& after)
+{
+    const auto before_state = static_cast<sf::FlightState>(before.state);
+    const auto after_state  = static_cast<sf::FlightState>(after.state);
+    if (!sf::isArmed(before_state)) {
+        std::printf("no change: not armed (state %s)\n", sf::flightStateName(before_state));
+    } else if (after_state == sf::FlightState::IDLE_GROUND) {
+        std::printf("ok: motors stopped (state %s -> IDLE_GROUND)\n", sf::flightStateName(before_state));
+    } else if (after_state == sf::FlightState::LANDING && before_state != sf::FlightState::LANDING) {
+        std::printf("ok: auto-landing started (ALT_HOLD / POS_HOLD in flight); `disarm` again stops the "
+                    "motors at once, `emergency` stops them now\n");
+    } else {
+        std::printf("no change yet (state %s): see `status`\n", sf::flightStateName(after_state));
+    }
+}
+
+/// Publish a motor-stop request (`disarm` or `emergency`) and report its outcome. Nothing to wait
+/// for when the craft is not armed.
+/// モータ停止の要求（`disarm`・`emergency`）を出して結果を報告する。armed でなければ待つものは無い。
+int requestMotorStop(sf::ApiCmd command)
+{
+    const sf::SystemMode before = sf::system_mode.latest();
+    publishFlightRequest(command);
+    sf::SystemMode after = before;
+    if (isArmedMode(before)) {
+        after = waitForSystemMode([&before](const sf::SystemMode& latest) { return latest.state != before.state; });
+    }
+    printMotorStopResult(before, after);
+    return 0;
+}
+
+/// `disarm` — request DISARM, accepted from any armed state whoever armed the craft. On the
+/// ground, in TAKEOFF and in STABILIZE / ACRO in flight it stops the motors at once; in ALT_HOLD /
+/// POS_HOLD in flight the first request starts an auto-landing (the same rule as the transmitter).
+/// `disarm` — DISARM を要求する。誰が ARM したかを問わず、armed のどの状態でも受理される。地上・TAKEOFF・
+/// 飛行中の STABILIZE / ACRO ではすぐモータを止め、飛行中の ALT_HOLD / POS_HOLD では最初の要求が
+/// 自動着陸を始める（送信機と同じ規則）。
+int cmd_disarm(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    return requestMotorStop(sf::ApiCmd::Disarm);
+}
+
+/// `emergency` — stop the motors at once in every armed state (no auto-landing).
+/// `emergency` — armed のどの状態でも即モータ停止（自動着陸にしない）。
+int cmd_emergency(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    return requestMotorStop(sf::ApiCmd::Emergency);
+}
+
+/// Parse the mode word of `mode`; only STABILIZE and ACRO can be selected from the CLI.
+/// `mode` のモード語を解釈する。CLI から選べるのは STABILIZE と ACRO だけ。
+bool parseManualMode(const char* word, sf::FlightMode& mode)
+{
+    if (std::strcmp(word, "stabilize") == 0) {
+        mode = sf::FlightMode::STABILIZE;
+        return true;
+    }
+    if (std::strcmp(word, "acro") == 0) {
+        mode = sf::FlightMode::ACRO;
+        return true;
+    }
+    return false;
+}
+
+/// Report the result of `mode`. On the ground the mode arbitration may put the transmitter's
+/// switch position back within one StateTask cycle, so the mode is read again after a short settle.
+/// `mode` の結果を報告する。地上ではモード調停が 1 周期以内に送信機のスイッチ位置を戻しうるので、
+/// 短い間をおいてモードを読み直す。
+void printModeResult(sf::FlightMode requested, const sf::SystemMode& after)
+{
+    const auto state = static_cast<sf::FlightState>(after.state);
+    if (static_cast<sf::FlightMode>(after.sub_mode) != requested) {
+        std::printf("refused: mode %s not applied in state %s (the mode changes in IDLE_GROUND, "
+                    "ARMED_GROUND and FLYING); mode is %s\n", sf::flightModeName(requested),
+                    sf::flightStateName(state), sf::flightModeName(static_cast<sf::FlightMode>(after.sub_mode)));
+        return;
+    }
+    if (state != sf::FlightState::IDLE_GROUND) {
+        std::printf("ok: mode %s (state %s)\n", sf::flightModeName(requested), sf::flightStateName(state));
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(config::CLI_MODE_SETTLE_MS));
+    const auto settled = static_cast<sf::FlightMode>(sf::system_mode.latest().sub_mode);
+    if (settled == requested) {
+        std::printf("ok: mode %s (on the ground a received transmitter switch position sets the mode back)\n",
+                    sf::flightModeName(requested));
+    } else {
+        std::printf("changed, then put back to %s by the transmitter's switch position (IDLE_GROUND follows "
+                    "the switches; the mode stays after ARM)\n", sf::flightModeName(settled));
+    }
+}
+
+/// `mode [stabilize|acro]` — select the flight mode (same arbitration target as the transmitter's
+/// switches), or show the current one. ALT_HOLD / POS_HOLD cannot be selected from the CLI.
+/// `mode [stabilize|acro]` — 飛行モードを選ぶ（送信機のスイッチと同じ調停の対象）。引数なしは現在のモードを
+/// 表示する。ALT_HOLD / POS_HOLD は CLI から選べない。
+int cmd_mode(int argc, char** argv)
+{
+    sf::FlightMode requested = sf::FlightMode::STABILIZE;
+    if (argc < 2) {
+        const sf::SystemMode mode = sf::system_mode.latest();
+        std::printf("mode    : %s (state %s)\nusage: mode [stabilize|acro]\n",
+                    sf::flightModeName(static_cast<sf::FlightMode>(mode.sub_mode)),
+                    sf::flightStateName(static_cast<sf::FlightState>(mode.state)));
+        return 0;
+    }
+    if (!parseManualMode(argv[1], requested)) {
+        std::printf("usage: mode [stabilize|acro] - the CLI cannot select ALT_HOLD / POS_HOLD "
+                    "(they need the downward ToF and an ARM there starts an auto-takeoff)\n");
+        return 0;
+    }
+    publishFlightRequest(sf::ApiCmd::SetManualMode, requested);
+    const sf::SystemMode after = waitForSystemMode([requested](const sf::SystemMode& latest) {
+        return static_cast<sf::FlightMode>(latest.sub_mode) == requested;
+    });
+    printModeResult(requested, after);
+    return 0;
+}
+
 /// `sound [on|off]` — enable/disable the buzzer (mute), persisted to NVS. Publishes a
 /// UiCommand FACT; NotifyTask (which owns the buzzer) applies it.
 /// `sound [on|off]` — ブザー有効/無効（ミュート, NVS 保存）。UiCommand を発行し、ブザーを所有
@@ -564,12 +962,12 @@ void publishMotorStop()
 }
 
 /// TCP client socket currently dispatching a CLI command, or -1 when the CLI is
-/// idle or the running command came from the USB-CDC REPL. Set by
+/// idle or the running command came from the USB REPL. Set by
 /// serveTcpClient() around its esp_console_run() calls (§ TCP CLI server,
 /// below); read by tcpAbortRequested() so a blocking `motor sweep` can be
 /// aborted from the SAME TCP session that started it.
 /// 現在 CLI コマンドを実行中の TCP クライアントソケット。CLI が idle か、実行中の
-/// コマンドが USB-CDC REPL から来た場合は -1。serveTcpClient() が
+/// コマンドが USB REPL から来た場合は -1。serveTcpClient() が
 /// esp_console_run() 呼び出しの前後で設定する（下記「TCP CLI サーバ」節）。
 /// tcpAbortRequested() が読み、ブロッキングする `motor sweep` を起動したのと
 /// 同じ TCP セッションから中断できるようにする。
@@ -584,11 +982,11 @@ int s_active_tcp_client_fd = -1;
 /// Always false for a USB-REPL-issued sweep (s_active_tcp_client_fd == -1): the
 /// REPL task IS the one blocked running this command, so nothing else is free
 /// to read stdin concurrently, and ESP-IDF exposes no PUBLIC non-blocking
-/// "bytes waiting" query for the USB-CDC console (only a private one explicitly
+/// "bytes waiting" query for the USB console (only a private one explicitly
 /// marked "not for applications" — esp_private/usb_console.h). A USB user
-/// currently has to wait out the (now bounded-by-abort-elsewhere) sweep or
-/// power-cycle; the WiFi/TCP path — the reported failure, `motor stop` sent
-/// over WiFi was never read — now aborts immediately.
+/// currently has to wait out the sweep (its duration is bounded) or
+/// power-cycle; the WiFi/TCP path aborts immediately (a `motor stop` sent
+/// over WiFi is read).
 /// `motor sweep` の非ブロッキング中断チェック（下記 collectPower() が使用）:
 /// コマンドを発行した TCP セッションが前回ポーリング以降に何か送信（または切断）
 /// していれば true。MSG_DONTWAIT（api_task.cpp の UDP コマンドソケットと同じ
@@ -596,11 +994,11 @@ int s_active_tcp_client_fd = -1;
 ///
 /// USB REPL から起動したスイープでは常に false（s_active_tcp_client_fd == -1）—
 /// REPL タスク自身が本コマンドの実行でブロックしており並行して stdin を読める者が
-/// おらず、ESP-IDF は USB-CDC コンソールの「入力待ち」を問い合わせる公開の非ブロッキング
+/// おらず、ESP-IDF は USB コンソールの「入力待ち」を問い合わせる公開の非ブロッキング
 /// API を持たない（非公開・「アプリから呼ぶな」明記の esp_private/usb_console.h の
-/// みが存在）。USB ユーザーは現状スイープを待つか電源断で対応するしかないが、
-/// WiFi/TCP 経路（報告された不具合 — WiFi 越しの `motor stop` が読まれない）は
-/// 今すぐ中断できるようになった。
+/// みが存在）。USB ユーザーはスイープ（所要時間には上限がある）を待つか電源断で
+/// 対応するしかないが、WiFi/TCP 経路は即座に中断できる（WiFi 越しの
+/// `motor stop` は読まれる）。
 bool tcpAbortRequested()
 {
     if (s_active_tcp_client_fd < 0) {
@@ -1097,12 +1495,127 @@ int cmd_magcal(int argc, char** argv)
     return 0;
 }
 
-/// `reboot` — restart the flight controller.
-/// `reboot` — フライトコントローラを再起動する。
+/// One row of the `stack` table: the task name and the stack size it was created with
+/// (kStackSizeUnknown for ESP-IDF tasks, whose size is not readable without the trace facility).
+/// `stack` 表の 1 行: タスク名と生成時のスタックの大きさ（ESP-IDF のタスクは、トレース機能なしでは
+/// 大きさを読めないので kStackSizeUnknown）。
+struct StackRow {
+    const char* name;
+    uint32_t    size_bytes;
+};
+
+constexpr uint32_t kStackSizeUnknown = 0;
+
+// Own tasks first (sizes from config.hpp, names as created in tasks.cpp), then ESP-IDF tasks.
+// A name that cannot be looked up in this build is skipped.
+// 自前のタスク（大きさは config.hpp、名前は tasks.cpp の生成時のもの）、続いて ESP-IDF のタスク。
+// このビルドで名前を引けないものは飛ばす。
+const StackRow kStackRows[] = {
+    {"ImuTask",        config::STACK_IMU},
+    {"ControlTask",    config::STACK_CONTROL},
+    {"StateTask",      config::STACK_STATE},
+    {"FlowTask",       config::STACK_OPTFLOW},
+    {"MagTask",        config::STACK_MAG},
+    {"BaroTask",       config::STACK_BARO},
+    {"TofTask",        config::STACK_TOF},
+    {"PowerTask",      config::STACK_POWER},
+    {"CommTask",       config::STACK_COMM},
+    {"TelemetryTask",  config::STACK_TELEMETRY},
+    {"ButtonTask",     config::STACK_BUTTON},
+    {"NotifyTask",     config::STACK_NOTIFY},
+    {"CLITask",        config::STACK_CLI},
+    {"LogTask",        config::STACK_LOG},
+    {"ApiTask",        config::STACK_API},
+    {"TelloStateTask", config::STACK_TELLO_STATE},
+    {"main",           kStackSizeUnknown},
+    {"esp_timer",      kStackSizeUnknown},
+    {"ipc0",           kStackSizeUnknown},
+    {"ipc1",           kStackSizeUnknown},
+    {"IDLE0",          kStackSizeUnknown},
+    {"IDLE1",          kStackSizeUnknown},
+    {"Tmr Svc",        kStackSizeUnknown},
+    {"wifi",           kStackSizeUnknown},
+    {"sys_evt",        kStackSizeUnknown},
+    {"tiT",            kStackSizeUnknown},
+    {"console_repl",   kStackSizeUnknown},
+};
+
+/// Print one `stack` row and add it to the totals. In ESP-IDF uxTaskGetStackHighWaterMark()
+/// returns BYTES, not words (see its comment in freertos/task.h: "minimum free stack space ...
+/// in bytes (as opposed to words in the standard FreeRTOS documentation)").
+/// `stack` の 1 行を出し、合計に足す。ESP-IDF では uxTaskGetStackHighWaterMark() の戻り値は
+/// ワードではなくバイト（freertos/task.h のコメント: "in bytes (as opposed to words ...)"）。
+static void printStackRow(const StackRow& row, TaskHandle_t handle,
+                          uint32_t& total_size, uint32_t& total_min_free)
+{
+    const uint32_t min_free = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle));
+    const BaseType_t core = xTaskGetCoreID(handle);
+    char core_text[16];
+    if (core == tskNO_AFFINITY) {
+        std::snprintf(core_text, sizeof(core_text), "-");
+    } else {
+        std::snprintf(core_text, sizeof(core_text), "%d", static_cast<int>(core));
+    }
+    total_min_free += min_free;
+    if (row.size_bytes == kStackSizeUnknown) {
+        std::printf("          %-14s %6s %9lu %9s %6s %4lu\n", row.name, "-",
+                    static_cast<unsigned long>(min_free), "-", core_text,
+                    static_cast<unsigned long>(uxTaskPriorityGet(handle)));
+        return;
+    }
+    total_size += row.size_bytes;
+    std::printf("          %-14s %6lu %9lu %9lu %6s %4lu\n", row.name,
+                static_cast<unsigned long>(row.size_bytes), static_cast<unsigned long>(min_free),
+                static_cast<unsigned long>(row.size_bytes - min_free), core_text,
+                static_cast<unsigned long>(uxTaskPriorityGet(handle)));
+}
+
+/// `stack` — per-task stack usage (bytes). DISARMED ONLY: looking a task up by name walks the
+/// task lists with the scheduler held briefly, which could delay the 400 Hz tasks, so it is
+/// refused while armed. Display only. The trace facility is off in this build, so tasks are
+/// found by name (xTaskGetHandle) instead of uxTaskGetSystemState().
+/// `stack` — タスクごとのスタック使用量（バイト）。**disarmed 限定**: 名前でタスクを引くと
+/// スケジューラを短く止めてタスク一覧をたどるので 400 Hz のタスクを遅らせうる。armed 中は拒否する。
+/// 表示のみ。このビルドはトレース機能が無効なので、uxTaskGetSystemState() ではなく
+/// 名前引き（xTaskGetHandle）で探す。
+int cmd_stack(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    if (sf::isArmed(static_cast<sf::FlightState>(sf::system_mode.latest().state))) {
+        std::printf("refused: stack scan briefly holds the scheduler — land/disarm first\n");
+        return 1;
+    }
+    std::printf("stack   : name            size  min free  used max   core prio\n");
+    uint32_t total_size = 0;
+    uint32_t total_min_free = 0;
+    for (const StackRow& row : kStackRows) {
+        const TaskHandle_t handle = xTaskGetHandle(row.name);
+        if (handle != nullptr) {
+            printStackRow(row, handle, total_size, total_min_free);
+        }
+    }
+    std::printf("          total (sized) %lu B, min free sum (all listed) %lu B\n",
+                static_cast<unsigned long>(total_size),
+                static_cast<unsigned long>(total_min_free));
+    return 0;
+}
+
+/// `reboot` — restart the flight controller. DISARMED ONLY: the restart stops the motors at
+/// once, so it is refused with a message while armed, like `param save`.
+/// `reboot` — フライトコントローラを再起動する。**disarmed 限定**: 再起動はモータを即座に
+/// 止めるので、`param save` と同様に armed 中はメッセージ付きで拒否する。
 int cmd_reboot(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
+    // Guard first: nothing is flushed or printed as "rebooting..." when the restart is refused.
+    // 先にガードする: 拒否するときは、フラッシュも "rebooting..." の表示もしない。
+    if (!sf::isRebootAllowed(static_cast<sf::FlightState>(sf::system_mode.latest().state))) {
+        std::printf("refused: reboot stops the motors — land/disarm first\n");
+        return 1;
+    }
+    sf::tasks::flush_log_sink();   // the messages logged just before reach the console / 直前までのログをコンソールへ出す
     std::printf("rebooting...\n");
     std::fflush(stdout);
     esp_restart();
@@ -1276,11 +1789,16 @@ const CliCommand kCommands[] = {
     {"mac",     "Show this vehicle's MAC and 4-hex-digit label",  &cmd_mac},
     {"pair",    "pair [start|status] — (re-)enter pairing / show bind", &cmd_pair},
     {"unpair",  "Clear pairing and re-enter pairing mode",       &cmd_unpair},
+    {"arm",       "arm - ARM (STABILIZE / ACRO only; ALT_HOLD / POS_HOLD start an auto-takeoff)", &cmd_arm},
+    {"disarm",    "disarm - DISARM from any armed state (ALT/POS in flight: auto-landing first)", &cmd_disarm},
+    {"emergency", "emergency - stop the motors at once in any armed state", &cmd_emergency},
+    {"mode",      "mode [stabilize|acro] - select the flight mode / show it", &cmd_mode},
     {"sound",   "sound [on|off|test [start|ok|fail]] — buzzer mute / play a cue", &cmd_sound},
     {"led",     "led <0-255> — body LED brightness",             &cmd_led},
     {"motor",   "motor [test <1-4> <0-100> [sec]|all <0-100> [sec]|sweep [duty% sec]|stop] — bench test (disarmed)", &cmd_motor},
     {"wifi",    "wifi [show|mode <sta|ap>|ssid <name>|pass <secret>] — telemetry WiFi", &cmd_wifi},
     {"magcal",  "magcal [start|stop|status|save|clear] — magnetometer calibration", &cmd_magcal},
+    {"stack",   "Show every task's stack usage in bytes (disarmed only)", &cmd_stack},
     {"reboot",  "Reboot the flight controller",                  &cmd_reboot},
 };
 
@@ -1304,10 +1822,14 @@ void CLITask(void* pvParameters)
     (void)pvParameters;
     ESP_LOGI(TAG, "CLITask started");
 
-    // Create the USB-CDC console REPL. esp_console_new_repl_usb_cdc() runs
-    // esp_console_init() internally, so commands must be registered AFTER it.
-    // USB-CDC コンソール REPL を生成する。esp_console_new_repl_usb_cdc() は内部で
-    // esp_console_init() を呼ぶため、コマンド登録はこの後で行う。
+    // Create the USB console REPL on the built-in USB Serial/JTAG controller
+    // (hardware CDC: works even if the cable is plugged in after a battery boot).
+    // esp_console_new_repl_usb_serial_jtag() runs esp_console_init() internally,
+    // so commands must be registered AFTER it.
+    // チップ内蔵 USB Serial/JTAG（ハードウェア CDC: 電池起動後にケーブルを挿しても
+    // 通信できる）で USB コンソール REPL を生成する。
+    // esp_console_new_repl_usb_serial_jtag() は内部で esp_console_init() を呼ぶため、
+    // コマンド登録はこの後で行う。
     esp_console_repl_t* repl = nullptr;
     esp_console_repl_config_t repl_config = {};
     repl_config.max_history_len    = 16;
@@ -1317,9 +1839,10 @@ void CLITask(void* pvParameters)
     repl_config.prompt             = "stampfly> ";
     repl_config.max_cmdline_length = 256;
 
-    esp_console_dev_usb_cdc_config_t cdc_config = {};
+    esp_console_dev_usb_serial_jtag_config_t usb_config =
+        ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
 
-    esp_err_t err = esp_console_new_repl_usb_cdc(&cdc_config, &repl_config, &repl);
+    esp_err_t err = esp_console_new_repl_usb_serial_jtag(&usb_config, &repl_config, &repl);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "console REPL init failed: %s — CLI disabled",
                  esp_err_to_name(err));
@@ -1330,10 +1853,10 @@ void CLITask(void* pvParameters)
     esp_console_register_help_command();  // built-in 'help' / 組み込みの 'help'
     registerCommands();                   // R6 registry / R6 レジストリ
 
-    // Start the interactive REPL — esp_console reads the USB-CDC serial line in its
+    // Start the interactive REPL — esp_console reads the USB serial line in its
     // own task. On the SILS host this is inert (commands stay registered and remain
     // dispatchable via a scenario console feeder).
-    // 対話 REPL を起動 — esp_console が自前タスクで USB-CDC シリアル行を読む。SILS ホスト
+    // 対話 REPL を起動 — esp_console が自前タスクで USB シリアル行を読む。SILS ホスト
     // では inert（コマンドは登録済みのままで、シナリオのコンソールフィーダから dispatch 可）。
     esp_console_start_repl(repl);
 

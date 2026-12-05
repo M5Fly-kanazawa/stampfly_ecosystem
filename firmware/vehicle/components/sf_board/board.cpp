@@ -151,7 +151,7 @@ bool                    g_initialized = false;
 // Optional センサの存在フラグ。SensorId で索引。各センサの setup が1回書き込み
 // (set_sensor_present)、Failsafe / Telemetry が読む。クロスタスク読み取りを
 // ロック無しにするため atomic。サイズは SensorId enum に追従。
-constexpr size_t kSensorSlots = 5;  // Mag, BottomToF, Flow, Baro, Power
+constexpr size_t kSensorSlots = 6;  // Mag, BottomToF, Flow, Baro, Power, FrontToF
 std::atomic<bool> g_sensor_present[kSensorSlots] = {};
 
 // Optional-sensor last-publish timestamp [us], indexed by SensorId. Each sensor task
@@ -184,8 +184,8 @@ esp_err_t init_event_loop()
 {
     esp_err_t err = esp_event_loop_create_default();
     if (err == ESP_ERR_INVALID_STATE) {
-        // Already created (e.g. by an earlier sf_comm in legacy mode).
-        // 既に生成済み (旧 sf_comm が先に呼んだ場合など)。問題なし。
+        // Already created (e.g. by another component that ran earlier). Benign.
+        // 既に生成済み (先に動いた別コンポーネントが作った場合など)。問題なし。
         ESP_LOGI(TAG, "default event loop already exists");
         return ESP_OK;
     }
@@ -198,9 +198,9 @@ esp_err_t init_event_loop()
 // ---------------------------------------------------------------------------
 //
 // esp_netif_init() initialises the lwIP TCP/IP stack, then we create the default
-// WiFi STA netif here so that sf_board is its single owner (R1). Previously sf_comm
-// called esp_netif_create_default_wifi_sta() itself — exactly the ownership-scatter
-// anti-pattern this BSP was introduced to remove (hardware_init.md §3/§4). sf_comm now
+// WiFi STA netif here so that sf_board is its single owner (R1). sf_comm must not
+// call esp_netif_create_default_wifi_sta() itself — that is the ownership-scatter
+// anti-pattern this BSP exists to remove (hardware_init.md §3/§4). sf_comm
 // borrows the handle via sta_netif() and only does esp_wifi_init/start (which bind to
 // this default STA netif). Creating it needs the default event loop (L0 step 1, already
 // up) and esp_netif_init (above); it does NOT need esp_wifi_init, so doing it here in
@@ -208,9 +208,9 @@ esp_err_t init_event_loop()
 // is benign.
 //
 // esp_netif_init() で lwIP TCP/IP スタックを初期化し、続けてデフォルト WiFi STA netif を
-// ここで生成して sf_board を唯一の所有者にする (R1)。以前は sf_comm が自前で
-// esp_netif_create_default_wifi_sta() を呼んでいた — まさにこの BSP が排除するために
-// 導入された「所有分散アンチパターン」(hardware_init.md §3/§4)。sf_comm は sta_netif() で
+// ここで生成して sf_board を唯一の所有者にする (R1)。sf_comm が自前で
+// esp_netif_create_default_wifi_sta() を呼んではならない — この BSP が排除する
+// 「所有分散アンチパターン」(hardware_init.md §3/§4) になるため。sf_comm は sta_netif() で
 // handle を借用し esp_wifi_init/start のみ行う (このデフォルト STA netif に bind される)。
 // 生成にはデフォルト event loop (L0 step1・起動済) と esp_netif_init (上) が要るが
 // esp_wifi_init は不要なので、Phase 1 のここで行うのが正しい。
@@ -221,7 +221,7 @@ esp_err_t init_netif()
         return err;  // real failure / 真の失敗
     }
     if (err == ESP_ERR_INVALID_STATE) {
-        ESP_LOGI(TAG, "TCP/IP stack already initialized");  // legacy path, benign
+        ESP_LOGI(TAG, "TCP/IP stack already initialized");  // benign (already initialized by an earlier caller) / 無害（先の呼び出しで初期化済み）
     }
 
     g_sta_netif = esp_netif_create_default_wifi_sta();
@@ -266,6 +266,34 @@ esp_err_t init_i2c_bus()
     cfg.glitch_ignore_cnt          = 7;
     cfg.flags.enable_internal_pullup = true;
     return i2c_new_master_bus(&cfg, &g_i2c_bus);
+}
+
+// ---------------------------------------------------------------------------
+// Step: I2C bus recovery (right after the bus is created, before any sensor)
+// ステップ: I2C バス回復（バス生成の直後、どのセンサにも触る前）
+// ---------------------------------------------------------------------------
+//
+// The MCU can restart (USB serial reset, watchdog) while the sensors stay
+// powered from the battery, and a slave may then be stopped in the middle of
+// a transaction, holding SDA low. i2c_master_bus_reset() clocks SCL (up to
+// nine times) and issues a STOP, which releases such a slave. A failure is not
+// fatal: the sensors have their own bounded retry, so the boot goes on and
+// the result is logged once.
+//
+// マイコンだけが再起動（USB シリアルのリセット・ウォッチドッグ）してセンサが電池で
+// 通電したままの場合、スレーブが通信の途中で止まって SDA を Low に保つことがある。
+// i2c_master_bus_reset() は SCL を（最大 9 回）振って STOP を出し、そのスレーブを解放する。
+// 失敗しても致命ではない（各センサが有限回の再試行を持つ）ので、起動は続け、
+// 結果を 1 行ログに出す。
+void recover_i2c_bus()
+{
+    const esp_err_t err = i2c_master_bus_reset(g_i2c_bus);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "  L1: I2C bus recovery done (SCL clocks + STOP)");
+    } else {
+        ESP_LOGW(TAG, "  L1: I2C bus recovery failed: %s — boot continues",
+                 esp_err_to_name(err));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -436,6 +464,7 @@ esp_err_t init()
     }
     ESP_LOGI(TAG, "  L1: I2C bus ready (port=%d, SDA=%d, SCL=%d)",
              kI2cPort, kI2cSda, kI2cScl);
+    recover_i2c_bus();
 
     // Level 2: SPI bus (shared by IMU and OptFlow; Critical — the IMU needs it).
     // Level 2: SPI バス (IMU + OptFlow 共有; Critical — IMU が依存)。

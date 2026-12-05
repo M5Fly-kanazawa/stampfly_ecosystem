@@ -44,6 +44,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | 推定器差し替え | IEstimator、`estimator_type` パラメータで ESKF / 相補フィルタ切替 | SILS 比較検証（P6） |
 | 鉛直系 | ToF-only 鉛直＋接地アンカー＋離陸エッジの鉛直ハンドオフ | SILS alt_rmse 1.6cm＋実機 |
 | 制御器差し替え | IController、カスケード PID（ACRO/STABILIZE/ALT_HOLD/POS_HOLD） | SILS 16シナリオ |
+| 研究用 SNN（推定器・制御器） | ビルド時の選択。既定のビルドには入らず、`CONFIG_SF_ENABLE_SNN=y` で有効にしたビルドでだけ `estimator.type` = 2・`controller.type` = 1 を選べる（重みは未学習の仮置き。有効にすると内蔵 RAM を約 31 KB 使う）。有効にする方法: `idf.py menuconfig` の「StampFly Research Features」、または `firmware/vehicle/sdkconfig` に `CONFIG_SF_ENABLE_SNN=y` を 1 行足してから `sf build vehicle`。無効のビルドで保存済みの値が SNN を指していても、警告を 1 行出して ESKF・PID で起動する。SILS は常に有効 | ビルド（有効・無効とも）、SILS（有効。未学習のため墜落が想定どおり） |
 | POS_HOLD 実機検証 | roadmap Phase 4 | **実機検証済み**（保持精度 ±6-7cm, RMS 16mm） |
 | ミキサー | B⁻¹ 制御配分（物理単位 Nm/N）＋モータ曲線＋ライブ電池電圧補償 | SILS＋実機 |
 | 起動校正 | ジャイロ/加速度バイアス測定→推定器種付け、完了まで ARM 判定 | 実機（§4 の静止判定で強化） |
@@ -62,11 +63,14 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | 機能 | 内容 | 検証 |
 |------|------|------|
 | SSOT プロトコル準拠 | ControlPacket 14B（protocol/spec 準拠、コントローラ無改変） | 実機 |
-| Telemetry | UDP 50Hz 状態モニタ。受信は `sf telemetry`（ターミナル、`--web` でブラウザ。UDP→SSE プロキシ — requirements §7 の WebSocket は stdlib 等価の SSE で実現） | 実機＋ループバック E2E |
+| Telemetry | UDP 50Hz 状態モニタ。受信は `sf telemetry`（ターミナル、`--web` でブラウザ。UDP→SSE プロキシ） | 実機＋ループバック E2E |
 | Data Stream | 制御周期 400Hz の解析ログ。**旧 vehicle 電文完全互換**（UDP 8890 / 0x50 統合パケット）で `sf log wifi` → `sf log viz` が無改造で動く | 実機 E2E（全センサ設計レート、欠損ゼロ） |
 | Data Stream のフリップ解析用エントリ | 0x4C（400Hz: `flight_state`・フリップのフェーズ/結果/積算角、40B）と 0x4D（50Hz: 操縦 ARM/FLIP ボタン・`flip_ready`/`flip_block_reason`・`arm_block`・姿勢判定、8B）。計約 +2.6 KB/s。旧ファームのログには無い（`sf log` 各コマンドは両方を読める） | ホスト単体試験＋SILS（`api_flip_roll`） |
+| Data Stream の ToF 出力停止エントリ | 0x4E（50Hz、19B）: 加速度計に基づく鉛直速度の推定・上昇量の推定・ToF なし降下の推力比・フェイルセーフの判定と理由（`tof_silent`・`tof_reason`）・ToF の健全状態・`mode_block`。ログのストリーム名は `tof_silence`。統合パケットの最悪の長さは 1296 B から 1317 B（上限 1400 B、余裕 83 B）。旧ファームのログには無い | ホスト単体試験（電文の配置・最悪長）＋SILS（`tof_silent_*`）＋合成データの `sf log` 各コマンド |
+| Data Stream のステータス v4（診断値） | 1 Hz のステータスパケット（0x4F）を 57 B から 224 B へ。ToF の測定品質（range status・信号/環境光レート・σ。下向き・前方）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・エントリ棄却・テキストログの断った行数）。v1〜v3 の先頭部分は不変で、旧い読み手も読める。バンドルのストリームは `tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` | ホスト単体試験（電文の配置・両言語で共有する基準ベクトル）＋SILS（`diagnostics_log`）＋`sf log` 各コマンド（新旧の一式）。実機の取得は未確認 |
+| テキストログの WiFi 取得 | `ESP_LOG` の行（USB コンソールに出るもの）を、取得中だけ WiFi で PC へ送る（パケット 0x51、最大 100 ms ごと・1 パケット 1029 B まで）。ログシンクの入口は 1 つで、出口はコンソールと WiFi の 2 つ。400Hz タスクは行をコピーするだけで待たない。欠落（行を断った数・パケットの欠落）と切り詰めはデータに残る。バンドルの `text_log` ストリームを `sf log info --text` で読む | ホスト単体試験（シンクの 2 つの出口・欠落・切り詰め・電文）＋ループバック取得の試験＋SILS（`diagnostics_log`）。実機の取得と 400Hz 周期への影響は未確認 |
 | Blackbox | SPIFFS バイナリ記録、ARM→DISARM で1セッション | 実装済（SPIFFS 無しはグレースフル無効） |
-| CLI（USB＋TCP） | esp_console レジストリ（R6）。USB-CDC REPL＋**TCP ポート23**（電池駆動ベンチ用） | 実機（モータテストで使用） |
+| CLI（USB＋TCP） | esp_console レジストリ（R6）。USB Serial/JTAG REPL＋**TCP ポート23**（電池駆動ベンチ用） | 実機（モータテストで使用） |
 | WiFi STA/AP 両対応 | `wifi.mode` パラメータ＋CLI `wifi`、ESP-NOW チャネル共存 | 実機 |
 | LED/ブザー UI | 状態別 LED・イベント音・mute/輝度の NVS 設定 | 実機（§4 の2チャネル化で発展） |
 
@@ -82,7 +86,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 
 | 機能 | 計画箇所 | 状態 | 備考 |
 |------|---------|------|------|
-| Tello API / UDP コマンド受信 | requirements §7（TelloAPI: Yes） | **コア実装済**（2026-06-11, ApiTask）: command/takeoff/land/emergency/stop/移動/回頭/クエリ＋Python SDK（tools/stampfly_py）。SILS api_flight で全鎖検証。**flip 実装**（2026-09-16、`FlightState::FLIP`、docs/plans/flip-maneuver-plan.md）: `flip <l/r/f/b>` + Python SDK `flip()`/`flip_left()` 等 | 残: `flip` の実機飛行検証、コントローラ FLIP ボタン（Phase 3）、Tello 互換の拡張コマンド（curve 等）|
+| Tello API / UDP コマンド受信 | requirements §7（TelloAPI: Yes） | **コア実装済**（2026-06-11, ApiTask）: command/takeoff/land/emergency/stop/移動/回頭/クエリ＋Python SDK（tools/stampfly_py）＋ `sf takeoff`/`sf land`/`sf rc`/`sf battery` 等（PC から UDP 8889 で送る）。SILS api_flight で全鎖検証。**flip 実装**（2026-09-16、`FlightState::FLIP`、docs/plans/flip-maneuver-plan.md）: `flip <l/r/f/b>` + Python SDK `flip()`/`flip_left()` 等 | 残: `flip` の実機飛行検証、コントローラ FLIP ボタン（Phase 3）、Tello 互換の拡張コマンド（curve 等）|
 | Data Stream の USB 経路 | requirements §7（UDP/USB 選択） | UDP のみ | WiFi 不要環境向けの変種 |
 | 校正の NVS 永続化 | calibration.cpp に保存系あり | **意図的保留** | NVS commit のフラッシュ消去が 400Hz ループを >10ms 停止させる。CONFIG_SPI_FLASH_AUTO_SUSPEND 調査とセットで再開 |
 | 前方 ToF | hardware_init（XSHUT 配線済み） | HAL あり・未ブリングアップ | 障害物検知用途 |
@@ -103,7 +107,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | **INIT 停止根治**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask 飢餓。SILS では CPU 飽和が見えない教訓 | b4f4800 |
 | ARM の press-toggle 化 | 実機でボタン押下中のみ ARM される誤実装が発覚（コントローラの ARM はモーメンタリ） | — |
 | 設計保留事項の確定（A1〜A6） | レビューで設計保留 → ユーザー決定: 自動着陸 verb / WiFi 両対応 / 相補フィルタ ToF / ReloadParams / 衝撃検出 400Hz | 5コミット |
-| 運用安全の小品 | `param save` の armed 拒否（フラッシュ停止対策）／起動音の2秒遅延（esptool 窓回避）／ControlTask 通知ウォッチドッグ／`param reset` | — |
+| 運用安全の小品 | `param save` の armed 拒否（フラッシュ停止対策）／`reboot` の armed 拒否（モータ停止対策）／起動音の2秒遅延（esptool 窓回避）／ControlTask 通知ウォッチドッグ／`param reset` | — |
 | Data Stream 品質3点 | 差分量（flow）は全サンプル配送・DRDY はデータと同一バースト読み・容量上限棄却の計数可視化 — いずれも実機ベンチが摘出 | 7bd69db ほか |
 
 ## 5. vehicle_old にあって vehicle にないもの
@@ -112,18 +116,17 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 
 | 旧機能 | 内容 | 優先度メモ |
 |--------|------|-----------|
-| CLI コマンド群（約50） | 自律飛行（`takeoff`/`land`/`hover`/`jump`）、Tello 風相対移動（`up/down/forward/.../cw/ccw`）、クエリ（`battery?` 等）、`trim`/`gain` | Tello API（§3）と同根。教材価値が高い |
+| CLI コマンド群（約50） | 自律飛行（`takeoff`/`land`/`hover`/`jump`）、Tello 風相対移動（`up/down/forward/.../cw/ccw`）、クエリ（`battery?` 等）、`trim`/`gain` | Tello API（§3）と同根。教材価値が高い。Tello 風の飛行・移動・クエリは UDP 8889 の API が担う（この CLI（TCP 23）に飛行コマンドは無い） |
 | flight_command サービス | 上記コマンドの実行系（自律コマンドキュー） | 同上 |
 | USB バイナリログ取得 | 旧 `sf log capture`（USB 経由） | Data Stream USB 変種（§3）として実現予定 |
-| レベル基準の活用 | 旧 level_calibrator 相当。新は level_offset を計算するが**未使用**（ログのみ） | 傾いた机での校正精度に関わる |
+| レベル基準の活用 | 旧 level_calibrator 相当。新は level_offset と同じ量（窓平均の重力ベクトルの傾き）を校正窓の**水平チェック**に使う（機体 −Z から `CALIB_LEVEL_MAX_DEG`=5° 超なら窓を棄却してやり直し）。傾き補正としての適用（姿勢への加算）は未実装 | 傾いた机での校正精度に関わる |
 
 ### 意図的に廃止（設計判断）
 
 | 旧機能 | 廃止理由 |
 |--------|---------|
-| WebSocket テレメトリ | UDP に統一（requirements §7 に明記。ブロッキングリスク排除）。ブラウザ表示はホスト側プロキシで対応する方針 |
 | 12Hz ジャイロノッチフィルタ | 旧 vehicle の実験で「無効が最良」と確定済み（振動はフィードバック励振であり、ノッチは位相を悪化させた） |
-| 気圧の鉛直融合 | ToF-only 鉛直をユーザー方針として決定（ESKF 鉛直発散の解決時）。気圧センサ自体は読んでおり Data Stream に流れる |
+| 気圧の鉛直融合 | ToF-only 鉛直をユーザー方針として決定（ESKF 鉛直発散の解決時）。気圧センサは読んでおり、床基準の気圧高度 `baro_height`（床のゼロ + ToF から学習するオフセット）を観測専用で Data Stream に流す。ToF なし降下への融合は評価の結果採用しない（detailed_design.md §5） |
 | グローバル変数群（globals.cpp） | Pub-Sub トピックへ全面置換（スパゲッティ化の主因だった） |
 | sf_svc_* の旧サービス構造 | 新アーキテクチャ（4階層＋R1〜R16）で再設計。機能は等価実装で置換（下表） |
 
@@ -162,9 +165,10 @@ vehicle is a redesign of the legacy vehicle_old firmware (87 real flights) aimed
 | Sensors | BMI270 (SPI 1600 Hz, OSR4) / PMW3901 / BMM150 (25 Hz, DRDY-gated) / BMP280 / VL53L3CX / INA3221 — all at design rates (confirmed via Data Stream) | Hardware E2E |
 | Estimation | 15-state ESKF (chi2 gates, active_mask P isolation, sparse predict), swappable IEstimator (ESKF/complementary), ToF-only vertical + ground anchoring + takeoff handoff | SILS G2 + hardware |
 | Control | Swappable IController, cascade PID (ACRO/STAB/ALT/POS), B^-1 mixer in physical units + motor curve + live battery compensation | SILS 16 scenarios |
+| Research SNN (estimator and controller) | A build-time choice. Not in the default build; `estimator.type` = 2 and `controller.type` = 1 can be selected only in a build with `CONFIG_SF_ENABLE_SNN=y` (weights are an untrained placeholder; enabling it uses about 31 KB of internal RAM). To enable: `idf.py menuconfig`, "StampFly Research Features", or add the line `CONFIG_SF_ENABLE_SNN=y` to `firmware/vehicle/sdkconfig` and then run `sf build vehicle`. In a build without it, a stored value that points to the SNN makes the firmware log one warning line and boot with ESKF / PID. SILS always enables it | Build (enabled and disabled), SILS (enabled; a crash is expected because it is untrained) |
 | POS_HOLD hardware validation | roadmap Phase 4 | **Validated on real hardware** (hold accuracy ±6-7cm, RMS 16mm) |
 | State machine & safety | Full flight state machine, comm-loss/battery auto-landing (Landing verb, −0.3 m/s), impact DISARM, crash→re-fly readiness chain, pairing (anti-cross-talk, 30 craft/classroom) | SILS + hardware |
-| Comms & logging | SSOT ControlPacket 14B, Telemetry UDP 50 Hz (receiver: `sf telemetry`, terminal or `--web` browser via UDP→SSE), **Data Stream 400 Hz wire-compatible with legacy** (`sf log wifi`/`viz` unmodified), Blackbox on SPIFFS, CLI over USB + TCP:23, WiFi STA/AP dual | Hardware E2E |
+| Comms & logging | SSOT ControlPacket 14B, Telemetry UDP 50 Hz (receiver: `sf telemetry`, terminal or `--web` browser via UDP→SSE), **Data Stream 400 Hz wire-compatible with legacy** (`sf log wifi`/`viz` unmodified; the 1 Hz status packet v4 adds the ToF diagnostics, loop-timing counters, non-finite counters and log-path loss counters, and a separate text-log packet 0x51 carries the `ESP_LOG` lines of the vehicle during a capture; read with `sf log info`, `sf log info --text`; not yet verified on hardware), Blackbox on SPIFFS, CLI over USB + TCP:23, WiFi STA/AP dual | Hardware E2E |
 | SILS | Real app_main/tasks/drivers run UNMODIFIED on the host (Code Identity), scenario DSL + expect gates G1–G4, Code/Param/Model Identity principles | 16/16 regression |
 
 ## 3. Planned, Not Yet Done
@@ -198,18 +202,17 @@ All retrofitted into the design documents.
 
 | Legacy feature | Note |
 |----------------|------|
-| ~50 CLI commands (autonomous `takeoff`/`land`/`hover`/`jump`, Tello-style moves, queries, `trim`/`gain`) | Same root as the Tello API item (§3); high educational value |
+| ~50 CLI commands (autonomous `takeoff`/`land`/`hover`/`jump`, Tello-style moves, queries, `trim`/`gain`) | Same root as the Tello API item (§3); high educational value. Tello-style flight, moves and queries go through the UDP 8889 API (this TCP 23 CLI has no flight commands) |
 | flight_command service (autonomous command queue) | Ditto |
 | USB binary log capture (`sf log capture`) | To be realized as the USB Data Stream variant |
-| Level-reference usage | level_offset is computed but unused (log only) |
+| Level-reference usage | The window tilt (same gravity-vector angle as level_offset) is used as a level check: a calibration window whose mean accel is more than `CALIB_LEVEL_MAX_DEG` (5 deg) from body -Z is rejected and restarted. Applying the offset as an attitude correction is not implemented |
 
 ### Deliberately dropped
 
 | Legacy feature | Reason |
 |----------------|--------|
-| WebSocket telemetry | Unified on UDP (stated in requirements §7; blocking risk); browser view via a host-side proxy |
 | 12 Hz gyro notch filter | Legacy experiments concluded "off is best" (the oscillation was feedback excitation) |
-| Baro vertical fusion | ToF-only vertical chosen by policy; baro is still read and streamed |
+| Baro vertical fusion | ToF-only vertical chosen by policy; the baro is read and a floor-relative `baro_height` (floor zero + offset learned from the ToF) is streamed, observation only; fusing it into the descent without a ToF was evaluated and not adopted (detailed_design.md §5) |
 | Global variables (globals.cpp) | Fully replaced by Pub-Sub topics — the main spaghetti source |
 | Legacy sf_svc_* service structure | Re-architected (4 layers + R1–R16); functions replaced by equivalents below |
 

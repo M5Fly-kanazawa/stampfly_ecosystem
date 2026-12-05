@@ -32,6 +32,9 @@
 
 #include <functional>
 #include "flight_state.hpp"
+#include "sensor_freshness.hpp"
+#include "failsafe_status_guard.hpp"   // FailsafeStatusGuard: a stale failsafe_status reads as ToF silent
+#include "tof_silence_policy.hpp"      // LandingClock: time since the state entered LANDING
 #include "topics.hpp"
 
 namespace sf {
@@ -120,13 +123,61 @@ public:
     /// @design requirements.md §9 — USB power: ARM prohibited         [OK]
     bool requestArm();
 
-    /// Request DISARM. On the ground / in ACRO·STABILIZE it is an immediate motor cut
-    /// (→ IDLE_GROUND). In ALT_HOLD/POS_HOLD while FLYING it starts an AUTO-LANDING
-    /// (→ LANDING, gradual descent) instead of dropping the craft; touchdown then disarms.
-    /// A DISARM pressed again while already LANDING is the emergency cut (see below).
-    /// DISARM リクエスト。地上 / ACRO・STABILIZE では即モータ停止（→IDLE_GROUND）。
-    /// ALT_HOLD/POS_HOLD の FLYING 中は機体を落とさず自動着陸を開始（→LANDING, 緩降下）し、
-    /// 接地で DISARM する。LANDING 中の再 DISARM は緊急カット（下記）。
+    /// ARM for an API takeoff: switch to `takeoff_mode` (the auto-takeoff mode the API asks for),
+    /// then ARM from IDLE_GROUND. When the ARM is refused (pre-arm gates: tilt, battery, pairing,
+    /// calibration ...) the flight mode that was active before the call is put back, so a refused
+    /// takeoff leaves no trace: without an RC packet nothing re-arbitrates the mode on the ground,
+    /// and a later ARM (the on-board button) would otherwise start an automatic takeoff in the
+    /// mode the refused request left behind. In ARMED_GROUND no ARM is requested (the craft is
+    /// already armed) and the mode stays as switched.
+    /// API 離陸のための ARM: `takeoff_mode`（API が求める自動離陸のモード）へ切り替え、IDLE_GROUND から ARM
+    /// する。ARM が拒否されたとき（ARM 前判定: 傾き・電池・ペアリング・校正 …）は、呼び出し前の飛行モードに
+    /// 戻す。拒否された離陸が痕跡を残さないようにするため: RC の電文が無いと地上でモードを調停し直す
+    /// ものがなく、後の ARM（機体のボタン）が、拒否された要求の残したモードで自動離陸を始めてしまう。
+    /// ARMED_GROUND では ARM を要求せず（既に ARM 済み）、切り替えたモードのままにする。
+    ///
+    /// @return true if the craft is armed after the call
+    ///
+    /// @design detailed_design.md §3.1 — API takeoff: mode change + ARM  [OK]
+    bool requestArmForTakeoff(FlightMode takeoff_mode);
+
+    /// ARM for the CLI `arm`: like requestArm(), but refused while the flight mode is ALT_HOLD or POS_HOLD,
+    /// because an ARM in those modes starts an automatic takeoff (ARMED_GROUND -> TAKEOFF after the spool dwell)
+    /// and a command typed on a console must not launch the craft. The mode condition is judged here, not in the
+    /// pre-arm gates (evaluateArmBlock), so a transmitter ARM in ALT_HOLD / POS_HOLD stays accepted. A refusal is
+    /// logged and announced with the error tone, like a pre-arm refusal. No transmitter packet is required.
+    /// CLI の `arm` のための ARM: requestArm() と同じだが、飛行モードが ALT_HOLD・POS_HOLD の間は拒否する。
+    /// これらのモードでの ARM は自動離陸を始めるため（スプール待ちの後に ARMED_GROUND -> TAKEOFF）、コンソールに
+    /// 打った命令が機体を離陸させてはならない。モードの条件は ARM 前判定（evaluateArmBlock）ではなくここで判断する
+    /// ので、送信機の ARM は ALT_HOLD・POS_HOLD でも受理されたままである。拒否はログとエラー音で知らせる
+    /// （ARM 前判定の拒否と同じ）。送信機の電文は要らない。
+    ///
+    /// @return true if the craft is armed by this call
+    ///
+    /// @design detailed_design.md §3.1 — CLI input columns, `arm` row            [OK]
+    /// @design architecture.md INV-3 — the StateManager is the sole executor    [OK]
+    bool requestArmManualMode();
+
+    /// Mode change for the CLI `mode`: only STABILIZE and ACRO can be selected (an altitude mode needs the
+    /// downward ToF and starts an auto-takeoff on ARM). Any other mode is refused here; the state check and the
+    /// callbacks are those of requestModeChange(), the function the transmitter's mode arbitration calls too. The
+    /// request is one-shot: it does not touch the transmitter switch's edge memory (state_task arbitrateFlightMode).
+    /// CLI の `mode` のためのモード変更: 選べるのは STABILIZE と ACRO だけ（高度モードは下向き ToF を要し、
+    /// ARM で自動離陸を始める）。他のモードはここで拒否する。状態の検査とコールバックは、送信機のモード
+    /// 調停も呼ぶ requestModeChange() のものと同じ。要求は 1 回限りで、送信機スイッチのエッジの記憶
+    /// （state_task の arbitrateFlightMode）には触れない。
+    ///
+    /// @return true if the mode is `new_mode` after the call
+    ///
+    /// @design detailed_design.md §3.1 — CLI input columns, `mode` row           [OK]
+    bool requestManualModeChange(FlightMode new_mode);
+
+    /// Request DISARM. On the ground, in TAKEOFF (any mode) and in ACRO / STABILIZE it is an immediate motor cut (-> IDLE_GROUND). In ALT_HOLD / POS_HOLD while FLYING
+    /// it starts an AUTO-LANDING (-> LANDING, gradual descent) instead of dropping the craft; touchdown then disarms. A DISARM pressed again while already LANDING
+    /// is the emergency cut (see below). The ways into LANDING from TAKEOFF are the loss of the link, the battery EMERGENCY with evidence that the craft is off the floor (without it the EMERGENCY is this DISARM, decideBatteryEmergency()), the ToF rules and notifyTakeoffEndedByLanding() (a takeoff that does not lift).
+    /// DISARM リクエスト。地上・TAKEOFF（どのモードでも）・ACRO / STABILIZE では即モータ停止（→IDLE_GROUND）。ALT_HOLD / POS_HOLD の FLYING 中は機体を落とさず
+    /// 自動着陸を開始（→LANDING, 緩降下）し、接地で DISARM する。LANDING 中の再 DISARM は緊急カット（下記）。TAKEOFF から LANDING に入るのは
+    /// 通信の途絶・機体が床を離れた証拠のある電池の EMERGENCY（証拠が無い EMERGENCY はこの DISARM になる。decideBatteryEmergency()）・ToF の規則・notifyTakeoffEndedByLanding()（浮けない離陸）。
     ///
     /// @return true if transition succeeded
     bool requestDisarm();
@@ -158,13 +209,33 @@ public:
     /// 離陸完了通知（TAKEOFF → FLYING）
     void notifyTakeoffComplete();
 
-    /// Notify landing requested (FLYING → LANDING)
-    /// 着陸リクエスト通知（FLYING → LANDING）
+    /// Notify landing requested (FLYING → LANDING; ARMED_GROUND in an altitude mode → immediate DISARM, the motors have only begun to turn on the floor). Ignored in every other state, TAKEOFF included
+    /// (the API `land` that arrives in TAKEOFF is held by ApiTask until the TAKEOFF has been left: a parked line during a `takeoff` wait, waited for by cmdLand outside one). From the API `land`.
+    /// 着陸リクエスト通知（FLYING → LANDING。高度モードの ARMED_GROUND → 即時 DISARM: モータは床の上で回り始めただけ）。TAKEOFF を含むそれ以外の状態では無視する
+    /// （TAKEOFF に届いた API の `land` は、TAKEOFF を抜けるまで ApiTask が保留する: `takeoff` の待機中なら後回しの行、待機の外なら cmdLand が待つ）。API の `land` から。
     void notifyLandingRequest();
+
+    /// Notify that the TAKEOFF ends by a LANDING because it cannot lift (TakeoffAction::Land: the floor evidence is latched, not there now, and the abort time has passed). TAKEOFF → LANDING; ignored in every other state.
+    /// TAKEOFF を、浮けないので LANDING で終えると通知する（TakeoffAction::Land: 床の証拠がラッチされ、今は無く、中止の時刻を過ぎた）。TAKEOFF → LANDING。それ以外の状態では無視する。
+    ///
+    /// @design detailed_design.md §3.1 — TAKEOFF -> LANDING (latch, no evidence now, 5 s) [OK]
+    void notifyTakeoffEndedByLanding();
 
     /// Notify landing complete (LANDING → IDLE_GROUND)
     /// 着陸完了通知（LANDING → IDLE_GROUND）
     void notifyLandingComplete();
+
+    /// How the last LANDING ended (set when it ends, cleared when the next LANDING begins). The two ToF-silent
+    /// kinds are logged and kept here so that a touchdown without a ToF is not mistaken for a crash.
+    /// 直近の LANDING の終わり方（終わるときに設定し、次の LANDING の開始でクリアする）。ToF 出力停止中の 2 種類は、
+    /// ToF なしの接地が墜落と取り違えられないよう、ログに出し、ここに残す。
+    enum class LandingEnd : uint8_t {
+        None = 0,            ///< LANDING has not ended yet / まだ終わっていない
+        Detected,            ///< touchdown detector (ToF alive: ground / stalled; silent: impact-then-still or the floor) / 接地検出器
+        ToFSilentImpact,     ///< "ToF なし接地（衝撃）": the 3 G impact while the ToF was silent / ToF 出力停止中の 3 G の衝撃
+        ToFSilentTimeout,    ///< time limit while the ToF was silent / ToF 出力停止中の時間切れ
+    };
+    LandingEnd lastLandingEnd() const { return last_landing_end_; }   ///< see LandingEnd / LandingEnd 参照
 
     /// Notify soft landing (FLYING → ARMED_GROUND)
     /// ソフトランディング通知（FLYING → ARMED_GROUND）
@@ -259,12 +330,12 @@ public:
     // =========================================================================
 
     /// Request entering Pairing (search). Valid in IDLE_GROUND or IDLE_HELD (on the
-    /// ground or held in hand, 2026-09-12) — used for auto-enter when unpaired and for
+    /// ground or held in hand) — used for auto-enter when unpaired and for
     /// button re-pairing. Rejected while INIT / armed / airborne. Idempotent if already
     /// Pairing. Does not relax the ARM guard: requestArm() still accepts IDLE_GROUND
     /// only, and ARM is separately rejected while Pairing.
-    /// Pairing（探索）への突入要求。IDLE_GROUND または IDLE_HELD（地上または手持ち、
-    /// 2026-09-12）で有効 — 未ペア時の自動突入とボタン再ペアに使う。INIT/武装/空中では
+    /// Pairing（探索）への突入要求。IDLE_GROUND または IDLE_HELD（地上または手持ち）
+    /// で有効 — 未ペア時の自動突入とボタン再ペアに使う。INIT/武装/空中では
     /// 拒否。既に Pairing なら冪等。ARM のガードは緩めない: requestArm() は引き続き
     /// IDLE_GROUND のみ受理し、Pairing 中は ARM を別途拒否する。
     ///
@@ -278,20 +349,27 @@ public:
     void notifyPairingComplete();
 
     /// Periodic update for TIME-DEFERRED transitions (call once per StateTask cycle).
-    /// Today this drives the comm-loss failsafe: a COMM_LOST while FLYING does not land
+    /// Today this drives the comm-loss failsafe: a COMM_LOST while TAKEOFF / FLYING does not land
     /// immediately — it arms a timer (handleAlert) and this method commands the
-    /// FLYING → LANDING transition only after the hover grace period elapses
+    /// TAKEOFF / FLYING → LANDING transition only after the hover grace period elapses
     /// (requirements §9: "hover hold 3 s → auto landing"). Kept separate from
     /// handleAlert because the failsafe raises COMM_LOST only once (rising edge), so the
     /// elapsed-time check needs an independent periodic tick, not another alert.
     /// 時間遅延つき遷移の周期更新（StateTask の各サイクルで1回呼ぶ）。現状は通信断
-    /// フェイルセーフを駆動する: FLYING 中の COMM_LOST は即着陸せず、タイマを起動
-    /// （handleAlert）し、ホバー猶予が経過してから本メソッドが FLYING → LANDING を
+    /// フェイルセーフを駆動する: TAKEOFF・FLYING 中の COMM_LOST は即着陸せず、タイマを起動
+    /// （handleAlert）し、ホバー猶予が経過してから本メソッドが TAKEOFF・FLYING → LANDING を
     /// 指令する（要件§9「ホバー維持3秒→自動着陸」）。failsafe は COMM_LOST を立ち上がり
     /// エッジで1回だけ発報するので、経過判定にはアラートでなく独立した周期ティックが要る。
     ///
+    /// Also runs the downward-ToF silence response every call (handleToFSilence): a ToF
+    /// that stops while armed aborts the auto-takeoff / lands the craft, and ARM is refused
+    /// on the ground (ArmBlock::TofSilent).
+    /// 毎回、下向き ToF の出力停止への応答（handleToFSilence）も実行する: 武装中に ToF が止まれば
+    /// 自動離陸を中止/着陸させ、地上では ARM を拒否する（ArmBlock::TofSilent）。
+    ///
     /// @param now_us  current time [us] (esp_timer_get_time) supplied by the caller
     /// @design requirements.md §9 — comm loss: hover 3 s → LANDING     [OK]
+    /// @design detailed_design.md §3.1 — ToF silent rows               [OK]
     /// @design architecture.md §4 — FAILSAFE as event                 [OK]
     void update(uint32_t now_us);
 
@@ -322,10 +400,36 @@ public:
     /// フライトモード変更コールバックを登録する
     void onModeChange(OnModeChangeCallback callback);
 
+    /// True when the latest requestModeChange() call was refused IN FLIGHT because of a ToF-silence
+    /// episode and its switch edge was therefore CONSUMED (ModeBlock::TofSwitchConsumed): StateTask
+    /// must drop the edge instead of retrying it, so the mode never switches by itself when the ToF
+    /// recovers; the pilot flips the switch again.
+    /// 直近のモード変更要求が、ToF 出力停止のエピソードのため「飛行中」に拒否され、そのスイッチの
+    /// エッジが「消費」されたとき true（ModeBlock::TofSwitchConsumed）: StateTask はエッジを再試行
+    /// せずに捨てる。ToF が復帰してもモードがパイロットの操作なしに切り替わらず、パイロットがスイッチを入れ直す。
+    bool isModeRequestConsumed() const { return last_mode_request_consumed_; }
+
+    /// True while a downward-ToF silence EPISODE is in progress: no new sample for
+    /// sf::limits::kTofSilenceUs (or never one), only invalid samples while flying, or the estimator
+    /// has not re-acquired the ToF yet. The judgement is Failsafe's (R16); this reads the published
+    /// level (failsafe_status.tof_silent) through this task's FailsafeStatusGuard, FRESH at every
+    /// call, so a status nobody refreshes reads as silent.
+    /// 下向き ToF の出力停止の「エピソード」が進行中なら true: sf::limits::kTofSilenceUs の間新サンプル
+    /// 無し（または一度も無い）、飛行中に無効サンプルだけ、または推定器がまだ ToF を取り込み直して
+    /// いない。判定は Failsafe のもの（R16）で、ここでは発行済みのレベル（failsafe_status.tof_silent）を
+    /// このタスクの FailsafeStatusGuard を通して、呼ぶたびに「最新」を読む。誰も更新しない状態は
+    /// 出力停止と読む。
+    bool isToFSilent() const;
+
 private:
     /// Execute state transition with callbacks
     /// コールバック付きで状態遷移を実行する
     void transition(FlightState new_state);
+    void enterState(FlightState old_state, FlightState new_state);   // switch the state and apply what the entry implies / 状態を切り替え、入ることが意味する処理を行う
+
+    /// Back on the ground: reset the flight mode to STABILIZE and fire the mode callbacks (called by transition() on entering IDLE_GROUND)
+    /// 接地に戻った: 飛行モードを STABILIZE にリセットし、モードのコールバックを呼ぶ（transition() が IDLE_GROUND に入るときに呼ぶ）
+    void resetModeOnGround();
 
     /// Publish current state to system.mode topic
     /// 現在の状態をsystem.modeトピックに発行する
@@ -337,8 +441,59 @@ private:
     /// （requestArm が従い、update が発行する）。
     ArmBlock evaluateArmBlock() const;
 
+    /// Pre-arm gate 1: a valid voltage reading at or below the USB / unsafe threshold.
+    /// ARM 前判定1: 有効な電圧読みが USB / 危険閾値以下。
+    bool isBatteryUnsafeForArm() const;
+
+    /// Pre-arm gate 4: attitude/gravity mismatch (TiltMismatch) or not yet verified (TiltPending).
+    /// ARM 前判定4: 姿勢と重力の不一致（TiltMismatch）または未検証（TiltPending）。
+    ArmBlock evaluateAttitudeGate() const;
+
     /// Log the refusal reason / 拒否理由をログ出力
     void logArmRejected(ArmBlock reason) const;
+
+
+    /// Execute the state machine's response to an AlertType::TOF_SILENT alert (see
+    /// tof_silence_policy.hpp): disarm on the ground / land from an altitude mode / warn only in
+    /// ACRO and STABILIZE. Same form as the COMM_LOST handling: Failsafe detects, this decides.
+    /// AlertType::TOF_SILENT アラートに対する状態機械の応答を実行する（tof_silence_policy.hpp 参照）:
+    /// 地上なら DISARM・高度モードなら着陸・ACRO と STABILIZE では警告のみ。COMM_LOST の扱いと同じ形:
+    /// Failsafe が検出し、ここが判断する。
+    void handleToFSilenceAlert();
+
+    /// True in the states that accept a flight-mode change (IDLE_GROUND, ARMED_GROUND, FLYING).
+    /// フライトモード変更を受理する状態（IDLE_GROUND・ARMED_GROUND・FLYING）なら true。
+    bool modeChangeAllowedInState() const;
+
+    /// Log why an altitude mode lands on a ToF-silence episode / 高度モードが ToF 出力停止で着陸する理由をログ出力
+    void logToFSilenceLanding() const;
+
+    // Per-alert responses of handleAlert() (one function per alert, each short)
+    // handleAlert() のアラート別の応答（アラートごとに 1 関数、いずれも短い）
+    void handleImpactAlert(AlertType type);
+    bool completeBlindLandingByImpact(AlertType type);   // IMPACT while LANDING with a silent ToF = touchdown, not an emergency / ToF 出力停止中の LANDING での IMPACT は接地（非常でない）
+    void handleCommLostAlert(const SystemAlert& alert);
+    void handleLowBatteryAlert(const SystemAlert& alert);
+    void handleEskfDivergedAlert();
+
+    /// End the LANDING by time while the ToF is silent (no ToF → no touchdown by height; the
+    /// impact-based touchdown is detected by ImuTask). Called every update().
+    /// ToF が出力停止している間の LANDING を時間で終える（ToF が無いと高さでは接地を検出できない。
+    /// 衝撃による接地は ImuTask が検出する）。毎回の update() から呼ぶ。
+    void handleBlindLandingTimeout(uint32_t now_us);
+
+    /// Land (TAKEOFF / FLYING → LANDING) once the hover grace after a COMM_LOST alert has elapsed (decideCommLossLanding()).
+    /// COMM_LOST アラートからのホバー猶予が経過したら着陸（TAKEOFF・FLYING → LANDING）させる（decideCommLossLanding()）。
+    void handleCommLossGrace(uint32_t now_us);
+
+    /// Refuse a switch into ALT_HOLD / POS_HOLD while the downward ToF is silent; true = refused.
+    /// 下向き ToF が出力停止中の ALT_HOLD / POS_HOLD への切り替えを拒否する。true = 拒否。
+    bool refuseModeForToFSilence(FlightMode new_mode);
+
+
+    /// Clear SystemMode.mode_block (republish only if it was set).
+    /// SystemMode.mode_block を下ろす（立っていたときだけ再発行）。
+    void clearModeBlock();
 
     /// Re-evaluate evaluateArmBlock() and republish system_mode if it changed
     /// evaluateArmBlock() を再評価し、変化があれば system_mode を再発行
@@ -351,6 +506,7 @@ private:
     // Current state
     // 現在の状態
     FlightState state_ = FlightState::INIT;
+    uint32_t state_since_us_ = 0;   // [us] when state_ was entered (published as SystemMode.state_since_us) / state_ に入った時刻（SystemMode.state_since_us として発行）
     FlightMode mode_ = FlightMode::STABILIZE;
 
     // Pairing state (parallel to FlightState). Owned here; comm reflects it.
@@ -375,6 +531,47 @@ private:
     // 着陸させる。着陸時または FLYING を外れた時にクリアする。
     bool     comm_lost_pending_ = false;
     uint32_t comm_lost_time_us_ = 0;
+    // Time since comm_lost_time_us_ (signed age, saturating); isSilent(grace) = grace elapsed.
+    // comm_lost_time_us_ からの経過（符号付き、飽和）。isSilent(猶予) = 猶予経過。
+    SilenceWatch comm_lost_watch_;
+
+    // Why the latest flight-mode change request was refused (SystemMode.mode_block); republished
+    // on change only. Set by requestModeChange() when it refuses an altitude mode while the ToF
+    // is silent, cleared when a request is accepted or the ToF is alive again.
+    // 直近のモード変更要求が拒否された理由（SystemMode.mode_block）。変化時のみ再発行。ToF が出力
+    // 停止中に高度モードを拒否したとき requestModeChange() が立て、要求が受理されるか ToF が
+    // 復帰すると下ろす。
+    ModeBlock mode_block_ = ModeBlock::None;
+
+    // The latest ToF-silence verdict, read through the staleness guard (this task's own instance).
+    // Starts silent: before the first reading nothing is vouched for.
+    // 最新の ToF 出力停止の判定。鮮度のガード（このタスク自身のインスタンス）を通して読む。
+    // 出力停止から始まる: 最初の読みの前は何も保証されていない。
+    // `mutable`: isToFSilent() is a const query that refreshes them (a cache of the latest reading).
+    // `mutable`: isToFSilent() は const の問い合わせで、これらを更新する（最新の読みのキャッシュ）。
+    // True only when the LATEST requestModeChange() call was refused and consumed (not a standing
+    // block: a later request that the state merely defers, e.g. during FLIP, must keep its edge).
+    // 「直近の」requestModeChange() 呼び出しが拒否され消費されたときだけ true（継続する block では
+    // ない: 状態が単に保留する後の要求、例えば FLIP 中のものは、エッジを保たねばならない）。
+    bool last_mode_request_consumed_ = false;
+
+    mutable FailsafeStatusGuard tof_guard_;
+    mutable FailsafeStatus      tof_status_ = {true, static_cast<uint8_t>(ToFSilenceReason::StatusStale), 0};
+
+    // Counts TOF_SILENT alerts handled as WarnOnly, so the warning tone sounds on the first one and
+    // then only every kToFWarnToneEveryN-th (the alert is re-raised about once a second).
+    // WarnOnly として処理した TOF_SILENT アラートの数。警告音は最初の 1 回と、以後 kToFWarnToneEveryN
+    // 回に 1 回だけ鳴らす（アラートは約 1 秒ごとに再発報される）。
+    uint8_t tof_warn_count_ = 0;
+
+    // LANDING timer: how long the state has been LANDING, from the moment it entered LANDING (no ToF → no touchdown
+    // detection by height, so a landing that meets a silent ToF is ended by time, see
+    // sf::limits::kBlindLandingTimeoutUs). Runs while LANDING, whether the ToF is alive or silent.
+    // LANDING のタイマ: 状態が LANDING に入った時刻からの経過時間（ToF が無いと高さで接地を検出できないため、
+    // 出力停止した ToF に出会った着陸は時間で終える。sf::limits::kBlindLandingTimeoutUs 参照）。
+    // ToF が動作していても出力停止でも、LANDING の間は計時する。
+    LandingClock landing_clock_;   // time since the state entered LANDING (tof_silence_policy.hpp) / 状態が LANDING に入ってからの時間
+    LandingEnd last_landing_end_     = LandingEnd::None;
 
     // Direction captured by the most recent accepted requestFlip() — read by the
     // onEnter(FLYING, FLIP) callback (state_task.cpp) to publish

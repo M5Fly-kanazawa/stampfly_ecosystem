@@ -117,6 +117,7 @@ enum class AlertType : uint8_t {
     USB_POWER      = 4,   // USB power only, no LiPo / USB給電のみ
     ESKF_DIVERGED  = 5,   // State estimator diverged / 推定器発散
     GYRO_ANOMALY   = 6,   // Abnormal angular rate / 異常角速度
+    TOF_SILENT     = 7,   // Downward ToF silence episode: no new sample, only invalid samples while flying, or the estimator has not re-acquired it / 下向き ToF の出力停止のエピソード: 新サンプル無し、飛行中に無効サンプルだけ、または推定器が取り込み直していない
 };
 
 /// Alert severity levels
@@ -144,6 +145,15 @@ inline bool isArmed(FlightState state)
            state == FlightState::FLYING ||
            state == FlightState::LANDING ||
            state == FlightState::FLIP;
+}
+
+/// Whether the CLI `reboot` is accepted in a state: only when disarmed. The restart stops the
+/// motors at once, so while armed it is refused with a message (like `param save`).
+/// CLI の `reboot` を状態で受理するか: disarmed のときだけ。再起動はモータを即座に止めるので、
+/// armed 中は（`param save` と同様に）メッセージ付きで拒否する。
+inline bool isRebootAllowed(FlightState state)
+{
+    return !isArmed(state);
 }
 
 /// Check if a state implies airborne (in the air)

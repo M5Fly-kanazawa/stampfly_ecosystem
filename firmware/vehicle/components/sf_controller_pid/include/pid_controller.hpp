@@ -24,10 +24,15 @@
 
 #pragma once
 
+#include "blind_descent.hpp"   // sf::BlindDescent (velocity loop of the descent without a ToF)
 #include "controller.hpp"
+#include "flight_limits.hpp"   // sf::limits::kAltitudeCeilingM
 #include "flip_sequencer.hpp"
 #include "pid.hpp"
+#include "sensor_freshness.hpp"
 #include "sf_math.hpp"
+#include "thrust_excitation.hpp"   // sf::ThrustExcitation (waveform, start / abort judgement, state machine)
+#include "vertical_velocity_estimator.hpp"   // sf::VerticalVelocityEstimator
 
 namespace sf {
 
@@ -40,16 +45,26 @@ public:
         const CommandSetpoint& setpoint,
         float dt) override;
 
+    /// Feed the link / guidance staleness watches (every cycle, armed or not; idempotent).
+    /// リンク・誘導の鮮度監視器へ観測を与える（ARM 中か否かに関わらず毎周期。冪等）。
+    void observeLinks(const StateEstimate& state, const CommandSetpoint& setpoint) override;
+
     void reset() override;
     void onModeChange(FlightMode new_mode) override;
     void onLanding() override;
     void onTakeoff() override;
     void onTakeoffComplete() override;
     bool isTakeoffComplete() const override { return takeoff_reached_; }
+    float verticalVelocityUp() const override { return vertical_velocity_.velocityUp(); }
+    float blindThrustRatio() const override { return blind_descent_.thrustRatio(); }
+    float verticalRiseM() const override { return vertical_velocity_.riseM(); }
+    bool positionHoldTarget(float& north_m, float& east_m) const override;
     void setGuidanceTarget(const GuidanceTarget& target,
                            const CommandSetpoint& current_sticks) override;
     bool isGuidanceActive() const override { return guidance_active_; }
     void startExcitation(const SysidCommand& cmd) override;
+    void startThrustExcitation(const ThrustExcitationCommand& command) override;
+    void fillDiagnostics(ControllerStatus& status) const override;
 
     // Flip maneuver (docs/plans/flip-maneuver-plan.md §4.1) / 宙返りマニューバ
     void onFlip(FlipDirection dir) override;
@@ -86,7 +101,16 @@ private:
     /// held while Grounded. Called once per compute() cycle.
     /// 現在のフェーズに応じて姿勢・レート積分器を保持（または解放）する: Grounded では保持。
     /// compute() の毎周期に1回呼ぶ。
+    void loadBlindDescentParams();   // ToF-silent descent settings / ToF なしの降下の設定
     void applyGroundIntegratorHold();
+    float stickClimbRate(float throttle_axis) const;                      // climb rate the throttle stick commands / スロットルスティックが指令する上昇率
+    float altitudeHoldClimbRate(float throttle_axis, float altitude);   // stick / rc-guidance climb rate, limited at the altitude ceiling / スティック・rc 誘導の上昇率（高度上限で制限）
+    float limitClimbAboveCeiling(float velocity_setpoint, float altitude);   // no climb command above the ceiling + margin; the target returns to the ceiling / 上限 + 余裕を超えたら上昇の指令を出さず、目標を上限へ戻す
+    float ceilingBrakeClimbRate(const StateEstimate& state, float eskf_climb_rate) const;   // climb rate the ceiling brake judges (integral only where the ESKF cannot be believed) / 天井ブレーキが判定する上昇率（ESKF を信用できない場面だけ積分）
+    float brakeAboveCeiling(float thrust, float altitude, float climb_rate) const;   // thrust at most kAltitudeCeilingBrakeFrac x support while the craft would stop above the ceiling + margin / 上限 + 余裕より上で止まる見込みなら推力を支持推力の kAltitudeCeilingBrakeFrac 倍以下に
+    float takeoffClimbRate(float eskf_climb_rate) const;   // climb rate of the auto-takeoff velocity loop: the ESKF's plus the excess climb that only the accelerometer integral shows / 自動離陸の速度ループの上昇率: ESKF の値に、加速度積分だけが示す超過分の上昇を足したもの
+    bool  restingOnGround(float thrust) const;   // Grounded phase and a thrust below kVerticalVelocityRestThrustFrac x hover / Grounded フェーズかつ推力が hover の kVerticalVelocityRestThrustFrac 倍未満
+    float supportReferenceThrust() const;   // the thrust that holds the craft (support calibration, early estimate, lowered hover estimate) / 機体を支える推力（支持推力の較正、早い推定、低くしたホバー推力の見積もり）
 
     /// POS_HOLD cascade: position/velocity error → tilt setpoints (roll/pitch).
     /// Writes roll_sp/pitch_sp [rad], overriding the stick values in the caller.
@@ -130,7 +154,8 @@ private:
     //                  vertical channel is automated. The cascade decelerates near the
     //                  target, so the craft CAPTURES it (no overshoot); isTakeoffComplete()
     //                  reports it and the state machine moves TAKEOFF→FLYING. The ToF
-    //                  0.15m airborne edge is the ESKF vertical handoff only (ImuTask).
+    //                  0.15m airborne edge is the ground flag's (not a takeoff trigger); the ESKF
+    //                  vertical handoff (ImuTask) has its own lower height, kEstimatorReleaseHeightM.
     //   Airborne     — normal mode law. ALT_HOLD holds the target captured at takeoff,
     //                  or the current altitude on an in-flight switch into ALT/POS
     //                  (onModeChange). STABILIZE/ACRO ignore the phase (manual throttle).
@@ -178,29 +203,33 @@ private:
     // 抑制）、hover は Airborne のみ（低周波の電池電圧低下外乱を除去する強い積分）。
     // alt_vel_.ti の唯一の書き手は applyAltVelTiForPhase()（定義は pid_controller.cpp）。
     float alt_vel_ti_climb_ = 2.5f;
-    float alt_vel_ti_hover_ = 2.5f;
+    // Initial values only: loadParams() overwrites both from the table (altitude.vel.ti_hover
+    // default 2.0, the counterpart of the merge-off ToF; see params.cpp).
+    // 初期値のみ。loadParams() が table から両方を上書きする（altitude.vel.ti_hover の既定 2.0。
+    // 併合なしの ToF と対。params.cpp 参照）。
+    float alt_vel_ti_hover_ = 2.0f;
 
     // Position control PIDs / 位置制御PID
     PID pos_x_, pos_y_;
     PID vel_x_, vel_y_;
 
     // Constants / 定数
-    float max_rate_       = 1.0f;    // [rad/s] ACRO stick → rate sp scale (legacy ROLL/PITCH_RATE_MAX)
-    float max_yaw_rate_   = 5.0f;    // [rad/s] max yaw rate (legacy YAW_RATE_MAX)
+    float max_rate_       = 1.0f;    // [rad/s] ACRO stick → rate sp scale (same value as ROLL/PITCH_RATE_MAX of the flight-proven reference firmware)
+    float max_yaw_rate_   = 5.0f;    // [rad/s] max yaw rate (same value as YAW_RATE_MAX of the flight-proven reference firmware)
     float max_angle_      = 0.5236f; // [rad] max tilt (30 deg)
     // Attitude-loop output limit: how hard the angle loop may command the rate
     // loop. Distinct from max_rate_ (the ACRO stick scale): a 30° tilt error with
     // kp=5 wants 2.6 rad/s, so clamping at the 1.0 rad/s stick scale would cripple
-    // STABILIZE recovery. Legacy vehicle/ MAX_RATE_SETPOINT = 3.0 rad/s.
+    // STABILIZE recovery. Same value as MAX_RATE_SETPOINT (3.0 rad/s) of the flight-proven reference firmware.
     // 姿勢ループ出力上限: 角度ループがレートループに指令できる上限。max_rate_
     // （ACRO スティックスケール）とは別物 — 30° 誤差×kp=5 は 2.6 rad/s を要求するため
-    // 1.0 rad/s で切ると STABILIZE の復元が利かない。旧 vehicle/ の
-    // MAX_RATE_SETPOINT = 3.0 rad/s を踏襲。
+    // 1.0 rad/s で切ると STABILIZE の復元が利かない。飛行実績のある別ファームの
+    // MAX_RATE_SETPOINT = 3.0 rad/s と同じ値。
     float max_att_rate_sp_ = 3.0f;   // [rad/s] attitude-loop output limit
     // Thrust output is PHYSICAL total thrust [N]: the B^-1 mixer (actuator.cpp)
     // allocates it across the motors and converts to duty via the motor curve.
     // max_thrust_ = 4 × max-per-motor (0.168 N) = 0.672 N (T/W ≈ 1.85).
-    // hover_thrust_ = mg × 1.12: the 1.12 is the legacy vehicle/'s FLIGHT-MEASURED
+    // hover_thrust_ = mg × 1.12: the 1.12 is the FLIGHT-MEASURED correction of the flight-proven reference firmware
     // correction (HOVER_THRUST_CORRECTION, stable 1.11–1.13 across logs) — the
     // motor curve over-promises thrust by ~12% on real hardware, and both
     // firmwares share that curve. In SILS the plant inverts the curve exactly, so
@@ -208,7 +237,7 @@ private:
     // ±0.15 N limit).
     // スラスト出力は物理の総推力 [N]: B^-1 ミキサーが各モータに配分しモータ曲線で duty に。
     // max_thrust_ = 4×最大/モータ(0.168N) = 0.672N（T/W≈1.85）。
-    // hover_thrust_ = mg×1.12: 1.12 は旧 vehicle/ の「飛行実測」補正
+    // hover_thrust_ = mg×1.12: 1.12 は飛行実績のある別ファームの「飛行実測」補正
     // （HOVER_THRUST_CORRECTION、ログ全体で 1.11–1.13 と安定）— モータ曲線は実機で
     // 推力を約12%過大に見積もり、曲線は両ファーム共通。SILS ではプラントが曲線を厳密に
     // 逆変換するため +12% の偏りは速度ループ積分（±0.15N 上限内）が吸収する。
@@ -217,23 +246,23 @@ private:
     // ALT_HOLD manual stick rates (param altitude.climb_rate / .descent_rate, separately
     // tunable). Throttle stick is spring-centred (centre=hold); up commands a climb up to
     // max_climb_rate_, down a descent up to max_descent_rate_. Distinct from the AUTO rates
-    // (takeoff_climb_rate_ / landing_descent_rate_). Legacy vehicle's MAX_CLIMB/DESCENT_RATE.
+    // (takeoff_climb_rate_ / landing_descent_rate_). Same values as MAX_CLIMB/DESCENT_RATE of the flight-proven reference firmware.
     // ALT_HOLD の手動スティック速度（param altitude.climb_rate / .descent_rate、別々に調整可）。
     // スロットルはバネ中央（中央=ホールド）、上=max_climb_rate_ まで上昇・下=max_descent_rate_
     // まで降下。自動レート（takeoff_climb_rate_ / landing_descent_rate_）とは別物。
-    float max_climb_rate_   = 0.5f;  // [m/s] up   (= legacy MAX_CLIMB_RATE / ALT_OUTPUT_MAX)
-    float max_descent_rate_ = 0.5f;  // [m/s] down (= legacy MAX_DESCENT_RATE)
-    // Vertical-velocity-loop output limit [N]. Legacy vehicle/ VEL_OUTPUT_MAX:
+    float max_climb_rate_   = 0.5f;  // [m/s] up   (= MAX_CLIMB_RATE / ALT_OUTPUT_MAX of the reference firmware)
+    float max_descent_rate_ = 0.5f;  // [m/s] down (= MAX_DESCENT_RATE of the reference firmware)
+    // Vertical-velocity-loop output limit [N]. VEL_OUTPUT_MAX of the flight-proven reference firmware:
     // the proven alt gains were tuned against this saturation, and it also bounds
     // how far the hover-thrust bias can pull the integrator.
-    // 鉛直速度ループ出力上限 [N]。旧 vehicle/ の VEL_OUTPUT_MAX。実績高度ゲインは
+    // 鉛直速度ループ出力上限 [N]。飛行実績のある別ファームの VEL_OUTPUT_MAX。実績高度ゲインは
     // この飽和と組で調整されており、ホバー推力偏りによる積分の引き込みも抑える。
-    float max_thrust_correction_ = 0.15f;  // [N] (= legacy VEL_OUTPUT_MAX)
+    float max_thrust_correction_ = 0.15f;  // [N] (= VEL_OUTPUT_MAX of the reference firmware)
     float stick_deadzone_ = 0.1f;
     float alt_setpoint_   = 0;       // [m] captured altitude (ALT_HOLD target)
     bool  capture_alt_    = false;   // capture alt_setpoint on the next ALT_HOLD compute
 
-    // Throttle re-center gate (2026-06-14 redesign). After an (auto-)takeoff or an
+    // Throttle re-center gate. After an (auto-)takeoff or an
     // in-flight switch INTO ALT/POS, the throttle stick may rest off-center; treating
     // it immediately as a climb/descend command would jump the altitude. The gate
     // stays CLOSED (throttle ignored for altitude) until the stick is first seen within
@@ -242,7 +271,7 @@ private:
     // in-flight switch) and reset(). RC-only: guidance/API drives altitude via the
     // walking setpoint, not the throttle path, so the gate never blocks an API flight.
     // No timeout — re-centering the throttle is the pilot's natural next action.
-    // スロットル再センターロック（2026-06-14 再設計）。（自動）離陸後や飛行中の ALT/POS
+    // スロットル再センターロック。（自動）離陸後や飛行中の ALT/POS
     // 進入直後はスロットルが中央から外れていることがあり、それを即座に上昇/下降指令と
     // みなすと高度がジャンプする。ロックはスティックが初めて中央デッドゾーン内に入るまで
     // 「掛かった」状態（高度に対しスロットル無視）で、中央に戻ると「解除」されて通常どおり上昇/下降を指令する。
@@ -320,6 +349,27 @@ private:
     uint32_t sysid_seq_ = 0;           // result sequence / 結果シーケンス
     SysidFreqResult sysid_pending_{};  // completed point awaiting fetch / 取得待ちの完了点
     bool     sysid_pending_valid_ = false;
+    // Thrust excitation (see IController::startThrustExcitation and thrust_excitation.hpp). The request is latched here and
+    // judged in the next compute(), where the state estimate and the setpoint are at hand; the signal is added to the total
+    // thrust at the end of compute() (output.thrust), after the hover thrust, the correction, the DOB and the clamps.
+    // 推力励振（IController::startThrustExcitation と thrust_excitation.hpp 参照）。要求はここで保持し、状態推定と設定点が
+    // 手元にある次の compute() で判断する。信号は compute() の最後（output.thrust）、ホバー推力・補正・DOB・クランプの後で総推力へ足す。
+    ThrustExcitation thrust_excitation_;
+    ThrustExcitationCommand thrust_excitation_pending_command_{};
+    bool     thrust_excitation_pending_ = false;      // a request waits for the next compute() / 要求が次の compute() を待っている
+    uint32_t thrust_excitation_ack_ = 0;              // sequence of the last request seen / 最後に見た要求の通し番号
+    float    thrust_excitation_sticks_[4] = {};       // stick snapshot at the request: roll, pitch, yaw, throttle axis / 要求のときのスティック
+    // Control references mirrored for the 50 Hz log (see fillDiagnostics): the velocity command of the altitude loop and the
+    // stick / rc climb-rate command of this cycle.
+    // 50 Hz の記録のために写す制御目標（fillDiagnostics 参照）: 高さのループの速度指令と、この周期のスティック・rc の上昇率の指令。
+    float    reference_velocity_command_ = 0.0f;      // [m/s]
+    float    reference_climb_rate_command_ = 0.0f;    // [m/s]
+    float runThrustExcitation(const StateEstimate& state, const CommandSetpoint& setpoint, const math::Vec3& euler);   // judge a latched request and step the excitation / 保持した要求を判断し、励振を 1 歩進める
+    ThrustExcitationFacts buildThrustExcitationFacts(const StateEstimate& state, const CommandSetpoint& setpoint,
+                                                     const math::Vec3& euler) const;   // the facts the judgement reads / 判断が読む事実
+    bool guidanceStill(const StateEstimate& state) const;   // no guidance, or one that has arrived and is not moving the craft / 誘導なし、または着いていて機体を動かしていない
+    bool sticksMovedSinceRequest(const CommandSetpoint& setpoint) const;   // any stick left its snapshot by more than stick_move_cancel_ / スティックがスナップショットから stick_move_cancel_ を超えて動いた
+    float addExcitation(float thrust, float excitation) const;   // thrust + excitation clamped to the physical range; thrust itself when the excitation is 0 / 物理範囲にクランプした thrust + 励振。励振が 0 なら thrust そのもの
     static constexpr float kExciteAmpMax = 1.5f;   // [rad/s]
     static constexpr float kExciteDurMax = 10.0f;  // [s]
     static constexpr float kChirpF0      = 1.0f;   // [Hz] chirp start
@@ -327,6 +377,22 @@ private:
     static constexpr float kDoubletHalfS = 0.3f;   // [s] doublet half period
 
     bool  guidance_active_   = false;
+
+    /// True only while guidance really drives the yaw rate: the guidance block in compute()
+    /// runs in POS_HOLD and above, in the Airborne vertical phase. The heading hold must be
+    /// skipped under exactly this condition and no other. `guidance_active_` alone is not
+    /// enough: it stays set through TakeoffClimb and LANDING, where the guidance block does
+    /// not run, so a yaw-stick offset would become the yaw-rate setpoint (2026-11-22 flight).
+    /// @design detailed_design.md §4 — heading hold through LANDING (INV-2, §3 note 6, §3.1 sequence default row)   [OK]
+    /// guidance がヨー角速度を実際に駆動しているときだけ真。compute() の guidance ブロックは
+    /// POS_HOLD 以上かつ Airborne でだけ動く。ヘディングホールドを止めるのはこの条件だけ。
+    /// `guidance_active_` だけでは足りない: TakeoffClimb と LANDING でも立ったままで、そこでは
+    /// guidance ブロックが動かないため、ヨースティックのずれが角速度の目標になる（2026-11-22 の飛行）。
+    bool guidanceOwnsYaw() const
+    {
+        return guidance_active_ && current_mode_ >= FlightMode::POS_HOLD &&
+               phase_ == VerticalPhase::Airborne;
+    }
     uint8_t guide_mode_      = 0;          // 1=position seek, 2=velocity(rc) / 1=位置シーク,2=速度
     float guide_pos_[3]      = {0, 0, 0};  // [m] NED target (mode 1) / NED 目標
     float guide_yaw_         = 0;          // [rad] target yaw (mode 1) / 目標ヨー
@@ -344,9 +410,11 @@ private:
     float guide_vz_          = 0;          // [m/s] climb rate up+ (mode 2) / 上昇率
     float guide_vyaw_        = 0;          // [rad/s] yaw rate cw+ (mode 2) / ヨーレート
     uint32_t guide_stamp_    = 0;          // [us] last velocity-target stamp / 最終速度目標時刻
+    SilenceWatch guide_watch_;             // time since guide_stamp_ changed / 時刻印の更新からの経過
+    SilenceWatch link_watch_;              // time since the setpoint stamp changed / setpoint 時刻印の更新からの経過
     float stick_snapshot_[4] = {0, 0, 0, 0};  // r,p,y,thr at engage / 設定時スティック
-    float guide_yaw_kp_      = 2.0f;       // [1/s] yaw P gain / ヨー P ゲイン
-    float guide_yaw_rate_max_ = 1.0f;      // [rad/s] yaw turn rate limit / ヨー回頭率上限
+    float guide_yaw_kp_      = sf::limits::kGuidanceYawKpPerSec;       // [1/s] yaw P gain / ヨー P ゲイン
+    float guide_yaw_rate_max_ = sf::limits::kGuidanceYawRateMaxRadPerSec;      // [rad/s] yaw turn rate limit / ヨー回頭率上限
     float stick_move_cancel_ = 0.15f;      // stick departure to cancel / 解除閾値
     float max_pos_vel_    = 1.0f;    // [m/s] POS_HOLD horizontal velocity setpoint limit
 
@@ -355,14 +423,14 @@ private:
     // estimator yaw (= bias-corrected gyro integral — no magnetometer needed).
     // Rationale: the rate loop nulls yaw RATE, not angle, so a yaw disturbance
     // torque random-walks the heading between pilot corrections. Flight-log
-    // replay (2026-06-11, kp=3): hands-off heading excursion 12.3°→5.7° mean,
+    // replay (kp=3): hands-off heading excursion 12.3°→5.7° mean,
     // and the heading RETURNS to target instead of drifting. Pilot yaw input
     // wins instantly; guidance owns yaw in API flights; kp=0 disables.
     // ヘディングホールド（STABILIZE 以上）。ヨースティック中立の間、離した瞬間に捕捉
     // した方位を推定ヨー角（=バイアス補正済みジャイロ積分 — 地磁気不要）のレート制限
     // 付き P ループで保持する。理由: レートループはヨー「角速度」しか戻さないため、
     // ヨー外乱トルクで方位は操縦修正の合間にランダムウォークする。フライトログ再生
-    // （2026-06-11, kp=3）: 手放し方位ずれ平均 12.3°→5.7°、かつ方位は流れず目標へ
+    // （kp=3）: 手放し方位ずれ平均 12.3°→5.7°、かつ方位は流れず目標へ
     // 戻る。パイロットのヨー入力が常に優先。API 飛行では誘導がヨーを所有。kp=0 で無効。
     bool  yaw_hold_active_ = false;
     float yaw_hold_target_ = 0;        // [rad] captured heading / 捕捉方位
@@ -447,8 +515,8 @@ private:
 
     // --- Acceleration-based disturbance observer (DOB) for the altitude vel
     // loop (opt-in, param altitude.dob.fc = 0 disables it — default OFF). ---
-    // Design: analysis/scripts/alt_dob_design/README.md §5 (2026-07-18,
-    // flight-log-driven closed-loop replay). Compares a nominal actuation
+    // Design: analysis/scripts/alt_dob_design/README.md §5 (flight-log-driven
+    // closed-loop replay). Compares a nominal actuation
     // model (pure delay + 1st-order lag) driven by the PAST thrust command
     // against the measured vertical specific force; the residual (external
     // disturbance the model does not explain) passes through a 2nd-order
@@ -459,8 +527,8 @@ private:
     // computeDobCorrection() / resetDobStates() in pid_controller.cpp.
     // --- 高度速度ループ用の加速度ベース外乱オブザーバ（DOB, opt-in, param
     // altitude.dob.fc=0 で無効=既定OFF）。---
-    // 設計: analysis/scripts/alt_dob_design/README.md §5（2026-07-18、フライト
-    // ログ駆動閉ループ再生）。過去の推力指令で駆動したノミナルアクチュエーション
+    // 設計: analysis/scripts/alt_dob_design/README.md §5（フライトログ駆動の
+    // 閉ループ再生）。過去の推力指令で駆動したノミナルアクチュエーション
     // モデル（純遅れ+1次遅れ）と実測鉛直の加速度計測定値を比較し、残差（モデルで説明できない
     // 外乱）を2次バターワースLPF（Q, 調整可fc）→固定0.03Hz HP（ウォッシュアウト、
     // DC所有権を速度ループ積分器＋ホバー推力学習へ残す＝帯域分離。README §3）に
@@ -530,7 +598,7 @@ private:
     // usually happens mid-transient (takeoff capture / in-flight switch while
     // arresting a climb). Zero-init or instantaneous-sample priming turns
     // either into a multi-second thrust bump — SILS flight test showed a full
-    // clamp-pinned collapse (alt_flight, DOB-enabled run, 2026-07-18). So:
+    // clamp-pinned collapse (alt_flight, DOB-enabled run). So:
     //  1) PRIME: average the residual over kDobPrimeCycles (0.25 s — the same
     //     window the sim's equilibrium init used), d_hat forced 0 meanwhile,
     //     then preset Q+washout to that average's steady state.
@@ -543,7 +611,7 @@ private:
     // §2）があり、さらに Airborne 進入はたいてい過渡の最中（離陸捕捉・上昇減速
     // 中の飛行中切替）に起きる。ゼロ初期化や瞬時値プライミングはどちらも数秒
     // スケールの推力バンプになる — DOB有効SILS飛行試験でクランプ張り付きの墜落を
-    // 実測（alt_flight, 2026-07-18）。よって:
+    // 実測（alt_flight）。よって:
     //  1) プライム: kDobPrimeCycles（0.25s、シムの平衡初期化と同じ窓）の残差
     //     平均を取り（その間 d_hat=0）、その定常状態へ Q+ウォッシュアウトを
     //     プリセット。
@@ -602,27 +670,25 @@ private:
     // clamps its output and gates its integrator at ±output_limit, so the limit
     // must be on the order of what the plant can deliver — with the default 1.0
     // the rate integrators could wind up to ~130× the available torque.
-    // Roll/pitch is the legacy vehicle/'s FLIGHT-PROVEN limit (ROLL/PITCH
+    // Roll/pitch is the FLIGHT-PROVEN limit of the reference firmware (ROLL/PITCH
     // _OUTPUT_LIMIT): the proven rate gains were tuned against this saturation.
     // It sits below the geometric maximum (2·0.168 N·0.023 m ≈ 7.7e-3 Nm),
     // leaving thrust headroom — full differential torque would starve the
     // collective. Yaw (geometric max 2·0.168 N·κ ≈ 1.38e-3 Nm at κ=4.10e-3,
-    // actuator.cpp; was ≈2.06e-3 Nm under the 2026-07-17..2026-08-02 κ=6.12e-3)
-    // is runtime-tunable via rate.yaw.max_torque after the NT-Kanazawa
-    // yaw-saturation diagnosis — default is the treatment value, rescaled by
-    // the exact same ratio as κ on 2026-08-03 (PURE rescale, physical torque
+    // actuator.cpp) is runtime-tunable via rate.yaw.max_torque after the
+    // NT-Kanazawa yaw-saturation diagnosis — default is the treatment value,
+    // scaled by the same ratio as κ (a pure rescale, physical torque
     // cap unchanged); provenance and the flight-proven-equivalent fallback
     // are in params.cpp.
     // レートループ出力上限（PID アンチワインドアップ用、loadParams 参照）。各 PID は
     // 出力と積分器を ±output_limit で判定するため、上限はプラントが出せる量の
     // オーダーと一致させる必要がある — 既定 1.0 のままだと積分器は実トルクの約130倍
-    // まで巻き上がる。ロール/ピッチは旧 vehicle/ の「飛行実績」上限（*_OUTPUT_LIMIT）で、
+    // まで巻き上がる。ロール/ピッチは飛行実績のある別ファームの「飛行実績」上限（*_OUTPUT_LIMIT）で、
     // 幾何最大値（2·0.168N·0.023m≈7.7e-3 Nm）より低く総推力の余裕を残す。ヨー（幾何最大
-    // 2·0.168N·κ≈1.38e-3 Nm、κ=4.10e-3。2026-07-17〜2026-08-02のκ=6.12e-3下では
-    // ≈2.06e-3 Nmだった）は NT金沢ヨー飽和診断を受け rate.yaw.max_torque でランタイム
-    // 調整可能 — 既定は治療値。2026-08-03にκと厳密に同じ比で再スケール（純粋な再スケール、
+    // 2·0.168N·κ≈1.38e-3 Nm、κ=4.10e-3）は NT金沢ヨー飽和診断を受け rate.yaw.max_torque でランタイム
+    // 調整可能 — 既定は治療値で、κと同じ比で換算した値（純粋な再スケール、
     // 物理トルク上限は不変）。出典と飛行実績等価のフォールバック値は params.cpp のコメント参照。
-    float max_roll_pitch_torque_ = 5.2e-3f;  // [Nm] legacy ROLL/PITCH_OUTPUT_LIMIT
+    float max_roll_pitch_torque_ = 5.2e-3f;  // [Nm] ROLL/PITCH_OUTPUT_LIMIT of the reference firmware
     float max_yaw_torque_        = 1.226e-3f; // [Nm] default = param rate.yaw.max_torque (SSOT params.cpp)
 
     // Autonomous landing descent rate (VerticalPhase::Landing — set by onLanding,
@@ -643,7 +709,7 @@ private:
     // works under the ceiling) yet decisive (the ceiling falls below ground-effect lift).
     // landing_settle_t_ accumulates time spent below the altitude trigger (reset by
     // onLanding / reset()). See pid_controller.cpp Landing branch + detailed_design §3 注8.
-    // 近地面の着地アシスト（Landing）。定速降下は接地近傍で地面効果と釣り合い機体が粘る。
+    // 近地面の着地アシスト（Landing）。定速降下は接地近傍で地面効果と釣り合い、機体が低い推力のまま高度を保つ。
     // kLandingSettleAltM 未満で推力上限を hover→kLandingSettleThrustFrac·hover へ
     // kLandingSettleRampS かけて絞り、まだ浮く機体を有界時間で確実に沈める（速度ループは上限内
     // で動くので穏やか、上限が地面効果揚力を下回るので確実）。landing_settle_t_ は高度トリガ未満で
@@ -652,6 +718,46 @@ private:
     static constexpr float kLandingSettleThrustFrac = 0.70f; // [-] ceiling floor = frac·hover / 上限の床
     static constexpr float kLandingSettleRampS     = 1.0f;   // [s] ramp duration hover→floor / ランプ時間
     float landing_settle_t_ = 0.0f;       // [s] time below the settle altitude / アシスト高度未満の経過時間
+
+    // Descent without a ToF (Landing phase while state.tof_silent): the altitude estimate and the ToF
+    // touchdown detection cannot be trusted, and the ESKF vertical velocity is not usable either
+    // (no altitude observation; pinned at zero below the ToF handoff height). The thrust is bounded by
+    // kNoTofThrustCapRatio x the SUPPORT thrust (the commanded thrust that held the craft, calibrated by the
+    // accelerometer over a window that opens when the craft leaves the floor: support_filter_), below the weight:
+    // the craft cannot climb whatever the velocity estimate says. While the vertical velocity of vertical_velocity_
+    // (an accelerometer integral that follows the ESKF while the ToF is healthy, vertical_velocity_estimator.hpp) is
+    // trusted (kVerticalVelocityTrustS after its last reset) sf::BlindDescent tracks -kBlindDescentRateMps by PI around
+    // the support thrust; after that the thrust is the constant ceiling. The late fall (blind_landing.hpp) is the last
+    // safety for an integral that has drifted. The loop starts when the descent begins (silence detected, or LANDING
+    // entered while already silent). The end of LANDING is not decided here: the touchdown detector (ImuTask: impact,
+    // then stillness, or the floor holding the craft up) or the time limit (StateManager). All the numbers live in
+    // sf::limits (one place) so the barometer stage can feed the same estimator.
+    // ToF なしの降下（state.tof_silent の間の Landing フェーズ）: 高度推定と ToF の接地検出を信用できず、
+    // ESKF の鉛直速度も使えない（高度の観測が無い。ToF の引き継ぎ高さより下では 0 に固定）。推力は
+    // kNoTofThrustCapRatio × 「支持推力」（機体を支えていた指令推力を、機体が床を離れたときに開く窓で加速度計により
+    // 較正した値: support_filter_）で上から抑える。これは重さより小さく、速度推定が何であれ機体は上昇できない。
+    // vertical_velocity_（ToF が健全な間は ESKF に従う加速度積分、vertical_velocity_estimator.hpp）の鉛直速度を
+    // 信用できる間（最後のリセットから kVerticalVelocityTrustS）は、sf::BlindDescent が支持推力を中心にした PI で
+    // −kBlindDescentRateMps を追従する。それを過ぎたら推力は上限の一定値。後半の低下（blind_landing.hpp）が、
+    // 積分がドリフトした場合の最後の安全策になる。ループは降下が始まる時点（出力停止を検知、または既に出力停止中に
+    // LANDING へ入った時点）から動く。LANDING の終わりはここでは決めない: 接地検出器（ImuTask: 衝撃のあとの静止、または
+    // 床が機体を支えている）か時間切れ（StateManager）。数値はすべて sf::limits（1 か所）にあり、気圧計の
+    // 段階で同じ推定器へ速度を融合できる。
+    float blindLandingThrust(float dt);
+    float landingBaseThrust() const;   // base of the closed-loop landing: the hover estimate, bounded by the support reference (calibrated, early estimate or lowered hover estimate) / 閉ループ着陸の基準: ホバー推力の見積もり（支持推力の基準 = 較正値、早い推定、低くしたホバー推力の見積もりで上を抑える）
+    float brakeRiseInLanding(float thrust, float climb_rate) const;   // while the craft rises in the LANDING, thrust at most a falling fraction of the support reference / LANDING 中に機体が上昇しているあいだ、推力を支持推力の基準の（下がる）割合以下に
+    float landingSettleCeiling(float altitude, float dt);   // near-ground settle assist: the falling thrust ceiling / 近地面の着地アシスト: 下がる推力の上限
+    float closedLoopLandingThrust(const StateEstimate& state, float dt);   // the ToF-alive descent / ToF 生存中の降下
+    float last_thrust_            = 0.0f;    // [-] thrust commanded last cycle (all phases) / 前周期の指令推力（全フェーズ）
+    SupportThrustFilter support_filter_;     // means of the commanded thrust and of the upward specific force over the window that opens when the craft
+                                             // has left the floor (the support thrust = their quotient x g; blind_landing.hpp)
+                                             // 機体が床を離れたときに開く窓での、指令推力と上向きの加速度計の測定値の平均（支持推力 = その商 × g）
+    void  updateBlindStartFilters(const StateEstimate& state, float thrust, float dt);   // feed support_filter_ / support_filter_ を進める
+    BlindDescent blind_descent_;             // the velocity loop of the blind descent / ToF なしの降下の速度ループ
+    BlindDescentGains blind_gains_;          // its gains (params safety.blind_descent.*; defaults sf::limits) / そのゲイン
+    VerticalVelocityEstimator vertical_velocity_;   // accelerometer-based vertical velocity (every armed cycle) / 加速度計に基づく鉛直速度（ARM 中は毎周期）
+    bool  tof_was_silent_ = false;           // state.tof_silent of the last cycle (the end of an episode aligns the velocity to the ESKF) / 前周期の state.tof_silent（エピソードの終わりに速度を ESKF へ合わせる）
+    void  updateVerticalVelocity(const StateEstimate& state, float dt);   // feed vertical_velocity_ / vertical_velocity_ を進める
 
     // Landing steerability gate: the pilot keeps roll/pitch/yaw during a landing
     // ONLY while the command link is live. Link-liveness = setpoint freshness
@@ -676,39 +782,40 @@ private:
     // 速度クランプで、目標が近づくと位置ループがこの率以下に減速し滑らかに捕捉する。
     float takeoff_climb_rate_ = 0.3f;     // [m/s] upward / 上向き上昇率
 
-    // Auto-takeoff target altitude (TakeoffClimb phase, ALT/POS). The default hover
-    // height after an ARM-triggered auto-takeoff — high enough to clear ground effect
-    // (0.15m ToF airborne is the ESKF handoff, NOT this control target). SSOT for the
-    // takeoff height: a core component cannot depend on main/config.hpp, so it lives
-    // here alongside the other vertical constants (hover_thrust_, takeoff_climb_rate_);
-    // the network-API takeoff inherits it by holding the post-takeoff altitude.
-    // 自動離陸の目標高度（TakeoffClimb フェーズ, ALT/POS）。ARM 起動の自動離陸後の既定
-    // ホバー高度 — 地面効果を抜ける高さ（0.15m ToF 空中検知は ESKF ハンドオフであって
-    // この制御目標ではない）。離陸高度の SSOT: コア部品は main/config.hpp に依存できないため、
-    // 他の鉛直定数（hover_thrust_, takeoff_climb_rate_）と並べてここに置く。ネットワーク
-    // API の離陸は離陸後の高度を保持することでこれを継承する。
-    float takeoff_target_alt_ = 0.5f;     // [m] / 目標高度
+    // Auto-takeoff target altitude (TakeoffClimb phase, ALT/POS): the hover height after
+    // an auto-takeoff, high enough to clear ground effect (the 0.15m ToF airborne edge of the ground
+    // flag and the ESKF handoff height kEstimatorReleaseHeightM are NOT this control target). The value is sf::limits::kAutoTakeoffTargetAltitudeM,
+    // shared with the API takeoff, which seeds its guidance target at the same height; the
+    // altitude ceiling (sf::limits::kAltitudeCeilingM) bounds it at build time.
+    // 自動離陸の目標高度（TakeoffClimb フェーズ, ALT/POS）: 自動離陸後のホバー高度。地面効果を
+    // 抜ける高さ（接地フラグの 0.15m ToF 空中検知と ESKF ハンドオフの高さ kEstimatorReleaseHeightM はこの制御目標ではない）。値は
+    // sf::limits::kAutoTakeoffTargetAltitudeM で、API の離陸と共有する（API は誘導目標を同じ高さで
+    // 初期化する）。高度上限（sf::limits::kAltitudeCeilingM）がビルド時にこれを縛る。
+    static constexpr float kTakeoffTargetAltM = limits::kAutoTakeoffTargetAltitudeM;   // [m] / 目標高度
+    float takeoff_target_alt_ = kTakeoffTargetAltM;     // [m] / 目標高度
 
     // Auto-takeoff complete (TakeoffClimb → Airborne, the controller-side TAKEOFF→FLYING
     // signal isTakeoffComplete). ROBUST one-sided "reached" + timeout backstop:
     //   reached  = altitude has climbed to within kTakeoffCaptureBandM of the target
     //              (one-sided, altitude >= target - band) sustained kTakeoffSettleCycles.
-    //   backstop = after kTakeoffMaxCycles in TakeoffClimb, complete unconditionally.
-    // The earlier two-sided band (|target-alt|<band) + low-velocity-settle never fired on
+    //   backstop = after kTakeoffMaxCycles in TakeoffClimb, complete unconditionally. A craft that the ToF positively shows to be still on the floor is NOT let through by StateTask
+    //              (decideTakeoff(), takeoff_policy.hpp: it holds TAKEOFF there and aborts after kAutoTakeoffNoLiftAbortUs); this controller does not judge the floor.
+    // Rejected alternative: a two-sided band (|target-alt|<band) + low-velocity-settle never fires on
     // hardware: a steady-state offset (real hover altitude ≠ setpoint) or vertical-velocity
-    // noise kept it out of the tight window, so the craft stayed in TakeoffClimb with the
+    // noise keeps it out of the tight window, so the craft stays in TakeoffClimb with the
     // roll/pitch sticks dead-sticked level (pid_controller.cpp lines ~190). The one-sided
     // reach is offset-immune (it fires on the way UP), and the timeout guarantees we always
     // leave TakeoffClimb so the pilot regains attitude control. Airborne ALT_HOLD then holds
-    // alt_setpoint_ = target (decision ②) and arrests any climb overshoot.
+    // alt_setpoint_ = target and arrests any climb overshoot.
     // 自動離陸完了（TakeoffClimb→Airborne、制御器側 TAKEOFF→FLYING 信号 isTakeoffComplete）。
     // ロバストな「片側到達」＋タイムアウト・バックストップ:
     //   到達 = 高度が目標の kTakeoffCaptureBandM 以内まで上昇（片側, altitude>=target-band）を
-    //          kTakeoffSettleCycles 持続。backstop = TakeoffClimb で kTakeoffMaxCycles 経過で無条件完了。
-    // 旧来の両側バンド+低速整定は実機で成立しなかった: 定常偏差（実保持高度≠setpoint）や鉛直速度
-    // ノイズで窓に入らず、機体が TakeoffClimb に留まりロール/ピッチが0固定された（compute 行~190）。
+    //          kTakeoffSettleCycles 持続。backstop = TakeoffClimb で kTakeoffMaxCycles 経過で無条件完了。ToF が床の上にいると「積極的に」示す機体は StateTask が通さず
+    //          （decideTakeoff()、takeoff_policy.hpp: そこで TAKEOFF を保ち、kAutoTakeoffNoLiftAbortUs 後に中止する）、この制御器は床の判断をしない。
+    // 不採用の案: 両側バンド+低速整定は実機で成立しない: 定常偏差（実保持高度≠setpoint）や鉛直速度
+    // ノイズで窓に入らず、機体が TakeoffClimb に留まりロール/ピッチが0固定される（compute 行~190）。
     // 片側到達は偏差非依存（上昇途中で成立）、タイムアウトは必ず TakeoffClimb を抜けることを保証し
-    // パイロットが姿勢制御を取り戻す。Airborne ALT_HOLD は alt_setpoint_=target を保持（決定②）し
+    // パイロットが姿勢制御を取り戻す。Airborne ALT_HOLD は alt_setpoint_=target を保持し
     // 行き過ぎを吸収する。
     static constexpr float    kTakeoffCaptureBandM = 0.05f;  // [m] reach within 5 cm below target
     static constexpr uint16_t kTakeoffSettleCycles = 20;     // 20 × 2.5ms = 50 ms sustained
@@ -763,9 +870,9 @@ private:
     // 評価を自ら呼べない。isTakeoffComplete()/isGuidanceActive() が
     // オンデマンド計算でなくキャッシュ済みフラグを読むのと同じ理由。
     bool            flip_ready_  = false;
-    // Master switch cached from param flip.enable (default OFF, first hardware
-    // flip failed 2026-10-02). / param flip.enable のマスタースイッチ（既定OFF、
-    // 実機初回の宙返りが失敗、2026-10-02）。
+    // Master switch cached from param flip.enable (default OFF: the flip is
+    // not yet reliable on hardware). / param flip.enable のマスタースイッチ（既定OFF:
+    // 宙返りは実機でまだ信頼できない）。
     bool            flip_enabled_ = false;
     FlipBlockReason flip_reason_ = FlipBlockReason::NotFlying;
 

@@ -28,6 +28,7 @@
 
 #include "flight_state.hpp"
 #include "data_types.hpp"
+#include "failsafe_status_guard.hpp"   // a stale failsafe_status reads as ToF silent
 #include "led.hpp"
 #include "buzzer.hpp"
 #include <cstdint>
@@ -112,9 +113,9 @@ public:
 
 private:
     /// System-state channel pattern (MCU LED), by priority overlay (mirrors the
-    /// legacy vehicle's LEDManager priority): low-battery > pairing > calibrating
+    /// LEDManager priority of another flight-proven firmware): low-battery > pairing > calibrating
     /// > flight state.
-    /// システム状態チャネルのパターン（MCU LED）。優先度オーバーレイ（旧 vehicle の
+    /// システム状態チャネルのパターン（MCU LED）。優先度オーバーレイ（飛行実績のある別ファームの
     /// LEDManager 優先度を踏襲）: 低電圧 > ペアリング > 校正中 > 飛行状態。
     LedPattern computeStatePattern() const;
 
@@ -127,8 +128,8 @@ private:
     const LedPattern& getPattern(FlightState state) const;
 
     /// Flight-mode colour (ACRO blue / STABILIZE yellow-green / ALT_HOLD orange /
-    /// POS_HOLD magenta), matching the legacy vehicle's mode colours.
-    /// モード色（ACRO青/STABILIZE黄緑/ALT_HOLD橙/POS_HOLDマゼンタ）、旧 vehicle 準拠。
+    /// POS_HOLD magenta), matching the mode colours of another flight-proven firmware.
+    /// モード色（ACRO青/STABILIZE黄緑/ALT_HOLD橙/POS_HOLDマゼンタ）、飛行実績のある別ファーム準拠。
     LedColor modeColor(FlightMode mode) const;
 
     /// Apply an LED pattern to one channel (toggle on/off based on timing)
@@ -152,14 +153,14 @@ private:
     // Boot mute window: while > 0, EVERY buzzer tone is suppressed and the power-on
     // chime is held. esptool enters download mode ~1-2 s after the reset `sf flash`
     // triggers; ANY LEDC tone active at that instant survives the entry and drones
-    // for the whole write. Faster boot (-O2) moved the calibration-start beep into
-    // that window, so deferring only the power-on chime was no longer enough — this
+    // for the whole write. With -O2 boot speed the calibration-start beep falls inside
+    // that window, so deferring only the power-on chime is not enough — this
     // covers all of them (beep, ready, etc.). 90 cycles ≈ 3 s at 30 Hz. The power-on
     // chime plays as this hits 0; the ready chime (calibration ≈ 4 s) lands after it.
     // 起動ミュート窓: > 0 の間、全ブザー音を抑止し起動音を保留する。esptool は `sf flash`
     // のリセットから約1〜2秒でダウンロードモードに入り、その瞬間に鳴っている LEDC 音は
-    // 突入後も残り書き込み中ずっと鳴り続ける。-O2 で起動が速くなり校正開始 beep がこの窓に
-    // 入ったため、起動音だけの遅延では不十分になった — 本窓で全音（beep/ready 等）を覆う。
+    // 突入後も残り書き込み中ずっと鳴り続ける。-O2 の起動速度では校正開始 beep がこの窓に
+    // 入るため、起動音だけの遅延では不十分 — 本窓で全音（beep/ready 等）を覆う。
     // 30Hz×90周期≈3秒。起動音は 0 で再生、ready 音（校正≈4秒）は窓の後に自然に鳴る。
     uint8_t  boot_mute_countdown_ = 90;
 
@@ -187,6 +188,31 @@ private:
     uint8_t  autotune_led_       = 0;
     uint16_t autotune_led_ticks_ = 0;
     bool autotuneOverlay(LedPattern& out) const;
+
+    /// On the ground with ARM blocked: the LED pattern of the published reason (true = applies).
+    /// 地上で ARM 阻害中: 発行済みの理由に対応する LED パターン（true = 該当）。
+    bool armBlockOverlay(const SystemMode& mode, LedPattern& out) const;
+
+    /// True while armed (any airborne or on-ground armed state) with the downward ToF silent
+    /// (failsafe_status). Drives the yellow fast-blink warning on both LED channels.
+    /// ARM 中（空中・地上の ARM 状態のいずれも）に下向き ToF が出力停止しているとき true
+    /// （failsafe_status）。両 LED チャネルの黄高速点滅の警告を駆動する。
+    bool tofSilentWhileArmed() const;
+
+    /// Drain ui_command (buzzer mute, LED brightness, user LED override, boot-chime selection).
+    /// ui_command を排出する（ブザー mute、LED 輝度、ユーザー LED 占有、起動音の選択）。
+    void applyUiCommands();
+
+    /// Boot mute window countdown and the deferred power-on chime (flash safety, see above).
+    /// 起動ミュート窓のカウントダウンと遅延させた起動音（フラッシュ安全。上記参照）。
+    void playDeferredBootChime();
+
+    // This task's guard on failsafe_status and the guarded value of the current update() (a status
+    // nobody refreshes reads as "ToF silent": the LED must not stay quiet because Failsafe died).
+    // failsafe_status に対するこのタスクのガードと、現在の update() のガード済みの値（誰も更新しない
+    // 状態は「ToF 出力停止」と読む: Failsafe が止まったせいで LED の表示が変わらないままになってはならない）。
+    FailsafeStatusGuard tof_guard_;
+    FailsafeStatus      tof_status_ = {};
 
     // User LED override (ws::disable_led_task / ws::led_color, W1 §1-2): while
     // active, update() skips the state/mode pattern drawing for BOTH channels

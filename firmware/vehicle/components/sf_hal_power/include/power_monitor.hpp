@@ -127,7 +127,11 @@ public:
         i2c_master_bus_handle_t i2c_bus;  // I2C bus handle (must be initialized)
         uint8_t i2c_addr = INA3221_I2C_ADDR_GND;
         uint8_t battery_channel = 0;       // Channel for battery monitoring (0-2)
-        float shunt_resistor_ohm = 0.1f;   // Shunt resistor value
+        // Shunt resistor value. Default 0.01 ohm = R12 of the StampFly board
+        // (INA3221 CH2, battery path); a 0.1 ohm setting would under-report current 10x.
+        // シャント抵抗値。既定 0.01 Ω は StampFly 基板の R12（INA3221 CH2、電池経路）。
+        // 0.1 Ω にすると電流が 1/10 に表示される。
+        float shunt_resistor_ohm = 0.01f;
         INA3221Averaging averaging = INA3221Averaging::AVG_64;
         INA3221ConvTime conv_time = INA3221ConvTime::US_1100;
         INA3221Mode mode = INA3221Mode::SHUNT_BUS_CONTINUOUS;
@@ -204,6 +208,14 @@ public:
     bool isInitialized() const { return initialized_; }
 
 private:
+    /// Configure the sensor after the I2C device is added (used by init()).
+    /// I2C デバイス追加後にセンサを設定する（init() から使用）。
+    esp_err_t configureDevice();
+
+    /// Remove the I2C device and return to the pre-init state (failed init).
+    /// I2C デバイスを外し init 前の状態へ戻す（init 失敗時）。
+    void releaseDevice();
+
     esp_err_t readRegister(uint8_t reg, uint16_t* data);
     esp_err_t writeRegister(uint8_t reg, uint16_t data);
 

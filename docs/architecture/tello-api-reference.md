@@ -2,8 +2,6 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-**最終更新: 2026-09-13**（現行 `firmware/vehicle` の実装に合わせて全面書き換え。旧版は TCP 23 + WebSocket を前提にした 2026-02-14 時点の設計検討記録で、現行実装と通信方式のレベルで食い違っていたため置き換えた。旧版の原文は `git show archive/2026-09-13:docs/architecture/tello-api-reference.md` で参照できる）。
-
 ## 1. 概要と接続
 
 ### このドキュメントについて
@@ -35,7 +33,7 @@ Tello 実機の映像ポート（UDP 11111）は StampFly には無い（カメ�
 | コマンド | 構文 | 説明 | 前提条件 |
 |---|---|---|---|
 | `command` | `command` | SDK モード開始 | なし |
-| `takeoff` | `takeoff` | 自動離陸（POS_HOLD、手動 RC 離陸と同じ経路）。FLYING 到達まで最大12秒ブロック | 地上（IDLE_GROUND/ARMED_GROUND）かつ静止校正済み |
+| `takeoff` | `takeoff` | 自動離陸（POS_HOLD、手動 RC 離陸と同じ経路）。FLYING 到達まで最大12秒ブロック。保持する高度は自動離陸の目標高度 0.5 m（到達時の高度でない） | 地上（IDLE_GROUND/ARMED_GROUND）かつ静止校正済み |
 | `land` | `land` | 自動着陸。IDLE_GROUND 到達まで最大20秒ブロック | 飛行中 |
 | `emergency` | `emergency` | 全モーター緊急停止。他の全ての判定より優先して処理される | 常時 |
 | `stop` | `stop` | 現在位置を目標に再設定してホバリング | FLYING かつ API 誘導目標が有効 |
@@ -45,7 +43,7 @@ Tello 実機の映像ポート（UDP 11111）は StampFly には無い（カメ�
 | コマンド | 構文 | 範囲 | 説明 |
 |---|---|---|---|
 | `up`/`down`/`left`/`right`/`forward`/`back` | `<verb> x`（cm） | 合成移動距離 10〜300cm（Tello実機は20〜500cm。下限は屋内向けにきめ細かく設定。300cm超は方向を保ったまま300cmにクランプし `ok` を返す） | 現在の誘導目標（推定値でなく目標値）に合成し、到達until ブロック |
-| `cw`/`ccw` | `<verb> x`（度） | 1〜360度 | ヨー目標を加算し、到達until ブロック |
+| `cw`/`ccw` | `<verb> x`（度） | 1〜360度 | 直前のヨー目標に x 度を指令の向きに加算（`cw` は上から見て時計回り）。機体が x 度回って向きが揃うまでブロックする（待ち時間は x / 57.3 度毎秒 + 6 秒。360度なら最大約 12 秒）。大きな角度でも指令の向きに指令の角度だけ回る |
 | `go` | `go x y z speed` | xyz: cm（合成距離は up/down 等と同じ10〜300cmクランプ）, speed: 10〜100 cm/s | 3軸同時移動 |
 | `rc` | `rc a b c d` | 各 -100〜100 | 連続速度指令（撃ちっぱなし、応答なし）。a=ロール（右+）、b=ピッチ（前+）、c=スロットル（上+）、d=ヨーレート（時計回り+）。送信停止で自動的にその場保持へ戻る。パイロットがスティックを動かすと即解除される |
 
@@ -156,7 +154,9 @@ mid:-2;x:0;y:0;z:0;mpry:0,0,0;pitch:%d;roll:%d;yaw:%d;vgx:%d;vgy:%d;vgz:%d;templ
 
 ## 4. Python から使う
 
-`tools/stampfly_py/` に2つの入口がある。
+PC のコマンドラインからは `sf takeoff`・`sf land`・`sf up`・`sf rc`・`sf battery` などが、このポート（UDP 8889）へ `command` に続けてテキストを 1 つ送る（`lib/sfcli/utils/vehicle_api.py`、対応表は `docs/commands/flight-commands.md`）。
+
+Python プログラムからは `tools/stampfly_py/` に2つの入口がある。
 
 - **`djitellopy`（推奨）**: `pip install djitellopy` するだけで、無改変の `Tello()` が SoftAP既定IP（192.168.10.1）にそのまま繋がる。`tools/stampfly_py/example_djitellopy.py`・`example_djitellopy2.py` が使用例
 - **`stampfly.py`**: 依存ゼロの軽量クライアント（`djitellopy`を入れたくない場合）。`example_square.py` が使用例
@@ -171,11 +171,7 @@ mid:-2;x:0;y:0;z:0;mpry:0,0,0;pitch:%d;roll:%d;yaw:%d;vgx:%d;vgy:%d;vgz:%d;templ
 
 **注意:** `sf log wifi`（400Hz/50Hzの DataStream キャプチャ）と Tello 状態ストリームは、どちらも PC 側で UDP:8890 を使うため**同時実行不可**。
 
-## 5. 経緯
-
-2026-02-14 に「TCP CLI + WebSocket をそのまま活用し、API 名レベルの互換を優先する」という設計検討（当時の `firmware/vehicle`＝現在の `vehicle_old` 世代の CLI/WebSocket を前提）が作成された。その後 2026-06-11 のコミット `caca9cc5`（"Tello-style programmatic flight — guidance + ApiTask + Python SDK"）で、UDP 8889/8890 を使う Tello 実機準拠のプロトコルとして実装された。TCP+WebSocket 前提から UDP ネイティブ実装へと転換した理由を記した設計判断の記録は見当たらなかった（**未確認**）。
-
-## 6. 非対応・未実装
+## 5. 非対応・未実装
 
 - カメラ映像（`streamon`/`streamoff` は `ok` を返すが実際の映像配信はしない）
 - `curve`（円弧移動、および座標移動系のミッションパッド指定 `mid` 引数）
@@ -189,8 +185,6 @@ mid:-2;x:0;y:0;z:0;mpry:0,0,0;pitch:%d;roll:%d;yaw:%d;vgx:%d;vgy:%d;vgz:%d;templ
 <a id="english"></a>
 
 # StampFly Tello-Compatible API Reference
-
-**Last updated: 2026-09-13** (fully rewritten to match the current `firmware/vehicle` implementation. The previous version was a 2026-02-14 design-study record that assumed TCP 23 + WebSocket, which no longer matches the current implementation even at the level of communication method; the original text can be retrieved via `git show archive/2026-09-13:docs/architecture/tello-api-reference.md`).
 
 ## 1. Overview and Connection
 
@@ -223,7 +217,7 @@ Until `command` is sent to enter SDK mode, every other command returns `"error n
 | Command | Syntax | Description | Precondition |
 |---|---|---|---|
 | `command` | `command` | Enter SDK mode | None |
-| `takeoff` | `takeoff` | Auto takeoff (POS_HOLD, the same path as manual RC takeoff). Blocks up to 12 s until FLYING | On the ground (IDLE_GROUND/ARMED_GROUND) and stillness-calibrated |
+| `takeoff` | `takeoff` | Auto takeoff (POS_HOLD, the same path as manual RC takeoff). Blocks up to 12 s until FLYING. The altitude held is the auto-takeoff target altitude, 0.5 m (not the altitude reached) | On the ground (IDLE_GROUND/ARMED_GROUND) and stillness-calibrated |
 | `land` | `land` | Auto land. Blocks up to 20 s until IDLE_GROUND | Airborne |
 | `emergency` | `emergency` | Kill all motors immediately; processed ahead of every other gate | Always |
 | `stop` | `stop` | Re-target the current position and hover | FLYING with an active API guidance target |
@@ -233,7 +227,7 @@ Until `command` is sent to enter SDK mode, every other command returns `"error n
 | Command | Syntax | Range | Description |
 |---|---|---|---|
 | `up`/`down`/`left`/`right`/`forward`/`back` | `<verb> x` (cm) | Combined travel distance 10–300 cm (the real Tello is 20–500 cm; the lower bound is finer for indoor use; distances over 300 cm are clamped to 300 cm, preserving direction, and still reply `ok`) | Composes onto the current guidance TARGET (not the state estimate); blocks until reached |
-| `cw`/`ccw` | `<verb> x` (degrees) | 1–360 degrees | Adds to the yaw target; blocks until reached |
+| `cw`/`ccw` | `<verb> x` (degrees) | 1–360 degrees | Adds x degrees to the previous yaw target in the commanded direction (`cw` = clockwise seen from above); blocks until the craft has turned x degrees and the heading is reached (wait: x / 57.3 deg/s + 6 s, at most about 12 s for 360 degrees). Any angle turns the commanded angle in the commanded direction |
 | `go` | `go x y z speed` | xyz: cm (same 10–300 cm clamp as above), speed: 10–100 cm/s | Simultaneous 3-axis move |
 | `rc` | `rc a b c d` | each -100..100 | Continuous velocity command (fire-and-forget, no reply). a=roll (right+), b=pitch (forward+), c=throttle (up+), d=yaw rate (clockwise+). Automatically reverts to holding position when the stream stops; instantly overridden if the pilot moves the stick |
 
@@ -345,7 +339,9 @@ Whether the sign conventions and frame for attitude/velocity match what `djitell
 
 ## 4. Using It From Python
 
-`tools/stampfly_py/` provides two entry points.
+From the PC command line, `sf takeoff`, `sf land`, `sf up`, `sf rc`, `sf battery` and the others send `command` followed by one text line to this port (UDP 8889; `lib/sfcli/utils/vehicle_api.py`, mapping table in `docs/commands/flight-commands.md`).
+
+From a Python program, `tools/stampfly_py/` provides two entry points.
 
 - **`djitellopy` (recommended)**: just `pip install djitellopy`; the unmodified `Tello()` connects directly to the SoftAP's default IP (192.168.10.1). `tools/stampfly_py/example_djitellopy.py` and `example_djitellopy2.py` are working examples.
 - **`stampfly.py`**: a dependency-free lightweight client (if you'd rather not install `djitellopy`). `example_square.py` is a usage example.
@@ -360,11 +356,7 @@ Whether the sign conventions and frame for attitude/velocity match what `djitell
 
 **Note:** `sf log wifi` (the 400Hz/50Hz DataStream capture) and the Tello state stream both use UDP:8890 on the PC side, so **they cannot run at the same time**.
 
-## 5. History
-
-On 2026-02-14, a design study was written that proposed leveraging the existing TCP CLI + WebSocket infrastructure and prioritizing API-name-level compatibility (assuming the CLI/WebSocket of the `firmware/vehicle` of that era — the codebase now called `vehicle_old`). It was then implemented on 2026-06-11 in commit `caca9cc5` ("Tello-style programmatic flight — guidance + ApiTask + Python SDK") as a real Tello-hardware-compatible protocol over UDP 8889/8890. No record explaining the reasoning for the switch from TCP+WebSocket to a native UDP implementation was found (**unconfirmed**).
-
-## 6. Not Supported / Not Implemented
+## 5. Not Supported / Not Implemented
 
 - Camera video (`streamon`/`streamoff` reply `ok` but no video is actually streamed)
 - `curve` (arc movement, and the pad-relative `mid` argument on movement commands)

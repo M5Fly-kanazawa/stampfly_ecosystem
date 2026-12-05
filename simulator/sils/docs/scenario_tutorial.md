@@ -54,9 +54,17 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `rc_foreign` | `rc` と同じ引数 | **別の（ペアリングされていない）送信機 MAC** から同じ内容を送る。混信フィルタの検証用 |
 | `rc_ramp` | `<throttle\|roll\|pitch\|yaw> <from> <to> <step> <rate_hz> <arm> [alt] [acro]` | 1軸だけを `from`→`to` へ `step` 刻みで掃引（他の軸は中央値2048）。`step` は符号不要（方向は from/to から自動判定）、`rate_hz` は 1〜1000 |
 | `key` | `"<text>"` | ファームのコンソール（CLI）へ文字列をそのまま流し込む。`\n \t \r \\ \"` エスケープ可 |
+| `cli` | `"<line>"` | ファームの CLI 命令を 1 行、`stampfly>` に打ったとおりに実行する（`arm`・`disarm`・`emergency`・`mode`・`status` など。登録済みの実ハンドラを直接呼ぶ）。出力は stdout に出るので `.expect` の `log_contains out` で見られる。ハンドラが状態を待つ間（最長 120 ms）、`rc` は止まる。vehicle ターゲットでは `key` は何も読まないパイプへ書くだけでハンドラに届かないので、CLI 命令の試験はこちらを使う |
 | `api` | `"<command line>"` | Tello 風 API コマンド1行をファームの ApiTask パーサへ直接注入（例: `"forward 50"`）。ApiTask を持つ `vehicle`/`workshop` ターゲットのみ対応、他ターゲットでは「未対応」として記録されるだけで無視される |
 | `wind` | `<fx> <fy> <fz> [dur_ms]` | 機体に加える外乱力、NED座標 [N]。`dur_ms` を指定すると突風パルス（保持後に自動で 0,0,0 へ戻る）、省略すると定常的に加わり続ける |
 | `fault` | `<motor 0-3> <gain 0-1>` | 指定モータの推力健全度を劣化させる（1.0=健全、0.0=完全停止）。以後持続 |
+| `tof_silent` | `<0\|1>` | 下向き ToF のサンプル出力を停止（1）/再開（0）する故障注入。停止中はチップモデルが「データ準備完了」を返さない（新サンプル無し・I2C エラー無し）ので、ファームからはセンサが出力停止したように見える（`tof_silent_*.scn`、`detailed_design.md` §3 注12） |
+| `tof_invalid` | `<0\|1>` | 下向き ToF の全サンプルを無効（「目標なし」、1）にする / 元に戻す（0）故障注入。サンプルは時間どおり届き続けるので出力停止ではない: センサが測れない床材（`tof_invalid_*.scn`、`tof_recover_invalid_first.scn`、`detailed_design.md` §3 注12） |
+| `tof_deadzone` | `<0\|1>` | 下向き ToF の近距離の不感帯のモデルを切る（0）/ 入れる（1）。**既定は 1**: 真の距離が 31 mm 未満では反射パルスが無く「目標なし」（無効）になる。実機のセンサは床の上で無効を返し、TAKEOFF に入った後 186〜344 ms 無効のまま、距離 0.031〜0.032 m の最初の有効サンプルに至るため（実機ログ 3 本）。SILS の機体モデルは床の 21 mm 上で静止するので、実機と同じく地上で無効を返し、10 mm 上がると有効になる。0 にすると不感帯を持たない（床まで真の距離を測る）。降下の最後の数 cm で読みが無効になるため、柔らかい接地の ToF 着陸は、不感帯での接地（有効な読みの後に無効サンプルだけが 0.2 s 続く）で終わる（`landing_dead_zone.scn`、`detailed_design.md` §3 注7）。`alt_disarm_land.scn` は 0 にして DISARM の振り分けだけを検証する |
+| `tof_offline` | `<0\|1>` | 下向き ToF が I2C バスに応答しなくなる（1）/ 再び応答する（0）故障注入。1 の間は全ての通信が NACK され（`xfer()` が非ゼロを返す）、ファームは最初のアクセスで I2C エラーを見る。サンプルを出さないだけで応答はする `tof_silent` と違い、電源やバスの接続を失った状態の模擬。0 にすると応答するが、**設定を失っている**ので、ファームが再初期化して測距を開始するまでサンプルを出さない（ドライバの完全な初期化＋開始の書き込みで設定が戻り、フレームカウンタも数え直す）。ARM されていない間の再初期化（`tof_reinit_*.scn`、`detailed_design.md` §3 注12）を検証する唯一の事象 |
+| `battery` | `<volts>` または `model` | 電池の端子電圧 [V] を、実行のこの時点から `<volts>`（0 超 5 以下）に保つ: モータの電源（推力）と、ファームが INA3221 電源モニタで読む電圧の両方がこの値になり、電流による電圧降下とクーロンカウントは止まる。`model` で保持を解き、電池モデル（既定の SILS は有効）が再び決める。弱った電池の電圧が、選んだ時刻に危険閾値（`critical_battery_v` = 3.0 V）を下回る状況の模擬（`battery_emergency_*.scn`、`detailed_design.md` §3 注14）。2.99 V は危険閾値のすぐ下で、モータの推力はほぼそのまま残る。この事象を使わないシナリオの出力は、バイト単位で変わらない |
+| `param` | `<name> <value>` | 実行のこの時点でファームのパラメータを 1 つ、型に正しいセッタで設定する（範囲検証あり。変更コールバックが呼ばれ、制御器のパラメータは再読込される）。ファームが頼る値に誤差を、それ以前の飛行を変えずに注入する。`t = 0` で使えば起動時の値の上書き（学習を切る、見積もりをずらす）になる（`tof_silent_est_high.scn`: `hover.thrust_corr` を真のホバーより高く、`hover.thrust.learn 0`）。注意: 飛行中に推力の見積もりを変えると、制御器が 1 周期分その値で推力を出す |
+| `baro` | `<offset\|drift\|wash\|noise\|slow> <値>` / `typical [倍率]` / `off` | 実機の BMP280 が真の高さに足す効果を有効にする: `offset`[m] 絶対高度、`drift`[m/s]、`wash`[m、× 平均 duty の 2 乗] 吹き下ろしの項、`noise`[m] 白色と `slow`[m] 1 次のノイズ。`typical` は全部を実機ログ 17 本で測った大きさ（35 m・0.010 m/s・1.4 m・0.04 m・0.12 m）× 倍率（既定 1）にする。使わないシナリオでは気圧計は真の高さを読む（`baro_height_*.scn`、`plant/baro_model.hpp`） |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | 生IMUに決定論的なバイアスを注入（機体 FRD＝前右下座標系）。加速度 [m/s²]・角速度 [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | 人が持ち上げて運ぶ動作の模擬（lift→right→carry→place）。`carry_alt_m>0`、各所要時間 `>0` 必須。タイムライン上は瞬時に作動し、その後の disarmed な `rc` 保持が実時間を占有する |
 | `btn` | （未実装・予約） | 現状は警告を出して読み飛ばされるだけ（GPIOボタンの模擬は将来実装） |
@@ -90,7 +98,7 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 - `rc`: `hold_ms` ぶん先（0 なら単発フレームで時間を消費しない）
 - `rc_ramp`: 掃引に要するフレーム数 × 周期
 - `wind`: `dur_ms` を指定したときだけその時間ぶん（突風パルス）。省略時（定常ステップ）は瞬時
-- それ以外（`key`/`api`/`fault`/`bias`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
+- それ以外（`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`param`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
 
 ## 3. `.expect` の書き方
 
@@ -104,6 +112,9 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `log_absent <out\|err\|any> "<text>"` | | 含まれ**ない**ことを確認（異常ログが出ていないことの確認等） |
 | `order "<a>" "<b>"` | | `a` の最初の出現位置が `b` の最初の出現位置より前にあるか（両方の標準出力+標準エラーの結合テキストで判定） |
 | `metric <name> <op> <value> [in <t0> <t1>]` | 例: `metric tilt_max < 0.314 in 7.0 13.0`（≈18°） | 実行結果のフライトログ一式（`truth.csv` 等のストリーム）から計算した数値でのしきい値判定。`op` は `< <= > >=` の4種類のみ（`==`/`!=` は無い）。`in <t0> <t1>` を付けると窓（**秒単位**）でフェーズを絞れる。省略すると全区間 |
+| `bundle_text <contains\|absent> "<文字列>"` | 例: `bundle_text contains "Landing detected"` | 実行結果のフライトログ一式の `text_log` ストリーム（ファーム自身の `ESP_LOG` の行を、ログシンクの WiFi 側の出口が届けたもの。1 行が 1 行）に、その文字列を含む行がある（`contains`）／ない（`absent`）。console に出る行と同じ文言を、WiFi 取得と同じ経路で確かめる。`text_log` を持たない一式は `contains` が不合格 |
+| `bundle_value <ストリーム>.<列> <max\|min\|last> <op> <値> [in <t0> <t1>]` | 例: `bundle_value loop_timing.imu_armed_cycles last > 3000` | フライトログ一式の任意のストリームの数値列から、窓内の最大・最小・最後の行の値を取り出してしきい値判定する（診断値のストリーム `loop_timing`・`nonfinite`・`tof_diagnostics`・`link_health` など）。`op` は `< <= > >= ==`（計数がちょうど 0 であることを確かめるため `==` がある）。`in <t0> <t1>` は秒。一式・ストリーム・列が無い、または窓に行がないときは不合格（無いことで合格しない） |
+| `nonfinite_cycles <op> <回数>` | 例: `nonfinite_cycles > 0` | ARM 中の制御周期のうち、制御経路に NaN・無限大が現れた周期の数の判定。`op` は `== < <= > >=`。**この行がなくても、`==` 0 を自動で検査する**（NaN・無限大が 1 周期もなかった実行だけが合格。不合格のときは最初に現れた境界が出る）。意図的に検出を起こすシナリオ（例: `--param rate.roll.kp=nan`）だけがこの行で回数を指定する |
 | `skip <理由...>` | | この行を「合格扱いだが評価はしていない」として記録する（ハード依存の機能等で使う） |
 | `# コメント` | | 無視される |
 
@@ -125,11 +136,17 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `att_rmse` | rad | roll_rmse と pitch_rmse を合成した姿勢誤差の大きさ（`hypot`） |
 | `tilt_max` | rad | 窓内の真値の傾き `hypot(roll, pitch)` の最大値（転倒していないことの確認） |
 | `yaw_band` | rad | 窓内の真値方位（クォータニオンから算出、±180°の継ぎ目でアンラップ済み）のピークtoピーク |
+| `yaw_turn_deg` | deg（**度**） | 窓の終わりの真値方位から始めの値を引いた符号付きの総変化（時計回りが正、±180° の継ぎ目や 360° の回頭もアンラップして全量数える）。`cw` / `ccw` が指令の向きに指令の角度だけ回ったかの確認用 |
 | `duty_max` | 比（0〜1） | 窓内の4モータ duty の最大値（飽和していないことの確認） |
 | `duty_spread_max` | 比（0〜1） | 窓内で、同時刻の4モータ duty の（最大−最小）の最大値（モータ間の偏り。地上での積分巻き上がり検出に使う） |
 | `horizontal_drift_max` | m | 窓の**開始時点**からの水平面内の最大距離（位置保持の逸脱量） |
+| `launch_offset_max` | m | **離陸点**（実行全体の最初の真値の水平位置。離陸まで機体は床に静止している）から、窓の中の水平面内の真の最大距離。`horizontal_drift_max` は窓の開始時点が基準なので、離陸点へ戻るかどうかは見えない。こちらは推定でなく真値（推定器は 0.15 m まで位置を 0 に固定する）。離陸の前に機体を動かすシナリオ（`handle` など）では使わない |
+| `launch_offset_last` | m | 同じ距離の、窓の最後の行の値（着陸の後の離陸点からのずれなど） |
 | `flip_roll_deg` | deg（**度**、上記の角度系とは異なりラジアンではない） | 窓内で真値の機体角速度 `rate_x`（ロール p、FRD）を時間積分した符号付き回転角。FLIP（宙返り）の実回転量の確認用（`docs/plans/flip-maneuver-plan.md` §5.2） |
 | `flip_pitch_deg` | deg（度） | 同上、`rate_y`（ピッチ q）を積分 |
+| `descent_speed_max` | m/s | 窓内の真値の最大「降下」速度（下向き正の `vel_z` の最大値、上昇のみの窓は 0）。接地速度の確認用（`tof_silent_*.scn` の ToF なしの着陸） |
+| `baro_height_err_max` | m | 窓内で、推定器が valid かつ learned の行の、気圧高度（`baro_height.csv`）− 真値の高さの最大絶対値（該当行が無ければ FAIL） |
+| `baro_height_err_rms` | m | 同じ行の二乗平均平方根 |
 | `alt_drop_max` | m | 窓の**開始時点の高度**から窓内の最低高度までの落ち込み（正の値。下回らなければ 0） |
 | `alt_rise_max` | m | 窓の**開始時点の高度**から窓内の最高高度までの上昇（正の値。上回らなければ 0） |
 | `settle_time_s` | s | 窓の開始時刻から、真値の傾き `hypot(roll, pitch)` が 10° 未満に**それ以降ずっと**留まる最初の時刻までの経過時間。窓内で収まらなければ大きな値（999）を返す |
@@ -327,9 +344,17 @@ One event per line. Blank lines and anything after `#` are ignored.
 | `rc_foreign` | same as `rc` | Injects the same content from a **different (unpaired) transmitter MAC** — used to test the crosstalk filter |
 | `rc_ramp` | `<throttle\|roll\|pitch\|yaw> <from> <to> <step> <rate_hz> <arm> [alt] [acro]` | Sweeps ONE axis from `from` to `to` in `step` increments (other axes stay centred at 2048). `step` is unsigned (direction is inferred from from/to); `rate_hz` is 1..1000 |
 | `key` | `"<text>"` | Feeds the text straight into the firmware's console (CLI). Supports `\n \t \r \\ \"` escapes |
+| `cli` | `"<line>"` | Runs one firmware CLI command as if typed at `stampfly>` (`arm`, `disarm`, `emergency`, `mode`, `status`, ...; the registered real handler is called directly). The output goes to stdout, so `.expect` can read it with `log_contains out`. While a handler waits for the state (at most 120 ms) the `rc` stream pauses. On the vehicle target `key` only writes a pipe nobody reads and cannot reach a handler, so test CLI commands with this channel |
 | `api` | `"<command line>"` | Injects one Tello-style API command line directly into the firmware's ApiTask parser (e.g. `"forward 50"`). Only works on targets with an ApiTask (`vehicle`/`workshop`); on other targets it is silently recorded as unsupported |
 | `wind` | `<fx> <fy> <fz> [dur_ms]` | External disturbance force on the craft, NED [N]. With `dur_ms` it is a gust pulse (reverts to 0,0,0 afterward); without it, the force stays applied |
 | `fault` | `<motor 0-3> <gain 0-1>` | Degrades one motor's thrust health (1.0 = healthy, 0.0 = dead), sustained |
+| `tof_silent` | `<0\|1>` | Fault injection: stops (1) / resumes (0) the downward ToF's sample output. While stopped the chip model never reports "data ready" (no new sample, no I2C error), so the firmware sees the sensor go silent (`tof_silent_*.scn`, `detailed_design.md` §3 note 12) |
+| `tof_invalid` | `<0\|1>` | Fault injection: makes every downward-ToF sample invalid ("no target", 1) / restores it (0). The samples keep arriving on time, so this is NOT a silence: a surface the sensor cannot range (`tof_invalid_*.scn`, `tof_recover_invalid_first.scn`, `detailed_design.md` §3 note 12) |
+| `tof_deadzone` | `<0\|1>` | Turns the downward ToF's close-range dead zone model off (0) / on (1). **The default is 1**: a true distance below 31 mm has no return pulse and reads "no target" (invalid), because the real sensor reads invalid on the floor, stays invalid for 186-344 ms after the TAKEOFF entry and then returns its first valid sample at 0.031-0.032 m (3 real flight logs). The SILS plant rests 21 mm above the floor, so it reads invalid on the ground as the real craft does, and valid after rising 10 mm. 0 = no dead zone (the true distance down to the floor). Because the reading goes invalid in the last centimetres of a descent, a soft ToF landing ends by the dead-zone touchdown (only invalid samples for 0.2 s after a valid reading near the floor; `landing_dead_zone.scn`, `detailed_design.md` §3 note 7). `alt_disarm_land.scn` sets 0 to test only the routing of the DISARM |
+| `tof_offline` | `<0\|1>` | Fault injection: the downward ToF stops answering on the I2C bus (1) / answers again (0). While 1 every transaction is NACKed (`xfer()` returns nonzero), so the firmware sees an I2C error on its first access. Unlike `tof_silent` (it answers but delivers no sample) this models a lost supply or bus connection. At 0 it answers, but **without its configuration**: it delivers no sample until the firmware has re-initialised it and started ranging (the driver's full init-and-start write restores the configuration and restarts the frame counters). The way to exercise the re-initialisation while the craft is not armed (`tof_reinit_*.scn`, `detailed_design.md` §3 note 12) |
+| `battery` | `<volts>` or `model` | Holds the battery terminal voltage [V] at `<volts>` (above 0, at most 5) from this point of the run: both the motors' supply (the thrust) and the voltage that the firmware reads on the INA3221 power monitor take this value, and the current-dependent voltage drop and the Coulomb count stop. `model` releases the hold and the battery model (enabled by default in the SILS) decides again. Models a weak pack whose voltage falls below the critical threshold (`critical_battery_v` = 3.0 V) at a chosen time (`battery_emergency_*.scn`, `detailed_design.md` §3 note 14). 2.99 V is just below the critical threshold, with almost the full motor thrust left. A scenario that does not use the event is not affected by it (its output is byte-identical) |
+| `param` | `<name> <value>` | Sets one firmware parameter at this point of the run through the type-correct setter (range-validated; the change callback fires, so a controller parameter is reloaded). Injects an ERROR into a value the firmware relies on without changing the flight before it. At `t = 0` it overrides a boot value (switch learning off, shift an estimate: `tof_silent_est_high.scn` sets `hover.thrust_corr` above the true hover with `hover.thrust.learn 0`). Note: changing the thrust estimate mid-flight makes the controller output thrust from the new value for a cycle |
+| `baro` | `<offset\|drift\|wash\|noise\|slow> <value>` / `typical [scale]` / `off` | Switches on the effects the real BMP280 adds to the true height: `offset` [m] an absolute altitude, `drift` [m/s], `wash` [m, x (mean duty)^2] the propeller-wash term, `noise` [m] white and `slow` [m] first-order noise. `typical` sets all of them to the magnitudes measured on 17 real logs (35 m, 0.010 m/s, 1.4 m, 0.04 m, 0.12 m) times the scale (default 1). A scenario without it reads the true height (`baro_height_*.scn`, `plant/baro_model.hpp`) |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | Injects a deterministic raw IMU bias (body FRD = Forward-Right-Down). Accel [m/s²], gyro [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | Simulates a human hand-carry maneuver (lift→right→carry→place). `carry_alt_m>0` and each duration `>0` are required. Fires instantaneously on the timeline; a following disarmed `rc` hold occupies the real time it takes |
 | `btn` | (reserved, not implemented) | Currently just warns and is skipped (GPIO button simulation is a future feature) |
@@ -363,7 +388,7 @@ One event per line. Blank lines and anything after `#` are ignored.
 - `rc`: `hold_ms` later (0 consumes no time — single frame)
 - `rc_ramp`: frame count needed for the sweep × its period
 - `wind`: only if `dur_ms` was given (gust pulse); a sustained step (no `dur_ms`) is instantaneous
-- everything else (`key`/`api`/`fault`/`bias`/`handle`/`btn`): instantaneous (0 ms) on the timeline
+- everything else (`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`param`/`handle`/`btn`): instantaneous (0 ms) on the timeline
 
 ## 3. Writing a `.expect` file
 
@@ -377,6 +402,9 @@ One event per line. Blank lines and anything after `#` are ignored.
 | `log_absent <out\|err\|any> "<text>"` | | The text is **not** present (e.g. confirming no error was logged) |
 | `order "<a>" "<b>"` | | `a`'s first occurrence precedes `b`'s first occurrence (checked against the merged stdout+stderr text) |
 | `metric <name> <op> <value> [in <t0> <t1>]` | e.g. `metric tilt_max < 0.314 in 7.0 13.0` (≈18°) | Numeric threshold on a value computed from the run's flight-log bundle (streams such as `truth.csv`). `op` is one of `< <= > >=` only (no `==`/`!=`). Optional `in <t0> <t1>` restricts to a window in **seconds**; omitted = the whole run |
+| `bundle_text <contains\|absent> "<text>"` | e.g. `bundle_text contains "Landing detected"` | The `text_log` stream of the run's flight-log bundle (the firmware's own `ESP_LOG` lines as the WiFi exit of the log sink delivered them; one row per line) has / has no line containing the text. It checks the wording the console shows through the same path as a WiFi capture. A bundle without `text_log` fails `contains` |
+| `bundle_value <stream>.<column> <max\|min\|last> <op> <value> [in <t0> <t1>]` | e.g. `bundle_value loop_timing.imu_armed_cycles last > 3000` | Takes the maximum, minimum or last-row value of a numeric column of any stream of the flight-log bundle over the window and compares it with a threshold (the diagnostics streams `loop_timing`, `nonfinite`, `tof_diagnostics`, `link_health`, and others). `op` is one of `< <= > >= ==` (`==` is there to check that a counter is exactly 0). `in <t0> <t1>` is in seconds. A missing bundle, stream or column, or an empty window, fails (absence never passes) |
+| `nonfinite_cycles <op> <count>` | e.g. `nonfinite_cycles > 0` | Threshold on the number of ARMED control cycles in which a NaN / infinity appeared on the control path; `op` is one of `== < <= > >=`. **Without this line `== 0` is checked automatically** (only a run with no such cycle passes; a failure names the boundary where it first appeared). Only a scenario that provokes a detection on purpose (e.g. `--param rate.roll.kp=nan`) states a count on this line |
 | `skip <reason...>` | | Records the line as passing but not actually evaluated (for hardware-gated checks) |
 | `# comment` | | Ignored |
 
@@ -398,11 +426,17 @@ Computed from the streams inside the run's flight-log bundle (the zip-format log
 | `att_rmse` | rad | combined attitude error magnitude (`hypot` of the two RMSEs above) |
 | `tilt_max` | rad | max true tilt magnitude `hypot(roll, pitch)` over the window (no-tumble check) |
 | `yaw_band` | rad | peak-to-peak true heading (from the truth quaternion, unwrapped across the ±180° seam) over the window |
+| `yaw_turn_deg` | deg (**degrees**) | signed total change of the true heading from the start to the end of the window (clockwise = +; unwrapped, so a turn across the ±180° seam or of 360° counts in full). Checks that `cw` / `ccw` turned the commanded angle in the commanded direction |
 | `duty_max` | ratio (0..1) | max of the four motors' duty over the window (saturation check) |
 | `duty_spread_max` | ratio (0..1) | max over the window of (max − min) across the four motors' duty at the same instant (imbalance; used to catch integrator windup on the ground) |
 | `horizontal_drift_max` | m | max planar distance from the window's **start** point |
+| `launch_offset_max` | m | max true planar distance inside the window from the **launch point** (the true horizontal position of the first row of the whole run; the craft rests on the floor until its takeoff). `horizontal_drift_max` is relative to the window's start, so it cannot show whether the craft returns to the launch point. This one uses the truth, not the estimate (the estimator pins its position at 0 until 0.15 m). Do not use it in a scenario that moves the craft before the takeoff (`handle`, ...) |
+| `launch_offset_last` | m | the same distance at the window's last row (for example the offset from the launch point after a landing) |
 | `flip_roll_deg` | deg (**degrees**, unlike the radian-valued angular metrics above) | signed rotation angle from integrating the truth body angular rate `rate_x` (roll p, FRD) over the window in time. For checking the actual rotation of a FLIP maneuver (`docs/plans/flip-maneuver-plan.md` §5.2) |
 | `flip_pitch_deg` | deg | same, integrating `rate_y` (pitch q) |
+| `descent_speed_max` | m/s | largest truth **downward** speed in the window (max of the NED-down `vel_z`; 0 for a climb-only window). Touchdown-speed check (blind landing, `tof_silent_*.scn`) |
+| `baro_height_err_max` | m | largest absolute value of the barometric height (`baro_height.csv`) minus the true height over the rows where the estimator reports valid AND learned in the window (FAIL when there is none) |
+| `baro_height_err_rms` | m | root mean square over the same rows |
 | `alt_drop_max` | m | drop from the window's **start** altitude to the window's lowest altitude (positive; 0 if it never drops below) |
 | `alt_rise_max` | m | rise from the window's **start** altitude to the window's highest altitude (positive; 0 if it never rises above) |
 | `settle_time_s` | s | elapsed time from the window's start until true tilt `hypot(roll, pitch)` stays below 10° for the **rest** of the window; a large value (999) if it never settles within the window |

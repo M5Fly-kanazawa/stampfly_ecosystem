@@ -62,8 +62,8 @@ static EskfConfig loadConfigFromParams()
         cfg.flow_min_squal = static_cast<uint8_t>(squal);
     }
 
-    // Accel-attitude (SSOT — these used to silently take the struct defaults).
-    // 加速度-姿勢（SSOT — 以前は struct 既定値を暗黙使用していた）。
+    // Accel-attitude (SSOT — read from the parameter system, not the struct defaults).
+    // 加速度-姿勢（SSOT — struct 既定値ではなくパラメータシステムから読む）。
     params::get_float("eskf.att.k_adaptive", cfg.k_adaptive);
     params::get_float("eskf.att.chi2_gate",  cfg.accel_chi2_gate);
     params::get_float("eskf.att.corr_clamp", cfg.att_correction_clamp);
@@ -143,8 +143,9 @@ void EskfEstimator::updateFlow(const FlowData& flow)
     }
     last_flow_time_ = flow.timestamp;
 
-    float height = -core_.getPosition().z;
-    if (height < 0.02f) height = 0.02f;
+    // The conversion height: the estimated height, except for a short window after the takeoff release, where the downward ToF is used (EskfCore::flowHeightM).
+    // 換算の高さ: 推定の高さ。ただし離陸の解除の直後の短い窓の間は下向き ToF（EskfCore::flowHeightM）。
+    const float height = core_.flowHeightM();
 
     // Gyro compensation needs the body ANGULAR RATE (bias-corrected gyro), not the
     // gyro bias — pitch/roll rotation adds a rotational component to the optical flow
@@ -230,6 +231,20 @@ void EskfEstimator::holdAttitudeCorrection(bool hold)
     // 鉛直共分散再膨張、ToF 判定の一時停止）は全て共分散と観測更新を所有する
     // EskfCore 側にある。
     core_.holdAttitudeCorrection(hold);
+}
+
+void EskfEstimator::reacquireAltitude()
+{
+    // Thin pass-through, like holdAttitudeCorrection(): the shared mechanism (vertical covariance
+    // inflation + ToF innovation-gate suspension) lives in EskfCore.
+    // holdAttitudeCorrection() と同じく素通し: 共通の仕組み（鉛直共分散の膨張 + ToF イノベーション
+    // 判定の一時停止）は EskfCore にある。
+    core_.reacquireVertical();
+}
+
+ToFObservation EskfEstimator::lastToFObservation() const
+{
+    return core_.lastToFObservation();
 }
 
 void EskfEstimator::applyCalibration(const float gyro_bias[3], const float accel_bias[3])

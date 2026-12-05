@@ -1,31 +1,27 @@
-# sysid_gate.scn — model-match gate excitation: roll/pitch/yaw rate-loop chirps
+# sysid_gate.scn — model-match check excitation: roll/pitch/yaw rate-loop chirps
 #                  モデル一致の合否判定の励振: roll/pitch/yaw のレートループチャープ
 #
 # Chain: API takeoff (POS_HOLD hover) → three sequential rate-loop identification
 # chirps (roll, then pitch, then yaw — same "sysid <axis> chirp 25 4" verb as
 # sysid_rate.scn, one axis at a time so each axis's excitation is isolated) →
-# land. Driven by `sf sils sysid-gate` with SILS_EMU_RATE_STREAM set, so the run
-# also records a 400Hz rate_ref+gyro CSV (+ a gains.json sidecar) that
-# tools/log_analyzer/rate_sysid.py — the SAME code used on real-hardware logs —
-# fits into (b, T, L) per axis for comparison against
-# analysis/reports/rate_sysid_reference/reference.json
-# (docs/architecture/simulation-policy.md §4 — model-match gate).
+# land. Driven by `sf sils sysid-gate`, which checks that the Python forward model of
+# the plant (tools/sysid/forward_model.py), fed the LOGGED duty, reproduces this run's
+# truth.csv angular acceleration, then judges the same model on the real flip/hover logs
+# in analysis/datasets/flightlog/ (docs/architecture/simulation-policy.md §5).
 #
 # 連鎖: API 離陸（POS_HOLD ホバー）→ ロール・ピッチ・ヨーの順で1軸ずつレートループ同定
 # チャープ（sysid_rate.scn と同じ "sysid <軸> chirp 25 4" verb。1軸ずつなので励振が
-# 軸間で混ざらない）→ 着陸。`sf sils sysid-gate` が SILS_EMU_RATE_STREAM を設定して駆動し、
-# 実行と同時に400Hz rate_ref+gyro CSV（+ gains.json sidecar）を記録する。これを
-# tools/log_analyzer/rate_sysid.py（実機ログに使ったのと同じコード）で軸別に (b,T,L)
-# フィットし、analysis/reports/rate_sysid_reference/reference.json の実機同定値と比較
-# する（simulation-policy.md §4 モデル一致の合否判定）。
+# 軸間で混ざらない）→ 着陸。`sf sils sysid-gate` が駆動し、ログされた duty を入れた
+# プラントの Python 順モデル（tools/sysid/forward_model.py）が、この実行の truth.csv の
+# 角加速度を再現することを確認したうえで、同じモデルを analysis/datasets/flightlog/ の
+# 実機の宙返り・ホバーログで判定する（simulation-policy.md §5）。
 #
 # This .expect only checks NORMAL COMPLETION (arm/takeoff/disarm log lines +
-# loose G3 attitude/actuator bounds) — the (b,T,L) fit judgment itself is made by
-# `sf sils sysid-gate`, not by this file (fit tolerances live in
-# analysis/reports/rate_sysid_reference/ + the gate command, not in a .expect).
+# loose G3 attitude/actuator bounds) — the model-match verdict itself is made by
+# `sf sils sysid-gate` (thresholds in analysis/datasets/flightlog/forward_check.yaml).
 # この .expect は「正常完走」（arm/takeoff/disarm ログ＋緩い G3 姿勢・アクチュエータ境界）
-# のみを見る — (b,T,L) フィットの合否判定は `sf sils sysid-gate` が行う（許容差は
-# reference.json と判定コマンド側にあり、この .expect には入れない）。
+# のみを見る — モデル一致の合否判定は `sf sils sysid-gate` が行う（閾値は
+# analysis/datasets/flightlog/forward_check.yaml）。
 #
 # Run: sf sils sysid-gate                              (recommended — see lib/sfcli/commands/sils.py)
 #  or: sf sils scenario simulator/sils/scenarios/sysid_gate.scn --target vehicle --duration 44000000
@@ -35,15 +31,18 @@
    +    api  "command"                                                           # B: SDK mode
    +    api  "takeoff"                                                           # C: POS_HOLD auto-takeoff → 0.5 m (unified)
    +    rc   2048  2048   2048    2048  0     7000      50                       # D1: let the auto-takeoff overshoot settle (t=6-13)
-   # D2/D3: climb BEFORE the chirps — 2026-07-26 ODEプラント(実測Ct)対応再調整: 新ホバー
-   # duty=0.7245(旧0.6976)により、pitch/yaw の chirp 励振中は差動トルク維持のため一時的に
-   # 平均推力がホバー未満になり沈下する(実測: pitch chirp直後にduty_max=1.0固着のまま
-   # 0.5m→0m墜落・"Impact detected"→emergency DISARM)。ここで0.5m起点のまま7000msだけ
-   # 待って(D1)hoverを落ち着かせてから0.65m登り(D2)、残り5000msで落ち着かせる(D3) —
-   # D1+up+D3の合計はDの元の12000msと同じなので、E以降(roll/pitch/yaw chirp・land)の
-   # 絶対時刻は一切変えていない。
+   # D2/D3: climb BEFORE the chirps. With the ODE plant's hover duty 0.7245, the mean thrust drops below hover
+   # during the pitch/yaw chirps (to keep the differential torque) and the craft sinks (measured: right after the pitch chirp
+   # duty_max stays pinned at 1.0 while the craft falls 0.5 m -> 0 m, "Impact detected" -> emergency DISARM).
+   # So D1 waits 7000 ms at 0.5 m for the hover to settle, D2 climbs 0.65 m, and D3 settles for the remaining 5000 ms;
+   # D1+climb+D3 add up to 12000 ms, so E onward (roll/pitch/yaw chirps, land) runs at the absolute times shown.
+   # D2/D3: chirp の前に登坂する。ODE プラントのホバー duty=0.7245 では、pitch/yaw の chirp 励振中は差動トルク維持のため
+   # 平均推力がホバー未満になり沈下する（実測: pitch chirp 直後に duty_max=1.0 固着のまま 0.5 m→0 m 墜落、
+   # "Impact detected"→emergency DISARM）。そこで D1 は 0.5 m のまま 7000 ms 待ってホバーを落ち着かせ、
+   # D2 で 0.65 m 登り、D3 の残り 5000 ms で落ち着かせる。D1+登坂+D3 の合計は 12000 ms なので、
+   # E 以降（roll/pitch/yaw chirp・land）は記載の絶対時刻で動く。
    +    api  "up 65"                                                             # D2: climb to ~1.2 m before the chirps (t=13)
-   +    rc   2048  2048   2048    2048  0     5000      50                       # D3: climb settle, ends at the ORIGINAL t=18 (unchanged from here on)
+   +    rc   2048  2048   2048    2048  0     5000      50                       # D3: climb settle, ends at t=18 (E onward runs at fixed absolute times)
    +    api  "sysid roll chirp 25 4"                                            # E: roll chirp excitation (t=18-22)
    +    rc   2048  2048   2048    2048  0     6000      50                       # F: neutral RC through the roll chirp + settle (t=18-24)
    +    api  "sysid pitch chirp 25 4"                                           # G: pitch chirp excitation (t=24-28)

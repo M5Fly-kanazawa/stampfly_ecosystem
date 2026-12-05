@@ -37,6 +37,7 @@ void topics_init();
 
 extern Topic<ImuData,         RingBuffer, 8>  sensor_imu;
 extern Topic<TofData,         Queue, 2>       sensor_tof;
+extern Topic<TofData,         Queue, 2>       sensor_tof_front;  // forward-facing ToF (optional sensor, log only) / 前方 ToF（任意センサ・ログ専用）
 extern Topic<FlowData,        Queue, 2>       sensor_flow;
 extern Topic<MagData,         Queue, 2>       sensor_mag;
 extern Topic<BaroData,        Queue, 2>       sensor_baro;
@@ -86,6 +87,11 @@ extern Topic<FlowData,        RingBuffer, 8>  log_flow;          // ImuTask flow
 extern Topic<SystemMode,      Latest, 1>      system_mode;
 extern Topic<SystemAlert,     Queue, 4>       system_alert;
 extern Topic<SystemStatus,    Latest, 1>      system_status;   // boot readiness (ImuTask → pre-arm checks)
+extern Topic<FailsafeStatus,  Latest, 1>      failsafe_status; // failsafe LEVEL facts, e.g. ToF silent (Failsafe → StateMgr/ImuTask/ControlTask) / 非常の水準の事実（例: ToF 出力停止。Failsafe → StateMgr・ImuTask・ControlTask）
+extern Topic<ToFHealth,       Latest, 1>      tof_health;      // downward-ToF facts known to the estimator side (ImuTask → Failsafe, StateTask) / 推定器側が知る下向き ToF の事実（ImuTask → Failsafe・StateTask）
+extern Topic<LoopTiming,      Latest, 1>      imu_loop_timing;     // how well ImuTask keeps its 400 Hz period, 1 Hz (ImuTask → CLI status) / ImuTask が 400 Hz の周期をどれだけ守れているか、1 Hz（ImuTask → CLI status）
+extern Topic<LoopTiming,      Latest, 1>      control_loop_timing; // the same for ControlTask, 1 Hz (ControlTask → CLI status) / ControlTask について同じ内容、1 Hz（ControlTask → CLI status）
+extern Topic<NonFiniteStatus, Latest, 1>      nonfinite_status;    // non-finite numbers (NaN, infinity) seen on the control path, 1 Hz and at every detecting cycle (ControlTask → CLI status) / 制御経路で見つかった有限でない数（NaN・無限大）、1 Hz と検出した周期ごと（ControlTask → CLI status）
 
 // =============================================================================
 // Pairing Topics — transmitter↔vehicle binding (crosstalk prevention)
@@ -104,9 +110,10 @@ extern Topic<PairingDiag,     Latest, 1>      pairing_diag;      // comm own-MAC
 extern Topic<UiCommand,       Queue, 4>       ui_command;        // CLI → NotifyTask (sound/led)
 extern Topic<MotorTest,       Latest, 1>      motor_test;        // CLI → ControlTask (motor test, disarmed only)
 extern Topic<MagCalCommand,   Queue,  2>      mag_command;       // CLI → MagTask (magcal verbs)
-extern Topic<ApiCommand,      Queue,  4>      api_command;       // ApiTask → StateTask (flight verbs)
+extern Topic<ApiCommand,      Queue,  4>      api_command;       // ApiTask, CLITask (arm/disarm/emergency/mode) → StateTask (flight verbs)
 extern Topic<SysidCommand,    Queue,  2>      sysid_command;     // ApiTask → ControlTask (rate excitation)
 extern Topic<SysidFreqResult, Latest, 1>      sysid_result;      // controller → ApiTask (stepped-sine I/Q)
+extern Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command; // ApiTask → ControlTask (thrust excitation: start / cancel)
 extern Topic<MagCalStatus,    Latest, 1>      mag_cal_status;    // MagTask → CLI (magcal progress/result)
 
 // =============================================================================

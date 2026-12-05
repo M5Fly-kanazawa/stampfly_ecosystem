@@ -19,8 +19,8 @@
  * コマンドセットポイントを読み取り、アクティブなコントローラで
  * 制御出力を計算し、モーターdutyを発行する。
  *
- * @subscriber estimate_state, command_setpoint, controller_command, system_mode
- * @publisher control_output, controller_status, actuator_motor, log_stream
+ * @subscriber estimate_state, command_setpoint, controller_command, system_mode, thrust_excitation_command
+ * @publisher control_output, controller_status, actuator_motor, log_stream, nonfinite_status
  * @design architecture.md §5 — Main pipeline: Control + Actuation     [OK]
  * @design architecture.md §6 — ControlTask: Control + Actuation       [OK]
  * @design detailed_design.md §8 — ControlTask: 400Hz IMU-sync, pri 23 [OK]
@@ -39,17 +39,26 @@
 #include "app_hooks.hpp"
 #include "actuator.hpp"
 #include "flight_state.hpp"
+#include "failsafe_status_guard.hpp"   // a stale failsafe_status reads as ToF silent
 #include "config.hpp"
+#include "loop_timing_scope.hpp"      // period / busy-time monitor of this 400Hz loop
+#include "nonfinite_scope.hpp"        // NaN / infinity check of the control path boundaries
 
 static const char* TAG = "ControlTask";
 
+/// Control cycles between two polls of the thrust-excitation request queue: 8 cycles = 20 ms at 400 Hz. A request is a command typed
+/// by a person through the API, so a delay of 20 ms is harmless, and the idle cycles skip the queue.
+/// 推力励振の要求キューを見る間隔（制御周期）: 8 周期 = 400 Hz で 20 ms。要求は API で人が打つ命令なので 20 ms の遅れは
+/// 無害で、アイドルの周期はキューに触れない。
+static constexpr uint32_t kThrustExcitationPollCycles = 8;
+
 /// ControlTask handle, registered by the task itself at startup and exposed via
 /// sf::tasks::control_handle(). ImuTask reads it through that accessor to wake us
-/// after each estimate. Replaces the old extern global set from main.cpp
+/// after each estimate. Exposed through an accessor, not an extern global
 /// (R3: no extern task handles).
 /// ControlTask のハンドル。タスク自身が起動時に登録し sf::tasks::control_handle()
-/// で公開する。ImuTask が推定後に起こすために accessor 経由で読む。main.cpp から
-/// 設定していた旧 extern グローバルを置き換える（R3: extern 排除）。
+/// で公開する。ImuTask が推定後に通知して実行を再開させるために accessor 経由で読む。main.cpp から
+/// extern グローバルでなくアクセサで公開する（R3: extern 排除）。
 static TaskHandle_t s_control_handle = nullptr;
 
 namespace sf {
@@ -112,16 +121,33 @@ static void publishLogStream(const sf::ControlOutput& control, uint8_t state,
 /// 配線するだけ（下の Step 4 参照）。
 static sf::Actuator actuator;
 
+/// Check the outputs of the controller for NaN / infinity: the cascade references (outer-loop output)
+/// and the thrust / torque (the rate PID output). Only counts; no value is changed.
+/// 制御器の出力の NaN・無限大を検査する: カスケードの目標（外側ループの出力）と推力・トルク（レート PID の
+/// 出力）。数えるだけで、値は変えない。
+///
+/// @design detailed_design.md §8 — Non-finite number monitor (nonfinite_status)  [OK]
+static void checkControllerOutputs(sf::NonFiniteMonitor& monitor, const sf::ControlOutput& control)
+{
+    const uint32_t reference_bad = sf::countNonFinite(control.rate_ref, 3)
+                                 + sf::countNonFinite(control.angle_ref, 2);
+    monitor.record(sf::NonFiniteStage::ControlReference, reference_bad);
+
+    const uint32_t output_bad = sf::countNonFinite(&control.thrust, 1)
+                              + sf::countNonFinite(control.torque, 3);
+    monitor.record(sf::NonFiniteStage::ControlOutput, output_bad);
+}
+
 /// Consume controller commands published by the StateManager transition callbacks
 /// (architecture §4): full reset (ARM), altitude/position reset (mode exit / soft
 /// landing), and flight-mode change (FLYING sub-mode switch). This is the controller-side
 /// endpoint of the reset consolidation — the state machine decides WHEN, ControlTask
-/// (which owns the controller) decides HOW. Replaces the ad-hoc prev_armed edge and the
-/// per-cycle onModeChange poll that used to live in the loop.
+/// (which owns the controller) decides HOW. The loop itself has no prev_armed edge detection
+/// and no per-cycle onModeChange poll.
 /// StateManager の遷移コールバックが発行した制御器コマンドを消費する（architecture §4）:
 /// full reset（ARM）、高度/位置リセット（モード退出/soft landing）、フライトモード変更（FLYING
 /// サブモード切替）。reset 集約の制御器側エンドポイント — いつは状態機械、どうは制御器を所有する
-/// ControlTask が決める。ループ内にあった旧来の prev_armed エッジと毎周期 onModeChange を置き換える。
+/// ControlTask が決める。ループ内には prev_armed のエッジ検出も毎周期の onModeChange 確認もない。
 ///
 /// @design architecture.md §4 — reset consolidation (controller side)    [OK]
 /// @design detailed_design.md §3 — FLYING sub-mode switch → onModeChange  [OK]
@@ -186,6 +212,87 @@ static void processControllerCommands(sf::IController& controller)
     }
 }
 
+/// Publish the controller's facts on controller_status (the controller is a core component with no topic
+/// access, so the task layer carries them): guidance, auto-takeoff capture, flip gate and result, and the
+/// blind-descent facts the ImuTask reads. Returns what it published (the log stream records it too).
+/// 制御器の事実を controller_status に発行する（制御器はトピック禁制のコア部品なので、タスク層が運ぶ）:
+/// 誘導、自動離陸の捕捉、フリップの判定と結果、ImuTask が読むToF なし降下の事実。
+static sf::ControllerStatus publishControllerStatus(sf::IController& controller)
+{
+    // Publish the controller's guidance-engaged fact so the API source can release its target when the controller
+    // self-cancels guidance (pilot stick movement / mode change) — "the pilot always wins" stays observable to ApiTask
+    // (M-3). The controller is a core component with no topic access, so the task layer carries the fact to the topic.
+    // 制御器の誘導係合の事実を発行し、制御器がスティック動作/モード変更で誘導を自発解除したとき API ソースが目標を
+    // 解放できるようにする —「パイロット優先」を ApiTask から観測可能にする (M-3)。制御器はトピック禁制のコア部品
+    // ゆえ、タスク層が事実をトピックへ運ぶ。
+    // takeoff_reached carries the auto-takeoff capture event to StateTask, which
+    // uses it to drive TAKEOFF→FLYING for ALT/POS (decoupled from the ToF 0.15m
+    // airborne edge of the ground flag). Same task-layer carries-the-fact pattern as guidance_active.
+    // takeoff_reached は自動離陸の捕捉イベントを StateTask へ運び、ALT/POS の
+    // TAKEOFF→FLYING を駆動する（接地フラグの ToF 0.15m 空中エッジとは分離）。guidance_active と
+    // 同じ「タスク層が事実を運ぶ」パターン。
+    // flip_ready/flip_block_reason/flip_active/flip_done/flip_result (plan
+    // §4.1/§4.3): read from the controller every cycle, same task-layer-
+    // carries-the-fact pattern as guidance_active/takeoff_reached above.
+    // flip_result is NOT cleared by the controller on FLIP->FLYING (see
+    // FlipSequencer::reset()'s doc) — it stays readable by the Tello API,
+    // which polls this topic AFTER state_task's transition, until the
+    // controller's NEXT onFlip() overwrites it.
+    // flip_ready/flip_block_reason/flip_active/flip_done/flip_result
+    // （plan §4.1/§4.3）: 毎周期制御器から読む。guidance_active/
+    // takeoff_reached と同じ「タスク層が事実を運ぶ」パターン。
+    // flip_result は制御器が FLIP→FLYING で消さない
+    // （FlipSequencer::reset() のドキュメント参照）— state_task の遷移
+    // 「後」に本トピックをポーリングする Tello API から、制御器の
+    // 「次」の onFlip() が上書きするまで読み出せる。
+    sf::ControllerStatus status{};
+    status.guidance_active = controller.isGuidanceActive();
+    status.takeoff_reached = controller.isTakeoffComplete();
+    sf::FlipBlockReason flip_reason = sf::FlipBlockReason::None;
+    status.flip_ready = controller.isFlipReady(flip_reason);
+    status.flip_block_reason = static_cast<uint8_t>(flip_reason);
+    status.flip_active = controller.isFlipActive();
+    sf::FlipResult flip_result = sf::FlipResult::None;
+    status.flip_done = controller.isFlipDone(flip_result);
+    status.flip_result = static_cast<uint8_t>(flip_result);
+    status.flip_phase = static_cast<uint8_t>(controller.flipPhase());
+    status.flip_phi_rad = controller.flipRotationRad();
+    status.vertical_velocity_up = controller.verticalVelocityUp();   // blind-touchdown detector (ImuTask) / ToF なし接地検出器（ImuTask）
+    status.blind_thrust_ratio   = controller.blindThrustRatio();
+    status.vertical_rise_m      = controller.verticalRiseM();   // ToF health tracker (ImuTask) / ToF 健全性トラッカー（ImuTask）
+    status.position_hold_valid = controller.positionHoldTarget(status.position_hold_ned[0],   // POS_HOLD hold target for ApiTask / ApiTask 用の POS_HOLD 保持目標
+                                                               status.position_hold_ned[1]);
+    controller.fillDiagnostics(status);   // thrust excitation state and the control references of the 50 Hz log / 推力励振の状態と 50 Hz の記録用の制御目標
+    status.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::controller_status.publish(status);
+    return status;   // the log stream records the same facts / ログのストリームも同じ事実を記録する
+}
+
+/// Inject the ToF-silence level and the airborne fact into the controller's LOCAL copy of the state (the
+/// controller is a core component: it may not read topics).
+/// ToF 出力停止のレベルと airborne の事実を、制御器に渡す「ローカルコピー」の state へ注入する（制御器は
+/// コア部品でトピックを読めない）。
+static void injectToFFacts(sf::StateEstimate& state, sf::FailsafeStatusGuard& failsafe_guard)
+{
+    // The downward-ToF silence LEVEL (Failsafe's judgement, 10 Hz): the autonomous landing
+    // descends blind (velocity loop on an accelerometer-based estimate) while it is set. A silent ToF is also never a
+    // "usable observation": the snapshot keeps the LAST sample's validity, which would let the
+    // FLIP gate trust an altitude nobody can see.
+    // 下向き ToF の出力停止「レベル」（Failsafe の判定、10 Hz）: これが立っている間、自動着陸は
+    // ToF なしで降りる（加速度計に基づく速度推定の速度ループ）。出力停止中の ToF は「使用可能な観測」でもない:
+    // スナップショットは「最後のサンプル」の有効性を保持するので、そのままだと FLIP の判定が
+    // 誰も見られない高度を信用する。
+    const sf::FailsafeStatus tof_silence = failsafe_guard.guard(
+        static_cast<uint32_t>(esp_timer_get_time()), sf::failsafe_status.latest());
+    state.tof_silent      = tof_silence.tof_silent;
+    state.tof_valid       = sf::sensor_snapshot.latest().tof_valid && !state.tof_silent;
+    // The estimator's vertical state is free (not pinned by the on-ground hold): ImuTask's
+    // published ground-contact verdict, which already accounts for a silent ToF.
+    // 推定器の鉛直状態が自由（接地ホールドで固定されていない）: ImuTask が発行する接地の判定で、
+    // ToF 出力停止も織り込み済み。
+    state.airborne        = sf::system_status.latest().airborne;
+}
+
 void ControlTask(void* pvParameters)
 {
     ESP_LOGI(TAG, "ControlTask started");
@@ -225,10 +332,27 @@ void ControlTask(void* pvParameters)
     // 「最初の」IMU 通知が来たら true。起動時は BMI270 init に約200msかかり、
     // 400Hz パイプラインが存在する前に下のウォッチドッグが作動する — これは想定で
     // エラーではない。モータ強制ゼロは実行したまま（disarmed 中は無害）、ERROR
-    // ログだけを判定する。飛行中の本物の IMU 停止は従来どおり大きく報告される。
+    // ログだけを判定する。飛行中の本物の IMU 停止は大きく報告される。
     bool imu_pipeline_seen = false;
 
+    sf::FailsafeStatusGuard failsafe_guard;   // this task's guard: a stale status reads as ToF silent / このタスクのガード: 古い状態は ToF 出力停止と読む
+
+    // Period monitor of this loop (control_loop_timing, read by the CLI `status`): the wakes that
+    // arrive more than 1.5 periods after the previous one, and the time one cycle takes.
+    // このループの周期監視（control_loop_timing、CLI の `status` が読む）: 前回から 1.5 周期を超えて
+    // 来た実行開始と、1 周期にかかる時間。
+    sf::tasks::LoopTimingScope loop_timing(sf::control_loop_timing);
+
+    // NaN / infinity check of the control path (nonfinite_status, read by the CLI `status`): counts
+    // only, in armed cycles; the motor output guard in Actuator::update() is the one that acts.
+    // 制御経路の NaN・無限大の検査（nonfinite_status、CLI の `status` が読む）: ARM 中の周期だけ数える。
+    // 動作するのは Actuator::update() のモータ出力の保護だけ。
+    sf::tasks::NonFiniteScope nonfinite(sf::nonfinite_status);
+
+    uint32_t thrust_excitation_poll_count = 0;   // armed cycles seen, for the decimated poll of the thrust-excitation queue / 推力励振のキューを間引いて見るための、ARM 中の周期の数
+
     while (true) {
+        loop_timing.endCycle();   // close the previous cycle before waiting / 待つ前に前の周期を閉じる
         // =====================================================================
         // Wait for IMU task notification (400Hz sync) — WITH TIMEOUT.
         // ControlTask is the only entity that can zero the motors, but it only
@@ -239,7 +363,7 @@ void ControlTask(void* pvParameters)
         // the motors to zero and keep waiting. Recovery is automatic — the next
         // successful IMU cycle re-arms the actuator below (idempotent arm()).
         // IMUタスクからの通知を待つ（400Hz同期）— タイムアウト付き。
-        // モータをゼロにできる唯一の主体は ControlTask だが、起床は ImuTask の通知
+        // モータをゼロにできる唯一の主体は ControlTask だが、実行開始は ImuTask の通知
         // 頼み。飛行中に IMU が停止する（SPI 故障・コネクタ）と ImuTask は通知をスキップし、
         // ControlTask は永久ブロック、LEDC は最後の duty を保持 → フライアウェイ。
         // タイムアウトが安全網: CONTROL_NOTIFY_TIMEOUT_MS 内に通知が無ければモータを
@@ -260,6 +384,10 @@ void ControlTask(void* pvParameters)
         }
         imu_pipeline_seen = true;
         stall_count = 0;
+        sf::SystemMode mode = sf::system_mode.latest();   // read once; the loop timing and this cycle share it / 1 回だけ読む（周期監視とこの周期で共有）
+        const uint32_t wake_us = static_cast<uint32_t>(esp_timer_get_time());
+        loop_timing.beginCycle(wake_us, mode.armed);
+        nonfinite.beginCycle(wake_us, sf::isArmed(static_cast<sf::FlightState>(mode.state)));
 
         // Consume controller reset/mode commands from the StateManager transition
         // callbacks (architecture §4). Done first so a reset / mode change applies
@@ -275,7 +403,7 @@ void ControlTask(void* pvParameters)
 
         sf::StateEstimate state = sf::estimate_state.latest();
         sf::CommandSetpoint setpoint = sf::command_setpoint.latest();
-        sf::SystemMode mode = sf::system_mode.latest();
+        const sf::GuidanceTarget guidance = sf::command_target.latest();   // read once: checked below, handed over in Step 3 / 1 回だけ読む（下で検査し、Step 3 で渡す）
 
         // Inject the two facts the estimator itself does not populate
         // (core components — the controller — may not touch Pub-Sub topics)
@@ -289,7 +417,15 @@ void ControlTask(void* pvParameters)
         // フリップ列生成器の C5/C6 判定に使う（plan §3.1）。この2フィールドの
         // ドキュメントは data_types.hpp 参照。
         state.battery_voltage = sf::sensor_power.latest().voltage;
-        state.tof_valid       = sf::sensor_snapshot.latest().tof_valid;
+        injectToFFacts(state, failsafe_guard);   // ToF-silence level, airborne fact / ToF 出力停止のレベル、airborne
+
+        // Feed the link / guidance staleness watches EVERY cycle, armed or not: compute() runs
+        // only while armed, and a watch that misses a 35.8 min DISARM gap could read a dead
+        // link as alive when the next ARM arrives (sensor_freshness.hpp, problem 3).
+        // リンク・誘導の鮮度監視器へ、ARM 中か否かに関わらず「毎周期」観測を与える。compute() は
+        // ARM 中しか走らず、35.8 分の DISARM の空きを見逃した監視器は、次の ARM で途絶したリンクを
+        // 生存と読みうる（sensor_freshness.hpp 問題3）。
+        controller.observeLinks(state, setpoint);
 
         // =====================================================================
         // Step 2: Gate the motor output on the system arm state.
@@ -348,14 +484,15 @@ void ControlTask(void* pvParameters)
         }
 
         // Arm the actuator so the motor HAL accepts duty writes. The PID integrator reset
-        // on the ARM transition is now done by the onEnter(ARMED_GROUND) callback via
+        // on the ARM transition is done by the onEnter(ARMED_GROUND) callback via
         // controller_command(Reset), consumed in processControllerCommands() above
-        // (architecture §4) — no more prev_armed edge detection here.
+        // (architecture §4) — there is no prev_armed edge detection here.
         // アクチュエータを arm し、モータ HAL が duty 書き込みを受理するようにする。ARM 遷移での
         // PID 積分器リセットは onEnter(ARMED_GROUND) コールバックが controller_command(Reset)
         // 経由で行い、上の processControllerCommands() が消費する（architecture §4）— ここでの
-        // prev_armed エッジ検出は廃止。
+        // prev_armed エッジ検出はここにはない。
         actuator.arm();
+        sf::checkControllerInputs(nonfinite.monitor(), state, setpoint, guidance);
 
         // =====================================================================
         // Step 3: Compute control output. The flight mode is applied by the onModeChange
@@ -374,10 +511,9 @@ void ControlTask(void* pvParameters)
         // 解除則は制御器が所有する。
         {
             static uint32_t last_guidance_ts = 0;
-            const sf::GuidanceTarget target = sf::command_target.latest();
-            if (target.timestamp != 0 && target.timestamp != last_guidance_ts) {
-                last_guidance_ts = target.timestamp;
-                controller.setGuidanceTarget(target, setpoint);
+            if (guidance.timestamp != 0 && guidance.timestamp != last_guidance_ts) {
+                last_guidance_ts = guidance.timestamp;
+                controller.setGuidanceTarget(guidance, setpoint);
             }
         }
 
@@ -387,6 +523,17 @@ void ControlTask(void* pvParameters)
             sf::SysidCommand sysid;
             while (sf::sysid_command.read(sysid)) {
                 controller.startExcitation(sysid);
+            }
+        }
+
+        // Thrust excitation requests (API `sysid thrust ...`): latched in the controller and judged in the next compute(). The queue is
+        // polled once per kThrustExcitationPollCycles cycles (20 ms): a request is not urgent, and the other cycles pay one increment.
+        // 推力励振の要求（API `sysid thrust ...`）: 制御器が保持し、次の compute() で判断する。キューは kThrustExcitationPollCycles 周期
+        // （20 ms）に 1 回だけ見る: 要求は急がず、ほかの周期のコストは加算 1 回。
+        if (++thrust_excitation_poll_count % kThrustExcitationPollCycles == 0) {
+            sf::ThrustExcitationCommand thrust_excitation;
+            while (sf::thrust_excitation_command.read(thrust_excitation)) {
+                controller.startThrustExcitation(thrust_excitation);
             }
         }
 
@@ -404,53 +551,13 @@ void ControlTask(void* pvParameters)
             }
         }
 
+        checkControllerOutputs(nonfinite.monitor(), control);
+
         // Publish control output for logging
         // ログ用に制御出力を発行
         sf::control_output.publish(control);
 
-        // Publish the controller's guidance-engaged fact so the API source can
-        // release its target when the controller self-cancels guidance (pilot
-        // stick movement / mode change) — "the pilot always wins" stays
-        // observable to ApiTask (M-3). The controller is a core component with
-        // no topic access, so the task layer carries the fact to the topic.
-        // 制御器の誘導係合の事実を発行し、制御器がスティック動作/モード変更で誘導を
-        // 自発解除したとき API ソースが目標を解放できるようにする —「パイロット優先」を
-        // ApiTask から観測可能にする (M-3)。制御器はトピック禁制のコア部品ゆえ、タスク層
-        // が事実をトピックへ運ぶ。
-        // takeoff_reached carries the auto-takeoff capture event to StateTask, which
-        // uses it to drive TAKEOFF→FLYING for ALT/POS (decoupled from the ToF 0.15m
-        // airborne edge). Same task-layer carries-the-fact pattern as guidance_active.
-        // takeoff_reached は自動離陸の捕捉イベントを StateTask へ運び、ALT/POS の
-        // TAKEOFF→FLYING を駆動する（ToF 0.15m 空中エッジとは分離）。guidance_active と
-        // 同じ「タスク層が事実を運ぶ」パターン。
-        // flip_ready/flip_block_reason/flip_active/flip_done/flip_result (plan
-        // §4.1/§4.3): read from the controller every cycle, same task-layer-
-        // carries-the-fact pattern as guidance_active/takeoff_reached above.
-        // flip_result is NOT cleared by the controller on FLIP->FLYING (see
-        // FlipSequencer::reset()'s doc) — it stays readable by the Tello API,
-        // which polls this topic AFTER state_task's transition, until the
-        // controller's NEXT onFlip() overwrites it.
-        // flip_ready/flip_block_reason/flip_active/flip_done/flip_result
-        // （plan §4.1/§4.3）: 毎周期制御器から読む。guidance_active/
-        // takeoff_reached と同じ「タスク層が事実を運ぶ」パターン。
-        // flip_result は制御器が FLIP→FLYING で消さない
-        // （FlipSequencer::reset() のドキュメント参照）— state_task の遷移
-        // 「後」に本トピックをポーリングする Tello API から、制御器の
-        // 「次」の onFlip() が上書きするまで読み出せる。
-        sf::ControllerStatus status{};
-        status.guidance_active = controller.isGuidanceActive();
-        status.takeoff_reached = controller.isTakeoffComplete();
-        sf::FlipBlockReason flip_reason = sf::FlipBlockReason::None;
-        status.flip_ready = controller.isFlipReady(flip_reason);
-        status.flip_block_reason = static_cast<uint8_t>(flip_reason);
-        status.flip_active = controller.isFlipActive();
-        sf::FlipResult flip_result = sf::FlipResult::None;
-        status.flip_done = controller.isFlipDone(flip_result);
-        status.flip_result = static_cast<uint8_t>(flip_result);
-        status.flip_phase = static_cast<uint8_t>(controller.flipPhase());
-        status.flip_phi_rad = controller.flipRotationRad();
-        status.timestamp = static_cast<uint32_t>(esp_timer_get_time());
-        sf::controller_status.publish(status);
+        const sf::ControllerStatus status = publishControllerStatus(controller);   // controller facts to the topic / 制御器の事実をトピックへ
 
         // =====================================================================
         // Step 4: Run the X-quad mixer. It reads the control_output published
@@ -461,7 +568,8 @@ void ControlTask(void* pvParameters)
         // モーター HAL を駆動する。
         // =====================================================================
 
-        actuator.update();
+        actuator.update(nonfinite.monitor());
+        nonfinite.endCycle();
 
         // =====================================================================
         // Step 5: Publish the 400Hz Data Stream record (after actuator.update()

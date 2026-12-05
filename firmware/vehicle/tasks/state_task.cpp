@@ -31,6 +31,7 @@
 
 #include "topics.hpp"
 #include "state_manager.hpp"
+#include "takeoff_policy.hpp"
 #include "config.hpp"
 #include "params.hpp"
 
@@ -57,8 +58,8 @@ static sf::StateManager g_state_manager;
 // covariance alone. We adopt the latter: it honors the design intent (declare flight-
 // uncertainty about attitude at ARM) yet stays stable, because attitude re-converges
 // from gravity on the ground before takeoff. The position/velocity "ground is zero, not
-// flight-representative" handoff is handled separately and precisely at the airborne
-// edge by ImuTask's resetPositionVelocity (class-B, architecture §4); the bias is the
+// flight-representative" handoff is handled separately and precisely at the estimator release
+// edge (the ToF sample above kEstimatorReleaseHeightM) by ImuTask's resetPositionVelocity (class-B, architecture §4); the bias is the
 // same IMU in flight, so its ground estimate is kept. (CLAUDE.md: control changes are
 // backed by simulation — the sweep is the evidence.)
 //
@@ -70,10 +71,10 @@ static sf::StateManager g_state_manager;
 // （pos_roll/pitch/flight 墜落）。スイート全PASS は2方策のみ＝「何もしない」と「姿勢の共分散
 // だけ膨張」。後者を採用: 設計意図（ARM で姿勢の自信をリセット）を満たしつつ安定 — 姿勢は
 // 離陸前に地上で重力から再収束するため。位置/速度の「地上ゼロは飛行を代表しない」ハンドオフは
-// 空中エッジで ImuTask の resetPositionVelocity が別途・正確に処理（クラスB, architecture §4）。
+// 推定器の解除のエッジ（kEstimatorReleaseHeightM を超える ToF サンプル）で ImuTask の resetPositionVelocity が別途・正確に処理（クラスB, architecture §4）。
 // バイアスは飛行中も同じ IMU ゆえ地上推定を保持。（CLAUDE.md: 制御変更はシミュレーションで裏付け。）
 //
-// @design detailed_design.md §3 — ARM: ESKF attitude-covariance inflation (was full reset) [OK]
+// @design detailed_design.md §3 — ARM: ESKF attitude-covariance inflation (not a full reset) [OK]
 // @design architecture.md §4 — ground→flight covariance handoff (SILS-validated)            [OK]
 
 /// Register the StateManager transition callbacks (called once at task start, after
@@ -81,13 +82,13 @@ static sf::StateManager g_state_manager;
 /// command topics per the detailed_design §3 transition table; the resource-owning
 /// tasks (ImuTask=estimator, ControlTask=controller, NotifyTask=LED/buzzer) consume them.
 /// This is the single place that encodes the transition table and makes the state
-/// machine the sole owner of transition resets, replacing the ad-hoc edge detection that
-/// used to live in ImuTask/ControlTask.
+/// machine the sole owner of transition resets (ImuTask/ControlTask have no edge detection
+/// of their own).
 /// StateManager の遷移コールバックを登録する（タスク開始時に init() 後1回）。各コールバックは
 /// detailed_design §3 遷移表に従い推定器/制御器/通知の指令トピックにリセット指令を publish し、
 /// リソース所有タスク（ImuTask=推定器, ControlTask=制御器, NotifyTask=LED/ブザー）が消費する。
-/// ここが遷移表を符号化する唯一の場所で、ImuTask/ControlTask に散らばっていたエッジ検出を
-/// 置き換え、遷移リセットの唯一の所有者を状態機械にする。
+/// ここが遷移表を符号化する唯一の場所で、遷移リセットの唯一の所有者は状態機械である
+/// （ImuTask/ControlTask に独自のエッジ検出はない）。
 ///
 /// @design architecture.md §4 — onExit/onEnter callbacks consolidate reset    [OK]
 /// @design detailed_design.md §3 — state transition table                     [OK]
@@ -236,17 +237,17 @@ static void registerStateCallbacks(sf::StateManager& manager)
                 {static_cast<uint8_t>(sf::ControllerCmd::Landing), 0, now, 0});
             break;
         case FlightState::TAKEOFF:
-            // ALT_HOLD/POS_HOLD flight starts with an AUTO-takeoff (2026-06-14 redesign):
+            // ALT_HOLD/POS_HOLD flight starts with an AUTO-takeoff:
             // ARM ITSELF enters TAKEOFF (no throttle input) after the spool dwell — in
             // these modes raw throttle→thrust makes no sense, so the controller climbs
             // the altitude cascade to the target (0.5m) with level attitude (POS: holds
             // the launch point) and reports capture to complete the takeoff. STABILIZE/
             // ACRO keep the manual throttle takeoff (no verb).
-            // ALT_HOLD/POS_HOLD の飛行開始は「自動離陸」（2026-06-14 再設計）: ARM 自体が
+            // ALT_HOLD/POS_HOLD の飛行開始は「自動離陸」: ARM 自体が
             // （スロットル入力なしで）スプールドウェル後 TAKEOFF に入る — これらのモードでは
             // 生スロットル→推力は意味を持たないため、制御器が高度カスケードで目標（0.5m）まで
             // 水平姿勢（POS は発進点保持）で上昇し、捕捉を報告して離陸を完了させる。
-            // STABILIZE/ACRO は従来の手動スロットル離陸（verb なし）。
+            // STABILIZE/ACRO は手動スロットル離陸（verb なし）。
             if (g_state_manager.getMode() >= sf::FlightMode::ALT_HOLD) {
                 sf::controller_command.publish(
                     {static_cast<uint8_t>(sf::ControllerCmd::Takeoff),
@@ -428,7 +429,7 @@ static void rejectFlipButton(const char* why)
 /// condition fact (ControllerStatus.flip_ready, C2-C8). Unlike the API path
 /// there is no reply channel, so every rejection is logged (one line) AND
 /// sounded (error tone). The one transient reason, NotSteady (hover jitter —
-/// hardware 2026-10-02: all bounds held only ~17 % of the time, longest window
+/// on hardware: all bounds held only ~17 % of the time, longest window
 /// 0.38 s), is not rejected at once but latched for flip.button_wait_ms
 /// (serviceFlipButtonLatch starts the flip when a steady window opens).
 /// Every other reason (Disabled, TooLow, BatteryLow, ...) will not clear by
@@ -437,7 +438,7 @@ static void rejectFlipButton(const char* why)
 /// 規範条件（detailed_design.md §3.1 FLIP 行: FLYING で受理、FLIP 自身は
 /// busy、他は拒否）に加え制御器の実行条件の事実（ControllerStatus.flip_ready,
 /// C2-C8）で判定する。API と違い返答先が無いので、不成立は必ずログ1行「と」
-/// エラー音で知らせる。一過性の理由 NotSteady（ホバーの揺れ — 実機 2026-10-02:
+/// エラー音で知らせる。一過性の理由 NotSteady（ホバーの揺れ — 実機では
 /// 全条件が成立したのは約 17 % の時間、最長の窓 0.38 s）は即拒否せず
 /// flip.button_wait_ms の間ラッチする（定常の窓が開けば serviceFlipButtonLatch が
 /// 開始する）。他の理由（Disabled, TooLow, BatteryLow など）は 1 秒で自然に
@@ -565,6 +566,133 @@ static void handleAttitudeMismatch(AttitudeMismatchTracker& tracker)
         ESP_LOGW(TAG, "Attitude estimate disagrees with gravity → estimator reset (once per ground stay)");
     }
     tracker.previous_mismatch = mismatch;
+}
+
+/// Apply the requested flight mode on the mode-switch EDGE (and re-level it in IDLE_GROUND): the mode
+/// arbitration of the NORMATIVE event x state table (detailed_design.md §3.1), including the rule that an edge
+/// refused IN FLIGHT by a ToF-silence episode is CONSUMED.
+/// モードスイッチの「エッジ」で要求された飛行モードを適用する（IDLE_GROUND ではレベル合わせも）: 規範の
+/// イベント×状態の表（detailed_design.md §3.1）のモード調停。飛行中に ToF 出力停止のエピソードで拒否された
+/// エッジは「消費」する規則を含む。
+///
+/// RE-LEVEL in IDLE_GROUND: parked and disarmed, the switch position
+/// IS the truth. Without this, the crash-return mode reset (ground →
+/// STABILIZE, a re-fly-safety rule) leaves the actual mode disagreeing
+/// with a switch that never moved — no edge ever comes, the LED shows
+/// STABILIZE while the pilot's switch says ACRO. Armed/flying states stay edge-only so a parked
+/// transmitter can never override the API mid-flight.
+/// IDLE_GROUND では「レベル合わせ」: 設置・非 ARM ならスイッチ位置こそが
+/// 真。これが無いと墜落復帰のモードリセット（接地→STABILIZE、再飛行安全則）
+/// の後、動いていないスイッチと実モードの不一致が固定化する — エッジは
+/// 永遠に来ず、スイッチが ACRO でも LED は STABILIZE のまま。ARM 後・飛行中はエッジのみ＝放置送信機が飛行中の API
+/// モードを覆せない性質は不変。
+/// Mode arbitration — implements the NORMATIVE event×state table in
+/// detailed_design.md §3.1 (モード調停表). Two rules:
+///  EDGE:    a switch flip requests the mode; if the current state
+///           rejects it (INIT/TAKEOFF/LANDING/FLIP/IDLE_HELD), prev_want
+///           is NOT updated, so the edge PERSISTS and retries until a
+///           state accepts it (e.g. a flip during the ~1 s TAKEOFF
+///           window applies on reaching FLYING — hole #2 found while
+///           writing the table; a flip during FLIP applies the same way
+///           once FLIP → FLYING, plan §4.3 FLIP row — no extra code:
+///           requestModeChange() simply excludes FLIP from
+///           mode_change_allowed, same shape as TAKEOFF/LANDING).
+///  RELEVEL: in IDLE_GROUND (parked + disarmed) the switch position
+///           IS the truth — any mismatch re-applies it (covers the
+///           crash-return STABILIZE reset under an un-moved switch —
+///           hole #1, hardware LED bug).
+/// Armed/flying states stay edge-only: a parked transmitter can never
+/// override the API mode mid-flight.
+/// モード調停 — detailed_design.md §3.1 の「規範」遷移表を写す。2 規則:
+///  エッジ:   スイッチ反転で要求。現状態が拒否（INIT/TAKEOFF/LANDING/FLIP/
+///            IDLE_HELD）なら prev_want を更新せず、エッジは「持続」して
+///            受理される状態まで再試行（例: 約1秒の TAKEOFF 窓中の反転は
+///            FLYING 到達時に適用 — 表の作成中に発見した抜け②。FLIP 中の
+///            反転も同様に FLIP → FLYING 到達時に適用される、plan §4.3
+///            FLIP 行 — 追加コード不要: requestModeChange() は単に FLIP を
+///            mode_change_allowed から除くだけで TAKEOFF/LANDING と同型）。
+///  再適用:   IDLE_GROUND（設置・非 ARM）ではスイッチ位置が真 — 不一致は
+///            再適用（墜落復帰の STABILIZE リセット×不動スイッチ＝抜け①、
+///            実機 LED バグ）。
+/// ARM 後・飛行中はエッジのみ: 放置送信機は API モードを覆せない。
+static void arbitrateFlightMode(sf::FlightMode want)
+{
+    static sf::FlightMode prev_want = sf::FlightMode::STABILIZE;
+    const bool edge = (want != prev_want);
+    const bool relevel =
+        (g_state_manager.getState() == sf::FlightState::IDLE_GROUND) &&
+        (want != g_state_manager.getMode());
+    if (!edge && !relevel) {
+        prev_want = want;
+        return;
+    }
+    if (g_state_manager.requestModeChange(want)) {
+        if (relevel && !edge) {
+            ESP_LOGI(TAG, "Mode re-leveled to switch position");
+        }
+        prev_want = want;
+        return;
+    }
+    if (g_state_manager.isModeRequestConsumed()) {
+        // Refused IN FLIGHT by a ToF-silence episode: the edge is CONSUMED, not
+        // retried. Retrying would switch to ALT_HOLD/POS_HOLD by itself at the
+        // instant the ToF recovers, long after the pilot flipped the switch; the
+        // pilot flips it again (CLI `status` shows modeblock: TofSwitchConsumed).
+        // 飛行中に ToF 出力停止のエピソードで拒否: エッジは再試行せず「消費」する。
+        // 再試行すると、パイロットがスイッチを入れてからずっと後の ToF 復帰の瞬間に
+        // ALT_HOLD/POS_HOLD へパイロットの操作なしに切り替わる。パイロットが入れ直す（CLI `status` が
+        // modeblock: TofSwitchConsumed を示す）。
+        prev_want = want;
+    }
+    // Otherwise rejected: prev_want unchanged — the edge persists (see above).
+    // それ以外の拒否時: prev_want 不変 — エッジは持続（上記参照）。
+}
+
+/// Collect the facts of ARMED_GROUND and ask takeoff_policy.hpp (decideArmedGroundTakeoff()) whether it must become TAKEOFF now: the judgement is the pure function's, StateTask only collects the facts (INV-3).
+/// ARMED_GROUND の事実を集め、今 TAKEOFF にすべきかを takeoff_policy.hpp（decideArmedGroundTakeoff()）に問う: 判断は純関数のもので、StateTask は事実を集めるだけ（INV-3）。
+/// @design detailed_design.md §3.1 — ARMED_GROUND -> TAKEOFF (auto: spool dwell; manual: throttle above the threshold, or the healthy ToF shows the craft off the floor) [OK]
+static bool armedGroundTakeoffDue(uint32_t now_us, uint32_t armed_ground_since_us)
+{
+    sf::ArmedGroundFacts facts;
+    facts.auto_takeoff            = sf::flightModeNeedsAltitude(g_state_manager.getMode());
+    facts.spool_elapsed           = static_cast<int32_t>(now_us - armed_ground_since_us) >= static_cast<int32_t>(config::ARMED_GROUND_SPOOL_US);
+    facts.throttle_past_threshold = sf::command_setpoint.latest().throttle > config::TAKEOFF_THROTTLE_THRESH;
+    facts.lifted_off              = sf::tof_health.latest().lifted_off && !g_state_manager.isToFSilent();   // detected by ImuTask (INV-3), only a healthy ToF counts / ImuTask が検出（INV-3）。健全な ToF だけが数える
+    return sf::decideArmedGroundTakeoff(facts);
+}
+
+/// Execute the TAKEOFF decision of takeoff_policy.hpp (decideTakeoff()): the judgement is the pure function's, StateTask only collects the facts and acts (INV-3).
+/// takeoff_policy.hpp の TAKEOFF の判断（decideTakeoff()）を実行する: 判断は純関数のもので、StateTask は事実を集めて実行するだけ（INV-3）。
+/// @design detailed_design.md §3.1 — TAKEOFF -> FLYING (manual: ToF airborne / auto: captured, no floor evidence, none latched; the latch is released by the craft leaving the floor) [OK]
+/// @design detailed_design.md §3.1 — TAKEOFF -> IDLE_GROUND (auto: the healthy ToF shows the craft on the floor for 5 s) [OK]
+/// @design detailed_design.md §3.1 — TAKEOFF -> LANDING (auto: the floor evidence is latched, not there now, after 5 s) [OK]
+static void updateTakeoff(uint32_t now_us)
+{
+    sf::TakeoffFacts facts;
+    facts.auto_takeoff       = sf::flightModeNeedsAltitude(g_state_manager.getMode());
+    facts.airborne           = sf::system_status.latest().airborne;
+    facts.controller_reached = sf::controller_status.latest().takeoff_reached;
+    facts.floor_stays        = sf::tof_health.latest().floor_stays && !g_state_manager.isToFSilent();   // detected by ImuTask (INV-3), only a healthy ToF counts / ImuTask が検出（INV-3）。健全な ToF だけが数える
+    facts.floor_seen         = sf::tof_health.latest().floor_seen;   // the latch of the evidence (ImuTask); not gated by the silence judgement, see ToFHealth / 証拠のラッチ（ImuTask）。出力停止の判定の条件にはしない（ToFHealth 参照）
+    facts.floor_leaving      = sf::tof_health.latest().floor_leaving && !g_state_manager.isToFSilent();   // the craft is lifting off the floor now; only a healthy ToF counts / 機体は今、床を離れつつある。健全な ToF だけが数える
+    facts.elapsed_us         = static_cast<uint32_t>(now_us - sf::system_mode.latest().state_since_us);   // the one clock of "time in this state" (StateManager::enterState); unsigned difference: correct across a wrap / 「この状態にいる時間」の唯一の時計。符号なしの差: 巻き戻りをまたいでも正しい
+    switch (sf::decideTakeoff(facts)) {
+    case sf::TakeoffAction::Complete:
+        g_state_manager.notifyTakeoffComplete();   // → FLYING
+        break;
+    case sf::TakeoffAction::AbortDisarm:
+        ESP_LOGW(TAG, "Auto-takeoff aborted: the healthy ToF has shown the craft on the floor for %u ms → DISARM",
+                 static_cast<unsigned>(sf::limits::kAutoTakeoffNoLiftAbortUs / 1000u));
+        g_state_manager.requestDisarm();   // in TAKEOFF a DISARM is the motor cut / TAKEOFF での DISARM はモータ停止
+        break;
+    case sf::TakeoffAction::Land:
+        ESP_LOGW(TAG, "Auto-takeoff ended by a landing: the floor evidence is latched and not released after %u ms",
+                 static_cast<unsigned>(sf::limits::kAutoTakeoffNoLiftAbortUs / 1000u));
+        g_state_manager.notifyTakeoffEndedByLanding();   // → LANDING (a craft that the takeoff thrust did not lift is not lifted by the landing thrust) / LANDING（離陸の推力で浮かなかった機体は、着陸の推力でも浮かない）
+        break;
+    case sf::TakeoffAction::Continue:
+        break;
+    }
 }
 
 void StateTask(void* pvParameters)
@@ -712,65 +840,7 @@ void StateTask(void* pvParameters)
             if (req.pos_hold)      want = sf::FlightMode::POS_HOLD;
             else if (req.alt_hold) want = sf::FlightMode::ALT_HOLD;
             else if (req.acro)     want = sf::FlightMode::ACRO;
-            static sf::FlightMode prev_want = sf::FlightMode::STABILIZE;
-            // RE-LEVEL in IDLE_GROUND: parked and disarmed, the switch position
-            // IS the truth. Without this, the crash-return mode reset (ground →
-            // STABILIZE, a re-fly-safety rule) leaves the actual mode disagreeing
-            // with a switch that never moved — no edge ever comes, the LED shows
-            // STABILIZE while the pilot's switch says ACRO (hardware bug report,
-            // 2026-06-11). Armed/flying states stay edge-only so a parked
-            // transmitter can never override the API mid-flight.
-            // IDLE_GROUND では「レベル合わせ」: 設置・非 ARM ならスイッチ位置こそが
-            // 真。これが無いと墜落復帰のモードリセット（接地→STABILIZE、再飛行安全則）
-            // の後、動いていないスイッチと実モードの不一致が固定化する — エッジは
-            // 永遠に来ず、スイッチが ACRO でも LED は STABILIZE のまま（実機バグ報告,
-            // 2026-06-11）。ARM 後・飛行中はエッジのみ＝放置送信機が飛行中の API
-            // モードを覆せない性質は不変。
-            // Mode arbitration — implements the NORMATIVE event×state table in
-            // detailed_design.md §3.1 (モード調停表). Two rules:
-            //  EDGE:    a switch flip requests the mode; if the current state
-            //           rejects it (INIT/TAKEOFF/LANDING/FLIP/IDLE_HELD), prev_want
-            //           is NOT updated, so the edge PERSISTS and retries until a
-            //           state accepts it (e.g. a flip during the ~1 s TAKEOFF
-            //           window applies on reaching FLYING — hole #2 found while
-            //           writing the table; a flip during FLIP applies the same way
-            //           once FLIP → FLYING, plan §4.3 FLIP row — no extra code:
-            //           requestModeChange() simply excludes FLIP from
-            //           mode_change_allowed, same shape as TAKEOFF/LANDING).
-            //  RELEVEL: in IDLE_GROUND (parked + disarmed) the switch position
-            //           IS the truth — any mismatch re-applies it (covers the
-            //           crash-return STABILIZE reset under an un-moved switch —
-            //           hole #1, hardware LED bug).
-            // Armed/flying states stay edge-only: a parked transmitter can never
-            // override the API mode mid-flight.
-            // モード調停 — detailed_design.md §3.1 の「規範」遷移表を写す。2 規則:
-            //  エッジ:   スイッチ反転で要求。現状態が拒否（INIT/TAKEOFF/LANDING/FLIP/
-            //            IDLE_HELD）なら prev_want を更新せず、エッジは「持続」して
-            //            受理される状態まで再試行（例: 約1秒の TAKEOFF 窓中の反転は
-            //            FLYING 到達時に適用 — 表の作成中に発見した抜け②。FLIP 中の
-            //            反転も同様に FLIP → FLYING 到達時に適用される、plan §4.3
-            //            FLIP 行 — 追加コード不要: requestModeChange() は単に FLIP を
-            //            mode_change_allowed から除くだけで TAKEOFF/LANDING と同型）。
-            //  再適用:   IDLE_GROUND（設置・非 ARM）ではスイッチ位置が真 — 不一致は
-            //            再適用（墜落復帰の STABILIZE リセット×不動スイッチ＝抜け①、
-            //            実機 LED バグ）。
-            // ARM 後・飛行中はエッジのみ: 放置送信機は API モードを覆せない。
-            const bool edge = (want != prev_want);
-            const bool relevel =
-                (g_state_manager.getState() == sf::FlightState::IDLE_GROUND) &&
-                (want != g_state_manager.getMode());
-            if (edge || relevel) {
-                if (g_state_manager.requestModeChange(want)) {
-                    if (relevel && !edge) {
-                        ESP_LOGI(TAG, "Mode re-leveled to switch position");
-                    }
-                    prev_want = want;
-                }
-                // Rejected: prev_want unchanged — the edge persists (see above).
-                // 拒否時: prev_want 不変 — エッジは持続（上記参照）。
-            } else {
-                prev_want = want;
-            }
+            arbitrateFlightMode(want);
         }
 
         // =====================================================================
@@ -800,7 +870,9 @@ void StateTask(void* pvParameters)
         sf::ButtonEvent button;
         // =====================================================================
         // Network-API flight verbs (ApiTask → api_command, requirements §7
-        // command receive). Same authority split as button/pilot input: the API
+        // command receive; the CLI's arm / disarm / emergency / mode, CLITask →
+        // api_command, use the same entry: detailed_design.md §3.1 "CLI input
+        // columns"). Same authority split as button/pilot input: the API
         // reports facts, this task — through the StateManager — decides.
         // Takeoff composes the EXISTING proven chain: ground mode change →
         // requestArm (pre-arm gates incl. still-calibration apply) → the
@@ -822,6 +894,20 @@ void StateTask(void* pvParameters)
             case sf::ApiCmd::Disarm:
                 g_state_manager.requestDisarm();        // ALT/POS in flight → auto-land
                 break;
+            case sf::ApiCmd::ArmManual:
+                // CLI `arm`: ARM only in STABILIZE / ACRO (the mode condition is the StateManager's).
+                // CLI の `arm`: STABILIZE / ACRO のときだけ ARM（モードの条件は StateManager の判断）。
+                g_state_manager.requestArmManualMode();
+                break;
+            case sf::ApiCmd::SetManualMode:
+                // CLI `mode`: one-shot request, the transmitter switch's edge memory (prev_want in
+                // arbitrateFlightMode) is not touched; on the ground the relevel rule may put the
+                // switch position back on the next cycle (detailed_design.md §3.1, CLI columns).
+                // CLI の `mode`: 1 回限りの要求で、送信機スイッチのエッジの記憶（arbitrateFlightMode の
+                // prev_want）には触れない。地上では不一致則が次の周期にスイッチ位置へ戻しうる
+                // （detailed_design.md §3.1 の CLI の列）。
+                g_state_manager.requestManualModeChange(static_cast<sf::FlightMode>(api_cmd.mode));
+                break;
             case sf::ApiCmd::Emergency:
                 g_state_manager.requestEmergencyStop(); // unconditional immediate cut
                 break;
@@ -835,13 +921,9 @@ void StateTask(void* pvParameters)
                 // 経路でトリガされる — 下の離陸シーケンスが ARMED_GROUND + mode>=ALT_HOLD が
                 // スプールドウェルを経た時点で notifyTakeoff() を出す。ここで直接 notifyTakeoff()
                 // を呼ばず統一することで、API と RC の離陸が1つのトリガ・1つのドウェルを共有する。
-                const auto want = static_cast<sf::FlightMode>(api_cmd.mode);
-                if (g_state_manager.getMode() != want) {
-                    g_state_manager.requestModeChange(want);
-                }
-                if (g_state_manager.getState() == sf::FlightState::IDLE_GROUND) {
-                    g_state_manager.requestArm();
-                }
+                // A refused ARM puts the previous mode back (requestArmForTakeoff).
+                // 拒否された ARM は以前のモードに戻す（requestArmForTakeoff）。
+                g_state_manager.requestArmForTakeoff(static_cast<sf::FlightMode>(api_cmd.mode));
                 break;
             }
             case sf::ApiCmd::Land:
@@ -852,14 +934,14 @@ void StateTask(void* pvParameters)
                 // controller_status.flip_ready (execution conditions C2-C8, plan
                 // §3.1/§4.4) and replied `error flip: <reason>` if it was false.
                 // Re-checking it here ~20 ms later raced against conditions
-                // sitting on their threshold (SILS 2026-09-17, --motor-delay 10:
+                // sitting on their threshold (SILS --motor-delay 10:
                 // ready at the API, not ready here, API replied "rejected").
                 // StateManager judges C1 (FLYING) in requestFlip(); the controller
                 // re-evaluates C2-C8 in onFlip() without blocking.
                 // 要求元（ApiTask の cmdFlip）が既に controller_status.flip_ready
                 // （実行条件 C2〜C8、plan §3.1/§4.4）を読み、偽なら `error flip: <理由>`
                 // を返している。ここで約 20 ms 後に再判定すると、しきい値上の条件と
-                // 競合した（SILS 2026-09-17、--motor-delay 10: API では成立、ここでは
+                // 競合する（SILS --motor-delay 10: API では成立、ここでは
                 // 不成立で API が「rejected」を返した）。StateManager は requestFlip()
                 // で C1（FLYING）を判断し、制御器が onFlip() で C2〜C8 を非停止で再評価する。
                 requestFlipManeuver(g_state_manager, static_cast<sf::FlipDirection>(api_cmd.arg));
@@ -881,20 +963,20 @@ void StateTask(void* pvParameters)
             } else if (gesture == sf::ButtonGesture::LongPress3s) {
                 // Long-press 3 s = (re-)pair: discard the existing bind and re-enter
                 // Pairing so a new transmitter can take over. requestPairing() is
-                // internally gated to IDLE_GROUND/IDLE_HELD (ground or held in hand,
-                // 2026-09-12) and is idempotent, so this is safe to call regardless of
+                // internally gated to IDLE_GROUND/IDLE_HELD (ground or held in hand)
+                // and is idempotent, so this is safe to call regardless of
                 // the current state.
                 // 長押し3秒 = （再）ペア: 既存バインドを破棄し Pairing に再突入して新しい
                 // 送信機が引き継げるようにする。requestPairing() は内部で IDLE_GROUND/
-                // IDLE_HELD（地上または手持ち、2026-09-12）に限定され冪等なので、現在状態に
+                // IDLE_HELD（地上または手持ち）に限定され冪等なので、現在状態に
                 // 関わらず安全に呼べる。
                 g_state_manager.requestPairing();
             }
         }
 
         // =====================================================================
-        // Takeoff sequencing: ARMED_GROUND → TAKEOFF → FLYING (2026-06-14 redesign).
-        // 離陸シーケンス: ARMED_GROUND → TAKEOFF → FLYING（2026-06-14 再設計）。
+        // Takeoff sequencing: ARMED_GROUND → TAKEOFF → FLYING.
+        // 離陸シーケンス: ARMED_GROUND → TAKEOFF → FLYING。
         //
         // ARMED_GROUND → TAKEOFF — split by mode:
         //   ALT_HOLD/POS_HOLD: ARM ITSELF triggers the auto-takeoff (no throttle input),
@@ -902,13 +984,16 @@ void StateTask(void* pvParameters)
         //     attitude-covariance inflation re-converges from gravity and the launch is
         //     not instantaneous. The pilot need not time the throttle stick (Tello-like).
         //   ACRO/STABILIZE: manual takeoff — throttle past TAKEOFF_THROTTLE_THRESH
-        //     (raw throttle is thrust in these modes; no auto-takeoff).
+        //     (raw throttle is thrust in these modes; no auto-takeoff), or the healthy ToF
+        //     shows the craft off the floor (tof_health.lifted_off): a craft that rises at
+        //     or below the threshold is in the air (takeoff_policy.hpp).
         // TAKEOFF → FLYING — also split:
         //   ALT/POS auto-takeoff: completes when the CONTROLLER captures its target
         //     altitude (controller_status.takeoff_reached) — decoupled from the ToF
-        //     0.15m airborne edge, which is the ESKF vertical handoff only (ImuTask).
+        //     0.15m airborne edge of the ground flag (the ESKF vertical handoff has its own
+        //     lower height, kEstimatorReleaseHeightM, ImuTask).
         //   ACRO/STABILIZE manual: completes on the ToF airborne detection
-        //     (system_status.airborne), as before.
+        //     (system_status.airborne).
         // Reaching FLYING unlocks requestModeChange.
         //
         // ARMED_GROUND → TAKEOFF — モード別:
@@ -917,12 +1002,14 @@ void StateTask(void* pvParameters)
         //     重力から再収束し、打ち上げが即座にならないようにする。パイロットはスロットルの
         //     タイミングを計る必要がない（Tello 風）。
         //   ACRO/STABILIZE: 手動離陸 — スロットルが TAKEOFF_THROTTLE_THRESH 超
-        //     （これらのモードでは生スロットルが推力。自動離陸なし）。
+        //     （これらのモードでは生スロットルが推力。自動離陸なし）、または健全な ToF が
+        //     機体は床を離れたと示す（tof_health.lifted_off）: 閾値以下で浮く機体は空中に
+        //     いる（takeoff_policy.hpp）。
         // TAKEOFF → FLYING — これもモード別:
         //   ALT/POS 自動離陸: 制御器が目標高度を捕捉したとき完了
-        //     （controller_status.takeoff_reached）— ToF 0.15m 空中エッジとは分離。後者は
-        //     ESKF 鉛直ハンドオフ専用（ImuTask）。
-        //   ACRO/STABILIZE 手動: 従来どおり ToF 空中検知（system_status.airborne）で完了。
+        //     （controller_status.takeoff_reached）— 接地フラグの ToF 0.15m 空中エッジとは分離。
+        //     ESKF 鉛直ハンドオフは専用のより低い高さ kEstimatorReleaseHeightM（ImuTask）。
+        //   ACRO/STABILIZE 手動: ToF 空中検知（system_status.airborne）で完了。
         // FLYING 到達で requestModeChange が解放される。
         //
         // @design requirements.md §2 — ARMED_GROUND→TAKEOFF→FLYING              [OK]
@@ -940,27 +1027,11 @@ void StateTask(void* pvParameters)
         prev_fs = fs;
 
         if (fs == sf::FlightState::ARMED_GROUND) {
-            if (g_state_manager.getMode() >= sf::FlightMode::ALT_HOLD) {
-                // ALT/POS: ARM triggers the auto-takeoff after the spool/settle dwell.
-                // ALT/POS: スプール/整定ドウェル後に ARM が自動離陸をトリガ。
-                if (static_cast<int32_t>(now_us - armed_ground_since_us) >=
-                    static_cast<int32_t>(config::ARMED_GROUND_SPOOL_US)) {
-                    g_state_manager.notifyTakeoff();      // → TAKEOFF (auto-takeoff)
-                }
-            } else if (sf::command_setpoint.latest().throttle >
-                       config::TAKEOFF_THROTTLE_THRESH) {
-                // ACRO/STABILIZE: manual throttle takeoff.
-                // ACRO/STABILIZE: 手動スロットル離陸。
-                g_state_manager.notifyTakeoff();          // → TAKEOFF (manual)
+            if (armedGroundTakeoffDue(now_us, armed_ground_since_us)) {
+                g_state_manager.notifyTakeoff();   // → TAKEOFF (auto: after the spool dwell; manual: throttle, or the ToF shows the craft off the floor) / → TAKEOFF（自動: スプールの後、手動: スロットル、または ToF が機体は床を離れたと示す）
             }
         } else if (fs == sf::FlightState::TAKEOFF) {
-            const bool complete =
-                (g_state_manager.getMode() >= sf::FlightMode::ALT_HOLD)
-                    ? sf::controller_status.latest().takeoff_reached  // 0.5m captured
-                    : sf::system_status.latest().airborne;            // ToF off the ground
-            if (complete) {
-                g_state_manager.notifyTakeoffComplete();  // → FLYING
-            }
+            updateTakeoff(now_us);   // manual: ToF airborne; auto: 0.5 m captured, or the floor shown for 5 s / 手動: ToF が空中、自動: 0.5 m 捕捉、または床が 5 s 示された
         } else if (fs == sf::FlightState::FLIP) {
             // Flip sequencer reports completion OR abort-then-recovery the same way
             // (controller_status.flip_done), same shape as takeoff_reached above —
@@ -990,7 +1061,9 @@ void StateTask(void* pvParameters)
         const sf::SystemStatus status = sf::system_status.latest();
         if (fs == sf::FlightState::IDLE_GROUND || fs == sf::FlightState::IDLE_HELD) {
             g_state_manager.notifyIdleGroundHeld(status.held);
-        } else if (fs == sf::FlightState::LANDING && status.landing) {
+        } else if (fs == sf::FlightState::LANDING &&
+                   sf::landingVerdictCounts(status.landing, status.verdict_state_since_us, sf::system_mode.latest().state_since_us)) {
+            // Only a verdict judged in this very LANDING counts / この LANDING の中で判定されたものだけを数える（landingVerdictCounts()、takeoff_policy.hpp）
             g_state_manager.notifyLandingComplete();
         }
 
@@ -1027,7 +1100,7 @@ void StateTask(void* pvParameters)
             if (!bound &&
                 g_state_manager.getPairingState() == sf::PairingState::NotPaired &&
                 (fs_now == sf::FlightState::IDLE_GROUND ||
-                 fs_now == sf::FlightState::IDLE_HELD)) {   // ground or held (2026-09-12)
+                 fs_now == sf::FlightState::IDLE_HELD)) {   // ground or held
                 g_state_manager.requestPairing();          // unpaired, ground/held → Pairing
             }
         }

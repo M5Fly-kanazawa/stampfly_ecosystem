@@ -34,8 +34,10 @@
 #include "topics.hpp"
 #include "config.hpp"
 #include "sf_board.hpp"
+#include "optional_sensor_init.hpp"
 #include "power_monitor.hpp"
 #include "failsafe.hpp"
+#include "sensor_freshness.hpp"
 
 static const char* TAG = "PowerTask";
 
@@ -64,6 +66,16 @@ namespace {
 /// 設計上許容される。IMU は Critical: 失敗していれば init() で停止しているため、ここに来た
 /// 時点で存在する。
 ///
+/// Freshness is judged by one sf::SilenceWatch per sensor. The age of a NEW sample is SIGNED
+/// (the stamp is written by another task and can be newer than now_us; an unsigned difference
+/// would wrap to ~4.29e9 and false-flag stale), ts==0 means "never published" -> silent, and the
+/// silent time SATURATES (a sensor silent for over 35.8 min must not read healthy again when a
+/// 32-bit difference turns negative or wraps). See sensor_freshness.hpp.
+/// 鮮度はセンサごとの sf::SilenceWatch で判定する。新サンプルの経過は符号付き（時刻印は別タスクが
+/// 書くため now_us より新しいことがあり、符号なしの差は ~4.29e9 に桁あふれして偽の stale になる）、
+/// ts==0 は「未発行」→ 停止、停止時間は飽和する（35.8 分を超えて停止したセンサが、32bit の差が負・
+/// 巻き戻りになって再び健全と見えてはならない）。sensor_freshness.hpp 参照。
+///
 /// @publisher sensor_health
 /// @design architecture.md §3 — R15 sensor_health 1 Hz                 [OK]
 /// @design detailed_design.md §2 — sensor_health publisher: sf_board / 各 task [OK]
@@ -75,12 +87,12 @@ sf::SensorHealth buildSensorHealth(uint32_t now_us)
 
     // (published bit, last-publish [us], present). The IMU is Critical and always
     // present once running; its timestamp comes from its RingBuffer topic, whose
-    // latest() does NOT consume (safe to read here). The 5 Optional sensors use the
+    // latest() does NOT consume (safe to read here). The 6 Optional sensors use the
     // BSP last-update registry (set_sensor_update) because their Queue-policy topics
     // are consumed by the fusion task — a second reader would steal data (R5).
     // （発行ビット, 最終 publish 時刻 [us], present）。IMU は Critical で起動中は常在。
     // タイムスタンプは RingBuffer トピックから取得し、その latest() は消費しない
-    // (ここで読んで安全)。Optional な5センサは BSP の last-update レジストリ
+    // (ここで読んで安全)。Optional な6センサは BSP の last-update レジストリ
     // (set_sensor_update) を使う — Queue 方式トピックは融合タスクが消費するため、
     // 2番目の読者がデータを奪う (R5)。
     const struct { SensorId id; uint32_t ts; bool present; } entries[] = {
@@ -90,22 +102,27 @@ sf::SensorHealth buildSensorHealth(uint32_t now_us)
         {SensorId::Tof,   board::sensor_last_update_us(BoardId::BottomToF), board::sensor_present(BoardId::BottomToF)},
         {SensorId::Flow,  board::sensor_last_update_us(BoardId::Flow),     board::sensor_present(BoardId::Flow)},
         {SensorId::Power, board::sensor_last_update_us(BoardId::Power),    board::sensor_present(BoardId::Power)},
+        // Forward ToF is optional: not detected -> present=false -> bit stays 0 in both masks.
+        // 前方 ToF は任意センサ: 未検出なら present=false → 両マスクとも bit は 0 のまま。
+        {SensorId::TofFront, board::sensor_last_update_us(BoardId::FrontToF), board::sensor_present(BoardId::FrontToF)},
     };
+
+    // One watch per sensor bit, kept across calls (PowerTask only). / センサのビットごとに 1 つ保持（PowerTask のみ）。
+    static sf::SilenceWatch watches[static_cast<int>(SensorId::Count)];
 
     sf::SensorHealth health{};
     health.timestamp = now_us;
     for (const auto& e : entries) {
         const int bit = static_cast<int>(e.id);
         health.last_update_us[bit] = e.ts;
+        // Observe every cycle, present or not (never miss a long gap). / 存在に関わらず毎周期観測。
+        watches[bit].observe(now_us, e.ts);
         if (!e.present) {
             continue;
         }
         health.present_mask |= static_cast<uint8_t>(1u << bit);
-        // Healthy = present AND a sample arrived within the staleness window. ts==0 means
-        // "never published" → not fresh. The uint32 subtraction handles a single wrap.
-        // 健全 = 存在 かつ staleness 窓内にサンプル到着。ts==0 は未発行→非鮮度。uint32 の
-        // 引き算は1回の桁あふれを正しく扱う。
-        const bool fresh = (e.ts != 0) && ((now_us - e.ts) < config::SENSOR_HEALTH_STALE_US);
+        // Healthy = present AND a sample in the window. / 健全 = 存在 かつ窓内にサンプル到着。
+        const bool fresh = watches[bit].isFresh(config::SENSOR_HEALTH_STALE_US);
         if (fresh) {
             health.healthy_mask |= static_cast<uint8_t>(1u << bit);
         }
@@ -137,7 +154,13 @@ void PowerTask(void* pvParameters)
     // 電池レールは StampFly 基板ではチャネル index 1 — ドライバ既定値(0)は未接続で
     // 0.00 V を読む（config.hpp 参照）。
     cfg.battery_channel = config::POWER_BATTERY_CHANNEL;
-    const bool present = (g_power.init(cfg) == ESP_OK);
+    // Battery shunt is 0.01 ohm (R12), not 0.1 ohm — see
+    // config.hpp. A wrong value scales the reported current and power.
+    // 電池シャントは 0.01 Ω（R12）。0.1 Ω ではない（config.hpp 参照）。
+    // 値を誤ると電流と電力の表示が比例してずれる。
+    cfg.shunt_resistor_ohm = config::POWER_BATTERY_SHUNT_OHM;
+    const bool present = (sf::initOptionalI2cSensor(
+        TAG, "INA3221", [&]() { return g_power.init(cfg); }) == ESP_OK);
     sf::internal::board::set_sensor_present(
         sf::internal::board::SensorId::Power, present);
     if (present) {
@@ -147,11 +170,11 @@ void PowerTask(void* pvParameters)
     }
 
     // Failsafe needs no hardware — it reads topics and publishes alerts. The
-    // thresholds come from the safety.* parameters (params SSOT) — the old bare
-    // init() silently used the struct defaults.
+    // thresholds come from the safety.* parameters (params SSOT) — a bare
+    // init() would silently use the struct defaults.
     // Failsafe はハードウェア不要 — トピックを読みアラートを発行する。閾値は
-    // safety.* パラメータ（params SSOT）から取得 — 旧来の素の init() は struct
-    // 既定値を暗黙使用していた。
+    // safety.* パラメータ（params SSOT）から取得 — 引数なしの init() は struct
+    // 既定値を暗黙に使ってしまう。
     g_failsafe.init(sf::loadFailsafeConfigFromParams());
 
     TickType_t last_wake = xTaskGetTickCount();
@@ -214,7 +237,7 @@ void PowerTask(void* pvParameters)
             // One-shot bring-up log: the first snapshot where every present sensor is
             // fresh (healthy_mask == present_mask, non-empty). This is the "all sensors
             // up" indicator — early boot snapshots are sparse because the sensor tasks
-            // are still initialising. bit order = SensorId: Imu,Mag,Baro,Tof,Flow,Power.
+            // are still initialising. bit order = SensorId: Imu,Mag,Baro,Tof,Flow,Power,TofFront.
             // ブリングアップ単発ログ: present な全センサが鮮度OKになった最初のスナップショット
             // （healthy_mask == present_mask かつ非ゼロ）。「全センサ起動」の指標 — 起動直後の
             // スナップショットはセンサタスク初期化中で疎。ビット順 = SensorId。

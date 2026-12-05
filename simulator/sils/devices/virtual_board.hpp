@@ -76,7 +76,14 @@ void sils_board_get_motor_duty(float out[4]);
 // P7 外乱フック（シナリオの wind/fault → Plant）。NED 風力 [N] の設定、または1モータの
 // 推力健全度ゲインの劣化（motor 0..3, 1=正常/0=停止）。Plant 未接続なら no-op。
 void sils_board_set_wind(float fx, float fy, float fz);
+
 void sils_board_set_motor_health(int motor, float gain);
+
+// Scenario `battery <V>`: hold the Plant's battery terminal voltage at `volts` [V] (the motors' supply and
+// the INA3221 reading); `volts` <= 0 releases the hold (the battery model takes over again).
+// シナリオ `battery <V>`: Plant の電池端子電圧（モータの電源と INA3221 の読み）を `volts` [V] に保つ。
+// `volts` が 0 以下なら保持を解く（電池モデルが再び決める）。
+void sils_board_hold_battery_voltage(float volts);
 
 // Set a deterministic raw IMU bias (body FRD): accel [m/s²], gyro [rad/s]. Models a
 // pre-calibration MEMS offset so the firmware boot calibration has something to remove
@@ -84,6 +91,48 @@ void sils_board_set_motor_health(int motor, float gain);
 // 決定論的な生 IMU バイアス（機体 FRD）を設定: accel[m/s²], gyro[rad/s]。校正前 MEMS
 // オフセットを模擬し、ファーム起動校正に除去対象を与える（P2-3 対照試験）。Plant 未接続なら no-op。
 void sils_board_set_imu_bias(float ax, float ay, float az, float gx, float gy, float gz);
+
+// Fault injection (scenario `tof_silent`): stop (1) or resume (0) the downward ToF's
+// sample output. While stopped the chip model never reports "data ready" (no new sample, no
+// I2C error), so the firmware sees the sensor go silent. Independent of the Plant.
+// 故障注入（シナリオ `tof_silent`）: 下向き ToF のサンプル出力を停止（1）/再開（0）する。
+// 停止中はチップモデルが「データ準備完了」を返さない（新サンプル無し・I2C エラー無し）ので、
+// ファームからはセンサが出力停止したように見える。Plant には依存しない。
+void sils_board_set_tof_silent(int silent);
+
+// Fault injection (scenario `tof_invalid`): make every sample of the downward ToF invalid ("no
+// target", 1) or restore it (0). Samples keep arriving on time, so this is NOT a silence: it is the
+// sensor that cannot range the surface below. Independent of the Plant.
+// 故障注入（シナリオ `tof_invalid`）: 下向き ToF の全サンプルを無効（「目標なし」、1）にする、または
+// 元に戻す（0）。サンプルは時間どおり届き続けるので出力停止ではない: 下の面を測れないセンサ。
+// Plant には依存しない。
+void sils_board_set_tof_invalid(int invalid);
+
+// Scenario `tof_deadzone`: model (1, the default) or ignore (0) the close-range dead zone of the downward
+// ToF (vl53_device.cpp MIN_MM): below it the sensor has no return pulse and reads "no target", as the real
+// sensor does on the floor. Independent of the Plant.
+// シナリオ `tof_deadzone`: 下向き ToF の近距離の不感帯（vl53_device.cpp の MIN_MM）を模擬する（1、既定）/
+// しない（0）。この距離より近いとセンサは反射パルスが無く「目標なし」を返す（実機が床の上でそうなるのと同じ）。
+// Plant には依存しない。
+void sils_board_set_tof_deadzone(int enabled);
+
+// Fault injection (scenario `tof_offline`): the downward ToF stops answering on the I2C bus (1: every transaction is
+// NACKed, as if its supply or its bus connection were lost) / answers again (0), but without its configuration: no
+// sample until the firmware has reset and initialised it. Unlike `tof_silent` the firmware sees bus errors.
+// Independent of the Plant.
+// 故障注入（シナリオ `tof_offline`）: 下向き ToF が I2C バスに応答しなくなる（1: 全ての通信が NACK される。電源や
+// バスの接続が失われたかのよう）/ 再び応答する（0。ただし設定は失っていて、ファームがリセットして初期化する
+// までサンプルを出さない）。`tof_silent` と違い、ファームはバスのエラーを見る。Plant には依存しない。
+void sils_board_set_tof_offline(int offline);
+
+// Scenario `baro <key> [value]`: switch on the effects the real BMP280 adds to the true height (plant/baro_model.hpp).
+// key: `offset` [m], `drift` [m/s], `wash` [m, x duty^2], `noise` (white, m), `slow` (first-order, m) set one effect and turn the model on;
+// `typical [scale]` sets every effect to the typical magnitude times `scale` (default 1); `off` turns the model off.
+// Returns 1 when the key is known, 0 otherwise. No-op (returns 1) until a Plant is attached.
+// シナリオ `baro <key> [value]`: 実機の BMP280 が真の高さに足す効果（plant/baro_model.hpp）を有効にする。
+// key: `offset`[m]・`drift`[m/s]・`wash`[m、× duty^2]・`noise`（白色、m）・`slow`（1 次、m）は効果を 1 つ設定してモデルを ON にする。
+// `typical [scale]` は全効果を典型値 × scale（既定 1）にする。`off` でモデルを切る。key が既知なら 1、未知なら 0。Plant 未接続なら何もせず 1。
+int sils_board_set_baro(const char* key, float value);
 
 // P8 handling hook (scenario `handle` event → Plant). Begin a physical handling maneuver:
 // the hand lifts the (crashed) craft to carry_alt [m up], rights it to level, carries it to

@@ -17,12 +17,13 @@ Subcommands:
   status     Show the machine verdict (results.json) for a milestone
   gate       Gate check: bundle complete AND verdict passes (output-driven)
   scenario   Run a *.scn input scenario (console/ESP-NOW) and assert outputs (E6)
-  regression Run every *.scn that has a matching *.expect and gate on the aggregate
-             (the automated form of the manual A/B loop in release-workflow.md; CI
-             entry point for sils-regression.yml)
+  regression Run the core scenarios (CORE.txt, default) or every *.scn that has a matching
+             *.expect (--all) and gate on the aggregate (the automated form of the manual
+             A/B loop in release-workflow.md; CI entry point for sils-regression.yml, which
+             uses --all). --list shows what would run; --match PREFIX narrows by name
   milestone  build → run → video → gate in one shot (the /sils-milestone skill)
-  sysid-gate Model-match gate: fit SILS rate-loop (b,T,L) vs real-hardware sysid
-             (simulation-policy.md §4; distinct from the "gate" milestone check)
+  sysid-gate Model-match check: forward model of the plant vs SILS truth and vs real
+             flip/hover logs (simulation-policy.md §5; distinct from the "gate" milestone check)
   fly        Real-time keyboard-piloted SILS flight (P6 stage 1)
   compare    Side-by-side ESKF vs complementary video (P4/P6)
   gui        Launch the SILS Web GUI (scenarios, graphs, 3D playback)
@@ -113,11 +114,6 @@ def promote_legacy_environment() -> None:
 ESTIMATORS = {"eskf": 0, "complementary": 1}
 ESTIMATOR_LABELS = {"eskf": "ESKF", "complementary": "Complementary"}
 NOISE_LEVELS = ["off", "n0", "n1", "n2"]
-# Named plant-fidelity profiles (SILS_EMU_PLANT_PROFILE, emu_main.cpp). "default" = the pre-fit
-# plant; "flip_fit_2026_10" = SSOT calibration set plant_fit_flip_2026_10 (opt-in).
-# 名前付きプラント忠実度プロファイル。"default" = フィット前、"flip_fit_2026_10" = SSOT の
-# plant_fit_flip_2026_10（オプトイン）。
-PLANT_PROFILES = ["default", "flip_fit_2026_10"]
 
 # Friendly firmware target name -> its emulator exe / CMake target name
 # (CMakeLists.txt names every emulator "emu_<target>"). "workshop" runs the
@@ -495,23 +491,16 @@ def register(subparsers: argparse._SubParsersAction) -> None:
                    help="enable a deterministic 1-3 Hz lateral turbulence force [N] to excite "
                         "the attitude-wobble band (wobble-minimization study). Bare flag = 0.03 N. "
                         "Default OFF.")
-    p.add_argument("--plant-profile", choices=PLANT_PROFILES, default=None, metavar="NAME",
-                   help="named plant-fidelity profile (SILS_EMU_PLANT_PROFILE). 'default' (also "
-                        "when omitted) = the pre-fit plant; 'flip_fit_2026_10' = SSOT calibration "
-                        "set plant_fit_flip_2026_10 (torque_authority 0.60, motor_delay 6 ms, "
-                        "motor_slew 18 duty/s; fitted to ONE real roll-flip log, opt-in because it "
-                        "moves many non-flip metrics - simulation-policy.md section 5). "
-                        "--torque-authority/--motor-delay/--motor-slew still override single knobs.")
     p.add_argument("--motor-delay", type=float, default=None, metavar="MS",
                    help="motor transport delay in ms (model-match retrofit #1: real-hardware "
                         "system ID measured L=14.7/8.4/11.0 ms roll/pitch/yaw vs the current "
                         "SILS's ~0 ms explicit dead time, docs/architecture/simulation-policy.md "
                         "backlog #1). Inserted in the duty-path before the motor's first-order "
-                        "lag. Default OFF (0 ms); the flip-log fit (6 ms) comes with --plant-profile flip_fit_2026_10.")
+                        "lag. Default OFF (0 ms).")
     p.add_argument("--motor-slew", type=float, default=None, metavar="DUTY_PER_S",
                    help="duty-path slew-rate limit in duty/s (Plant::Config::motor_slew_per_s, "
-                        "flip-log fit 2026-10-02, simulation-policy.md §5). Default = SSOT "
-                        "plant_fit_flip_2026_10 (18 duty/s); 0 = off (pre-fit plant).")
+                        "simulation-policy.md §5). Default OFF (0 = no slew limit; the "
+                        "2026-10-02 flip-log fit was retired 2026-10-31).")
     p.add_argument("--thrust-eff", type=float, default=None, metavar="RATIO",
                    help="override the plant's real-vs-ideal thrust efficiency (Plant::Config::"
                         "thrust_efficiency; scales the MEAN of all 4 motor thrusts, so it cuts "
@@ -527,7 +516,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
                         "gain-deficit injection study to model the in-flight-identified "
                         "~0.4-0.7x motor torque effectiveness without also cutting net thrust "
                         "(unlike --thrust-eff, which was found to stall takeoff at this "
-                        "magnitude). Default 1.0 (off); the flip-log fit (0.60) comes with --plant-profile flip_fit_2026_10.")
+                        "magnitude). Default 1.0 (off).")
     p.add_argument("--flow-scale", type=float, default=None, metavar="RATIO",
                    help="override the plant's optical-flow velocity under-read model "
                         "(Plant::Config::flow_vel_scale; multiplies synthesized flow dx/dy "
@@ -593,7 +582,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     # This is the CI/pre-release entry point (sils-regression.yml, versioning.md §5).
     # 再確認試験: .expect を伴う全 *.scn を実行し集約判定で合否を決める(README/TEST_MATRIX
     # の「32本」。.expect グロブが正)。CI・リリース前のエントリポイント。
-    p = sub.add_parser("regression", help="Run all *.scn/*.expect scenarios and gate (CI)")
+    p = sub.add_parser("regression", help="Run the core *.scn/*.expect scenarios (default) or all with --all, and gate")
     p.add_argument("--json-out", default=None,
                    help="write a machine-readable summary (per-scenario pass/fail) to this path")
     p.add_argument("--include-workshop", action="store_true",
@@ -604,6 +593,16 @@ def register(subparsers: argparse._SubParsersAction) -> None:
                         "motors), so a liftoff gate fails by construction there, not "
                         "from a real regression. Run `sf lesson switch N --solution` "
                         "first, then pass this flag)")
+    p.add_argument("--all", action="store_true",
+                   help="run every scenario that has a .expect (CI and the check before merging "
+                        "into main). Default: only the core scenarios listed in "
+                        "simulator/sils/scenarios/CORE.txt")
+    p.add_argument("--list", action="store_true",
+                   help="print the scenarios that would run (default set and --all set) and exit "
+                        "without running anything")
+    p.add_argument("--match", action="append", nargs="+", default=None, metavar="PREFIX",
+                   help="run only scenarios whose name starts with PREFIX (several allowed, "
+                        "e.g. --match tof_ weak_spool); searches all scenarios, not only the core set")
     p.set_defaults(func=run_regression)
 
     p = sub.add_parser("compare", help="Side-by-side ESKF vs complementary video (P4/P6)")
@@ -632,39 +631,37 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--seed", type=int, default=12345, help="noise RNG seed (determinism)")
     p.set_defaults(func=run_milestone)
 
-    # Model-match gate (docs/architecture/simulation-policy.md §4, backlog #0): run
-    # simulator/sils/scenarios/sysid_gate.scn with the 400Hz rate-loop recorder on,
-    # fit (b,T,L) per axis with the SAME code used on real-hardware logs
-    # (tools/log_analyzer/rate_sysid.py), and compare against the real-hardware
-    # reference (analysis/reports/rate_sysid_reference/reference.json). Named
-    # "sysid-gate", NOT "gate" — that name is already the milestone bundle
-    # verdict check (run_gate above); the two are unrelated concepts.
-    # モデル一致の合否判定（simulation-policy.md §4、backlog #0）: sysid_gate.scn を
-    # 400Hzレートループ記録付きで実行し、実機ログに使ったのと同一コード（rate_sysid.py）
-    # で軸別 (b,T,L) をフィットして実機基準値と比較する。"gate" ではなく "sysid-gate" と
-    # 命名 — "gate" は既にマイルストーン束バンドル判定（上の run_gate）で使用済みの
+    # Model-match check (docs/architecture/simulation-policy.md §5, backlog #0/#21): run
+    # simulator/sils/scenarios/sysid_gate.scn, check that the Python forward model
+    # (tools/sysid/forward_model.py) reproduces the plant's own truth, then judge the same
+    # model against the reference real flip/hover logs (analysis/datasets/flightlog/
+    # forward_check.yaml). Named "sysid-gate", NOT "gate" — that name is already the
+    # milestone bundle verdict check (run_gate above); the two are unrelated concepts.
+    # モデル一致の合否判定（simulation-policy.md §5、バックログ #0・#21）: sysid_gate.scn を実行し、
+    # Python 順モデルがプラント自身の真値を再現することを確認したうえで、同じモデルを実機の
+    # 宙返り・ホバー基準ログ（forward_check.yaml）に対して判定する。"gate" ではなく
+    # "sysid-gate" と命名 — "gate" は既にマイルストーン束バンドル判定（run_gate）で使用済みの
     # 別概念のため。
     p = sub.add_parser("sysid-gate",
-                       help="Model-match gate: fit SILS rate-loop (b,T,L) vs real-hardware "
-                            "sysid (simulation-policy.md §4)")
-    p.add_argument("--plant-profile", choices=PLANT_PROFILES, default=None, metavar="NAME",
-                   help="named plant-fidelity profile, passed through to the scenario run "
-                        "(see `sf sils scenario --plant-profile`). Default = pre-fit plant.")
+                       help="Model-match check: forward model of the plant vs SILS truth and "
+                            "vs real flip/hover logs (simulation-policy.md §5)")
     p.add_argument("--motor-delay", type=float, default=None, metavar="MS",
                    help="motor transport delay in ms, passed through to the scenario run "
-                        "(see `sf sils scenario --motor-delay`). Default OFF (0 ms).")
+                        "(see `sf sils scenario --motor-delay`) and applied in the forward "
+                        "model of the self-consistency check. The real-log check is not "
+                        "affected. Default OFF (0 ms).")
     p.add_argument("--noise", choices=NOISE_LEVELS, default="off",
-                   help="sensor noise level on the emulator Plant (default off — a clean "
-                        "excitation run is what the real-hardware sysid pipeline assumes)")
+                   help="sensor noise level of the self-consistency run (default off)")
     p.add_argument("--seed", type=int, default=12345, help="noise RNG seed (determinism)")
-    p.add_argument("--duration", type=int, default=44_000_000,
-                   help="sim duration in microseconds (default 44s, matches sysid_gate.scn)")
+    p.add_argument("--duration", type=int, default=None,
+                   help="sim duration in microseconds of the self-consistency run "
+                        "(default: duration_us in forward_check.yaml, 44 s)")
     p.add_argument("--param", action="append", dest="params", metavar="NAME=VALUE",
-                   help="override a firmware param for this run only (repeatable, e.g. "
-                        "--param rate.roll.kp=0.5e-3). Same mechanism as "
+                   help="override a firmware param for the self-consistency run only "
+                        "(repeatable, e.g. --param rate.roll.kp=0.5e-3). Same mechanism as "
                         "`sf sils scenario --param` — see its help for details.")
     p.add_argument("--report", default=None,
-                   help="write the gate verdict + per-axis fit JSON here")
+                   help="write the verdict + all metrics as JSON here")
     p.set_defaults(func=run_sysid_gate)
 
     parser.set_defaults(func=lambda a: (parser.print_help(), 0)[1])
@@ -1094,6 +1091,20 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
     if name == "horizontal_drift_max":   # G3: max planar distance from the window's start
         px, py = truth["pos_x"].to_numpy(), truth["pos_y"].to_numpy()
         return float(np.max(np.hypot(px - px[0], py - py[0])))
+    if name in ("launch_offset_max", "launch_offset_last"):
+        # True planar distance from the LAUNCH point: the true horizontal position of the first row of
+        # the whole run (the craft rests on the floor until its takeoff), NOT of the window. The max
+        # (launch_offset_max) or the last value (launch_offset_last) of that distance inside the window.
+        # Truth, not the estimate: the estimator pins its position at 0 until the craft is 0.15 m up, so
+        # the estimate cannot show where the craft is relative to the floor point it started from.
+        # 離陸点からの真の水平距離: 窓でなく「実行全体の最初の行」の真の水平位置（離陸まで機体は床に静止
+        # している）を基準にする。窓の中のその距離の最大（launch_offset_max）または最後の値
+        # （launch_offset_last）。推定でなく真値: 推定器は機体が 0.15 m 上がるまで位置を 0 に固定するので、
+        # 推定では、出発した床の点に対する機体の位置は分からない。
+        first = log.streams["truth"].sort_values("timestamp_us").iloc[0]
+        px, py = truth["pos_x"].to_numpy(), truth["pos_y"].to_numpy()
+        distance = np.hypot(px - float(first["pos_x"]), py - float(first["pos_y"]))
+        return float(np.max(distance)) if name == "launch_offset_max" else float(distance[-1])
     if name == "tilt_max":                # G3: max true tilt magnitude (no tumble)
         return float(np.max(np.hypot(roll, pitch)))
     if name == "alt_band":                # G3: peak-to-peak altitude over the window
@@ -1111,6 +1122,17 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
         # 継ぎ目で隠れないようアンラップする。
         yaw_unwrapped = np.unwrap(yaw)
         return float(np.max(yaw_unwrapped) - np.min(yaw_unwrapped))
+    if name == "yaw_turn_deg":            # signed total heading change over the window [deg]
+        # True heading (clockwise = +, NED) at the window's end minus at its start, unwrapped so a
+        # turn across the +-pi seam or of 360 degrees counts in full. Already in degrees (the
+        # "_deg" name) -- NOT added to _ANGULAR_METRICS. Used to gate `cw` / `ccw` (the commanded
+        # angle in the commanded direction).
+        # 窓の終わりの真値方位（時計回り＋、NED）から始めの値を引いた、符号付きの総変化 [deg]。
+        # ±π の継ぎ目をまたぐ回頭や 360 度の回頭も全量数えるようアンラップする。既に度単位
+        # （"_deg" の名の通り）— _ANGULAR_METRICS には加えない。`cw` / `ccw` が指令の向きに
+        # 指令の角度だけ回ったかの判定に使う。
+        yaw_unwrapped = np.unwrap(yaw)
+        return float(np.degrees(yaw_unwrapped[-1] - yaw_unwrapped[0]))
     if name == "duty_max":                # G4: peak motor duty (saturation guard)
         motor = log.streams.get("motor")
         if motor is None:
@@ -1188,6 +1210,22 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
         if merged.empty:
             return None
         return float(np.sqrt(np.mean((merged["alt_est"] - merged["alt"]) ** 2)))
+    if name in ("baro_height_err_max", "baro_height_err_rms"):
+        # Barometric height (baro_height.csv, observation only) minus the true height, over the rows where the
+        # estimator reports valid AND learned; None (the check fails) when the window holds none.
+        # 気圧高度（baro_height.csv、観測専用）− 真値の高さ。推定器が valid かつ learned の行だけ。無ければ None（検査は失敗）。
+        bh = log.streams.get("baro_height")
+        if bh is None:
+            return None
+        bh = _window(bh).sort_values("timestamp_us")
+        bh = bh[(bh["valid"] == 1) & (bh["learned"] == 1)]
+        truth_small = pd.DataFrame({"timestamp_us": truth["timestamp_us"].to_numpy(), "alt": alt})
+        merged = pd.merge_asof(bh[["timestamp_us", "height"]], truth_small, on="timestamp_us",
+                               direction="nearest", tolerance=5000).dropna(subset=["alt"])
+        if merged.empty:
+            return None
+        err = (merged["height"] - merged["alt"]).to_numpy()
+        return float(np.max(np.abs(err))) if name == "baro_height_err_max" else float(np.sqrt(np.mean(err ** 2)))
     if name in ("flip_roll_deg", "flip_pitch_deg"):
         # FLIP maneuver (docs/plans/flip-maneuver-plan.md §5.2): the signed rotation
         # angle [deg] that the truth body angular rate (rate_x=p/roll,
@@ -1206,6 +1244,38 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
         # both generations work. / np.trapz は numpy 2.0 で改名されたため手計算
         area = np.sum(0.5 * (rate[1:] + rate[:-1]) * np.diff(t_s)) if len(rate) > 1 else 0.0
         return float(np.degrees(area))
+    if name in ("flip_gyro_abort_phi_deg", "flip_gyro_abort_after_spin_s"):
+        # Gyro-limit abort of a FLIP (FlipResult 3 = AbortedGyroLimit, flight_log.yaml
+        # flight_phase.csv). Returns None -- so a `metric` check FAILS -- when the window
+        # holds no such abort: use it to REQUIRE an abort (flip_test2_repro).
+        #   flip_gyro_abort_phi_deg       firmware rotation angle flip_phi [deg] on the first
+        #                                 row whose flip_result is 3
+        #   flip_gyro_abort_after_spin_s  time [s] from the first Spin row (flip_phase 2) to
+        #                                 that row
+        # FLIP のジャイロ上限による打ち切り（FlipResult 3 = AbortedGyroLimit、flight_log.yaml
+        # flight_phase.csv）。窓内にその打ち切りが無ければ None を返し、`metric` 検査は失敗する
+        # ―― 打ち切りを「必須」にするために使う（flip_test2_repro）。
+        #   flip_gyro_abort_phi_deg       flip_result が最初に 3 になった行のファーム積算回転角
+        #                                 flip_phi [deg]
+        #   flip_gyro_abort_after_spin_s  最初の Spin 行（flip_phase 2）からその行までの時間 [s]
+        phase = log.streams.get("flight_phase")
+        if phase is None:
+            return None
+        phase = _window(phase).sort_values("timestamp_us")
+        aborted = phase[phase["flip_result"] == 3]
+        if aborted.empty:
+            return None
+        first = aborted.iloc[0]
+        if name == "flip_gyro_abort_phi_deg":
+            return float(np.degrees(first["flip_phi"]))
+        spin = phase[phase["flip_phase"] == 2]
+        if spin.empty:
+            return None
+        return float((first["timestamp_us"] - spin.iloc[0]["timestamp_us"]) * 1e-6)
+    if name == "descent_speed_max":   # max downward truth speed in the window [m/s], >=0 (touchdown speed)
+        # truth vel_z is NED (down positive), so the largest vel_z is the fastest descent; a
+        # climb-only window gives 0. / 真値の vel_z は NED（下が正）なので最大値が最速の降下。上昇のみなら 0。
+        return float(max(0.0, np.max(truth["vel_z"].to_numpy())))
     if name == "alt_drop_max":   # max altitude LOSS from the window's start [m], >=0
         return float(max(0.0, alt[0] - np.min(alt)))
     if name == "alt_rise_max":   # max altitude GAIN from the window's start [m], >=0
@@ -1232,10 +1302,62 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
     return None  # unknown metric name / 未知のメトリクス名
 
 
+def _bundle_value(bundle_path: Optional[Path], stream: str, column: str, how: str, t0=None, t1=None):
+    """One number from any numeric column of any stream of the scenario's flight-log bundle, for the
+    `bundle_value` assertion: `how` is max, min or last (the value of the latest row). Optional [t0, t1]
+    SECONDS restrict the rows by `timestamp_us` like the `metric` window. Returns None when there is no
+    bundle, no such stream or column, a non-numeric column, or no row in the window ("absent, not
+    invented": the assertion then fails, it never passes on a missing stream).
+    シナリオのフライトログ一式の、任意のストリームの任意の数値列から数を 1 つ取り出す（`bundle_value` 検査用）。
+    `how` は max・min・last（最新の行の値）。[t0, t1] は秒で、`metric` の窓と同じく timestamp_us で行を絞る。
+    一式・ストリーム・列が無いとき、数値でない列のとき、窓に行が無いときは None（「無いものは無い」: 検査は
+    ストリームが無いことで通ることはなく、失敗する）。
+    """
+    if bundle_path is None or how not in ("max", "min", "last"):
+        return None
+    import pandas as pd
+
+    log = _load_bundle_for_metric(bundle_path)
+    if log is None or stream not in log.streams or column not in log.streams[stream].columns:
+        return None
+    df = log.streams[stream]
+    if t0 is not None and t1 is not None:
+        df = df[(df["timestamp_us"] >= t0 * 1e6) & (df["timestamp_us"] <= t1 * 1e6)]
+    values = df[column]
+    if df.empty or not pd.api.types.is_numeric_dtype(values):
+        return None
+    values = values.dropna()
+    if values.empty:
+        return None
+    if how == "max":
+        return float(values.max())
+    if how == "min":
+        return float(values.min())
+    return float(values.iloc[-1])
+
+
+def _bundle_text_lines(bundle_path: Optional[Path]):
+    """The text_log lines (strings) of the scenario's flight-log bundle, or None when the bundle or the
+    stream is absent (the `bundle_text` assertion then fails; "absent" never passes `contains`).
+    シナリオのフライトログ一式の text_log の行（文字列）。一式かストリームが無ければ None（`bundle_text` 検査は
+    失敗する。無いことで `contains` が通ることはない）。
+    """
+    if bundle_path is None:
+        return None
+    log = _load_bundle_for_metric(bundle_path)
+    if log is None or "text_log" not in log.streams:
+        return None
+    return [str(t) for t in log.streams["text_log"]["text"]]
+
+
 _METRIC_OPS = {
     "<":  lambda a, b: a < b,   "<=": lambda a, b: a <= b,
     ">":  lambda a, b: a > b,   ">=": lambda a, b: a >= b,
 }
+
+# `bundle_value` also compares for equality (a counter that must be exactly 0).
+# `bundle_value` は等号でも比べる（ちょうど 0 であるべき計数のため）。
+_BUNDLE_VALUE_OPS = dict(_METRIC_OPS, **{"==": lambda a, b: a == b})
 
 
 def _read_xfail(expect_path: Path) -> Optional[str]:
@@ -1274,6 +1396,34 @@ def _read_xfail(expect_path: Path) -> Optional[str]:
     return None
 
 
+# The emulator's last lines include "[emu] nonfinite: detected N of M armed cycles, ..." — the number of
+# ARMED control cycles in which a NaN / infinity appeared on the control path (firmware nonfinite_status).
+# 末尾付近にエミュレータが "[emu] nonfinite: detected N of M armed cycles, ..." を出す — ARM 中の制御周期のうち、
+# 制御経路に NaN・無限大が現れた周期の数（ファームの nonfinite_status）。
+_NONFINITE_LINE = re.compile(r"\[emu\] nonfinite: detected (\d+) of (\d+) armed cycles, first boundary: (.+)")
+_NONFINITE_OPS = dict(_METRIC_OPS, **{"==": lambda a, b: a == b})
+
+
+def _nonfinite_check(stdout: str, limit):
+    """The non-finite-number check of a scenario run, or None when the emulator printed no such line.
+    limit is (op, count) from the .expect line `nonfinite_cycles <op> <count>`; without one the run must
+    have no cycle with a NaN / infinity (== 0). On failure the detail names the first boundary, so the
+    place of origin is in the verdict.
+    シナリオ実行の有限でない数の検査。エミュレータがその行を出していなければ None。limit は .expect の
+    `nonfinite_cycles <op> <回数>` の (op, 回数)。無ければ NaN・無限大のあった周期が 0 であること（== 0）。
+    不合格のときは detail に最初の境界を書き、発生箇所が判定に残るようにする。"""
+    found = _NONFINITE_LINE.search(stdout)
+    if not found:
+        return None
+    detected, checked, first_boundary = int(found.group(1)), int(found.group(2)), found.group(3).strip()
+    op, want = limit if limit else ("==", 0)
+    ok = _NONFINITE_OPS[op](detected, want)
+    detail = f"detected {detected} of {checked} armed cycles"
+    if detected:
+        detail += f", first boundary: {first_boundary}"
+    return {"name": f"nonfinite_cycles {op} {want}", "pass": bool(ok), "detail": detail}
+
+
 def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int,
                  bundle_path: Path = None):
     """Evaluate an assertions file against the captured output. Returns
@@ -1289,6 +1439,9 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
       log_absent   <out|err|any> "<text>"   stream does NOT contain the text
       order "<a>" "<b>"                       a's first occurrence precedes b's
       exit <code>                             process exit code matches
+      nonfinite_cycles <op> <count>           the ARMED control cycles in which a NaN / infinity
+                                              appeared on the control path (op ∈ == < <= > >=).
+                                              Without this line a run must have none (== 0).
       skip <reason...>                        record a capability-gated check as
                                               SKIPPED (passes, not evaluated) —
                                               e.g. stable hover gated on E3 INA3221
@@ -1298,16 +1451,31 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
                                               in SI units (rad/m — see _bundle_metric()).
                                               op ∈ < <= > >= ; optional "in t0 t1"
                                               restricts to a phase. names:
-                                              horizontal_drift_max, roll_rmse,
+                                              horizontal_drift_max, launch_offset_max,
+                                              launch_offset_last, roll_rmse,
                                               pitch_rmse, att_rmse, alt_rmse, tilt_max,
                                               alt_band, alt_mean, alt_min, alt_max,
-                                              duty_max, duty_spread_max, yaw_band, flip_roll_deg,
-                                              flip_pitch_deg, alt_drop_max,
-                                              alt_rise_max, settle_time_s
+                                              duty_max, duty_spread_max, yaw_band, yaw_turn_deg, flip_roll_deg,
+                                              flip_pitch_deg, flip_gyro_abort_phi_deg,
+                                              flip_gyro_abort_after_spin_s, alt_drop_max,
+                                              alt_rise_max, descent_speed_max, settle_time_s,
+                                              baro_height_err_max, baro_height_err_rms
+      bundle_text <contains|absent> "<text>"  the text_log stream of the bundle (the ESP_LOG lines
+                                              the firmware's log sink delivered, one per row) has /
+                                              has no line containing the text. A bundle without
+                                              text_log fails `contains`.
+      bundle_value <stream>.<column> <max|min|last> <op> <value> [in <t0> <t1>]
+                                              one number from any numeric column of any stream of
+                                              the bundle (e.g. loop_timing.control_cycles last > 1000,
+                                              nonfinite.detected_cycles max == 0,
+                                              tof_diagnostics.bottom_signal_rate max > 0.5);
+                                              op ∈ < <= > >= == ; optional "in t0 t1" in seconds.
+                                              A missing stream / column fails the check.
     """
     merged = out_text + err_text
     streams = {"out": out_text, "err": err_text, "any": merged}
     checks = []
+    nonfinite_limit = None
     xfail_reason = _read_xfail(expect_path)
     for raw in expect_path.read_text(encoding="utf-8").splitlines():
         stripped = raw.strip()
@@ -1354,6 +1522,49 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
                 continue
             checks.append({"name": f"exit == {want}", "pass": exit_code == want,
                            "detail": f"got {exit_code}"})
+        elif kind == "nonfinite_cycles" and len(toks) >= 3 and toks[1] in _NONFINITE_OPS \
+                and toks[2].isdigit():
+            nonfinite_limit = (toks[1], int(toks[2]))   # evaluated after the loop / ループの後で評価
+        elif kind == "bundle_text" and len(toks) >= 3 and toks[1] in ("contains", "absent"):
+            # bundle_text <contains|absent> "<text>" -- the firmware's own log lines as the bundle carries them
+            # バンドルが運ぶ、ファーム自身のログの行。
+            mode_word, text = toks[1], toks[2]
+            lines = _bundle_text_lines(bundle_path)
+            name = f"bundle_text {mode_word} {text!r}"
+            if lines is None:
+                checks.append({"name": name, "pass": False, "detail": "no flight-log bundle / no text_log stream"})
+            else:
+                found = any(text in line for line in lines)
+                checks.append({"name": name, "pass": bool(found if mode_word == "contains" else not found),
+                               "detail": f"{'found' if found else 'absent'} in {len(lines)} lines"})
+        elif kind == "bundle_value" and len(toks) >= 5 and "." in toks[1]:
+            # bundle_value <stream>.<column> <max|min|last> <op> <value> [in <t0> <t1>]
+            stream_name, _, column_name = toks[1].partition(".")
+            how, op, valstr = toks[2], toks[3], toks[4]
+            t0 = t1 = None
+            if len(toks) >= 8 and toks[5] == "in":
+                try:
+                    t0, t1 = float(toks[6]), float(toks[7])
+                except ValueError:
+                    checks.append({"name": f"bad assertion: {stripped!r}", "pass": False,
+                                   "detail": "non-numeric window"}); continue
+            try:
+                want = float(valstr)
+            except ValueError:
+                checks.append({"name": f"bad assertion: {stripped!r}", "pass": False,
+                               "detail": "non-numeric threshold"}); continue
+            if op not in _BUNDLE_VALUE_OPS or how not in ("max", "min", "last"):
+                checks.append({"name": f"bad assertion: {stripped!r}", "pass": False,
+                               "detail": f"unknown op {op!r} or statistic {how!r}"}); continue
+            got = _bundle_value(bundle_path, stream_name, column_name, how, t0, t1)
+            win = f" in [{t0},{t1}]" if t0 is not None else ""
+            name = f"bundle_value {stream_name}.{column_name} {how} {op} {want}{win}"
+            if got is None:
+                checks.append({"name": name, "pass": False,
+                               "detail": "no flight-log bundle / no such stream or column / empty window"})
+            else:
+                checks.append({"name": name, "pass": bool(_BUNDLE_VALUE_OPS[op](got, want)),
+                               "detail": f"{how}={got:.6g}"})
         elif kind == "metric" and len(toks) >= 4:
             # metric <name> <op> <value> [in <t0> <t1>]
             # Numerical physical-truth gate from the flight-log bundle (G2/G3/G4).
@@ -1398,6 +1609,9 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
     # must FAIL, not pass vacuously (all([]) is True in Python).
     # 実評価が1つも無い .expect は空虚 PASS にせず FAIL させる（all([])==True 対策）。
     evaluated = [c for c in checks if not c.get("skipped")]
+    nonfinite = _nonfinite_check(out_text, nonfinite_limit)
+    if nonfinite:
+        checks.append(nonfinite)   # not counted as an evaluated .expect assertion / .expect の実評価には数えない
     if not evaluated:
         checks.append({"name": "no assertions evaluated", "pass": False,
                        "detail": "expect file has no evaluable assertion"})
@@ -1513,18 +1727,11 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
     md = getattr(args, "motor_delay", None)
     if md is not None:
         env["SILS_EMU_MOTOR_DELAY"] = str(md)
-    # --motor-slew: duty slew-rate limit [duty/s] (flip-log fit 2026-10-02); 0 = off.
-    # --motor-slew: duty スルーレート制限 [duty/s]（宙返りログのフィット）、0 で OFF。
+    # --motor-slew: duty slew-rate limit [duty/s]; 0 = off.
+    # --motor-slew: duty スルーレート制限 [duty/s]、0 で OFF。
     msl = getattr(args, "motor_slew", None)
     if msl is not None:
         env["SILS_EMU_MOTOR_SLEW"] = str(msl)
-    # --plant-profile: named plant-fidelity profile (applied by the emulator BEFORE the
-    # per-knob overrides above); omitted = default (pre-fit) plant.
-    # --plant-profile: 名前付きプラント忠実度プロファイル（エミュレータが上の個別ノブの
-    # 上書きより前に適用）。省略 = 既定（フィット前）プラント。
-    profile = getattr(args, "plant_profile", None)
-    if profile is not None:
-        env["SILS_EMU_PLANT_PROFILE"] = profile
 
     # --thrust-eff / --flow-scale: hikoki64 §3.3 SILS gain-deficit injection study —
     # override the plant's torque-authority and flow-velocity-under-read knobs
@@ -1784,14 +1991,14 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
 # translates raw-mode keystrokes into that protocol at ~50Hz, and renders the
 # emulator's own 'STATE ...' HUD line as a live one-line status readout —
 # mirroring `sf rc`'s interactive keyboard mode (lib/sfcli/commands/rc.py) as
-# closely as the different transport (stdin pipe vs. WebSocket/CLI) allows.
+# closely as the different transport (stdin pipe vs. UDP) allows.
 #
 # emu_vehicle を SILS_EMU_REALTIME=1（決定論スケジューラを壁時計にペーシング —
 # emu_realtime.cpp）＋SILS_EMU_RC_STDIN=1（ライブ 'rc ...'/'arm'/'land'/'quit'
 # 行を受理 — rc_stdin.cpp）付きで起動し、rawモードのキー入力を~50Hzで
 # そのプロトコルへ変換、エミュレータ自身の 'STATE ...' HUD行を1行ステータス
 # として描画する — `sf rc` の対話キーボードモード（rc.py）に、輸送経路の違い
-# （stdin pipe 対 WebSocket/CLI）が許す限り揃える。
+# （stdin pipe 対 UDP）が許す限り揃える。
 # =============================================================================
 
 _FLY_KEY_HELP = """
@@ -2227,6 +2434,79 @@ def _check_pid_lockstep() -> tuple:
     return r.returncode == 0, r.stdout + r.stderr
 
 
+def _print_regression_list(scn_dir: Path, scenarios: list, mode_label: str,
+                           n_available: int, args: argparse.Namespace) -> int:
+    """Print the scenarios that would run, without running them (--list). With no --all and no
+    --match, also print the --all set. 実行せずに、実行される一覧を表示する（--list）。--all も
+    --match も無いときは --all の一覧も続けて出す。"""
+    def show(title: str, paths: list) -> None:
+        print(f"{title}: {len(paths)} of {n_available}")
+        for p in paths:
+            print(f"  {p.stem}")
+    show(f"[{mode_label}]", scenarios)
+    if mode_label == "core":
+        show("[all] (--all)", _regression_candidates(scn_dir))
+    return 0
+
+
+CORE_LIST_FILE = "CORE.txt"
+# Number of scenarios the core list must hold (checked by test_sils_core_list.py).
+# 最重要リストが持つべき本数（test_sils_core_list.py が確かめる）。
+CORE_LIST_SIZE = 30
+
+
+def _regression_candidates(scn_dir: Path) -> list:
+    """All *.scn that have a matching *.expect (the .expect glob is authoritative).
+    .expect を伴う全 *.scn（.expect グロブが正）。"""
+    return sorted(p for p in scn_dir.glob("*.scn") if p.with_suffix(".expect").exists())
+
+
+def _load_core_list(scn_dir: Path) -> list:
+    """Read CORE.txt (one scenario name per line, '#' starts a comment) and return the names.
+    Raises ValueError if a name is duplicated, has no .scn, or has no .expect, so the core set
+    can never shrink silently.
+    CORE.txt（1 行 1 名、# 以降は注記）を読んで名前の一覧を返す。名前の重複・.scn の欠落・
+    .expect の欠落は ValueError にし、最重要の一覧が黙って減らないようにする。"""
+    path = scn_dir / CORE_LIST_FILE
+    if not path.exists():
+        raise ValueError(f"{path} not found")
+    names, problems = [], []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        name = raw.split("#", 1)[0].strip()
+        if not name:
+            continue
+        if name in names:
+            problems.append(f"duplicate entry: {name}")
+            continue
+        names.append(name)
+        if not (scn_dir / f"{name}.scn").exists():
+            problems.append(f"{name}: no {name}.scn")
+        elif not (scn_dir / f"{name}.expect").exists():
+            problems.append(f"{name}: no {name}.expect")
+    if problems:
+        raise ValueError(f"{path}: " + "; ".join(problems))
+    return names
+
+
+def _select_regression(scn_dir: Path, run_all: bool, prefixes) -> tuple:
+    """Choose the scenarios to run. Returns (scenarios, mode_label, available_count).
+    --all: every scenario with .expect; --match: those whose name starts with a prefix (searched
+    over all scenarios); default: the core list.
+    実行するシナリオを選ぶ。(シナリオ一覧, モード表示, 全本数) を返す。--all は .expect を伴う全て、
+    --match は名前が接頭辞で始まるもの（全シナリオから探す）、既定は最重要リスト。"""
+    candidates = _regression_candidates(scn_dir)
+    by_name = {p.stem: p for p in candidates}
+    core = _load_core_list(scn_dir)
+    if prefixes:
+        chosen = [p for p in candidates if any(p.stem.startswith(x) for x in prefixes)]
+        label = "match " + "+".join(prefixes)
+    elif run_all:
+        chosen, label = candidates, "all"
+    else:
+        chosen, label = [by_name[n] for n in sorted(core)], "core"
+    return chosen, label, len(candidates)
+
+
 def run_regression(args: argparse.Namespace) -> int:
     scn_dir = _sils_dir() / "scenarios"
     # The .expect glob is authoritative (README/TEST_MATRIX "32 scenarios" as of
@@ -2234,9 +2514,20 @@ def run_regression(args: argparse.Namespace) -> int:
     # gated here — see TEST_MATRIX.md "その他のシナリオ").
     # .expect グロブが正（2026-07時点で「32本」。.expect の無いものは探索的・手動用の
     # ベンチでありここでは判定しない — TEST_MATRIX.md「その他のシナリオ」参照）。
-    scenarios = sorted(p for p in scn_dir.glob("*.scn") if p.with_suffix(".expect").exists())
+    # Default = the core set in CORE.txt; --all = every scenario with a .expect (CI and the
+    # check before merging into main); --match = name prefixes over all scenarios.
+    # 既定 = CORE.txt の最重要リスト、--all = .expect を伴う全て（CI と main に取り込む前の確認）、
+    # --match = 全シナリオから名前の接頭辞で絞る。
+    prefixes = [x for group in (getattr(args, "match", None) or []) for x in group] or None
+    try:
+        scenarios, mode_label, n_available = _select_regression(
+            scn_dir, getattr(args, "all", False), prefixes)
+        if getattr(args, "list", False):
+            return _print_regression_list(scn_dir, scenarios, mode_label, n_available, args)
+    except ValueError as e:
+        console.error(f"core scenario list is inconsistent: {e}"); return 1
     if not scenarios:
-        console.error(f"no *.scn/*.expect pairs found under {scn_dir}"); return 1
+        console.error(f"no scenarios selected ({mode_label}) under {scn_dir}"); return 1
 
     # Gate on hand-copied physical-parameter consistency BEFORE running any
     # scenario (tools/params_audit — C_T/C_Q/kappa/inertia are hand-duplicated
@@ -2312,7 +2603,7 @@ def run_regression(args: argparse.Namespace) -> int:
         return 1
     console.info("[PASS] PID lockstep (firmware pid.hpp == replay_pid)")
 
-    console.info(f"SILS regression: {len(scenarios)} scenario(s) with a matching .expect...")
+    console.info(f"SILS regression: {len(scenarios)} scenario(s) ({mode_label}, of {n_available} with a matching .expect)...")
     results = []
     include_workshop = getattr(args, "include_workshop", False)
     for scn in scenarios:
@@ -2401,14 +2692,16 @@ def run_regression(args: argparse.Namespace) -> int:
     n_unexpected = n_fail + n_xpass
 
     if getattr(args, "json_out", None):
-        summary = {"total": len(results), "pass": n_pass, "known_fail": n_known_fail,
+        summary = {"mode": mode_label, "selected": len(results), "available": n_available,
+                  "total": len(results), "pass": n_pass, "known_fail": n_known_fail,
                   "xpass": n_xpass, "fail": n_unexpected, "skip": n_skip, "scenarios": results}
         Path(args.json_out).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         console.info(f"Summary written to {args.json_out}")
 
     if n_unexpected:
         console.error(f"SILS regression: {n_fail} FAIL + {n_xpass} XPASS "
-                     f"(of {len(results)}; known-fail={n_known_fail}):")
+                     f"(of {len(results)}; known-fail={n_known_fail}) "
+                     f"[{mode_label} {len(results)} of {n_available}]:")
         for r in results:
             if r["status"] == "FAIL":
                 console.error(f"  FAIL {r['name']} (target={r['target']})")
@@ -2417,7 +2710,8 @@ def run_regression(args: argparse.Namespace) -> int:
                              f"remove the xfail marker in {r['name']}.expect")
         return 1
     console.success(f"SILS regression: {n_pass} PASS + {n_known_fail} KNOWN-FAIL "
-                    f"+ {n_skip} SKIP ({len(results)} total) known-fail={n_known_fail}")
+                    f"+ {n_skip} SKIP ({len(results)} total) known-fail={n_known_fail} "
+                    f"[{mode_label} {len(results)} of {n_available}]")
     return 0
 
 
@@ -2623,99 +2917,94 @@ def run_milestone(args: argparse.Namespace) -> int:
 
 
 # =============================================================================
-# Model-match gate (docs/architecture/simulation-policy.md §4, backlog #0)
+# Model-match check (docs/architecture/simulation-policy.md §5, backlog #0/#21)
 # モデル一致の合否判定
 # =============================================================================
-
-# Pass criteria (simulation-policy.md §4): b within ±50%, L_total=T+L within ±20%.
-# T/L individually are NOT judged (their split is degenerate in some fits — see
-# analysis/reports/rate_sysid_reference/README.md); shown for reference only.
-# 合格基準: b は±50%、L_total=T+L は±20%。T・L個別はフィットで退化しうるため
-# 判定に使わない（参考表示のみ）。
-SYSID_GATE_B_TOL = 0.50
-SYSID_GATE_LTOTAL_TOL = 0.20
-
-
-def _rate_backend():
-    """Import tools/log_analyzer/rate_sysid.py — the SAME identification code the
-    real-hardware `sf sysid rate-fit` command uses (Code Identity: the gate's
-    verdict comes from running identical code, not a reimplementation).
-    実機の `sf sysid rate-fit` と同一の同定コードをインポートする（Code Identity:
-    この判定は再実装ではなく同一コードの実行に由来する）。"""
-    import sys as _sys
-    backend = paths.root() / "tools" / "log_analyzer"
-    if str(backend) not in _sys.path:
-        _sys.path.insert(0, str(backend))
-    import rate_sysid
-    return rate_sysid
+# Forward-model check: the logged 4-motor duty is run through the plant's own motor and
+# torque equations (tools/sysid/forward_model.py) and the predicted body angular
+# acceleration is compared with the real vehicle's. Windows, thresholds and treatments
+# live in analysis/datasets/flightlog/forward_check.yaml; the maths in
+# tools/sysid/forward_check.py. This handler only runs the scenario and prints.
+# 順モデル照合: ログの 4 モータ duty をプラント自身のモータ・トルク式に通して機体の角加速度を
+# 予測し、実機と比べる。窓・閾値・扱いは forward_check.yaml、計算は forward_check.py にあり、
+# このハンドラはシナリオ実行と表示だけを行う。
 
 
-def _reference_path() -> Path:
-    return paths.root() / "analysis" / "reports" / "rate_sysid_reference" / "reference.json"
+def _forward_check_modules():
+    """Import tools/sysid/forward_check.py (tools/ is a package root next to lib/).
+    tools/sysid/forward_check.py をインポートする。"""
+    root = str(paths.root())
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from tools.sysid import forward_check
+    return forward_check
+
+
+def _print_self_consistency(rows: list, cfg: dict) -> None:
+    print(f"  {'axis':6s} {'rms[rad/s2]':>12s} {'residual':>9s} {'scale':>7s}  verdict "
+          f"(criterion: residual < {cfg['residual_max']:g}, |scale-1| < {cfg['scale_tolerance']:g})")
+    for r in rows:
+        if r["residual"] is None:
+            print(f"  {r['axis']:6s} {r['rms']:12.3f} {'-':>9s} {'-':>7s}  not excited (not judged)")
+        else:
+            print(f"  {r['axis']:6s} {r['rms']:12.3f} {r['residual'] * 100:8.2f}% {r['scale']:7.4f}  {r['status']}")
+
+
+def _print_real_log_table(rows: list) -> None:
+    print(f"  {'log':44s} {'axis':6s} {'metric':20s} {'value':>9s}  {'criterion':>10s}  verdict")
+    for r in rows:
+        unit = f" {r.unit}" if r.unit else ""
+        print(f"  {r.log:44s} {r.axis:6s} {r.name:20s} {r.value:9.3f}{unit:3s} {r.criterion:>10s}  "
+              f"{r.status}  ({r.detail})")
 
 
 def run_sysid_gate(args: argparse.Namespace) -> int:
-    """Run sysid_gate.scn (writing a StampFly flight-log v1 bundle via
-    SILS_EMU_FLIGHTLOG, same as every other scenario), fit (b,T,L) per axis
-    with rate_sysid.py's fit_from_df() on the bundle's aligned DataFrame
-    (tools/sysid/loader.load_aligned() — the SAME entry point real-hardware
-    `sf sysid rate-fit` uses), and compare against the real-hardware
-    reference. sysid_gate.scn を実行し（他の全シナリオと同じ SILS_EMU_FLIGHTLOG
-    でフライトログ一式を書く）、一式の整列済み DataFrame
-    （tools/sysid/loader.load_aligned() — 実機の `sf sysid rate-fit` と同じ
-    入口）に rate_sysid.py の fit_from_df() で軸別 (b,T,L) をフィットし、
-    実機基準値と比較する。"""
-    scn = _sils_dir() / "scenarios" / "sysid_gate.scn"
+    """Forward-model check of the SILS plant's propulsion model.
+    SILS プラントの推進系モデルの順モデル照合。
+
+    (a) Self-consistency: run sysid_gate.scn in SILS and check that the Python forward
+        model, fed the LOGGED duty, reproduces the plant's own truth.csv angular
+        acceleration — proves the Python model still equals the C++ plant.
+    (b) Real-log check: run the same model on the reference flip/hover logs of
+        analysis/datasets/flightlog/forward_check.yaml and judge the roll-axis criteria.
+    (a) 自己無矛盾性: sysid_gate.scn を SILS で回し、ログされた duty から Python 順モデルが
+        予測した角加速度がプラント自身の真値 (truth.csv) に一致することを確認する
+        (Python モデルが C++ プラントと同一であることの証明)。
+    (b) 実機ログ照合: forward_check.yaml の基準ログ (宙返り・ホバー) に同じモデルを適用し、
+        ロール軸の基準で合否判定する。
+    """
+    fc = _forward_check_modules()
+    spec_path = fc.default_criteria_path(paths.root())
+    if not spec_path.exists():
+        console.error(f"criteria file missing: {spec_path}"); return 1
+    spec = fc.load_spec(spec_path)
+    cfg = spec["self_consistency"]
+    scn = _sils_dir() / "scenarios" / cfg["scenario"]
     if not scn.exists():
         console.error(f"scenario not found: {scn}"); return 1
-    reference_path = _reference_path()
-    if not reference_path.exists():
-        console.error(f"reference missing: {reference_path} — run "
-                      "analysis/reports/rate_sysid_reference/make_reference.py first")
-        return 1
+    motor_delay = getattr(args, "motor_delay", None) or 0.0
 
     # Bundle dir matches what run_scenario derives on its own
-    # (_sils_dir()/viz/out_scn_<stem>) — computed here only to locate
-    # results.json after the run (run_scenario creates the directory itself).
-    # バンドルディレクトリは run_scenario が自前で導出するのと同じ場所
-    # （_sils_dir()/viz/out_scn_<stem>）— run 後に results.json を見つけるため
-    # だけにここで計算する（ディレクトリ自体は run_scenario が作る）。
+    # (_sils_dir()/viz/out_scn_<stem>) — used only to find results.json after the run.
+    # バンドルディレクトリは run_scenario が導出する場所と同じ（run 後に results.json を探すため）。
     bundle = _sils_dir() / "viz" / f"out_scn_{scn.stem}"
-
-    # Drive the same run_scenario() path every other scenario uses (bundle layout,
-    # flight-log recording, console capture, .expect check, injection guardrail) —
-    # no extra env needed now that every scenario records a flight-log bundle.
-    # Constructing the Namespace by hand (rather than argparse) keeps this
-    # independent of the `scenario` subcommand's own flags.
-    # 他の全シナリオと同じ run_scenario() 経路（バンドル構造・フライトログ記録・
-    # コンソール捕捉・.expect チェック・注入ガードレール）を通す — 全シナリオが
-    # フライトログ一式を記録するようになったため追加の env は不要。
     scenario_ns = argparse.Namespace(
         scenario=str(scn), target="vehicle", expect=None,
-        duration=getattr(args, "duration", 44_000_000),
+        duration=getattr(args, "duration", None) or cfg["duration_us"],
         noise=getattr(args, "noise", "off"), seed=getattr(args, "seed", 12345),
         video=False, ground_effect=None, turbulence=None,
         motor_delay=getattr(args, "motor_delay", None), unpaired=False,
-        plant_profile=getattr(args, "plant_profile", None),
         params=getattr(args, "params", None),
     )
-    run_scenario(scenario_ns)   # its own PASS/FAIL print already happened; see below for gating
+    run_scenario(scenario_ns)   # its own PASS/FAIL print already happened
 
-    # Gate the FIT on a real crash (process exit code / no bundle), NOT on
-    # run_scenario's full .expect verdict. At nonzero --motor-delay the duty_max
-    # check in sysid_gate.expect is EXPECTED to trip (gains were tuned on the
-    # no-delay plant — the whole point of this measurement is to see how far L_total
-    # moves before a retune, per simulation-policy.md backlog #1/#2 sequencing) —
-    # that must not block the identification fit itself.
-    # フィットの可否は「本当のクラッシュ」（プロセス終了コード／一式欠落）で判定し、
-    # run_scenario の完全な .expect 判定では止めない。--motor-delay>0 では
-    # sysid_gate.expect の duty_max チェックが意図的に作動しうる（ゲインは無遅延
-    # プラントでチューニング済み — L_total がリチューン前にどれだけ動くかを見るのが
-    # 本計測の目的そのもの）— これで同定フィット自体を止めてはならない。
+    # Only a real crash or a missing bundle stops the check; the scenario's .expect
+    # verdict is informational (at nonzero --motor-delay its duty_max check may trip on
+    # gains tuned for the no-delay plant, which does not affect the forward model).
+    # 本当のクラッシュ／一式欠落だけで止める。.expect の判定は参考 (--motor-delay>0 では
+    # 無遅延プラント用ゲインのため duty_max が作動しうるが、順モデルの検査には影響しない)。
     results_path = bundle / "results.json"
-    scenario_pass = None
-    exit_code = None
-    zip_path = None
+    scenario_pass = exit_code = zip_path = None
     if results_path.exists():
         bundle_results = json.loads(results_path.read_text())
         scenario_pass = bundle_results.get("pass")
@@ -2723,84 +3012,51 @@ def run_sysid_gate(args: argparse.Namespace) -> int:
         flightlog = bundle_results.get("flightlog")
         zip_path = Path(flightlog) if flightlog else None
     if exit_code not in (0, None):
-        console.error(f"emu_vehicle exited {exit_code} — a real crash, aborting fit "
+        console.error(f"emu_vehicle exited {exit_code} — a real crash, aborting "
                       f"(see {bundle / 'console.log'})")
         return 1
     if zip_path is None or not zip_path.exists():
         console.error(f"no flight-log bundle recorded for {scn.name} — is emu_vehicle wired "
-                      "for SILS_EMU_FLIGHTLOG "
-                      "(simulator/sils/devices/emu_flightlog_vehicle.cpp)?")
+                      "for SILS_EMU_FLIGHTLOG (simulator/sils/devices/emu_flightlog_vehicle.cpp)?")
         return 1
-    with zipfile.ZipFile(zip_path) as zf:
-        if "gains.json" not in zf.namelist():
-            console.error(f"no gains.json inside {zip_path}"); return 1
-        gains_all = json.loads(zf.read("gains.json").decode("utf-8"))
     if scenario_pass is False:
-        console.warning(f"sysid_gate.expect did NOT fully pass (see {bundle / 'console.log'}) — "
-                        "proceeding with the identification fit anyway; this is expected at "
-                        "nonzero --motor-delay (duty saturates on untuned gains)")
+        console.warning(f"{scn.stem}.expect did NOT fully pass (see {bundle / 'console.log'}) — "
+                        "continuing; the forward-model check does not depend on it")
 
-    reference = json.loads(reference_path.read_text())
-    rs = _rate_backend()
+    console.info("(a) Self-consistency: Python forward model vs the SILS plant's truth "
+                 f"(simulation-policy.md §5; motor_delay={motor_delay:g} ms)")
+    sc_rows = fc.self_consistency(zip_path, spec, motor_delay_ms=motor_delay)
+    _print_self_consistency(sc_rows, cfg)
+    sc_ok = fc.self_consistency_pass(sc_rows)
 
-    tools_dir = str(paths.root() / "tools")
-    sys.path.insert(0, tools_dir)
-    try:
-        from sysid.loader import load_aligned
-        df = load_aligned(zip_path)
-    finally:
-        if tools_dir in sys.path:
-            sys.path.remove(tools_dir)
+    console.info("(b) Real-log check: R_out forward model vs reference flights "
+                 f"({spec_path.relative_to(paths.root())}; judged axis: {spec['judged_axis']}, "
+                 "other axes: reference only)")
+    if motor_delay:
+        console.info("    note: --motor-delay applies to (a) only; the real-log model is the "
+                     "plant's default propulsion model without extra delay")
+    real_rows = fc.evaluate_reference_logs(spec_path)
+    _print_real_log_table(real_rows)
+    real_ok = fc.overall_pass(real_rows)
 
-    console.info("Model-match gate (simulation-policy.md §4): SILS plant vs real-hardware sysid "
-                 f"(plant_profile={getattr(args, 'plant_profile', None) or 'default'}, "
-                 f"motor_delay={getattr(args, 'motor_delay', None)} ms)")
-    header = (f"  {'axis':6s} {'b_sils':>10s} {'b_ref':>10s} {'b_err%':>8s}  "
-              f"{'Ltot_sils':>9s} {'Ltot_ref':>9s} {'Ltot_err%':>10s}  "
-              f"{'T[ms]':>6s} {'L[ms]':>6s} {'coh':>5s}  verdict")
-    print(header)
-    rows = []
-    all_pass = True
-    for axis in ("roll", "pitch", "yaw"):
-        fit = rs.fit_from_df(df, axis, gains=gains_all[axis])
-        l_total_s = fit["T"] + fit["L"]
-        ref = reference["axes"][axis]
-        b_err = (fit["b"] - ref["b"]) / ref["b"]
-        lt_err = (l_total_s - ref["L_total_s"]) / ref["L_total_s"]
-        b_ok = abs(b_err) <= SYSID_GATE_B_TOL
-        lt_ok = abs(lt_err) <= SYSID_GATE_LTOTAL_TOL
-        axis_pass = bool(b_ok and lt_ok)
-        all_pass = all_pass and axis_pass
-        row = {
-            "axis": axis,
-            "b_sils": fit["b"], "b_ref": ref["b"], "b_err_pct": b_err * 100.0, "b_pass": b_ok,
-            "L_total_sils_ms": l_total_s * 1e3, "L_total_ref_ms": ref["L_total_s"] * 1e3,
-            "L_total_err_pct": lt_err * 100.0, "L_total_pass": lt_ok,
-            "T_ms": fit["T"] * 1e3, "L_ms": fit["L"] * 1e3,
-            "coherence_mean": fit["coherence_mean"], "pass": axis_pass,
-        }
-        rows.append(row)
-        verdict = "PASS" if axis_pass else "FAIL"
-        print(f"  {axis:6s} {fit['b']:10.0f} {ref['b']:10.0f} {b_err * 100.0:7.1f}%  "
-              f"{l_total_s * 1e3:7.2f}ms {ref['L_total_s'] * 1e3:7.2f}ms {lt_err * 100.0:9.1f}%  "
-              f"{fit['T'] * 1e3:6.2f} {fit['L'] * 1e3:6.2f} {fit['coherence_mean']:.2f}  {verdict}")
-
+    all_pass = sc_ok and real_ok
+    print(f"  self-consistency: {'PASS' if sc_ok else 'FAIL'};  real-log criteria: "
+          f"{'PASS' if real_ok else 'FAIL'}")
     if all_pass:
-        console.success("model-match gate: PASS (all axes within tolerance)")
+        console.success("model-match check: PASS (self-consistency and all roll criteria)")
     else:
-        console.error("model-match gate: FAIL (see per-axis table above)")
+        console.error("model-match check: FAIL (see the tables above)")
 
     if getattr(args, "report", None):
         report = {
             "pass": all_pass,
-            "tolerances": {"b_rel": SYSID_GATE_B_TOL, "L_total_rel": SYSID_GATE_LTOTAL_TOL},
-            "reference": str(reference_path),
-            "plant_profile": getattr(args, "plant_profile", None) or "default",
-            "motor_delay_ms": getattr(args, "motor_delay", None),
+            "criteria_file": str(spec_path),
+            "motor_delay_ms": motor_delay,
             "noise": getattr(args, "noise", "off"),
             "bundle": str(zip_path),
-            "scenario_pass": scenario_pass,   # sysid_gate.expect verdict (informational — see gating note above)
-            "axes": rows,
+            "scenario_pass": scenario_pass,   # sysid_gate.expect verdict (informational)
+            "self_consistency": {"pass": sc_ok, "axes": sc_rows},
+            "real_logs": {"pass": real_ok, "metrics": [vars(r) for r in real_rows]},
         }
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n")
         console.info(f"report written: {args.report}")

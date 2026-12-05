@@ -22,7 +22,7 @@ sf <command> [subcommand] [options]
 
 ## 2. コマンド一覧
 
-`source setup_env.sh && sf --help` の実測（44 コマンド、2026-09-13 時点）。専用ページが無いコマンドは
+`source setup_env.sh && sf --help` の実測（45 コマンド、2026-09-13 時点）。専用ページが無いコマンドは
 `sf <command> --help` で詳細を確認してください。
 
 | コマンド | 説明 | リファレンス |
@@ -34,19 +34,18 @@ sf <command> [subcommand] [options]
 | `sf flash` | ファームウェア書き込み | [sf-flash.md](sf-flash.md) |
 | `sf flasher` | ネイティブ GUI フラッシャアプリの管理 | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | シリアルモニタを開く | [sf-monitor.md](sf-monitor.md) |
+| `sf hub` | USB ハブのポート電源制御（uhubctl） | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | 50Hz テレメトリのライブ表示（既定=ターミナル、`--web` でブラウザ） | `sf telemetry --help` |
 | `sf blocks` | Blockly ブロックプログラミング連携（ブラウザ UI ↔ 機体 UDP API） | `sf blocks --help` |
 | `sf log` | ログ取得・解析 | [sf-log.md](sf-log.md) |
 | `sf sim` | フライトシミュレータ実行 | [sf-sim.md](sf-sim.md) |
-| `sf sils`（`sf sil`） | SILS 試験環境（閉ループホバー・レビュー動画・合否判定） | `sf sils --help` |
+| `sf sils`（`sf sil`） | SILS 試験環境（閉ループホバー・レビュー動画・合否判定）。`sf sils regression` の既定は最重要の 30 本、全本数は `--all`（main に取り込む前・CI）、`--list` で一覧、`--match <接頭辞>` で絞り込み | `sf sils --help` |
 | `sf cal` | センサキャリブレーション | [sf-cal.md](sf-cal.md) |
 | `sf sysid` | フライトログからのシステム同定 | [sf-sysid.md](sf-sysid.md) |
 | `sf params` | 物理パラメータ整合検査（C_T・C_Q・κ・慣性 等） | `sf params --help` |
 | `sf trim` | ホバリングログから平衡姿勢トリムを同定 | `sf trim --help` |
-| `sf takeoff` | 指定高度まで離陸 | [flight-commands.md](flight-commands.md) |
+| `sf takeoff` | 自動離陸（高度は機体固定の 0.5 m） | [flight-commands.md](flight-commands.md) |
 | `sf land` | 着陸 | [flight-commands.md](flight-commands.md) |
-| `sf hover` | 指定高度で指定時間ホバリング | [flight-commands.md](flight-commands.md) |
-| `sf jump` | クイックジャンプ（上昇後下降） | [flight-commands.md](flight-commands.md) |
 | `sf up` | 指定距離 (cm) だけ上昇 | [flight-commands.md](flight-commands.md) |
 | `sf down` | 指定距離 (cm) だけ下降 | [flight-commands.md](flight-commands.md) |
 | `sf cw` | 時計回りに回転（度） | [flight-commands.md](flight-commands.md) |
@@ -56,16 +55,16 @@ sf <command> [subcommand] [options]
 | `sf back` | 後方へ指定距離 (cm) 移動 | [flight-commands.md](flight-commands.md) |
 | `sf left` | 左へ指定距離 (cm) 移動 | [flight-commands.md](flight-commands.md) |
 | `sf right` | 右へ指定距離 (cm) 移動 | [flight-commands.md](flight-commands.md) |
-| `sf stop` | 停止して現在位置でホバリング | [flight-commands.md](flight-commands.md) |
+| `sf stop` | 現在位置を保持 | [flight-commands.md](flight-commands.md) |
 | `sf motor` | ベンチモータ試験／CW-CCW 電流スイープ（DISARM 時のみ） | `sf motor --help` |
 | `sf battery` | バッテリー残量 (%) を取得 | [query-commands.md](query-commands.md) |
-| `sf height` | ESKF 推定高度 (cm) を取得 | [query-commands.md](query-commands.md) |
+| `sf height` | 推定高度 (cm) を取得 | [query-commands.md](query-commands.md) |
 | `sf tof` | ToF 底面距離 (cm) を取得 | [query-commands.md](query-commands.md) |
-| `sf baro` | 気圧高度 (cm) を取得 | [query-commands.md](query-commands.md) |
+| `sf baro` | 気圧高度 (m) を取得 | [query-commands.md](query-commands.md) |
 | `sf attitude` | 姿勢角 (deg) を取得 | [query-commands.md](query-commands.md) |
-| `sf acceleration` | 加速度 (cm/s²) を取得 | [query-commands.md](query-commands.md) |
+| `sf acceleration` | 加速度 (0.001 g) を取得 | [query-commands.md](query-commands.md) |
 | `sf speed` | 設定速度 (cm/s) を取得 | [query-commands.md](query-commands.md) |
-| `sf rc` | RC 操作（単発またはキーボード対話） | [sf-rc.md](sf-rc.md) |
+| `sf rc` | RC 操作（単発またはキーボード対話。UDP 8889） | [sf-rc.md](sf-rc.md) |
 | `sf lesson` | 実習管理 | [sf-lesson.md](sf-lesson.md) |
 | `sf competition` | ワークショップ競技会用ツール | [sf-competition.md](sf-competition.md) |
 | `sf app` | 自分のドローンファームプロジェクトを管理 | [sf-app.md](sf-app.md) |
@@ -100,6 +99,7 @@ sf log capture -d 60       # USBシリアルで60秒キャプチャ
 # 解析
 sf log list                # ログファイル一覧
 sf log info                # 最新ログの情報
+sf log stats boot          # 実機確認用の要約（モード: tof/spread/loop/events/turn/baro/boot）
 sf log analyze             # フライト解析
 ```
 
@@ -162,7 +162,7 @@ sf <command> [subcommand] [options]
 
 ## 2. Command List
 
-Measured from `source setup_env.sh && sf --help` (44 commands, as of 2026-09-13). For a
+Measured from `source setup_env.sh && sf --help` (45 commands, as of 2026-09-13). For a
 command with no dedicated page, run `sf <command> --help` for details.
 
 | Command | Description | Reference |
@@ -174,19 +174,18 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf flash` | Flash firmware to device | [sf-flash.md](sf-flash.md) |
 | `sf flasher` | Manage the native StampFly Flasher GUI app | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | Open serial monitor | [sf-monitor.md](sf-monitor.md) |
+| `sf hub` | Control USB hub port power (uhubctl) | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | Live 50Hz telemetry — terminal dashboard, or browser with `--web` | `sf telemetry --help` |
 | `sf blocks` | Blockly block-programming bridge (browser UI <-> drone UDP API) | `sf blocks --help` |
 | `sf log` | Log capture and analysis | [sf-log.md](sf-log.md) |
 | `sf sim` | Run flight simulator | [sf-sim.md](sf-sim.md) |
-| `sf sils` (`sf sil`) | Software-in-the-Loop bench (closed-loop hover, review video, gate) | `sf sils --help` |
+| `sf sils` (`sf sil`) | Software-in-the-Loop bench (closed-loop hover, review video, gate). `sf sils regression` defaults to the 30 core scenarios; `--all` runs everything (before merging into main, and CI), `--list` shows the set, `--match <prefix>` narrows by name | `sf sils --help` |
 | `sf cal` | Sensor calibration | [sf-cal.md](sf-cal.md) |
 | `sf sysid` | System identification from flight logs | [sf-sysid.md](sf-sysid.md) |
 | `sf params` | Physical parameter consistency audit (C_T, C_Q, kappa, inertia, ...) | `sf params --help` |
 | `sf trim` | Identify equilibrium attitude trim from hover logs | `sf trim --help` |
-| `sf takeoff` | Take off to specified altitude | [flight-commands.md](flight-commands.md) |
-| `sf land` | Land the vehicle | [flight-commands.md](flight-commands.md) |
-| `sf hover` | Hover at altitude for duration | [flight-commands.md](flight-commands.md) |
-| `sf jump` | Quick jump: climb then descend | [flight-commands.md](flight-commands.md) |
+| `sf takeoff` | Auto-takeoff (fixed 0.5 m altitude) | [flight-commands.md](flight-commands.md) |
+| `sf land` | Land | [flight-commands.md](flight-commands.md) |
 | `sf up` | Move up by distance (cm) | [flight-commands.md](flight-commands.md) |
 | `sf down` | Move down by distance (cm) | [flight-commands.md](flight-commands.md) |
 | `sf cw` | Rotate clockwise (degrees) | [flight-commands.md](flight-commands.md) |
@@ -196,14 +195,14 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf back` | Move backward by distance (cm) | [flight-commands.md](flight-commands.md) |
 | `sf left` | Move left by distance (cm) | [flight-commands.md](flight-commands.md) |
 | `sf right` | Move right by distance (cm) | [flight-commands.md](flight-commands.md) |
-| `sf stop` | Stop and hover at current position | [flight-commands.md](flight-commands.md) |
+| `sf stop` | Hold the current position | [flight-commands.md](flight-commands.md) |
 | `sf motor` | Bench motor test / CW-CCW current sweep (disarmed only) | `sf motor --help` |
 | `sf battery` | Query battery level (%) | [query-commands.md](query-commands.md) |
-| `sf height` | Query ESKF estimated height (cm) | [query-commands.md](query-commands.md) |
+| `sf height` | Query estimated height (cm) | [query-commands.md](query-commands.md) |
 | `sf tof` | Query ToF bottom distance (cm) | [query-commands.md](query-commands.md) |
-| `sf baro` | Query barometric altitude (cm) | [query-commands.md](query-commands.md) |
+| `sf baro` | Query barometric altitude (m) | [query-commands.md](query-commands.md) |
 | `sf attitude` | Query attitude angles (deg) | [query-commands.md](query-commands.md) |
-| `sf acceleration` | Query acceleration (cm/s2) | [query-commands.md](query-commands.md) |
+| `sf acceleration` | Query acceleration (0.001 g) | [query-commands.md](query-commands.md) |
 | `sf speed` | Query configured speed (cm/s) | [query-commands.md](query-commands.md) |
 | `sf rc` | RC control (one-shot or interactive keyboard) | [sf-rc.md](sf-rc.md) |
 | `sf lesson` | Lesson management | [sf-lesson.md](sf-lesson.md) |
@@ -240,6 +239,7 @@ sf log capture -d 60       # Capture 60s via USB serial
 # Analysis
 sf log list                # List log files
 sf log info                # Latest log info
+sf log stats boot          # Checkout summaries (modes: tof/spread/loop/events/turn/baro/boot)
 sf log analyze             # Flight analysis
 ```
 

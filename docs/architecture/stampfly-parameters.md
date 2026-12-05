@@ -12,7 +12,7 @@
 >
 > **【2026-07-24更新】** 本文§3の推力・トルク特性表と回転子慣性を実測値へ更新した（旧値は表内に履歴併記）。**【2026-07-26更新】** SILSプラント（`simulator/sils/plant/plant.hpp`）は静的曲線Am/Bm/Cmを廃止しモータをODE化した。**【2026-08-03更新】** 上記Ct撤回・再改定により、ファームウェア実装（`sf_actuator/actuator.cpp` の `MOTOR_CT`）とSILSプラント（`plant.hpp`）は再び $C_T$=1.00e-8・κ=4.10e-3 で一致している（`docs/architecture/simulation-policy.md` §6 バックログ#3「ファームCt切替」は本改定により解消——ファーム値がそのまま採用値になったため、以前のような「ファームウェアのみ旧値のまま保留」という状態はなくなった）。本文書とファームウェア/SILS実装の整合は `sf params check` コマンドで機械的に検査できる（暫定状態にある値は EXEMPT、未確定値があれば UNRESOLVED として報告される）。
 >
-> **【2026-07-24 巻線抵抗Rm・機体質量 決着】** 巻線抵抗 Rm は3値並立が解消し **0.593 Ω**（論文 NanoVNA 実測の Foster 同定値（Rs）。秋田先生が NanoVNA-F V2 で測った 10 kHz–1 MHz のインピーダンスに、150 kHz 付近を重視して合わせた 2 段 Foster モデルの直列抵抗 Rs。直流抵抗の直接測定ではない。根拠: sf_sandbox `data/measured_motor_impedance.md`）に統一した（先生決定、コミット `9a656a9f` 2026-07-15）。旧0.34Ω（旧LCRメータ実測、別個体の疑い）・旧0.63Ω（vpython側の更新漏れの旧初期値）はいずれも「競合する実測」ではなく更新漏れだったと判明。機体質量も **0.037 kg**（実測36.8g）に統一——ファームウェアは2026-03-31に反映済み（コミット `43841314`）だったが、シミュレータ側（genesis/vpython/URDF/`tools/sysid/defaults.py`）が0.035kgのまま更新漏れだった。genesis/vpython のモータモデルは Km・Dm・Qf を Rm から `Cq·Rm/Am` 等で導出する自己整合構造のため、Rm 変更のみで定常特性（ホバー電圧・ホバーω）は数値的に不変（代数的にRmがキャンセルする——数値検証済み、悪化なし）。詳細は本文§2「質量特性」・§3「モーター電気特性」参照。
+> **【2026-07-24 巻線抵抗Rm・機体質量 決着】** 巻線抵抗 Rm は3値並立が解消し **0.593 Ω**（論文 NanoVNA 実測の Foster 同定値（Rs）。秋田先生が NanoVNA-F V2 で測った 10 kHz–1 MHz のインピーダンスに、150 kHz 付近を重視して合わせた 2 段 Foster モデルの直列抵抗 Rs。直流抵抗の直接測定ではない。根拠: 開発者の手元の測定記録（モータのインピーダンスの測定））に統一した（先生決定、コミット `9a656a9f` 2026-07-15）。旧0.34Ω（旧LCRメータ実測、別個体の疑い）・旧0.63Ω（vpython側の更新漏れの旧初期値）はいずれも「競合する実測」ではなく更新漏れだったと判明。機体質量も **0.037 kg**（実測36.8g）に統一——ファームウェアは2026-03-31に反映済み（コミット `43841314`）だったが、シミュレータ側（genesis/vpython/URDF/`tools/sysid/defaults.py`）が0.035kgのまま更新漏れだった。genesis/vpython のモータモデルは Km・Dm・Qf を Rm から `Cq·Rm/Am` 等で導出する自己整合構造のため、Rm 変更のみで定常特性（ホバー電圧・ホバーω）は数値的に不変（代数的にRmがキャンセルする——数値検証済み、悪化なし）。詳細は本文§2「質量特性」・§3「モーター電気特性」参照。
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
@@ -94,9 +94,9 @@ VPython版（`simulator/vpython/`）とSILS/Genesis版が並存する（`simulat
 | パラメータ | 記号 | シミュレータ | ファームウェア | 単位 | 備考 |
 |-----------|------|------------|--------------|------|------|
 | 機体質量 | m | 0.037 | 0.037 | kg | バッテリー込み |
-| Roll慣性モーメント | Ixx | 9.16×10⁻⁶ | - | kg·m² | |
-| Pitch慣性モーメント | Iyy | 13.3×10⁻⁶ | - | kg·m² | |
-| Yaw慣性モーメント | Izz | 20.4×10⁻⁶ | - | kg·m² | |
+| Roll慣性モーメント | Ixx | 11.5×10⁻⁶ | - | kg·m² | 部品の STL と実測質量からの試算値（2026-11-23。旧: 2点吊り法 9.16×10⁻⁶） |
+| Pitch慣性モーメント | Iyy | 15.3×10⁻⁶ | - | kg·m² | 部品の STL と実測質量からの試算値（2026-11-23。旧: 2点吊り法 13.3×10⁻⁶） |
+| Yaw慣性モーメント | Izz | 22.6×10⁻⁶ | - | kg·m² | 部品の STL と実測質量からの試算値（2026-11-23。旧: 2点吊り法 20.4×10⁻⁶） |
 
 > **注記（2026-07-24統一済み）:** ファームウェアの機体質量 0.037 kg は高度制御の重力補償（`sf_controller_pid`, `PidController::kMassG` = 0.037×9.80665）で使用される。0.035→0.037への変更は2026-03-31、実測重量（36.8g）に合わせた修正（コミット `43841314` "fix(control): update vehicle mass to 37g for accurate hover thrust"）で、`analysis/reports/param_correction_impact_20260715.md`（撤回・削除済み 2026-08-03）も実測36.8gとして確認済み（変更不要と結論）。シミュレータの 0.035 kg はこの実測反映前の設計値のまま同期されていなかった（個体差ではなくシミュレータ側の更新漏れ）が、2026-07-24に `tools/sysid/defaults.py`・`simulator/genesis/motor_model.py`・`simulator/vpython/scripts/run_sim.py`・`lib/stampfly_edu` フォールバック・URDF（`simulator/shared/assets/meshes/parts/`）を含め全箇所を 0.037 kg へ統一し、ファームウェアと一致した。
 
@@ -136,21 +136,30 @@ VPython版（`simulator/vpython/`）とSILS/Genesis版が並存する（`simulat
 ## 3. モーター・プロペラパラメータ
 
 <!-- AUTO-GENERATED:params BEGIN -->
-> 以下は `control/models/stampfly_physical.yaml`（Single Source of Truth）から `sf params generate` が生成した確定値の一覧である。手編集しないこと。
+> 以下は `control/models/stampfly_physical.yaml`（Single Source of Truth）から `sf params generate` が生成した確定値の一覧である。手編集しないこと。SILS プラントの推進系（`bench_2026_10_15`、2026-10-15 のベンチ実測。駆動回路の等価出力抵抗 R_out(D) の表は同ファイルにあり、プラントは D·V でなく R_out を介して電流を求める）と、ファームの推力→duty 換算の定数（`flight_anchored_motor_curve`）を別々に示す。旧セット `measured_2026_07` は SILS プラントについては置き換え済みで、独自の D·V 駆動モデルを持つ Genesis・VPython 等が移行までなお参照する（本節の下の手書き表）。
 
 | 記号 | パラメータ | 値 | 単位 | 実測日 | 方法 |
 |---|---|---|---|---|---|
 | mass | 機体質量 | 0.037 | kg | 2026-03-31 | - |
-| Ixx | Roll慣性モーメント | 9.16×10⁻⁶ | kg·m² | unknown | - |
-| Iyy | Pitch慣性モーメント | 1.33×10⁻⁵ | kg·m² | unknown | - |
-| Izz | Yaw慣性モーメント | 2.04×10⁻⁵ | kg·m² | unknown | - |
+| Ixx | Roll慣性モーメント | 1.15×10⁻⁵ | kg·m² | 2026-11-23 | - |
+| Iyy | Pitch慣性モーメント | 1.53×10⁻⁵ | kg·m² | 2026-11-23 | - |
+| Izz | Yaw慣性モーメント | 2.26×10⁻⁵ | kg·m² | 2026-11-23 | - |
 | arm_offset | モーメントアーム | 0.023 | m | unknown | - |
-| Ct | 推力係数 | 1×10⁻⁸ | N/(rad/s)² | 2026-08-03 | 暫定採用（同径プロペラの過去実測＋理論シミュレーション整合、ベンチ同時計測待ち） |
-| Cq | トルク係数 | 4.1×10⁻¹¹ | N·m/(rad/s)² | 2026-07-15 | コーストダウン法 |
-| Jmp | 回転子慣性モーメント | 1.375×10⁻⁸ | kg·m² | 2026-07-15 | 写真法+諸元法（プロペラ写真デジタイズ+画素積分＋コーストダウン） |
-| Rm | 巻線抵抗 | 0.593 | Ω | 2026-07-15 | 論文 Foster 同定値（NanoVNA 実測） |
-| Km | 逆起電力定数 | 5.682×10⁻⁴ | V/(rad/s) | 2026-07-16 | コーストダウン開回路EMF実測（SCPI公式換算） |
-| κ | トルク/推力比（採用値） | 4.1×10⁻³ | m | 2026-08-03 | kappa = Cq/Ct（丸め不要、厳密値） |
+| Ke | 逆起電力定数（SILS プラント） | 5.905×10⁻⁴ | V·s/rad | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（開回路EMF） |
+| Kt | トルク定数（SILS プラント） | 5.905×10⁻⁴ | N·m/A | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（Ke と同値） |
+| Cq | トルク係数（SILS プラント） | 3.38×10⁻¹¹ | N·m/(rad/s)² | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15） |
+| Ct | 推力係数（SILS プラント） | 7.6×10⁻⁹ | N/(rad/s)² | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（推力は秤で計測） |
+| J | ロータ慣性（SILS プラント） | 1.54×10⁻⁸ | kg·m² | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（プロペラ込みのロータ慣性） |
+| I0a | 無負荷電流・定数部（SILS プラント） | 0.0443 | A | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（無負荷電流の定数部） |
+| I0b | 無負荷電流・ω² 部（SILS プラント） | 2.915×10⁻⁹ | A/(rad/s)² | 2026-10-15 | ベンチ実測（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（無負荷電流の ω² 部） |
+| C_C | 還流コンデンサ（SILS プラント） | 1×10⁻⁷ | F | 2026-10-15 | 基板の部品定数（2026-10-15、公開リポジトリ stampfly-motor-autotest の data/2026-10-15）（R_out 表の前提） |
+| f_pwm | PWM 周波数（SILS プラント） | 150000 | Hz | 2026-10-15 | 基板の PWM 周波数（情報用） |
+| η | 推力効率（SILS プラント） | 0.976 | - | 2026-10-31 | 飛行ログのホバー釣り合いから決定（η = m·g / Σ_i T(D_i, V)、9 本・299 サンプル） |
+| Ct_gauge | 推力ゲージ係数（ファーム） | 1×10⁻⁸ | N/(rad/s)² | 2026-10-30 | ファームの換算が使う推力ゲージ係数（actuator.cpp の MOTOR_CT）。2026-08-03 の暫定採用値 |
+| κ | トルク/推力比（ファーム） | 4.1×10⁻³ | m | 2026-08-03 | ファームのミキサー B^-1 が使うトルク/推力比（actuator.cpp の KAPPA）= Cq/Ct の丸め不要の値 |
+| Am | 2次係数（ファーム） | 6.037×10⁻⁸ | V/(rad/s)² | 2026-08-22 | - |
+| Bm | 1次係数（ファーム） | 6.699×10⁻⁴ | V/(rad/s) | 2026-08-22 | - |
+| Cm | 定数項（ファーム） | 0.0153 | V | 2026-08-22 | - |
 <!-- AUTO-GENERATED:params END -->
 
 ### モーター配置と回転方向
@@ -172,7 +181,7 @@ VPython版（`simulator/vpython/`）とSILS/Genesis版が並存する（`simulat
 
 > **注記（2026-07-24決着）:** 巻線抵抗 Rm はかつて 0.34Ω（本表旧値、旧LCRメータ実測）・0.593Ω（`tools/sysid/defaults.py`、論文 NanoVNA 実測の Foster 同定値（Rs））・0.63Ω（`simulator/vpython/core/motors.py`、visual simulator旧初期値）の3値が並立していたが、先生決定（コミット `9a656a9f` 2026-07-15）により **0.593Ω（論文 NanoVNA 実測の Foster 同定値（Rs））に統一**した。旧2値は競合する実測ではなく、0.34は別個体の疑いがある旧LCR値、0.63はvpython側の反映漏れだった単純な更新漏れと判明している（`analysis/reports/param_correction_impact_20260715.md` §F1、撤回・削除済み 2026-08-03）。genesis/vpython のモータモデルは下記「派生パラメータ」の Km・Dm を Rm から `Cq·Rm/Am` 等の式で導出する自己整合構造のため、Rm の値によらず定常特性（ホバー電圧・ホバーω）は代数的に不変であることを数値検証済み（Rmがモデルの定常方程式から完全にキャンセルする）。
 >
-> **追記（2026-07-29 飛行内ドリフトの発見、帰属は未確定）:** 飛行ログ解析（`analysis/scripts/thermal_ident_study_20260729/`、撤回・削除済み 2026-08-03）で、ホバー必要電圧が飛行中に約+0.16V 上昇し、休止ペア試験（同一電池・30〜37秒の地上休止で冷間値へリセット、n=2）により「休止で回復する状態量＝駆動経路のどこかの発熱」が有力と判別された（電池内部抵抗は負の温度係数のため消去）。**ただし発熱箇所の帰属は未確定**——巻線Rm・FETオン抵抗・配線・ブラシ接触抵抗はホバー1点の観測では区別できず、「全ドリフトがRm」と仮定した場合の逆算値（Rm_cold≈0.36Ω・Rm_hot≈0.52Ω）はモデル依存の参考値である。旧0.34Ω=冷間説は示唆的な符合にとどまる。なお採用値0.593Ωは、NanoVNA 実測（10 kHz–1 MHz）に150 kHz 付近を重視して合わせた Foster モデルの直列抵抗 Rs という同定パラメータであり、冷間の直流測定値ではないため、冷間 Rm の値を確認も否定もできない（根拠: sf_sandbox `data/measured_motor_impedance.md`）。判別にはベンチでの直流（4端子法）による冷間/温間再測定が必要。採用値0.593Ωの決定自体は維持。
+> **追記（2026-07-29 飛行内ドリフトの発見、帰属は未確定）:** 飛行ログ解析（`analysis/scripts/thermal_ident_study_20260729/`、撤回・削除済み 2026-08-03）で、ホバー必要電圧が飛行中に約+0.16V 上昇し、休止ペア試験（同一電池・30〜37秒の地上休止で冷間値へリセット、n=2）により「休止で回復する状態量＝駆動経路のどこかの発熱」が有力と判別された（電池内部抵抗は負の温度係数のため消去）。**ただし発熱箇所の帰属は未確定**——巻線Rm・FETオン抵抗・配線・ブラシ接触抵抗はホバー1点の観測では区別できず、「全ドリフトがRm」と仮定した場合の逆算値（Rm_cold≈0.36Ω・Rm_hot≈0.52Ω）はモデル依存の参考値である。旧0.34Ω=冷間説は示唆的な符合にとどまる。なお採用値0.593Ωは、NanoVNA 実測（10 kHz–1 MHz）に150 kHz 付近を重視して合わせた Foster モデルの直列抵抗 Rs という同定パラメータであり、冷間の直流測定値ではないため、冷間 Rm の値を確認も否定もできない（根拠: 開発者の手元の測定記録（モータのインピーダンスの測定））。判別にはベンチでの直流（4端子法）による冷間/温間再測定が必要。採用値0.593Ωの決定自体は維持。
 
 ### 回転数-電圧特性
 
@@ -387,13 +396,15 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 
 | Kp | Ti [s] | OutputMax [m/s] | 備考 |
 |-----|--------|-----------------|------|
-| 0.45 | 7.0 | 0.5（`altitude.climb_rate`） | 下降レート上限は別パラメータ `altitude.descent_rate`（既定 0.5 m/s） |
+| 0.85 | 7.0 | 0.5（`altitude.climb_rate`） | 下降レート上限は別パラメータ `altitude.descent_rate`（既定 0.5 m/s）。Kp は 2026-11-23 に 0.45 から変更（下の注記） |
 
 #### 速度 PID（速度→推力補正）
 
-| Kp | Ti [s] | OutputMax [N] |
-|-----|--------|---------------|
-| 0.1 | 2.5 | 0.15 |
+| Kp | Ti [s]（上昇・着陸） | Ti [s]（保持中、`altitude.vel.ti_hover`） | OutputMax [N] |
+|-----|--------|--------|---------------|
+| 0.12 | 2.5 | 2.0 | 0.15 |
+
+> **注記（2026-11-23、高さのゲインを 3 つ変更）:** `altitude.alt.kp` 0.45 → 0.85、`altitude.vel.kp` 0.1 → 0.12、`altitude.vel.ti_hover` 2.5 → 2.0。下向き ToF（高さの距離センサ）のヒストグラム併合を切った（読みの遅れが約 220 ms → 約 50〜75 ms）のと対の値である。**併合ありのままでこの値を使うと位相余裕が 28 度まで下がる**（モデルでの見積もり）。併合の設定は `VL53L3CXWrapper::Config::histogram_merge_enabled`（`defaultBottom()` は `false`）。保存済みの値は新しい既定に置き換わらない（`param save` は全パラメータを書く。着陸が地上で終わるときの自動保存も全件を書く）ため、古い機体では `param set` 3 つと `param save` が要る。根拠と未確認の点は `firmware/vehicle/docs/detailed_design.md` §4「高さの制御のゲイン」。
 
 #### ホバー推力フィードフォワード（新規）
 
@@ -459,6 +470,12 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | `eskf.use_flow` | 1（有効） | |
 | `eskf.use_baro` | 0（無効） | 鉛直はToF専用（設計方針、気圧は不使用） |
 | `eskf.use_mag` | 0（無効） | |
+
+#### 前方 ToF のヒストグラム併合
+
+| パラメータ | 既定値 | 範囲 | 備考 |
+|-----------|-------|------|------|
+| `tof.front.hist_merge` | 0（併合なし） | 0/1 | 1 = 併合あり。起動時に 1 回だけ読むので、`param set` → `param save` → 再起動で有効。併合なしは約 1.8 m まで、併合ありは 3 m まで測れるが、ゆっくりの動きで読みが約 0.2 秒古くなる。下向き ToF は併合なしの固定 |
 
 #### 判定しきい値
 
@@ -584,9 +601,9 @@ The VPython simulator (`simulator/vpython/`) and the SILS/Genesis simulator coex
 | Parameter | Symbol | Simulator | Firmware | Unit | Notes |
 |-----------|--------|-----------|----------|------|-------|
 | Vehicle Mass | m | 0.037 | 0.037 | kg | Including battery |
-| Roll Moment of Inertia | Ixx | 9.16×10⁻⁶ | - | kg·m² | |
-| Pitch Moment of Inertia | Iyy | 13.3×10⁻⁶ | - | kg·m² | |
-| Yaw Moment of Inertia | Izz | 20.4×10⁻⁶ | - | kg·m² | |
+| Roll Moment of Inertia | Ixx | 11.5×10⁻⁶ | - | kg·m² | Computed from part STL meshes and measured masses (2026-11-23; was bifilar 9.16×10⁻⁶) |
+| Pitch Moment of Inertia | Iyy | 15.3×10⁻⁶ | - | kg·m² | Computed from part STL meshes and measured masses (2026-11-23; was bifilar 13.3×10⁻⁶) |
+| Yaw Moment of Inertia | Izz | 22.6×10⁻⁶ | - | kg·m² | Computed from part STL meshes and measured masses (2026-11-23; was bifilar 20.4×10⁻⁶) |
 
 > **Note (unified 2026-07-24):** The firmware mass of 0.037 kg is used for gravity compensation in altitude control (`sf_controller_pid`, `PidController::kMassG` = 0.037 × 9.80665). The 0.035→0.037 change was made 2026-03-31 to match the measured weight (36.8 g; commit `43841314`, "fix(control): update vehicle mass to 37g for accurate hover thrust"), and `analysis/reports/param_correction_impact_20260715.md` (retracted/deleted 2026-08-03) also confirms 36.8 g measured (concluding no further change needed). The simulator's 0.035 kg was the pre-correction design value that had never been synced (a simulator update gap, not individual-unit variation); on 2026-07-24 every simulator copy (`tools/sysid/defaults.py`, `simulator/genesis/motor_model.py`, `simulator/vpython/scripts/run_sim.py`, the `lib/stampfly_edu` fallback dicts, and the URDF files under `simulator/shared/assets/meshes/parts/`) was unified to 0.037 kg to match the firmware.
 
@@ -626,21 +643,30 @@ The VPython simulator (`simulator/vpython/`) and the SILS/Genesis simulator coex
 ## 3. Motor & Propeller Parameters
 
 <!-- AUTO-GENERATED:params BEGIN -->
-> The table below is generated from `control/models/stampfly_physical.yaml` (Single Source of Truth) by `sf params generate`. Do not hand-edit it.
+> The table below is generated from `control/models/stampfly_physical.yaml` (Single Source of Truth) by `sf params generate`. Do not hand-edit it. It lists the SILS plant propulsion constants (`bench_2026_10_15`, bench measurement of 2026-10-15; the drive circuit's equivalent output resistance R_out(D) is tabulated in the same file, and the plant derives the current from R_out rather than from D*V) and the firmware thrust-to-duty constants (`flight_anchored_motor_curve`) separately. The old set `measured_2026_07` is superseded for the SILS plant; Genesis, VPython and others, which keep their own D*V drive model, still use it until migrated (the hand tables in section 3 below).
 
 | Symbol | Parameter | Value | Unit | Date | Method |
 |---|---|---|---|---|---|
 | mass | Vehicle mass | 0.037 | kg | 2026-03-31 | - |
-| Ixx | Roll moment of inertia | 9.16×10⁻⁶ | kg·m² | unknown | - |
-| Iyy | Pitch moment of inertia | 1.33×10⁻⁵ | kg·m² | unknown | - |
-| Izz | Yaw moment of inertia | 2.04×10⁻⁵ | kg·m² | unknown | - |
+| Ixx | Roll moment of inertia | 1.15×10⁻⁵ | kg·m² | 2026-11-23 | - |
+| Iyy | Pitch moment of inertia | 1.53×10⁻⁵ | kg·m² | 2026-11-23 | - |
+| Izz | Yaw moment of inertia | 2.26×10⁻⁵ | kg·m² | 2026-11-23 | - |
 | arm_offset | Moment arm | 0.023 | m | unknown | - |
-| Ct | Thrust coefficient | 1×10⁻⁸ | N/(rad/s)² | 2026-08-03 | Provisional adoption (past same-diameter-propeller measurement + theoretical simulation consistency; pending bench co-measurement) |
-| Cq | Torque coefficient | 4.1×10⁻¹¹ | N·m/(rad/s)² | 2026-07-15 | Coast-down method |
-| Jmp | Rotor inertia | 1.375×10⁻⁸ | kg·m² | 2026-07-15 | Photographic + spec-sheet method (propeller photo digitization + pixel integration + coast-down) |
-| Rm | Winding resistance | 0.593 | Ω | 2026-07-15 | Paper's Foster fit (NanoVNA data) |
-| Km | Back-EMF constant | 5.682×10⁻⁴ | V/(rad/s) | 2026-07-16 | Coast-down open-circuit EMF measurement (SCPI-formula conversion) |
-| κ | Torque/thrust ratio (adopted) | 4.1×10⁻³ | m | 2026-08-03 | kappa = Cq/Ct (exact, no rounding needed) |
+| Ke | Back-EMF constant (SILS plant) | 5.905×10⁻⁴ | V·s/rad | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (open-circuit EMF) |
+| Kt | Torque constant (SILS plant) | 5.905×10⁻⁴ | N·m/A | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (equal to Ke) |
+| Cq | Torque coefficient (SILS plant) | 3.38×10⁻¹¹ | N·m/(rad/s)² | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) |
+| Ct | Thrust coefficient (SILS plant) | 7.6×10⁻⁹ | N/(rad/s)² | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (thrust on a scale) |
+| J | Rotor inertia (SILS plant) | 1.54×10⁻⁸ | kg·m² | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (rotor inertia including the propeller) |
+| I0a | No-load current, constant part (SILS plant) | 0.0443 | A | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (constant part of the no-load current) |
+| I0b | No-load current, w^2 part (SILS plant) | 2.915×10⁻⁹ | A/(rad/s)² | 2026-10-15 | Bench measurement (2026-10-15, public repository stampfly-motor-autotest, data/2026-10-15) (w^2 part of the no-load current) |
+| C_C | Recirculation capacitor (SILS plant) | 1×10⁻⁷ | F | 2026-10-15 | Board component value (premise of the R_out table) |
+| f_pwm | PWM frequency (SILS plant) | 150000 | Hz | 2026-10-15 | Board PWM frequency (informational) |
+| η | Thrust efficiency (SILS plant) | 0.976 | - | 2026-10-31 | Determined from the flight hover balance (eta = m*g / sum_i T(D_i, V), 9 logs, 299 samples) |
+| Ct_gauge | Thrust gauge coefficient (firmware) | 1×10⁻⁸ | N/(rad/s)² | 2026-10-30 | Thrust gauge coefficient the firmware conversion uses (MOTOR_CT in actuator.cpp). Provisional adoption of 2026-08-03 |
+| κ | Torque/thrust ratio (firmware) | 4.1×10⁻³ | m | 2026-08-03 | Torque/thrust ratio the firmware mixer B^-1 uses (KAPPA in actuator.cpp) = Cq/Ct, exact |
+| Am | Quadratic coefficient (firmware) | 6.037×10⁻⁸ | V/(rad/s)² | 2026-08-22 | - |
+| Bm | Linear coefficient (firmware) | 6.699×10⁻⁴ | V/(rad/s) | 2026-08-22 | - |
+| Cm | Constant term (firmware) | 0.0153 | V | 2026-08-22 | - |
 <!-- AUTO-GENERATED:params END -->
 
 ### Motor Layout and Rotation Direction
@@ -662,7 +688,7 @@ The VPython simulator (`simulator/vpython/`) and the SILS/Genesis simulator coex
 
 > **Note (resolved 2026-07-24):** Winding resistance Rm previously had three values in parallel use: 0.34 Ω (this table's old value, an older LCR measurement), 0.593 Ω (`tools/sysid/defaults.py`, paper's Foster-model fit (Rs) to NanoVNA data), and 0.63 Ω (`simulator/vpython/core/motors.py`, visual simulator's stale initial value). The teacher's decision (commit `9a656a9f`, 2026-07-15) adopted **0.593 Ω (paper's Foster-model fit (Rs) to NanoVNA data)** as the single value. The other two were never competing measurements — 0.34 Ω was an older LCR reading possibly from a different unit, and 0.63 Ω was simply an un-synced stale value in vpython (`analysis/reports/param_correction_impact_20260715.md` §F1, retracted/deleted 2026-08-03). The genesis/vpython motor models derive Km and Dm below from Rm via `Cq·Rm/Am` etc. (a self-consistent formula package), so the steady-state behavior (hover voltage, hover ω) is algebraically invariant to the value of Rm — verified numerically, Rm cancels exactly out of the steady-state equations.
 >
-> **Addendum (2026-07-29, in-flight drift discovered; attribution unresolved):** Flight-log analysis (`analysis/scripts/thermal_ident_study_20260729/`, retracted/deleted 2026-08-03) found the required hover voltage rising ~+0.16 V within a flight; a pause-pair test (same battery, V resets toward the cold value after a 30-37 s motors-off ground gap, n=2) favors "a rest-recovering state = heating somewhere in the drive path" (battery internal resistance has the wrong temperature sign and is ruled out). **The heating location is NOT established** — winding Rm, FET on-resistance, board traces, and brush contact resistance are indistinguishable from a single hover operating point; the back-computed values under the all-drift-is-Rm assumption (Rm_cold~0.36, Rm_hot~0.52 ohm) are model-dependent reference numbers only. The old-0.34-as-cold reading is a suggestive coincidence only. Note that the adopted 0.593 ohm is a fitted parameter (series resistance Rs of a 2-stage Foster model fitted to the NanoVNA data, 10 kHz-1 MHz, weighted around 150 kHz), not a cold DC measurement, so it can neither confirm nor refute the cold Rm value (evidence: sf_sandbox `data/measured_motor_impedance.md`). A cold/warm DC (4-wire) bench remeasurement is required to discriminate. The adopted 0.593 ohm decision itself stands.
+> **Addendum (2026-07-29, in-flight drift discovered; attribution unresolved):** Flight-log analysis (`analysis/scripts/thermal_ident_study_20260729/`, retracted/deleted 2026-08-03) found the required hover voltage rising ~+0.16 V within a flight; a pause-pair test (same battery, V resets toward the cold value after a 30-37 s motors-off ground gap, n=2) favors "a rest-recovering state = heating somewhere in the drive path" (battery internal resistance has the wrong temperature sign and is ruled out). **The heating location is NOT established** — winding Rm, FET on-resistance, board traces, and brush contact resistance are indistinguishable from a single hover operating point; the back-computed values under the all-drift-is-Rm assumption (Rm_cold~0.36, Rm_hot~0.52 ohm) are model-dependent reference numbers only. The old-0.34-as-cold reading is a suggestive coincidence only. Note that the adopted 0.593 ohm is a fitted parameter (series resistance Rs of a 2-stage Foster model fitted to the NanoVNA data, 10 kHz-1 MHz, weighted around 150 kHz), not a cold DC measurement, so it can neither confirm nor refute the cold Rm value (evidence: the developer's own measurement record of the motor impedance). A cold/warm DC (4-wire) bench remeasurement is required to discriminate. The adopted 0.593 ohm decision itself stands.
 
 ### Speed-Voltage Relationship
 
@@ -875,13 +901,15 @@ Parameter namespace: `altitude.*` (PI only — no Td)
 
 | Kp | Ti [s] | OutputMax [m/s] | Notes |
 |-----|--------|-----------------|-------|
-| 0.45 | 7.0 | 0.5 (`altitude.climb_rate`) | Descent rate limit is a separate parameter, `altitude.descent_rate` (default 0.5 m/s) |
+| 0.85 | 7.0 | 0.5 (`altitude.climb_rate`) | Descent rate limit is a separate parameter, `altitude.descent_rate` (default 0.5 m/s). Kp changed from 0.45 on 2026-11-23 (note below) |
 
 #### Velocity PID (velocity → thrust correction)
 
-| Kp | Ti [s] | OutputMax [N] |
-|-----|--------|---------------|
-| 0.1 | 2.5 | 0.15 |
+| Kp | Ti [s] (climb, landing) | Ti [s] (hover, `altitude.vel.ti_hover`) | OutputMax [N] |
+|-----|--------|--------|---------------|
+| 0.12 | 2.5 | 2.0 | 0.15 |
+
+> **Note (2026-11-23, three altitude gains changed):** `altitude.alt.kp` 0.45 to 0.85, `altitude.vel.kp` 0.1 to 0.12, `altitude.vel.ti_hover` 2.5 to 2.0. They are the counterpart of switching the histogram merge of the downward ToF (the height distance sensor) off (reading age about 220 ms to about 50-75 ms). **With the merge back on, these gains give a phase margin of only 28 degrees** (model estimate). The merge setting is `VL53L3CXWrapper::Config::histogram_merge_enabled` (`false` in `defaultBottom()`). A saved value is not replaced by the new default (`param save` writes every parameter, and so does the automatic save when a landing ends on the ground), so an older craft needs three `param set` commands and `param save`. Evidence and the unconfirmed points: `firmware/vehicle/docs/detailed_design.md` §4, "Altitude control gains".
 
 #### Hover-Thrust Feedforward (new)
 
@@ -947,6 +975,12 @@ Parameter namespace: `eskf.*`
 | `eskf.use_flow` | 1 (on) | |
 | `eskf.use_baro` | 0 (off) | Vertical estimation is ToF-only by design; barometer unused |
 | `eskf.use_mag` | 0 (off) | |
+
+#### Front ToF Histogram Merge
+
+| Parameter | Default | Range | Notes |
+|-----------|---------|-------|-------|
+| `tof.front.hist_merge` | 0 (merge off) | 0/1 | 1 = merge on. Read once at boot, so it takes effect after `param set` -> `param save` -> reboot. Merge off reads up to about 1.8 m; merge on reads up to 3 m, but the reading is about 0.2 s old in slow motion. The downward ToF is fixed to merge off |
 
 #### Gate Thresholds
 

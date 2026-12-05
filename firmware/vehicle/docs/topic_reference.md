@@ -95,7 +95,8 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | # | Topic 名 | データ型 | バッファ | サイズ | Publisher | Subscriber | レート | 用途 |
 |---|---------|---------|--------|------|-----------|-----------|------|----|
 | 1 | `sensor_imu` | `ImuData` | RingBuffer | 8 | ImuTask | ImuTask 内 estimator | 400Hz | IMU 加速度+ジャイロ（生 SPI 読み取り後の変換済み） |
-| 2 | `sensor_tof` | `TofData` | Queue | 2 | TofTask | ImuTask::processAsyncSensors | 30Hz | ToF 距離（底面） |
+| 2 | `sensor_tof` | `TofData` | Queue | 2 | TofTask | ImuTask::processAsyncSensors | 30Hz | ToF 距離（底面）。測定品質の診断値（`signal_rate`・`ambient_rate` [Mcps]、`sigma_mm` [mm]。ドライバの値で、`status` は VL53LX の range status）も運ぶ。診断値は ImuTask が `sensor_snapshot` へミラーし、ステータスパケット v4 が WiFi 取得で送る（ログ専用。これで判断する側はない） |
+| 2 | `sensor_tof_front` | `TofData` | Queue | 2 | TofTask | ImuTask::processAsyncSensors（SensorSnapshot へミラーのみ・融合しない） | 30Hz | ToF 距離（前方・任意センサ・ログ専用。テレメトリ 0x47）。底面と同じ診断値を運ぶ（ステータスパケット v4） |
 | 3 | `sensor_flow` | `FlowData` | Queue | 2 | FlowTask | ImuTask::processAsyncSensors | 100Hz | OptFlow 速度 |
 | 4 | `sensor_mag` | `MagData` | Queue | 2 | MagTask | ImuTask::processAsyncSensors | 25Hz | 地磁気 |
 | 5 | `sensor_baro` | `BaroData` | Queue | 2 | BaroTask | ImuTask::processAsyncSensors | 50Hz | 気圧・高度 |
@@ -103,19 +104,25 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | 7 | `estimate_state` | `StateEstimate` | Latest | 1 | ImuTask | ControlTask, TelemetryTask | 400Hz | 姿勢・位置・速度 |
 | 8 | `command_setpoint` | `CommandSetpoint` | Latest | 1 | CommTask (ESP-NOW recv) | ControlTask | 50Hz | パイロット指令 |
 | 9 | `control_output` | `ControlOutput` | Latest | 1 | ControlTask | TelemetryTask | 400Hz | 推力・トルク出力 |
-| 9b | `controller_status` | `ControllerStatus` | Latest | 1 | ControlTask | ApiTask | 400Hz | guidance_active の事実（誘導解除を API へ同期, M-3）。フリップ関連は `flip_ready`/`flip_block_reason`/`flip_active`/`flip_done`/`flip_result` に加え、フライトログ用の `flip_phase`（`FlipPhase`: Idle/Boost/Spin/Brake/Recover/Done）と `flip_phi_rad`（積算回転角）。ControlTask が armed 中のみ発行（disarm 中は最後の値のまま）。Data Stream が 400Hz `flight_phase`・50Hz `flight_flags` として記録（`protocol/spec/flight_log.yaml`） |
+| 9b | `controller_status` | `ControllerStatus` | Latest | 1 | ControlTask | ApiTask, ImuTask（ToF なし接地検出器）, TelemetryTask（50 Hz の記録用の目標と励振の状態） | 400Hz | guidance_active の事実（誘導解除を API へ同期, M-3）。フリップ関連は `flip_ready`/`flip_block_reason`/`flip_active`/`flip_done`/`flip_result` に加え、フライトログ用の `flip_phase`（`FlipPhase`: Idle/Boost/Spin/Brake/Recover/Done）と `flip_phi_rad`（積算回転角）。ToF なしの降下の事実として `vertical_velocity_up`（加速度計に基づく鉛直速度の推定、上が正 [m/s]）と `blind_thrust_ratio`（指令推力 ÷ 支持推力。ToF なし降下がなければ 0）を載せ、ImuTask の加速度計による接地検出器（衝撃のあとの静止、または床が機体を支えている）が読む。検出器は ToF が出力停止の LANDING で働く。`vertical_rise_m`（地上で最後に静止してからの上昇量の推定 [m]、鉛直速度の推定の積分、静止中は 0）は、ImuTask の ToF 健全性トラッカーが、TAKEOFF で「床を離れた」と「まだセンサの不感帯にいる」を区別するのに読む（`tof_health_tracker.hpp`。誤っても無効サンプルを「早く」数えるだけなので、安全判断の判定条件には使わない）。`position_hold_valid` / `position_hold_ned`（制御器が POS_HOLD で保持している水平の点、NED の北・東 [m]。取り込み済みのときだけ有効）は、API の `takeoff` の完了のとき ApiTask が読み、誘導目標の水平を、その時点の推定の位置でなくこの点にする（上昇中のずれを目標に取り込まない。`detailed_design.md` 注4 ④）。ControlTask が armed 中のみ発行（disarm 中は最後の値のまま）。Data Stream が 400Hz `flight_phase`・50Hz `flight_flags` として記録（`protocol/spec/flight_log.yaml`）。`vertical_velocity_up`・`vertical_rise_m`・`blind_thrust_ratio`（ログの列名は `descent_thrust_ratio`）は 50Hz `tof_silence`（0x4E）にも載る 推力励振（診断オーバーレイ。detailed_design §3「推力励振」）の状態として `thrust_excitation_state`（0 なし・1 待機・2 立ち上げ・3 実行・4 立ち下げ）・`thrust_excitation_result`（0 なし・1 実行中・2 満了・3 拒否・4 打ち切り）・`thrust_excitation_reason`（理由の符号）・`thrust_excitation_elapsed_ms`・`thrust_excitation_amplitude_permille`・`thrust_excitation_ack`（制御器が受理・拒否した命令の通し番号）を載せる（ApiTask が応答に使う）。50 Hz の記録 `ctrl_ref` 用に、高さの目標 `reference_altitude_m`・鉛直速度の指令 `reference_climb_velocity_mps`・スティックの上昇率の指令 `reference_climb_rate_command_mps`・位置の保持の目標 `reference_position_ned`（TelemetryTask が読む）も載せる。 |
+| 9c | `thrust_excitation_command` | `ThrustExcitationCommand` | Queue | 2 | ApiTask | ControlTask | event | 推力励振の命令（種類: 多重正弦波・階段・取り消し、振幅[%]・長さ・半周期・回数、通し番号）。ControlTask が飛行中（ARM 中）にだけ取り出して制御器の `startThrustExcitation()` / `cancelThrustExcitation()` に渡す。`Queue` なので `overflow_count` を持つ（R14）。角速度の励振用 `sysid_command` とは単位が違う（[rad/s] と [%]）ので別のトピックにした |
 | 10 | `actuator_motor` | `MotorOutput` | Latest | 1 | ControlTask | (motor driver) | 400Hz | モータ duty |
-| 11 | `system_mode` | `SystemMode` | Latest | 1 | StateTask | ControlTask, NotifyTask, CLI | event | ARM 状態・フライトモード・`arm_block`（ARM が今拒否される理由 `ArmBlock`: None/Pairing/Battery/Calibrating/BenchRelevel/TiltPending/TiltMismatch。StateManager が ARM 前判定を1か所で評価し、変化時のみ再発行。NotifyTask の LED と CLI `status` が読む。detailed_design §3 注10）|
-| 12 | `system_alert` | `SystemAlert` | Queue | 4 | FailsafeTask | TelemetryTask, NotifyTask | event | 警告・エラー |
+| 11 | `system_mode` | `SystemMode` | Latest | 1 | StateTask | ControlTask, NotifyTask, CLI, ImuTask・StateTask（`state_since_us`） | event | ARM 状態・フライトモード・`arm_block`（ARM が今拒否される理由 `ArmBlock`: None/Pairing/Battery/Calibrating/BenchRelevel/TiltPending/TiltMismatch/TofSilent。StateManager が ARM 前判定を1か所で評価し、変化時のみ再発行。NotifyTask の LED と CLI `status` が読む。detailed_design §3 注10）。`mode_block`（直近のモード変更要求が拒否された理由 `ModeBlock`: None/TofSilent/TofSwitchConsumed。ToF 出力停止のエピソード中の ALT_HOLD・POS_HOLD 要求。TofSilent=地上で拒否（エッジは持続し、エピソード終了で自動適用）、TofSwitchConsumed=飛行中に拒否（エッジは消費、パイロットが入れ直す）、detailed_design 注12）。`state_since_us`（`state` に入った時刻 [us]。StateManager が刻む「この状態にいる時間」の唯一の時計。TAKEOFF の経過時間は ImuTask の ToF 無効の規則と StateTask の中止の両方がこれの差で求める）。Data Stream が `mode_block`（`arm_block` は 50Hz `flight_flags`） を 50Hz `tof_silence`（0x4E）として記録（`protocol/spec/flight_log.yaml`） |
+| 12 | `system_alert` | `SystemAlert` | Queue | 4 | Failsafe (PowerTask) / ImuAnomalyDetector (ImuTask) | StateTask (StateManager), TelemetryTask | event | 警告・エラー。`AlertType` に `TOF_SILENT`（7: 下向き ToF 出力停止。ARM 中のみ・約 1 s ごとに再発報、detailed_design 注12）を追加。`LOW_BATTERY` の EMERGENCY は危険電圧未満の間、領域への突入時と約 5 s ごとに再発報する（detailed_design 注14） |
 | 13 | `pilot_request` | `PilotRequest` | Latest | 1 | CommTask | StateTask | 50Hz | ARM + フライトモード選択（sf_comm → StateTask） |
-| 14 | `system_status` | `SystemStatus` | Latest | 1 | ImuTask | StateManager(pre-arm), StateTask | 400Hz | 起動準備（calibrated）+ airborne + held + attitude_mismatch（地上で姿勢推定が重力と不一致、StateTask が DISARM/自己回復）+ attitude_verified（地上で判定済みかつ一致＝肯定の判定、StateManager が ARM に要求）。detailed_design §3 注10 |
+| 14b | `failsafe_status` | `FailsafeStatus` | Latest | 1 | Failsafe (PowerTask) | StateManager（ARM 前判定3b・モード拒否・ToF なしの着陸の時間切れ）, ImuTask（接地フラグの信用）, ControlTask（制御器へ `StateEstimate.tof_silent` を注入）, NotifyTask, CLI | 10Hz | フェイルセーフの継続状態（レベル）。現在は `tof_silent`（下向き ToF の出力停止の「エピソード」中: 0.3 s 新サンプルが無い／一度も出していない／飛行中に無効サンプルだけが 0.5 s 続く／サンプルは戻ったが推定器がまだ ToF を取り込み直していない）と、その理由 `tof_reason`（`ToFSilenceReason`: None/NoSample/InvalidStuck/Reacquiring/StatusStale）。イベントは `system_alert`、継続状態はこちら。**読む側は `sf::FailsafeStatusGuard`（`failsafe_status_guard.hpp`）に通す**: 1 s 更新されない状態は出力停止（StatusStale）と読む（detailed_design 注12）。Data Stream が `tof_silent`・`tof_reason` を 50Hz `tof_silence`（0x4E）として記録（`protocol/spec/flight_log.yaml`） |
+| 14c | `tof_health` | `ToFHealth` | Latest | 1 | ImuTask | Failsafe (PowerTask)、StateTask（`floor_stays`・`floor_seen`・`floor_leaving`・`lifted_off`） | ToF サンプルごと（約 30 Hz） | 下向き ToF について ImuTask（ToF サンプルの唯一の消費者）が持っている事実。`altitude_reliable`（推定器が小さなイノベーション 0.10 m 以下で 10 サンプル連続採用し、かつ ToF が 1 s 生存＝取り込み直した）、`invalid_stuck`（飛行中に無効サンプルだけが 0.5 s 続く）、`floor_stays`（TAKEOFF 中、健全な ToF が 5 cm 以下の有効な高さを読み、その読みが 1 s 増えない＝機体が床の上にいるという積極的な証拠。`sf::TakeoffFloorWatch`、`takeoff_policy.hpp`。StateTask が自動離陸の中止の判断に読む。この値は経過を持たず、ToF サンプルごとに計算し直す。読む側は Failsafe の出力停止の判定〔R16〕が健全と言う間だけ数える）、`floor_seen`（`floor_stays` のラッチ = 一度立ったら解除の条件まで保持する仕組み: 証拠が TAKEOFF の中で一度立ち、以後、機体が床を離れた証拠〔5 cm を超える有効な読みが 1 s 続く、または 15 cm を超える有効な読みが 1 つ〕が来ていない。StateTask が自動離陸の「完了」を止める判断と、解けないラッチを LANDING で終わらせる判断〔`decideTakeoff()`。`floor_stays`・`floor_leaving` と組み合わせる〕に読む。出力停止の判定の条件にはしない）、`floor_leaving`（健全な ToF が 5 cm を超える有効な高さを「今」読み、その区間が続いている＝機体が床を離れつつある。`TakeoffFloorWatch::leaving()`。ゆっくり浮く機体を、離れつつある途中で LANDING で終わらせないために StateTask が `decideTakeoff()` に渡す。読む側は `floor_stays` と同じく、Failsafe の出力停止の判定が健全と言う間だけ数える）、`lifted_off`（ARMED_GROUND 中、健全な ToF が 5 cm を超える有効な高さを 1 s 途切れずに読んだ＝機体は床を離れたという積極的な証拠。ラッチで、状態が ARMED_GROUND でないと消える。`sf::LiftoffWatch`、`takeoff_policy.hpp`。StateTask が手動モード〔ACRO / STABILIZE〕の ARMED_GROUND → TAKEOFF を `decideArmedGroundTakeoff()` で判断するのに読む。無効サンプルは区間を途切れさせる〔`floor_leaving` と違う〕。読む側は Failsafe の出力停止の判定が健全と言う間だけ数える）。純粋ロジック `sf::ToFHealthTracker` で追跡。判定（`failsafe_status`）は Failsafe、事実だけをここに出す（INV-3、detailed_design 注12）。Data Stream が `altitude_reliable`・`invalid_stuck` を 50Hz `tof_silence`（0x4E）として記録（`protocol/spec/flight_log.yaml`） |
+| 14d | `imu_loop_timing` | `LoopTiming` | Latest | 1 | ImuTask | CLI（`status`）、TelemetryTask（Data Stream のステータスパケット v4。WiFi 取得の `loop_timing` ストリーム） | 1Hz | ImuTask が 400Hz の周期をどれだけ守れているか。連続する周期の実行開始の間隔の最大（`period_max_us`）、間隔が 1.5 周期を超えた回数（`late_count` = ティックの取りこぼし）、実行開始から次の待ちまでの最大（`busy_max_us`）と 1 周期を超えた回数（`over_budget_count`）。`armed_*` は ARM 中に始まった周期だけの同じ 5 項目。起動以降の累計。純粋ロジック `sf::LoopTimingMonitor`、発行は `tasks/loop_timing_scope.hpp`（detailed_design §8） |
+| 14e | `control_loop_timing` | `LoopTiming` | Latest | 1 | ControlTask | CLI（`status`）、TelemetryTask（同上） | 1Hz | ControlTask について同じ（`imu_loop_timing` と同じ型・意味）。講習用ファーム（workshop）の ControlTask は発行しない（`cycles` が 0 のまま） |
+| 14f | `nonfinite_status` | `NonFiniteStatus` | Latest | 1 | ControlTask | CLI（`status`）、TelemetryTask（ステータスパケット v4。WiFi 取得の `nonfinite` ストリーム） | 1Hz と検出した周期ごと | 制御経路で見つかった有限でない数（NaN・±無限大）。ARM 中の制御周期だけを検査し、`checked_cycles`（検査した周期）、`detected_cycles`（有限でない値があった周期）、`stage_count[境界]`（境界ごとの周期数。`NonFiniteStage`: 推定値の入力・目標値の入力・制御器の外側ループの出力・制御器の出力・ミキサの出力・モータ指令）、`first_stage`・`first_us`（最初の検出の境界と時刻）。起動以降の累計で、検出しても飛行は止めない。純粋ロジック `sf::NonFiniteMonitor`、発行は `tasks/nonfinite_scope.hpp`（detailed_design §8）。講習用ファーム（workshop）の ControlTask は発行しない（`checked_cycles` が 0 のまま） |
+| 14 | `system_status` | `SystemStatus` | Latest | 1 | ImuTask | StateManager(pre-arm), StateTask | 400Hz | 起動準備（calibrated）+ airborne + held + attitude_mismatch（地上で姿勢推定が重力と不一致、StateTask が DISARM/自己回復）+ attitude_verified（地上で判定済みかつ一致＝肯定の判定、StateManager が ARM に要求）+ `verdict_state_since_us`（`landing` を判定したときに ImuTask が読んでいた `system_mode.state_since_us`＝判定が属する状態の刻印。StateTask は、これが現在の `state_since_us` と「等しい」ときだけ `landing` を数える。detailed_design §3 注7）。detailed_design §3 注10 |
 | 15 | `estimator_command` | `EstimatorCommand` | Queue | 4 | StateManager callbacks | ImuTask | event | 推定器 reset / 位置速度reset / bias freeze / recalibrate 指令（onEnter/onExit 集約） |
 | 16 | `controller_command` | `ControllerCommand` | Queue | 4 | StateManager callbacks | ControlTask | event | 制御器 reset 指令（onEnter/onExit 集約） |
 | 17 | `notify_command` | `NotifyCommand` | Queue | 8 | StateManager / Failsafe | NotifyTask | event | LED/ブザー通知指令（arm/disarm 音等。配線は Phase 6） |
-| 18 | `sensor_health` | `SensorHealth` | Latest | 1 | sf_board | TelemetryTask, FailsafeTask | 1Hz | センサ presence / 鮮度（R15。publish 配線は Phase 6） |
+| 18 | `sensor_health` | `SensorHealth` | Latest | 1 | sf_board | TelemetryTask, FailsafeTask | 1Hz | センサ presence / 鮮度（R15。publish 配線は Phase 6）。ビット順 = `SensorId`: bit0 IMU, 1 Mag, 2 Baro, 3 下向き ToF, 4 Flow, 5 Power, 6 前方 ToF（任意。未検出なら 0） |
 | 19 | `pairing_state` | `PairingStatus` | Latest | 1 | StateTask (StateManager) | CommTask, NotifyTask | event | 現在の PairingState（NotPaired/Pairing/Paired）。comm が送出制御、notify が LED/ブザー表示 |
 | 20 | `pairing_complete` | `PairingComplete` | Latest | 1 | CommTask (ESP-NOW recv / NVS load) | StateTask | event | comm の現在のバインド状態（bound + 学習/復元した送信機 MAC）。起動時の NVS 復元と Pairing 成立の両方を運ぶ |
-| 21 | `sensor_snapshot` | `SensorSnapshot` | Latest | 1 | ImuTask (processAsyncSensors) | CLI (`sensor`), Telemetry | 400Hz | mag/baro/tof/flow の最新生値ミラー（SPSC キューを奪わず監視できるよう ImuTask が複製）|
+| 21 | `sensor_snapshot` | `SensorSnapshot` | Latest | 1 | ImuTask (processAsyncSensors) | CLI (`sensor`), Telemetry（Data Stream のステータスパケット v4 は ToF の診断値も読む）, Failsafe（`tof_timestamp` で ToF 出力停止を判定、注12） | 400Hz | mag/baro/tof/flow の最新生値ミラー（baro は絶対の気圧高度に加え、観測専用の床基準の高さ `baro_height`・`baro_offset`・`baro_height_flags`・`baro_offset_age_decis`）（ToF は距離・status のほか診断値 `*_signal_rate`・`*_ambient_rate`・`*_sigma_mm`）（SPSC キューを奪わず監視できるよう ImuTask が複製）|
 | 22 | `ui_command` | `UiCommand` | Queue | 4 | CLI (`sound`/`led`) | NotifyTask | event | UI 設定指令（ブザー mute / LED 輝度）。将来 WiFi/UDP からも注入可 |
 | 23 | `motor_test` | `MotorTest` | Latest | 1 | CLI (`motor`) | ControlTask, StateTask（テスト後の再水平化）, StateManager(pre-arm) | event | ベンチ用モータ単体テスト（**disarmed 限定**、active/motor_id/duty/expiry_us、既定 inactive）|
 
@@ -131,7 +138,7 @@ vehicle v3 設計で予約した将来 Topic。`command_target` / `nav_path` は
 
 **新規 Topic の根拠（横断ルール対応）:**
 - `sensor_imu_raw` — L2 学習者が「キャリブ前の生 IMU を見たい」「自分でキャリブを学びたい」シナリオに対応
-- `sensor_health` — R15: publisher 死活監視を Topic 経由で構造化、旧 vehicle/ の `volatile bool g_*_healthy` を排除
+- `sensor_health` — R15: publisher 死活監視を Topic 経由で構造化し、`volatile bool g_*_healthy` のような extern グローバルを使わない
 - `command_target` / `nav_path` — R11: Guidance / Navigation 層の置き場所と入出力契約を今のうちに確定
 
 ### 3.3 データ型定義の場所
@@ -141,6 +148,9 @@ vehicle v3 設計で予約した将来 Topic。`command_target` / `nav_path` は
 
 ---
 
+
+**トピックではないもの（ログシンク）:** `ESP_LOG` の行は Topic では運ばない。ログシンク（`sf_core/log_sink.hpp`、`sf::log_sink`）は `sf::params` と同じ性質の `sf_core` の共通機構で、入口 1 つ（`ESP_LOG` の出力関数）・出口 2 つ（コンソール: LogTask、WiFi 取得: TelemetryTask の Data Stream）。可変長の文字列は固定長の Topic 型に収まらず、呼び出し側に数 µs 以内のコピーだけを許すため、固定長リング（`sf::LogRing`）をクリティカルセクションで守る専用の経路にしている（`detailed_design.md` §8）。TelemetryTask は取得中だけこのリングから読む（`takeWifiLine`）。
+
 ## 4. 使用パターン（学習者が真似する最小コード）
 
 ### 4.1 パターン A — 最新値だけ欲しい（典型: 制御学習者）
@@ -149,7 +159,7 @@ vehicle v3 設計で予約した将来 Topic。`command_target` / `nav_path` は
 // ControlTask: 400Hz で最新の状態とコマンドを読む
 void ControlTask(void* pvParameters) {
     while (true) {
-        // ImuTask からの通知で起こされる（IMU 同期）
+        // ImuTask からの通知で実行を再開する（IMU 同期）
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
         // 最新値のスナップショットを取得（複数回呼んでも安全）
@@ -361,6 +371,16 @@ struct SensorHealth {
 | 2026-06-07 | 実体定義 | sensor_health（予約→実体, publish は Phase 6）, command_target, nav_path | 予約 Topic の実体を定義（producer は将来配線） |
 | 2026-06-07 | 全 Topic | overflow_count 内蔵（R14） | TopicRing/TopicQueue に overflow_count_ + getter を追加 |
 | 2026-06-14 | 追加 | controller_status | 誘導解除（パイロット介入/モード変更）を API へ同期する guidance_active 事実（ControlTask → ApiTask, code-review M-3） |
+| 2026-11-09 | 追加 | failsafe_status | 下向き ToF 出力停止のレベルを Failsafe から StateManager・ImuTask・ControlTask・NotifyTask へ渡す（通信断と同じ形: イベントは system_alert、継続状態は failsafe_status。R16）。`system_alert` に `TOF_SILENT`、`system_mode` に `mode_block` を追加 |
+| 2026-11-09 | 追加・変更 | tof_health / failsafe_status | 出力停止の判定の拡張（サンプルが届くだけでは健全と見なさない）。`tof_health`（ImuTask → Failsafe）を追加し、`failsafe_status.tof_silent` を「サンプルが届かない」から「出力停止のエピソード（取り込み直すまで）」に拡張、`tof_reason` を追加。読む側は `FailsafeStatusGuard` を通す（古い状態は出力停止）。`ModeBlock::TofSwitchConsumed` を追加 |
+| 2026-11-09 | 変更 | controller_status / StateEstimate | ToF なしの降下を鉛直速度の閉ループにした。`controller_status` に `vertical_velocity_up`・`blind_thrust_ratio` を追加（制御器 → ImuTask の接地検出器）、制御器の入力 `StateEstimate` に `airborne`（`system_status.airborne`。推定器の鉛直状態が接地ホールドで固定されていない）を追加（ControlTask が注入） |
+| 2026-11-09 | 変更 | controller_status | `vertical_rise_m`（地上で最後に静止してからの上昇量の推定 [m]）を追加（制御器 → ImuTask の ToF 健全性トラッカー。TAKEOFF の無効サンプルを数え始める条件に使う） |
+| 2026-11-22 | 追加 | controller_status | `position_hold_valid`・`position_hold_ned`（制御器の水平の保持点。ControlTask → ApiTask。API `takeoff` の完了で誘導目標の水平を保持点にし、推定の位置から取り直さない）。ログのパケットの形は変えない |
+| 2026-11-23 | 追加 | thrust_excitation_command / controller_status | 推力励振（鉛直の同定用の揺さぶり）。新しい Queue トピック `thrust_excitation_command`（ApiTask → ControlTask）。`controller_status` に `thrust_excitation_*` 6 欄と、`ctrl_ref` 用の目標 4 欄（`reference_*`）を追加（ControlTask → ApiTask・TelemetryTask）。ログのパケットの種類は増やさず、`ctrl_ref` の欄を埋める |
+| 2026-11-10 | 追加 | tof_health / system_mode | `tof_health.floor_seen`（ImuTask → StateTask。`floor_stays` のラッチで、自動離陸の完了を止め、解けないラッチを LANDING で終わらせる）、`tof_health.floor_leaving`（ImuTask → StateTask。機体が床を離れつつある区間。この間は LANDING で終わらせない）と `system_mode.state_since_us`（StateManager → ImuTask・StateTask。「この状態にいる時間」の唯一の時計。ImuTask と StateTask が別々に数えていた TAKEOFF の経過時間を 1 か所にした）を追加 |
+| 2026-11-10 | 追加 | system_status | `system_status.verdict_state_since_us`（ImuTask → StateTask。着陸の判定が属する状態の刻印。LANDING の突入で、以前から残った判定を数えないための、等しいかの比較）を追加。`tof_health.floor_seen` の解除の条件（5 cm 超の有効な読みが 1 s、または 15 cm 超が 1 つ）と、`system_mode` の読み手（`state_since_us` を読む ImuTask・StateTask）を明記 |
+| 2026-11-10 | 追加 | tof_health | 床の積極的な証拠。`tof_health.floor_stays`（ImuTask → StateTask。健全な ToF が床の近くの有効な高さを読み続ける間 true。自動離陸の中止の判断に読む）を追加。加速度計だけの「床を離れた」は、状態機械の安全判断の判定条件にしない（制御器の内部の `SupportThrustFilter::leftFloor()` は、支持推力の窓を開く内部の判定で、推力の上限の基準値（較正した値、早い推定、低くしたホバー推力の見積もりのどれか）の選択にだけ使う。制御器の中だけにあり、判断の条件ではない。blind_landing.hpp） |
+| 2026-11-10 | 追加 | imu_loop_timing, control_loop_timing | 400Hz タスクの周期の監視（ImuTask・ControlTask が毎秒発行、CLI の `status` が表示）。型 `LoopTiming`（`data_types.hpp`）を追加。ARM の遷移で ESP_LOG が 400Hz の周期を 5〜50 ms 止めた原因（USB コンソールの待ち）への対策（ログシンク）の効果を、実機で数で確かめるため |
 
 ---
 
@@ -380,3 +400,6 @@ This document is the SSOT reference for the vehicle Pub-Sub Topic system. It cov
 - Procedure for adding a new topic (PR checklist)
 
 See the Japanese section above for full content.
+
+> **Non-topic service (log sink):** `ESP_LOG` lines are not carried by a Topic. The log sink (`sf_core/log_sink.hpp`, `sf::log_sink`) is a shared facility of `sf_core` like `sf::params`: one entry (the `ESP_LOG` output function) and two exits (console: LogTask; WiFi capture: the Data Stream in TelemetryTask). Variable-length text does not fit a fixed-size Topic type and callers may only copy within a few microseconds, so it uses fixed-size rings (`sf::LogRing`) guarded by a critical section (`detailed_design.md` §8).
+> **Added fields:** `TofData` carries `signal_rate`, `ambient_rate` [Mcps] and `sigma_mm` [mm] besides `distance` and `status` (the VL53LX range status); `SensorSnapshot` mirrors them for both ToF sensors; `imu_loop_timing`, `control_loop_timing` and `nonfinite_status` are also read by TelemetryTask for the status packet v4.

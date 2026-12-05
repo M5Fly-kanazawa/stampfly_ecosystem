@@ -16,6 +16,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **sf CLI を積極的に使用すること** - ビルド、書き込み、診断などは `idf.py` を直接呼ぶのではなく `sf` コマンドを優先する
 - **制御系パラメータの変更提案は必ず数値的シミュレーションで裏付けてから行うこと** - PIDゲイン、フィルタ定数、制御リミット等の変更を提案する際、実際のフライトログデータを使ったシミュレーションで効果を定量的に確認してから提示する。「Tiを短くすれば改善する」のような定性的な推測だけで提案しない。シミュレーションの結果、逆効果であれば提案しない
 
+## ブランチと作業ツリーの運用（Branch and Worktree Rules）
+
+複数の Claude セッションが同時にこのリポジトリを触る。誰が何をしているかを見えるようにし、作業の重なりと置き去りを防ぐため、次のとおりにする（2026-11-27 制定）。作業ツリー（git worktree）とは、同じリポジトリの別のブランチを、別のフォルダに展開したものである。
+
+- **本体のクローンは main に置き、ユーザー専用とする。** セッションは本体のクローンでブランチを切り替えたり、ファイルを編集したりしない
+- **1 つの作業に 1 つのブランチと 1 つの作業ツリーを対応させる。** 作業ツリーは、本体のクローンと同じ階層の `stampfly_ecosystem.wt/` の下に、ブランチ名の `/` を `-` に替えた名前で作る。セッションの一時フォルダ（scratchpad、`/tmp`）には作らない。一時フォルダは再起動などで消え、作業ツリーの登録とコミットされていない変更が置き去りになるため
+  ```bash
+  git -C <本体のクローン> fetch origin
+  git -C <本体のクローン> worktree add -b fix/xxx <本体のクローン>/../stampfly_ecosystem.wt/fix-xxx origin/main
+  ```
+- **作業を始める前に重なりを確かめる。** `gh pr list` と `git worktree list` を見る。同じファイルや同じ機能を触る作業があれば、その持ち主のセッションかユーザーに確かめてから始める
+- **ブランチを作ったら、早めに push して下書きの PR（draft PR）を開く。** PR の一覧を、作業中のブランチの台帳とする。PR の説明には、目的、触る範囲、今の状態を書く。自動試験（GitHub Actions）もブランチごとに走る
+- **main への取り込みは PR だけで行う。** セッションは main へ直接 push しない。自動試験が通ったものを、ユーザーが承認して取り込む
+- **実験ブランチ（`exp/`、`tmp/`）は、終わったら結論を文書に残す。** そのうえで取り込むか、タグ `archive/<ブランチ名>` を付けてからブランチを消す
+- **取り込んだら、作業ツリーとブランチを消す**（`git worktree remove <パス>`、`git branch -d <名前>`）。フォルダが消えて登録だけ残った作業ツリーは `git worktree prune` で消す
+- 例外: ある版を調べるだけでコミットしない確認用の作業ツリーは、一時フォルダに作ってよい。使い終わったら、そのセッションのうちに `git worktree remove` で消す
+
 ## Build Environment
 
 ### ESP-IDF
@@ -70,11 +87,14 @@ sf flash vehicle -m    # 書き込み後にモニタを開く
 | `sf log wifi` | WiFi経由400Hzテレメトリ取得 |
 | `sf log convert` | バイナリ→CSV変換 |
 | `sf log info` | ログファイル情報表示 |
+| `sf log stats` | 実機確認用の要約（床の ToF・ループのカウンタ・着陸のモータ停止・回頭・気圧高度・起動の理由）|
 | `sf log analyze` | フライトログ解析 |
 | `sf log viz` | ログ可視化 |
+| `sf log video` | ログを 3D の機体が飛ぶ mp4 に変換（Chrome と ffmpeg が必要。既定の出力 `logs/videos/<ログ名>_3d.mp4`、既存は上書きせず `_2`… を付ける、`--force` で上書き）|
 | `sf params check` | 物理パラメータ整合検査（C_T/C_Q/κ/慣性等の手動コピーの食い違い検出）|
 | `sf cal list` | キャリブレーション一覧 |
 | `sf cal gyro/accel/mag` | 各種キャリブレーション |
+| `sf sils regression` | SILS の再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）。**既定は最重要の 30 本**（`simulator/sils/scenarios/CORE.txt`）。**全本数は `--all`（main に取り込む前だけ。CI は `--all`）**。`--list` で一覧、`--match <接頭辞>` で変更に関係する分だけ |
 | `sf sim list/run` | シミュレータ操作 |
 | `sf blocks` | ブロックプログラミングWeb UI（Blockly、--demo でデモモード）|
 
@@ -493,7 +513,7 @@ When developing this codebase, follow this order:
 
 ## 非公開文書の扱い
 
-学会原稿・申請書（科研費等）・個人の研究計画は、この公開リポジトリには置かない（履歴にも残さない、2026-09-05 に履歴から除去済み）。それらは手元の別の非公開リポジトリで管理する。この公開リポジトリ側から非公開リポジトリへのリンクやパスを書かない。クラウド版セッションは作業ブランチを origin に push するため、非公開文書の作業をこのリポジトリで開いてはならない。`.gitignore` の `docs/_private/`・`papers/`・`grants/` は置き間違え防止用である。手元では `git config core.hooksPath .githooks` を一度実行すると、`.githooks/pre-commit` がこれらのパスや申請書関連の語を含むコミットを拒否する。
+学会原稿・申請書（科研費等）・個人の研究計画は、この公開リポジトリには置かない（履歴にも残さない、2026-09-05 に履歴から除去済み）。それらは手元の別の非公開リポジトリで管理する。この公開リポジトリ側から非公開リポジトリへのリンクやパスを書かない。クラウド版セッションは作業ブランチを origin に push するため、非公開文書の作業をこのリポジトリで開いてはならない。`.gitignore` の `docs/_private/`・`papers/`・`grants/` は置き間違え防止用である。手元では `git config core.hooksPath .githooks` を一度実行すると、`.githooks/pre-commit` がこれらのパスや申請書関連の語を含むコミットを拒否する。同じフックは GPS の位置を持つ画像・動画のコミットも拒否し（exiftool が要る）、CI の `image-metadata.yml` も同じ検査をする。
 
 ## Reference
 

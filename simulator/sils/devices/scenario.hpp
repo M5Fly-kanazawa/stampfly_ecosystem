@@ -29,10 +29,27 @@
  *   <t> rc      <thr> <roll> <pitch> <yaw> <arm> [hold_ms] [rate_hz]
  *   <t> rc_ramp <throttle|roll|pitch|yaw> <from> <to> <step> <rate_hz> <arm>
  *   <t> key     "<text with \n \t \r \\ \" escapes>"
+ *   <t> cli     "<command line>"                  run one firmware CLI command (`arm`, `status`, ...) in the
+ *                                                  REAL registered handler, as typed at `stampfly>`; the
+ *                                                  output goes to the console log (`key` cannot reach a handler)
  *   <t> btn     <down|up|click|hold_ms>            (deferred -> warn+skip)
  *   <t> wind    <fx> <fy> <fz> [dur_ms]            external force NED [N]
  *   <t> fault   <motor 0-3> <gain 0-1>             degrade one motor's thrust health
  *   <t> bias    <ax> <ay> <az> <gx> <gy> <gz>      deterministic raw IMU bias (FRD)
+ *   <t> tof_silent <0|1>                           1 = stop the downward ToF's sample output
+ *                                                  (fault injection: no new sample, no bus error),
+ *                                                  0 = resume
+ *   <t> tof_invalid <0|1>                          1 = every downward-ToF sample is invalid ("no
+ *                                                  target"; samples keep arriving on time), 0 = restore
+ *   <t> tof_deadzone <0|1>                         0 = turn the downward ToF's close-range dead zone model off
+ *                                                  (the default of every run is 1: below 31 mm the floor reads "no target")
+ *   <t> tof_offline <0|1>                             1 = the downward ToF does not answer on the I2C bus (every
+ *                                                  transaction is NACKed), 0 = it answers again but has lost its configuration
+ *   <t> battery <volts|model>                      hold the battery terminal voltage [V] at this value (motors' supply
+ *                                                  and the power monitor's reading), or `model` to release the hold
+ *   <t> param   <name> <value>                     set one firmware parameter mid-run (type-correct,
+ *                                                  range-validated; the change callback fires, so a
+ *                                                  controller parameter is reloaded)
  *   <t> api     "<command line>"                  Tello-style API command into the
  *                                                  firmware ApiTask parser
  *   <t> handle  <carry_alt> <px> <py> <lift_ms> <carry_ms> <place_ms>

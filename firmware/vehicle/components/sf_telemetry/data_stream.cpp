@@ -64,6 +64,8 @@
 
 #include "topics.hpp"
 #include "params.hpp"
+#include "failsafe_status_guard.hpp"   // isFailsafeStatusStaleForDisplay()
+#include "log_sink.hpp"   // text-log exit of the log sink / ログシンクのテキストログ側の出口
 
 static const char* TAG = "DataStream";
 
@@ -145,8 +147,13 @@ void DataStream::update()
         }
     }
 
-    // 1Hz status (uptime, battery, rate-PID gains for PC-side reconstruction).
-    // 1Hz ステータス（稼働時間・電池・PC 側再構成用レート PID ゲイン）。
+    // ESP_LOG text lines from the log sink: at most every kTextLogSendPeriodCycles-th cycle, bounded bytes per
+    // packet (non-blocking sendto).
+    // ログシンクの ESP_LOG の行。kTextLogSendPeriodCycles 周期に 1 回まで、1 パケットのバイト数に上限（ノンブロッキングの sendto）。
+    emitTextLog();
+
+    // 1Hz status (uptime, battery, rate-PID gains, ToF / loop-timing / non-finite / loss diagnostics).
+    // 1Hz ステータス（稼働時間・電池・レート PID ゲイン・ToF・ループ周期・有限でない数・欠落の診断値）。
     if ((++update_count_ % 50) == 0) {
         sendStatus();
     }
@@ -199,6 +206,8 @@ void DataStream::startStream(const sockaddr_in& client)
     batch_count_       = 0;
     send_drops_        = 0;
     entry_drops_       = 0;
+    text_seq_          = 0;
+    text_cycle_        = 0;
 
     // Reset-on-start (loss-prevention #2): discard the ring backlog so the
     // capture starts at "now", not with however many stale samples piled up.
@@ -210,6 +219,14 @@ void DataStream::startStream(const sockaddr_in& client)
     FlowData flow_discard;
     while (log_flow.read(flow_discard)) {
     }
+    // The ring counts overflow even while nobody drains it (no capture): report only what is lost from here.
+    // リングは誰も排出しない間（取得なし）も溢れを数える: ここから先の欠落だけを報告する。
+    log_stream_overflow_base_ = log_stream.overflowCount();
+
+    // The WiFi exit of the log sink starts empty, BEFORE the next line is logged, so the capture's
+    // first text line is the one below.
+    // ログシンクの WiFi 側の出口は空から始める。次の行を出す「前」に行うので、取得の最初のテキスト行は下の行になる。
+    log_sink::setWifiCapture(true);
 
     ESP_LOGI(TAG, "Capture START → client registered (50 pkt/s, ~48 KB/s)");
 }
@@ -223,6 +240,7 @@ void DataStream::stopStream(const char* reason)
     ESP_LOGI(TAG, "Capture STOP (%s) — %lu sendto drops, %lu entry drops",
              reason, static_cast<unsigned long>(send_drops_),
              static_cast<unsigned long>(entry_drops_));
+    log_sink::setWifiCapture(false);   // after the line above, which the capture no longer carries / 上の行の後（その行は取得にはもう載らない）
 }
 
 // -----------------------------------------------------------------------------
@@ -264,10 +282,10 @@ void DataStream::countDrop(bool added)
 }
 
 // -----------------------------------------------------------------------------
-// appendEntries — 50Hz control entries + low-rate sensor entries (on change).
-// appendEntries — 50Hz の制御エントリ＋低レートセンサエントリ（更新時のみ）。
+// append400HzEntries — 400Hz entries of the batch that system identification needs (duty, pre-mixer output).
+// append400HzEntries — バッチの 400Hz エントリのうち、同定に要るもの（duty、ミキサー手前の出力）。
 // -----------------------------------------------------------------------------
-void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
+void DataStream::append400HzEntries(datastream::UnifiedPacketBuilder& builder)
 {
     // 400Hz motor duty — the actual PLANT INPUT the mixer sent this control
     // cycle (all 8 samples of the batch, paired by index with the
@@ -312,7 +330,14 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
     }
     countDrop(builder.addEntry(datastream::kPktCtrlOutput400, ctrl_output400,
                                sizeof(ctrl_output400)));
+}
 
+// -----------------------------------------------------------------------------
+// appendFlightPhase400Entry — 400Hz flight state + flip phase entry.
+// appendFlightPhase400Entry — 400Hz の飛行状態＋フリップのフェーズのエントリ。
+// -----------------------------------------------------------------------------
+void DataStream::appendFlightPhase400Entry(datastream::UnifiedPacketBuilder& builder)
+{
     // 400Hz flight state + flip phase/result/angle (8 samples, index-paired like
     // duty400). Placed after the system-identification entries so a full packet
     // drops it before them (see countDrop()).
@@ -328,7 +353,14 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
     }
     countDrop(builder.addEntry(datastream::kPktFlightPhase400, phase400,
                                sizeof(phase400)));
+}
 
+// -----------------------------------------------------------------------------
+// appendFlightFlagsEntry — 50Hz flags entry.
+// appendFlightFlagsEntry — 50Hz のフラグエントリ。
+// -----------------------------------------------------------------------------
+void DataStream::appendFlightFlagsEntry(datastream::UnifiedPacketBuilder& builder)
+{
     // 50Hz flags: pilot buttons, flip readiness, pre-arm block reason, attitude verdicts.
     // The controller-derived facts (flip_ready/flip_block_reason) keep the last value
     // ControlTask published: controller_status is not republished while disarmed, so read
@@ -351,9 +383,52 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
     flags.flip_block_reason = flag_ctrl.flip_block_reason;
     flags.arm_block         = flag_mode.arm_block;
     countDrop(builder.addEntry(datastream::kPktFlightFlags, &flags, sizeof(flags)));
+}
 
-    // Pilot input (50Hz cadence — one per packet, like the old vehicle).
-    // パイロット入力（50Hz — 旧 vehicle と同じくパケットあたり 1 件）。
+// -----------------------------------------------------------------------------
+// appendCtrlRefEntry — 50Hz control references, motor duty and the thrust-excitation state.
+// appendCtrlRefEntry — 50Hz の制御目標・モータ duty・推力励振の状態。
+// -----------------------------------------------------------------------------
+void DataStream::appendCtrlRefEntry(datastream::UnifiedPacketBuilder& builder, const LogStreamSample& last)
+{
+    // The angle references and the duty come from the batch's LAST sample. The altitude and horizontal targets and the thrust-excitation
+    // state are the controller's own, read from controller_status (R5: by topic). controller_status is not republished while disarmed,
+    // so the targets and the excitation state are written as 0 then (the values would be those of the last armed cycle).
+    // 姿勢の目標と duty はバッチの最終サンプルから。高さと水平の目標と推力励振の状態は制御器のもので、controller_status から読む（R5: トピック経由）。
+    // controller_status は disarm 中は再発行されないので、そのときは 0 を書く（値は最後の ARM 中の周期のものになってしまう）。
+    const bool armed = system_mode.latest().armed;
+    const ControllerStatus status = controller_status.latest();
+    datastream::WireCtrlRef ctrl_ref = {};
+    ctrl_ref.timestamp_us = last.timestamp;
+    ctrl_ref.flight_mode  = last.flight_mode;
+    ctrl_ref.angle_ref[0] = datastream::quantize(last.angle_ref[0], datastream::kAngleRefScale);
+    ctrl_ref.angle_ref[1] = datastream::quantize(last.angle_ref[1], datastream::kAngleRefScale);
+    ctrl_ref.total_thrust = last.thrust;
+    for (int i = 0; i < 4; ++i) {
+        ctrl_ref.motor_duty[i] = last.duty[i];   // FR, RR, RL, FL
+    }
+    if (armed) {
+        ctrl_ref.alt_setpoint    = status.reference_altitude_m;
+        ctrl_ref.alt_vel_target  = status.reference_climb_velocity_mps;
+        ctrl_ref.climb_rate_cmd  = status.reference_climb_rate_command_mps;
+        ctrl_ref.pos_setpoint_x  = status.reference_position_ned[0];
+        ctrl_ref.pos_setpoint_y  = status.reference_position_ned[1];
+        ctrl_ref.thrust_excitation = static_cast<uint8_t>(
+            (status.thrust_excitation_state & datastream::kThrustExcitationStateMask) |
+            (status.thrust_excitation_waveform << datastream::kThrustExcitationWaveformShift));
+        ctrl_ref.thrust_excitation_amplitude = static_cast<uint8_t>(status.thrust_excitation_amplitude_permille);
+    }
+    countDrop(builder.addEntry(datastream::kPktCtrlRef, &ctrl_ref, sizeof(ctrl_ref)));
+}
+
+// -----------------------------------------------------------------------------
+// appendPilotAndReferenceEntries — pilot input, control references and the flow samples.
+// appendPilotAndReferenceEntries — パイロット入力、制御目標、フローのサンプル。
+// -----------------------------------------------------------------------------
+void DataStream::appendPilotAndReferenceEntries(datastream::UnifiedPacketBuilder& builder)
+{
+    // Pilot input (50Hz cadence — one per packet, like another flight-proven firmware).
+    // パイロット入力（50Hz — 飛行実績のある別ファームと同じくパケットあたり 1 件）。
     const CommandSetpoint setpoint = command_setpoint.latest();
     datastream::WireControl control = {};
     control.timestamp_us = setpoint.timestamp;
@@ -363,43 +438,49 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
     control.yaw          = setpoint.yaw;
     countDrop(builder.addEntry(datastream::kPktControl, &control, sizeof(control)));
 
-    // Control references + motor duty, taken from the batch's LAST sample
-    // (v3 wire layout: data_size 30 selects the version on the PC side).
-    // 制御目標＋モータ duty。バッチ最終サンプルから採取（v3 電文: PC 側は
-    // data_size=30 でバージョンを判別する）。
-    const LogStreamSample& last = batch_[datastream::kSamplesPerPacket - 1];
-    datastream::WireCtrlRef ctrl_ref = {};
-    ctrl_ref.timestamp_us = last.timestamp;
-    ctrl_ref.flight_mode  = last.flight_mode;
-    ctrl_ref.angle_ref[0] = datastream::quantize(last.angle_ref[0],
-                                                 datastream::kAngleRefScale);
-    ctrl_ref.angle_ref[1] = datastream::quantize(last.angle_ref[1],
-                                                 datastream::kAngleRefScale);
-    ctrl_ref.total_thrust = last.thrust;
-    for (int i = 0; i < 4; ++i) {
-        ctrl_ref.motor_duty[i] = last.duty[i];   // FR, RR, RL, FL
-    }
-    countDrop(builder.addEntry(datastream::kPktCtrlRef, &ctrl_ref, sizeof(ctrl_ref)));
+    appendCtrlRefEntry(builder, batch_[datastream::kSamplesPerPacket - 1]);
 
-    // Flow: drain EVERY sample from the log_flow ring (typically 2 per packet
-    // at 100Hz). Flow dx/dy are INCREMENTAL — displacement since the previous
-    // read — so a latest()-snapshot peek would silently drop half the
-    // displacement and corrupt any offline integration/replay. Absolute
-    // sensors (ToF/baro/mag) below can use the snapshot safely.
-    // フロー: log_flow リングから「全」サンプルを排出（100Hz なら 1 パケットに
-    // 通常 2 件）。フローの dx/dy は「差分量」— 前回読み出しからの変位 — なので、
-    // latest() スナップショット方式では変位の半分が黙って失われ、オフラインの
-    // 積分・再生が壊れる。下の絶対量センサ（ToF/気圧/磁気）はスナップショットで安全。
-    FlowData flow_sample;
-    while (log_flow.read(flow_sample)) {
-        datastream::WireFlow flow = {};
-        flow.timestamp_us = flow_sample.timestamp;
-        flow.dx           = flow_sample.dx;
-        flow.dy           = flow_sample.dy;
-        flow.quality      = flow_sample.squal;
-        countDrop(builder.addEntry(datastream::kPktFlow, &flow, sizeof(flow)));
+    // Flow: move up to kMaxFlowEntriesPerPacket samples from the log_flow ring (2 per packet at 100Hz
+    // when on time), oldest first; the rest wait in the ring for the next packet. Flow dx/dy are
+    // INCREMENTAL — displacement since the previous read — so a latest()-snapshot peek would silently
+    // drop half the displacement and corrupt any offline integration/replay; every sample is sent, only
+    // later if the packet is crowded. The cap keeps the last entries (barometer, magnetometer) of a
+    // packet from being pushed out when a late task finds many samples (data_stream_wire.hpp).
+    // Absolute sensors (ToF/baro/mag) below can use the snapshot safely.
+    // フロー: log_flow リングから最大 kMaxFlowEntriesPerPacket 件（遅れなければ 100Hz で 1 パケット 2 件）を
+    // 古い順に移す。残りは次のパケットのためにリングで待つ。フローの dx/dy は「差分量」— 前回読み出しからの
+    // 変位 — なので、latest() スナップショット方式では変位の半分が黙って失われ、オフラインの積分・再生が
+    // 壊れる。全標本を送る（パケットが混んだときは遅れて送る）。上限は、遅れたタスクが多数の標本を見つけたときに
+    // パケット末尾のエントリ（気圧・磁気）が押し出されるのを防ぐ（data_stream_wire.hpp）。
+    // 下の絶対量センサ（ToF/気圧/磁気）はスナップショットで安全。
+    const datastream::FlowAppendResult flow_result = datastream::appendFlowEntries(builder, log_flow);
+    for (size_t rejected = 0; rejected < flow_result.rejected; ++rejected) {
+        countDrop(false);
     }
+}
 
+// -----------------------------------------------------------------------------
+// appendEntries — 50Hz control entries + low-rate sensor entries (on change).
+// appendEntries — 50Hz の制御エントリ＋低レートセンサエントリ（更新時のみ）。
+// The order is the order in the packet: the entries that identification needs come first, so a full packet drops the last ones (countDrop()).
+// 順序はパケット内の順序: 同定に要るエントリを先に置き、パケットが満杯のときは後ろから落ちる（countDrop()）。
+// -----------------------------------------------------------------------------
+void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
+{
+    append400HzEntries(builder);
+    appendFlightPhase400Entry(builder);
+    appendFlightFlagsEntry(builder);
+    appendToFSilenceEntry(builder);
+    appendPilotAndReferenceEntries(builder);
+    appendAbsoluteSensorEntries(builder);
+}
+
+// -----------------------------------------------------------------------------
+// appendAbsoluteSensorEntries — low-rate ABSOLUTE sensors (bottom/front ToF, barometer, magnetometer), on change.
+// appendAbsoluteSensorEntries — 低レートの「絶対量」センサ（底面・前方 ToF、気圧計、磁気センサ）。更新時のみ。
+// -----------------------------------------------------------------------------
+void DataStream::appendAbsoluteSensorEntries(datastream::UnifiedPacketBuilder& builder)
+{
     // Low-rate ABSOLUTE sensors: append only when the per-sensor stamp advanced.
     // 低レートの「絶対量」センサ: センサ別時刻が進んだときだけ追加する。
     const SensorSnapshot snap = sensor_snapshot.latest();
@@ -411,6 +492,18 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
         tof.status       = snap.tof_status;
         countDrop(builder.addEntry(datastream::kPktTofBottom, &tof, sizeof(tof)));
     }
+    // Front ToF (0x47): same wire layout as the bottom entry. Absent sensor keeps
+    // timestamp 0 == last_tof_front_ts_, so no entry is emitted.
+    // 前方 ToF (0x47): 底面と同じ電文構造。センサ無しなら timestamp 0 のままで
+    // last_tof_front_ts_ と等しく、エントリは出ない。
+    if (snap.tof_front_timestamp != last_tof_front_ts_) {
+        last_tof_front_ts_ = snap.tof_front_timestamp;
+        datastream::WireTof tof_front = {};
+        tof_front.timestamp_us = snap.tof_front_timestamp;
+        tof_front.distance     = snap.tof_front_distance;
+        tof_front.status       = snap.tof_front_status;
+        countDrop(builder.addEntry(datastream::kPktTofFront, &tof_front, sizeof(tof_front)));
+    }
     if (snap.baro_timestamp != last_baro_ts_) {
         last_baro_ts_ = snap.baro_timestamp;
         datastream::WireBaro baro = {};
@@ -418,6 +511,7 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
         baro.altitude     = snap.baro_altitude;
         baro.pressure     = snap.baro_pressure * 0.01f;   // Pa → hPa (wire unit)
         countDrop(builder.addEntry(datastream::kPktBaro, &baro, sizeof(baro)));
+        appendBaroHeightEntry(builder, snap);   // 0x52, next to the raw baro entry / 生の気圧エントリの隣
     }
     if (snap.mag_timestamp != last_mag_ts_) {
         last_mag_ts_ = snap.mag_timestamp;
@@ -431,8 +525,63 @@ void DataStream::appendEntries(datastream::UnifiedPacketBuilder& builder)
 }
 
 // -----------------------------------------------------------------------------
-// sendStatus — standalone 1Hz status packet (0x4F).
-// sendStatus — 単独 1Hz ステータスパケット（0x4F）。
+// appendBaroHeightEntry — barometric height above the floor (0x52), written with the baro entry (0x45).
+// appendBaroHeightEntry — 床からの気圧高度（0x52）。baro エントリ（0x45）と同じ条件で書く。
+//
+// A mirror of the SensorSnapshot fields ImuTask copies from sf::BarometricHeightEstimator (observation only).
+// ImuTask が sf::BarometricHeightEstimator から写す SensorSnapshot の値をそのまま運ぶ（観測のみ）。
+//
+// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream baro_height [OK]
+// -----------------------------------------------------------------------------
+void DataStream::appendBaroHeightEntry(datastream::UnifiedPacketBuilder& builder, const SensorSnapshot& snap)
+{
+    datastream::WireBaroHeight entry = {};
+    entry.timestamp_us     = snap.baro_timestamp;
+    entry.height_m         = snap.baro_height;
+    entry.offset_m         = snap.baro_offset;
+    entry.offset_age_decis = snap.baro_offset_age_decis;
+    entry.flags            = snap.baro_height_flags;
+    countDrop(builder.addEntry(datastream::kPktBaroHeight, &entry, sizeof(entry)));
+}
+
+// -----------------------------------------------------------------------------
+// appendToFSilenceEntry — 50Hz downward-ToF silence facts (0x4E).
+// appendToFSilenceEntry — 50Hz 下向き ToF 出力停止の事実（0x4E）。
+//
+// The failsafe verdict is logged as Failsafe published it; "status_stale" says that the
+// publication itself stopped (a reader would then treat the ToF as silent, FailsafeStatusGuard).
+// The controller fields keep the last value ControlTask published (not republished while disarmed).
+// フェイルセーフの判定は Failsafe が発行したまま記録する。status_stale は発行そのものが止まったこと
+// （読む側はそのとき ToF を出力停止と扱う。FailsafeStatusGuard）。制御器由来の値は ControlTask が最後に
+// 発行した値のまま（disarm 中は再発行されない）。
+//
+// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream tof_silence [OK]
+// -----------------------------------------------------------------------------
+void DataStream::appendToFSilenceEntry(datastream::UnifiedPacketBuilder& builder)
+{
+    const FailsafeStatus   failsafe = failsafe_status.latest();
+    const ToFHealth        health   = tof_health.latest();
+    const ControllerStatus control  = controller_status.latest();
+    const SystemMode       mode     = system_mode.latest();
+    const uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
+
+    datastream::WireToFSilence entry = {};
+    entry.timestamp_us         = batch_[datastream::kSamplesPerPacket - 1].timestamp;   // IMU clock / IMU 時計
+    entry.vertical_velocity_up = control.vertical_velocity_up;
+    entry.vertical_rise_m      = control.vertical_rise_m;
+    entry.descent_thrust_ratio = control.blind_thrust_ratio;
+    entry.tof_flags = (failsafe.tof_silent ? datastream::kToFFlagSilent : 0) |
+                      (health.altitude_reliable ? datastream::kToFFlagAltitudeReliable : 0) |
+                      (health.invalid_stuck ? datastream::kToFFlagInvalidStuck : 0) |
+                      (isFailsafeStatusStaleForDisplay(now_us, failsafe.timestamp) ? datastream::kToFFlagStatusStale : 0);
+    entry.tof_reason = failsafe.tof_reason;
+    entry.mode_block = mode.mode_block;
+    countDrop(builder.addEntry(datastream::kPktToFSilence, &entry, sizeof(entry)));
+}
+
+// -----------------------------------------------------------------------------
+// sendStatus — standalone 1Hz status packet (0x4F, v4: v3 + diagnostics).
+// sendStatus — 単独 1Hz ステータスパケット（0x4F、v4: v3＋診断値）。
 // -----------------------------------------------------------------------------
 void DataStream::sendStatus()
 {
@@ -465,10 +614,85 @@ void DataStream::sendStatus()
         params::get_float(names[i], payload.pid_gains[i]);
     }
 
-    uint8_t buffer[64];
+    const datastream::WireStatusV4Extension extension = buildStatusExtension();
+    uint8_t buffer[datastream::kStatusV4PacketSize];
     const size_t length =
-        datastream::buildStatusPacket(buffer, status_seq_++, payload);
+        datastream::buildStatusPacketV4(buffer, status_seq_++, payload, extension);
     sendDatagram(buffer, length);
+}
+
+// -----------------------------------------------------------------------------
+// buildStatusExtension — the v4 part of the status packet: ToF diagnostics, loop timing of both
+// 400 Hz tasks, non-finite counters and the loss counters of the log paths. Every value is a fact
+// another task published (latest()) or a counter of this class; nothing is computed here.
+// buildStatusExtension — ステータスパケットの v4 部分: ToF の診断値、2 つの 400 Hz タスクのループ周期、有限で
+// ない数の数え上げ、ログ経路の欠落の計数。どの値も他のタスクが発行した事実（latest()）かこのクラスの
+// 計数で、ここで計算するものはない。
+//
+// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml streams tof_diagnostics, loop_timing, nonfinite, link_health [OK]
+// -----------------------------------------------------------------------------
+datastream::WireStatusV4Extension DataStream::buildStatusExtension() const
+{
+    const SensorSnapshot snap = sensor_snapshot.latest();
+
+    datastream::WireStatusV4Extension extension = {};
+    extension.tof_bottom = datastream::toWireToFDiagnostic(snap.tof_status, snap.tof_signal_rate,
+                                                           snap.tof_ambient_rate, snap.tof_sigma_mm);
+    // An absent front sensor keeps timestamp 0 and status 0 (a zero status would read as "valid"): send zeros only.
+    // 前方センサが無ければ timestamp 0・status 0 のまま（status 0 は「有効」に見えてしまう）: すべて 0 のまま送る。
+    if (snap.tof_front_timestamp != 0) {
+        extension.tof_front = datastream::toWireToFDiagnostic(snap.tof_front_status, snap.tof_front_signal_rate,
+                                                              snap.tof_front_ambient_rate, snap.tof_front_sigma_mm);
+    }
+    extension.imu_loop     = datastream::toWire(imu_loop_timing.latest());
+    extension.control_loop = datastream::toWire(control_loop_timing.latest());
+    extension.nonfinite    = datastream::toWire(nonfinite_status.latest());
+    extension.link.log_stream_overflow_count = log_stream.overflowCount() - log_stream_overflow_base_;
+    extension.link.send_drops         = send_drops_;
+    extension.link.entry_drops        = entry_drops_;
+    extension.link.text_dropped_lines = log_sink::wifiDroppedTotal();
+    return extension;
+}
+
+// -----------------------------------------------------------------------------
+// emitTextLog — send the ESP_LOG lines the log sink holds for the capture, as one text packet (0x51).
+// Called every 50 Hz cycle; it acts on every kTextLogSendPeriodCycles-th call only (10 packets/s at most, because the
+// WiFi radio is charged per sendto() call: data_stream_wire.hpp gives the basis), and sends nothing when no line is
+// waiting. At most kTextLogBytesPerPacket bytes of records per packet. The lines are taken out under the sink's
+// spin lock one by one; the send happens outside it, so no ESP_LOG caller ever waits for the network.
+// emitTextLog — ログシンクがこの取得のために持つ ESP_LOG の行を、テキストパケット（0x51）1 個で送る。
+// 50 Hz の周期ごとに呼ばれ、kTextLogSendPeriodCycles 回に 1 回だけ動く（毎秒最大 10 パケット。WiFi の電波は sendto() の呼び出し
+// ごとに費用がかかるため。根拠は data_stream_wire.hpp）。待つ行が無ければ何も送らない。1 パケットのレコードは最大
+// kTextLogBytesPerPacket バイト。行はシンクのスピンロックの下で 1 行ずつ取り出し、送信はその外で行うので、ESP_LOG の呼び出し側が
+// ネットワークを待つことはない。
+//
+// @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console or the network [OK]
+// -----------------------------------------------------------------------------
+void DataStream::emitTextLog()
+{
+    if (++text_cycle_ < datastream::kTextLogSendPeriodCycles) {
+        return;
+    }
+    text_cycle_ = 0;
+
+    datastream::TextLogPacketBuilder builder;
+    builder.begin(text_seq_);
+    char text[log_sink::kMaxLineBytes];
+    log_sink::WifiLineInfo info;
+    while (true) {
+        const size_t length = log_sink::takeWifiLine(text, sizeof(text), &info, builder.remainingTextBytes());
+        if (length == 0) {
+            break;   // ring empty, or the next line waits for the next packet / リングが空、または次の行は次のパケットを待つ
+        }
+        const uint8_t flags = info.truncated ? datastream::kTextFlagTruncated : 0;
+        builder.addLine(info.timestamp_us, flags, static_cast<uint8_t>(info.dropped_before), text, length);
+    }
+    if (builder.recordCount() == 0) {
+        return;
+    }
+    ++text_seq_;
+    const size_t packet_length = builder.finish();
+    sendDatagram(builder.buffer(), packet_length);
 }
 
 // -----------------------------------------------------------------------------

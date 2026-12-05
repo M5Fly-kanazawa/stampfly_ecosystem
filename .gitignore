@@ -21,6 +21,9 @@ Thumbs.db
 **/build/
 sdkconfig
 sdkconfig.old
+# Backups made by `sf upgrade` / `sf doctor --fix` (not sdkconfig.defaults*)
+# `sf upgrade` / `sf doctor --fix` が作る退避ファイル（sdkconfig.defaults* は対象外）
+sdkconfig.*backup*
 dependencies.lock
 managed_components/
 
@@ -67,9 +70,6 @@ build/
 # ====================
 analysis/reports/*
 !analysis/reports/.gitignore
-# Model-match gate reference (SSOT for sf sils sysid-gate) — keep in the repo
-# モデル一致の合否判定の実機基準値（sf sils sysid-gate の SSOT）— リポジトリに含める
-!analysis/reports/rate_sysid_reference/
 
 # ====================
 # Logs

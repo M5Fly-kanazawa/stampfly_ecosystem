@@ -16,9 +16,11 @@ Subcommands:
     wifi     - Capture telemetry via WiFi UDP, saved as a bundle
     check    - Validate a bundle's structure/units (lib/sflog.check_bundle)
     convert  - Convert JSONL<->bundle, or a bundle -> aligned/JSONL CSV
-    info     - Show a bundle's summary (meta.json + per-stream stats)
+    info     - Show a bundle summary (meta.json + per-stream stats + status-v4 diagnostics); --text: the text log
+    stats    - Checkout summaries of a bundle (floor ToF, loop counters, motor stop, turn, baro height, boot)
     analyze  - Analyze a bundle (gyro PSD, hover stats; --health: motor-fault report)
     viz      - Visualize a bundle (every stream at its native rate; -i: Plotly)
+    video    - Render a flight log as an mp4 (3D StampFly flies the logged path)
 
 Every reader accepts a `.sflog.zip` or an extracted bundle directory and
 defaults to the newest bundle in logs/ (`paths.latest_bundle()`).
@@ -191,7 +193,10 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     info_parser = log_subparsers.add_parser(
         "info",
         help="Show flight-log bundle information",
-        description="Display a bundle's meta.json summary and per-stream stats.",
+        description="Display a bundle's meta.json summary and per-stream stats, "
+                     "the status-v4 diagnostics (loop timing, non-finite counters, ToF "
+                     "diagnostics, log-path losses) and, with --text, the vehicle's text log "
+                     "(the ESP_LOG lines of the WiFi capture).",
     )
     info_parser.add_argument(
         "bundle",
@@ -199,7 +204,66 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         help="Bundle path, .sflog.zip or directory (default: newest in logs/; "
              "extension may be omitted; also searched in logs/)",
     )
+    info_parser.add_argument(
+        "--text",
+        action="store_true",
+        help="Print the vehicle's text log (the ESP_LOG lines delivered during the "
+             "capture, with vehicle time) instead of the summary",
+    )
+    info_parser.add_argument(
+        "--grep",
+        metavar="TEXT",
+        help="With --text: only the lines containing TEXT (a plain substring; "
+             "a loss marker is always shown)",
+    )
+    info_parser.add_argument(
+        "-I", "--ignore-case",
+        action="store_true",
+        help="With --text --grep: ignore case",
+    )
+    info_parser.add_argument(
+        "--since",
+        type=float,
+        metavar="SECONDS",
+        help="With --text: only lines at or after this vehicle time (seconds since boot)",
+    )
+    info_parser.add_argument(
+        "--until",
+        type=float,
+        metavar="SECONDS",
+        help="With --text: only lines at or before this vehicle time (seconds since boot)",
+    )
     info_parser.set_defaults(func=run_info)
+
+    # --- stats ---
+    stats_parser = log_subparsers.add_parser(
+        "stats",
+        help="Checkout summaries of a bundle (ToF, loop counters, events, turn, baro, boot)",
+        description="Answer one question of the hardware checkout from a bundle and print a table "
+                    "with units. Modes: tof (floor ToF while ARMED_GROUND), spread (ToF scatter per 1 s), "
+                    "loop (armed 400 Hz counters, non-finite count, log-path losses), events (peak height, "
+                    "settling, motor stop after LANDING), turn (heading change, ToF sink, drift), "
+                    "baro (barometric height vs ToF), boot (reset reasons, battery voltage). "
+                    "Times are vehicle times in seconds since boot (the time stamps of "
+                    "`sf log info --text`). Exit code 1 when a needed stream is missing.",
+    )
+    stats_parser.add_argument("mode", choices=sflog.stats.MODES, metavar="MODE",
+                              help="One of: " + ", ".join(sflog.stats.MODES))
+    stats_parser.add_argument(
+        "bundle", nargs="?",
+        help="Bundle path, .sflog.zip or directory (default: newest in logs/)",
+    )
+    stats_parser.add_argument("--since", type=float, metavar="SECONDS",
+                              help="Window start, vehicle time in seconds (required for spread, turn, baro)")
+    stats_parser.add_argument("--until", type=float, metavar="SECONDS",
+                              help="Window end, vehicle time in seconds (required for spread, turn, baro)")
+    stats_parser.add_argument("--target", type=float, default=sflog.stats.DEFAULT_TARGET_M, metavar="METERS",
+                              help="events: hold height to judge the settling against "
+                                   f"(default: {sflog.stats.DEFAULT_TARGET_M} = the auto-takeoff height)")
+    stats_parser.add_argument("--band", type=float, default=sflog.stats.DEFAULT_SETTLE_BAND_M, metavar="METERS",
+                              help="events: half-width of the settled band around --target "
+                                   f"(default: {sflog.stats.DEFAULT_SETTLE_BAND_M})")
+    stats_parser.set_defaults(func=run_stats)
 
     # --- analyze ---
     analyze_parser = log_subparsers.add_parser(
@@ -291,6 +355,48 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     )
     viz_parser.set_defaults(func=run_viz)
 
+    # --- video ---
+    video_parser = log_subparsers.add_parser(
+        "video",
+        help="Render a flight log as an mp4 (3D StampFly + side panels)",
+        description="Render a flight log as an mp4 in which a 3D StampFly flies "
+                     "the logged trajectory, with numbers, three attitude views and "
+                     "motor-duty / battery-voltage bars at the side. Needs Chrome and "
+                     "ffmpeg (see `sf doctor`). Position and attitude are the "
+                     "vehicle's own estimate (ESKF). LOG is a .sflog.zip, a bundle "
+                     "folder or a UDP .jsonl. By default the video is written to "
+                     "logs/videos/<log name>_3d.mp4 (with --time-range S E: "
+                     "<log name>_3d_<S>-<E>s.mp4); an existing file is never "
+                     "overwritten (_2, _3, ... is appended) unless --force. "
+                     "--out FILE overrides the name. The default window is the "
+                     "longest stretch with thrust, padded by 1 s on each side.",
+    )
+    video_parser.add_argument("log", nargs="?", metavar="LOG",
+                              help="Log path (default: newest bundle in logs/)")
+    video_parser.add_argument("--out", metavar="FILE",
+                              help="Output mp4 (default: logs/videos/<log name>_3d.mp4)")
+    video_parser.add_argument("--force", action="store_true",
+                              help="Overwrite an existing output file instead of adding _2, _3, ...")
+    video_parser.add_argument("--time-range", nargs=2, type=float, metavar=("START", "END"),
+                              help="Seconds from the first sample (default: the flight, auto-detected)")
+    video_parser.add_argument("--speed", type=float, default=1.0,
+                              help="Replay speed, 1 = real time (default: 1)")
+    video_parser.add_argument("--fps", type=float, default=30.0, help="Frames per second (default: 30)")
+    video_parser.add_argument("--view", choices=["oblique", "top", "side"], default="oblique",
+                              help="Main camera (default: oblique)")
+    video_parser.add_argument("--tilt-gain", type=float, default=3.0,
+                              help="Exaggeration of the tilt shown (default: 3; 1 = true angle)")
+    video_parser.add_argument("--vehicle-scale", type=float, default=2.0,
+                              help="Size of the drawn vehicle (default: 2 = twice life size)")
+    video_parser.add_argument("--zoom", type=float, default=0.6, help="Main camera zoom (default: 0.6)")
+    video_parser.add_argument("--size", choices=["1920x1080", "1280x720"], default="1920x1080",
+                              help="Video size (default: 1920x1080)")
+    video_parser.add_argument("--frames-dir", metavar="DIR",
+                              help="Write JPEG frames to DIR instead of an mp4 (no ffmpeg needed)")
+    video_parser.add_argument("--swiftshader", action="store_true",
+                              help="Force Chrome's software renderer (use if frames come out blank)")
+    video_parser.set_defaults(func=run_video)
+
     parser.set_defaults(func=run_help)
 
 
@@ -303,9 +409,10 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("  wifi      Capture telemetry via WiFi UDP (-> bundle)")
     console.print("  check     Validate a flight-log bundle")
     console.print("  convert   Convert JSONL<->bundle, or bundle->aligned/JSONL CSV")
-    console.print("  info      Show flight-log bundle information")
+    console.print("  info      Show flight-log bundle information (--text: the vehicle text log)")
     console.print("  analyze   Analyze a bundle (--health: motor-health report)")
     console.print("  viz       Visualize a bundle (-i: interactive Plotly)")
+    console.print("  video     Render a flight log as an mp4 (3D StampFly)")
     console.print()
     console.print("Run 'sf log <subcommand> --help' for details.")
     return 0
@@ -569,6 +676,9 @@ def run_info(args: argparse.Namespace) -> int:
     if bundle_path is None:
         return 1
 
+    if getattr(args, "text", False):
+        return _run_info_text(bundle_path, args)
+
     meta = _read_bundle_meta(bundle_path)
     if meta is None:
         console.error(f"Failed to read meta.json from: {bundle_path}")
@@ -607,6 +717,64 @@ def run_info(args: argparse.Namespace) -> int:
     for name in sorted(streams):
         console.print(_stream_info_row(name, streams[name]))
 
+    _print_diagnostics(bundle_path, streams, capture)
+    return 0
+
+
+#: Streams `sf log info` reads (besides meta.json) for its diagnostics block.
+#: `sf log info` が診断値のブロックのために（meta.json のほかに）読むストリーム。
+_DIAGNOSTIC_STREAMS = ("loop_timing", "nonfinite", "tof_diagnostics", "link_health", "text_log")
+
+
+def _print_diagnostics(bundle_path: Path, streams: dict, capture: dict) -> None:
+    """Print the status-v4 diagnostics block (the last values of the capture) and the text-log loss of a
+    bundle; nothing for a bundle without those streams (older firmware / no log line during the capture).
+    一式のステータス v4 の診断値のブロック（取得の最後の値）とテキストログの欠落を表示する。それらのストリームを持たない
+    一式（旧ファーム・取得中にログの行がない）では何も表示しない。
+    """
+    if not any(name in streams for name in _DIAGNOSTIC_STREAMS):
+        return
+    try:
+        log = sflog.load(bundle_path)
+    except Exception as e:  # noqa: BLE001 - a summary must not fail the command / 要約でコマンドを失敗させない
+        console.warning(f"Could not read the diagnostics streams: {e}")
+        return
+    lines = sflog.diagnostics_summary(log)
+    if capture and "text_packets_lost" in capture:
+        lines.append(
+            f"text log : {capture['text_packets_lost']} packets lost on the way, "
+            f"{capture.get('text_lines_dropped_by_vehicle', 0)} lines dropped by the vehicle"
+        )
+    if lines:
+        console.print()
+        console.print("  Diagnostics (status v4 and text log):")
+        for line in lines:
+            console.print(f"    {line}")
+
+
+def _run_info_text(bundle_path: Path, args: argparse.Namespace) -> int:
+    """`sf log info --text`: print the vehicle's text log of a bundle, filtered by --grep / --since /
+    --until. A bundle without a text log is not an error: it says why there may be none.
+    `sf log info --text`: 一式の機体のテキストログを、--grep / --since / --until で絞って表示する。テキストログを持たない
+    一式はエラーではなく、無い理由の候補を知らせる。
+    """
+    try:
+        log = sflog.load(bundle_path)
+    except Exception as e:  # noqa: BLE001
+        console.error(f"Failed to read bundle {bundle_path}: {e}")
+        return 1
+    if not sflog.has_text_log(log):
+        console.warning(
+            "This bundle has no text log: no ESP_LOG line was delivered during the capture, the vehicle "
+            "firmware predates the text-log packet, or the bundle is not a WiFi capture (SILS bundles "
+            "carry it too)."
+        )
+        return 0
+    lines = sflog.format_text_log(
+        log, grep=args.grep, ignore_case=args.ignore_case, since_s=args.since, until_s=args.until
+    )
+    for line in lines:
+        console.print(line)
     return 0
 
 
@@ -633,6 +801,33 @@ def _stream_info_row(name: str, stats: dict) -> str:
         f"{first_str:>14s} {last_str:>14s} {duration_s:>7.1f}"
     )
 
+
+
+def run_stats(args: argparse.Namespace) -> int:
+    """`sf log stats MODE [BUNDLE]`: print one checkout summary (lib/sflog/stats.py). Exit 1 when the bundle
+    cannot be read or a needed stream is missing (the message names it).
+    `sf log stats MODE [BUNDLE]`: 実機確認の要約を 1 つ表示する（lib/sflog/stats.py）。一式が読めない、または必要な
+    ストリームが無いときは終了コード 1（メッセージにストリーム名を書く）。
+    """
+    bundle_path = _resolve_bundle_arg(args.bundle)
+    if bundle_path is None:
+        return 1
+    try:
+        log = sflog.load(bundle_path)
+    except Exception as e:  # noqa: BLE001
+        console.error(f"Failed to read bundle {bundle_path}: {e}")
+        return 1
+    try:
+        result = sflog.stats.compute(
+            log, args.mode, since=args.since, until=args.until, target_m=args.target, band_m=args.band
+        )
+    except sflog.StatsError as e:
+        console.error(f"{bundle_path.name}: {e}")
+        return 1
+    console.print(f"Bundle: {bundle_path.name}   mode: {args.mode}")
+    for line in result.lines:
+        console.print(line)
+    return 0
 
 
 def run_analyze(args: argparse.Namespace) -> int:
@@ -766,6 +961,87 @@ def run_viz(args: argparse.Namespace) -> int:
     if getattr(args, "interactive", False):
         return _viz_interactive(bundle_path, args)
     return _viz_bundle(bundle_path, args)
+
+
+def run_video(args: argparse.Namespace) -> int:
+    """`sf log video`: flight log -> mp4 (tools/log_analyzer/replay_video/).
+    The log may be a bundle or a legacy UDP .jsonl (converted in a temporary
+    folder). Default output: logs/videos/<log name>_3d.mp4, never overwriting.
+    `sf log video`: フライトログ -> mp4（tools/log_analyzer/replay_video/）。
+    ログは一式かレガシーの UDP .jsonl（一時フォルダで変換）。既定の出力は
+    logs/videos/<ログ名>_3d.mp4 で、既存ファイルは上書きしない。"""
+    import tempfile
+
+    sys.path.insert(0, str(paths.root() / "tools" / "log_analyzer"))
+    try:
+        from replay_video import output_path, record, replay_data
+    except ImportError as e:
+        console.error(f"Failed to import the video tools: {e}")
+        return 1
+    finally:
+        sys.path.pop(0)
+
+    jsonl = bool(args.log) and args.log.endswith(".jsonl")
+    if jsonl:
+        source = Path(args.log)
+        if not source.exists():
+            console.error(f"Input file not found: {source}")
+            return 1
+    else:
+        source = _resolve_bundle_arg(args.log)
+        if source is None:
+            return 1
+    stem = source.stem if jsonl else _bundle_stem(source)
+
+    try:
+        out = output_path.resolve_output_path(
+            stem, get_log_dir() / "videos", args.out, args.time_range, args.force)
+    except (FileExistsError, OSError) as e:
+        console.error(str(e))
+        return 1
+
+    with tempfile.TemporaryDirectory(prefix="sf_video_log_") as tmp:
+        try:
+            if jsonl:
+                console.info(f"Converting {source.name} ...")
+                converted = Path(tmp) / f"{stem}.sflog.zip"
+                sflog.jsonl_to_bundle(source, converted)
+                log = sflog.load(converted)
+            else:
+                log = sflog.load(source)
+            data = replay_data.build_replay_data(
+                log, fps=args.fps, speed=args.speed, time_range=args.time_range,
+                source_name=source.name)
+        except Exception as e:  # noqa: BLE001
+            console.error(f"Could not read the log: {e}")
+            return 1
+
+    from .. import __version__
+    data["meta"]["sf_version"] = f"v{__version__}"
+    meta = data["meta"]
+    console.info(f"Window {meta['start']:.1f}-{meta['end']:.1f} s, {meta['n_frames']} frames "
+                 f"at {meta['fps']:g} fps (speed x{meta['speed']:g})")
+    width, height = (int(v) for v in args.size.split("x"))
+    frames_dir = Path(args.frames_dir) if args.frames_dir else None
+
+    def progress(done: int, total: int, eta_s: float) -> None:
+        print(f"\r  frame {done}/{total}  remaining about {eta_s:.0f} s   ", end="", flush=True)
+
+    started = datetime.now()
+    try:
+        record.record_video(
+            data, None if frames_dir else out, size=(width, height), view=args.view,
+            tilt_gain=args.tilt_gain, vehicle_scale=args.vehicle_scale, zoom=args.zoom,
+            frames_dir=frames_dir, swiftshader=args.swiftshader, progress=progress)
+    except record.RecordError as e:
+        print()
+        console.error(str(e))
+        return 1
+    print()
+    elapsed = (datetime.now() - started).total_seconds()
+    written = frames_dir.absolute() if frames_dir else out
+    console.success(f"Wrote {written} ({elapsed:.0f} s)")
+    return 0
 
 
 def _viz_interactive(bundle_path: Path, args: argparse.Namespace) -> int:
