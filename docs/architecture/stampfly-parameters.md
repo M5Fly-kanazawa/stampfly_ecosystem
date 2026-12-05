@@ -516,7 +516,8 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | `safety.impact.accel_g` | 3.0 | G | 衝撃検出閾値 |
 | `safety.impact.gyro_dps` | 800 | deg/s | 衝撃検出閾値 |
 | `safety.comm.timeout_ms` | 500 | ms | 通信途絶（コムロス）タイムアウト |
-| `safety.battery.low_v` | 3.4 | V | バッテリー低電圧警告 |
+| `safety.battery.low_v` | 3.4 | V | バッテリー低電圧警告（範囲 2.8〜4.2。`critical_v` より上であること） |
+| `safety.battery.critical_v` | 3.0 | V | バッテリー危険電圧。これを下回ると空中では直ちに着陸する（範囲 2.5〜3.5。`low_v` より下であること。`critical_v` が `low_v` 以上のときは、起動時に警告を出し `low_v` − 0.1 V に下げて使う） |
 | `safety.battery.usb_v` | 3.3 | V | USB給電判定電圧 |
 
 ---
@@ -1021,5 +1022,6 @@ Parameter namespace: `safety.*`
 | `safety.impact.accel_g` | 3.0 | G | Impact detection threshold |
 | `safety.impact.gyro_dps` | 800 | deg/s | Impact detection threshold |
 | `safety.comm.timeout_ms` | 500 | ms | Communication-loss timeout |
-| `safety.battery.low_v` | 3.4 | V | Battery low-voltage warning |
+| `safety.battery.low_v` | 3.4 | V | Battery low-voltage warning (range 2.8–4.2; must be above `critical_v`) |
+| `safety.battery.critical_v` | 3.0 | V | Battery critical voltage; below it the vehicle lands immediately when airborne (range 2.5–3.5; must be below `low_v`; if `critical_v` is at or above `low_v`, a warning is logged at boot and `low_v` − 0.1 V is used) |
 | `safety.battery.usb_v` | 3.3 | V | USB-power detection voltage |

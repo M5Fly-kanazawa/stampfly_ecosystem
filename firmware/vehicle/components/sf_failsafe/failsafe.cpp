@@ -52,6 +52,27 @@ static void raiseAlert(AlertType type, AlertSeverity severity)
 }
 
 // -----------------------------------------------------------------------------
+// enforceCriticalBelowLow — keep critical_battery_v strictly below low_battery_v.
+// Both are user parameters with overlapping ranges (low 2.8-4.2 V, critical 2.5-3.5 V), so a
+// misordered pair is possible. With critical >= low the WARNING stage is never reached and the
+// EMERGENCY would re-fire around the threshold. Critical (the safety net) is the one lowered.
+// enforceCriticalBelowLow — critical_battery_v を low_battery_v より厳密に下に保つ。
+// どちらもユーザーのパラメータで範囲が重なる（low 2.8〜4.2 V、critical 2.5〜3.5 V）ので、
+// 逆順の組が起こりうる。critical >= low だと WARNING の段階に入れず、EMERGENCY が閾値の
+// まわりで再発報する。下げるのは critical（安全網）の側。
+// -----------------------------------------------------------------------------
+static void enforceCriticalBelowLow(FailsafeConfig& config)
+{
+    if (config.critical_battery_v < config.low_battery_v) {
+        return;
+    }
+    const float corrected_critical_v = config.low_battery_v - kCriticalBelowLowMarginV;
+    ESP_LOGW(TAG, "critical_v %.2fV must be below low_v %.2fV; critical_v lowered to %.2fV",
+             config.critical_battery_v, config.low_battery_v, corrected_critical_v);
+    config.critical_battery_v = corrected_critical_v;
+}
+
+// -----------------------------------------------------------------------------
 // loadFailsafeConfigFromParams — safety.* parameters → FailsafeConfig.
 // Missing parameters keep the struct defaults (get_* leaves the value untouched).
 // loadFailsafeConfigFromParams — safety.* パラメータ → FailsafeConfig。
@@ -62,7 +83,9 @@ FailsafeConfig loadFailsafeConfigFromParams()
     FailsafeConfig config;
     params::get_float("safety.impact.accel_g",  config.impact_accel_g);
     params::get_float("safety.impact.gyro_dps", config.gyro_anomaly_dps);
-    params::get_float("safety.battery.low_v",   config.low_battery_v);
+    params::get_float("safety.battery.low_v",      config.low_battery_v);
+    params::get_float("safety.battery.critical_v", config.critical_battery_v);
+    enforceCriticalBelowLow(config);
 
     float comm_timeout_ms = static_cast<float>(config.comm_timeout_ms);
     if (params::get_float("safety.comm.timeout_ms", comm_timeout_ms)) {

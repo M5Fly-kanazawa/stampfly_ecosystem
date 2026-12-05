@@ -42,6 +42,18 @@ struct FailsafeConfig {
     uint8_t consecutive_count = 2;       // §9 "× 連続2回" debounce for impact/gyro / 連続検出回数
 };
 
+/// Gap kept between the two battery thresholds [V]: when safety.battery.critical_v is not below
+/// safety.battery.low_v, loadFailsafeConfigFromParams() lowers critical to (low - this). It equals
+/// BatteryAlertPolicy::kRecoveryHysteresisV, so a WARNING band (critical <= v < low) always exists
+/// and is as wide as the hysteresis that releases the WARNING latch (v > low + hysteresis). The
+/// EMERGENCY depends on critical alone (no latch on low), so it cannot chatter against low.
+/// 2 つの電池閾値の間に空ける幅 [V]: safety.battery.critical_v が safety.battery.low_v 未満でないとき、
+/// loadFailsafeConfigFromParams() は critical を (low - この値) に下げる。
+/// BatteryAlertPolicy の kRecoveryHysteresisV と同じ値なので、WARNING の帯（critical <= v < low）が
+/// 必ず存在し、その幅は WARNING のラッチを解くヒステリシス（v > low + ヒステリシス）と同じになる。
+/// EMERGENCY は critical だけで決まり（low によるラッチは無い）、low との間でばたつかない。
+static constexpr float kCriticalBelowLowMarginV = BatteryAlertPolicy::kRecoveryHysteresisV;
+
 /// Build a FailsafeConfig from the safety.* parameters (params SSOT). Used by
 /// PowerTask (Failsafe) and ImuTask (ImuAnomalyDetector) at init so the
 /// thresholds actually come from the parameter system instead of silently
