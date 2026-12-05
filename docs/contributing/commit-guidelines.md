@@ -378,14 +378,15 @@ git diff --cached
 
 ## PR（プルリクエスト）を作るかどうかの基準
 
-2026-11-01 にリポジトリのオーナーが決めた。PR とは、変更をブランチに置いて main への取り込みを申請し、GitHub の自動検査と了承を経てから統合する手順のこと。
+**main への取り込みは、すべて PR で行う**（2026-12-05 にリポジトリのオーナーが決めた。CLAUDE.md「ブランチと作業ツリーの運用」と同じ）。PR とは、変更をブランチに置いて main への取り込みを申請し、GitHub の自動検査と了承を経てから統合する手順のこと。
 
-| 変更の種類 | やり方 |
+| 手順 | やり方 |
 |---|---|
-| main のままでは誤動作するバグの修正（ファーム・SILS・ツールが誤った動作をするのを直すもの） | ブランチを作って PR にする。GitHub の自動検査が通り、オーナーが了承してから統合する |
-| それ以外（新機能、ツールや判定の作り直し、文書、解析、試験の追加や基準値の調整、リファクタリングなど） | 経緯（背景・理由・確かめた結果・Next steps）をコミットメッセージにきちんと書き、main に直接コミットして push する |
+| 作業の始め | 1 つの作業に 1 つのブランチと作業ツリーを作り、早めに push して下書きの PR を開く（CLAUDE.md の手順） |
+| 取り込み | GitHub の自動検査が通ったものを、オーナーが了承してから統合する。セッションは main へ直接 push しない |
+| コミットメッセージ | PR の中の各コミットにも、経緯（背景・理由・確かめた結果・Next steps）をきちんと書く |
 
-main への push でも、ファーム・SILS・ツールなど対象のパスを変えていれば SILS の再確認試験（`.github/workflows/sils-regression.yml`）が走るので、直接 push した変更も事後に GitHub で検査される。結果は push 後に確かめる。
+経緯: 2026-11-01 から 2026-12-05 までは「main のままでは誤動作するバグの修正だけ PR、それ以外は main に直接 push」としていた。複数のセッションが同時に作業するようになり、誰が何をしているかを PR の一覧で見えるようにするため、すべて PR にした。
 
 ---
 
@@ -516,11 +517,12 @@ Next steps:
 
 ## When to Open a Pull Request
 
-Decided by the repository owner on 2026-11-01.
+**Every change reaches main through a pull request** (decided by the repository owner on 2026-12-05; the same rule as CLAUDE.md, "ブランチと作業ツリーの運用").
 
-| Kind of change | How |
+| Step | How |
 |---|---|
-| Fix of a bug that makes main malfunction (firmware, SILS or a tool behaving wrongly) | Branch and pull request; merge after GitHub CI passes and the owner approves |
-| Everything else (new features, rebuilt tools or checks, documents, analysis, added tests or retuned thresholds, refactoring) | Commit directly to main with a message that fully explains the background, reasons, checks and Next steps, then push |
+| Starting work | One branch and one worktree per piece of work; push early and open a draft pull request (procedure in CLAUDE.md) |
+| Merging | Merge after GitHub CI passes and the owner approves. Sessions do not push to main directly |
+| Commit messages | Every commit in the pull request still explains the background, reasons, checks and Next steps |
 
-A push to main also runs the SILS regression workflow when it touches the watched paths (firmware, SILS, tools, ...), so directly pushed changes are still checked on GitHub afterwards; check the result after pushing.
+History: from 2026-11-01 to 2026-12-05 only fixes of bugs that made main malfunction went through a pull request, and everything else was pushed to main directly. With several sessions working at the same time, every change now goes through a pull request so that the list of pull requests shows who is doing what.
