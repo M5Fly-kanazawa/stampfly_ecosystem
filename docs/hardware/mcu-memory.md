@@ -393,7 +393,7 @@ ImuTask と ESKF のコードは、リンカフラグメント `firmware/vehicle
 | 状態 | 床の上、ARM していない、電池あり、全センサ動作、USB コンソールのみ接続 |
 | 測る時刻 | 起動 10 s 後と 40 s 後 |
 | 値の意味 | `status` コマンドの `heap` 行。MALLOC_CAP_INTERNAL と MALLOC_CAP_8BIT を満たす内蔵 RAM の空き |
-| 注意 | `heap` 行は実験ブランチ exp/imu-cycle-budget-20261120 のコミット 3b8b0212 で追加した。測定時は実験ブランチのビルドである。fix/flight-safety には取り込み済み |
+| 注意 | `heap` 行は実験ブランチ exp/imu-cycle-budget-20261120（2026-12-06 に削除、タグ `archive/exp/imu-cycle-budget-20261120`）のコミット 3b8b0212 で追加した。測定時は実験ブランチのビルドである。fix/flight-safety には取り込み済み |
 
 ### 4 つのファームの結果
 
@@ -1011,7 +1011,7 @@ The total of the configured stack sizes is listed as one candidate destination o
 | State | On the floor, not armed, battery connected, all sensors running, only the USB console connected |
 | Measurement time | 10 s and 40 s after boot |
 | Meaning of the value | The `heap` line of the `status` command: free internal RAM satisfying MALLOC_CAP_INTERNAL and MALLOC_CAP_8BIT |
-| Note | The `heap` line was added in commit 3b8b0212 of the experiment branch exp/imu-cycle-budget-20261120. The measurements are from builds of the experiment branch. It is already in fix/flight-safety |
+| Note | The `heap` line was added in commit 3b8b0212 of the experiment branch exp/imu-cycle-budget-20261120 (deleted on 2026-12-06, kept as tag `archive/exp/imu-cycle-budget-20261120`). The measurements are from builds of the experiment branch. It is already in fix/flight-safety |
 
 ### Results for Four Firmwares
 
