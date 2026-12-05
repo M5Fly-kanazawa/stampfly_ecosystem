@@ -1,0 +1,90 @@
+# Refuse images and videos whose metadata holds a GPS position.
+# A phone photo records where it was taken. Photos with GPS coordinates were
+# published in this repository and on the docs site from 2026-07-16 until
+# 2026-11-26 (removed in f0041b76). The pre-commit hook (.githooks/pre-commit)
+# runs the same check locally, but only where it is enabled and exiftool is
+# installed; this workflow checks every tracked image on every change to one.
+# 位置情報（GPS）をメタデータに持つ画像・動画を拒否する。
+# スマートフォンの写真は撮影場所を記録する。2026-07-16〜2026-11-26 に GPS の座標付きの
+# 写真をこのリポジトリと説明サイトで公開していた（f0041b76 で除去）。pre-commit フック
+# （.githooks/pre-commit）も同じ検査をするが、有効にして exiftool を入れた手元でしか
+# 働かない。このワークフローは、画像の変更があるたびに追跡中の全画像を調べる。
+name: Image metadata (no GPS)
+
+on:
+  push:
+    paths:
+      - '**/*.jpg'
+      - '**/*.jpeg'
+      - '**/*.JPG'
+      - '**/*.JPEG'
+      - '**/*.png'
+      - '**/*.PNG'
+      - '**/*.heic'
+      - '**/*.HEIC'
+      - '**/*.heif'
+      - '**/*.tif'
+      - '**/*.tiff'
+      - '**/*.webp'
+      - '**/*.dng'
+      - '**/*.mov'
+      - '**/*.MOV'
+      - '**/*.mp4'
+      - '.github/workflows/image-metadata.yml'
+  pull_request:
+    paths:
+      - '**/*.jpg'
+      - '**/*.jpeg'
+      - '**/*.JPG'
+      - '**/*.JPEG'
+      - '**/*.png'
+      - '**/*.PNG'
+      - '**/*.heic'
+      - '**/*.HEIC'
+      - '**/*.heif'
+      - '**/*.tif'
+      - '**/*.tiff'
+      - '**/*.webp'
+      - '**/*.dng'
+      - '**/*.mov'
+      - '**/*.MOV'
+      - '**/*.mp4'
+      - '.github/workflows/image-metadata.yml'
+  workflow_dispatch:   # 手動実行も可 / allow manual run
+
+permissions:
+  contents: read
+
+jobs:
+  no-gps:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install exiftool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libimage-exiftool-perl
+
+      - name: Find images and videos with a GPS position
+        # List every tracked image or video whose metadata has a GPS position;
+        # fail if there is any. The coordinates themselves are not printed.
+        # GPS の位置を持つ追跡中の画像・動画を列挙し、1 つでもあれば失敗にする。
+        # 座標の値そのものは出力しない。
+        env:
+          # exiftool expressions ($Tag is exiftool's, not the shell's) / exiftool の式（$Tag はシェルの変数ではない）
+          GPS_IF: '$GPSLatitude or $GPSPosition or $GPSCoordinates'
+          NAME_FORMAT: '$Directory/$FileName'
+        run: |
+          set -euo pipefail
+          git ls-files -z | grep -zaiE '\.(jpe?g|png|heic|heif|tiff?|webp|dng|mov|mp4)$' > "$RUNNER_TEMP/media.list" || true
+          count="$(tr -cd '\0' < "$RUNNER_TEMP/media.list" | wc -c)"
+          echo "Checked files / 調べたファイル: $count"
+          [ "$count" -eq 0 ] && exit 0
+          hits="$(xargs -0 exiftool -q -q -fast -if "$GPS_IF" -p "$NAME_FORMAT" < "$RUNNER_TEMP/media.list" || true)"
+          if [ -n "$hits" ]; then
+            echo "::error::Images or videos with a GPS position / GPS の位置を持つ画像・動画:"
+            printf '%s\n' "$hits"
+            echo "Remove it, for example / 消し方の例: exiftool -gps:all= -overwrite_original <file> (videos: -all=)"
+            exit 1
+          fi
+          echo "No GPS position found / GPS の位置は見つからなかった"

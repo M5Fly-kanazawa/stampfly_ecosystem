@@ -63,7 +63,7 @@ stampfly-ecosystem/
 ├── landing/           # 公開サイトのランディングページ（§3）
 ├── .mkdocs/           # docs/ を公開サイトにするための設定（§3）
 ├── .github/           # CI（§14）
-├── .githooks/         # 非公開文書の混入を防ぐ pre-commit・節目の pre-push
+├── .githooks/         # 非公開文書と GPS 付き画像の混入を防ぐ pre-commit・節目の pre-push
 ├── install.sh / install.bat / setup_env.sh / setup_env.bat   # 導入と環境の入口（§12）
 └── pyproject.toml / requirements.txt / requirements-docs.txt # Python パッケージ定義
 ```
@@ -416,6 +416,7 @@ simulator/
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |
 | `deploy-pages.yml` | ランディングと docs サイトの配信 |
+| `image-metadata.yml` | 追跡中の画像・動画に GPS の位置が無いことの検査（画像の変更があるときだけ実行。pre-commit と同じ検査） |
 
 静的解析（lint・型検査）は導入していない。整合性の担保は上記の生成物鮮度検査と再確認試験で行う。
 
