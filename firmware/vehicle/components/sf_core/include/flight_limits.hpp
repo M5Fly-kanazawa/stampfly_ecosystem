@@ -54,6 +54,17 @@ namespace limits {
 /// 上限の高さから床まで約 sqrt(2 × 1.2 / 0.49) = 2.2 s、約 1.1 m/s で着く（SILS: 出力停止の 2.3〜2.9 s 後に接地、0.8〜1.2 m/s）。
 /// kBlindLandingTimeoutUs（10 s）よりずっと短い。
 inline constexpr float kAltitudeCeilingM = 1.2f;
+/// Taper gain [1/s] of the soft side of the altitude ceiling: below kAltitudeCeilingM a climb command is limited to
+/// kAltitudeCeilingTaperPerS x (kAltitudeCeilingM - altitude) [m/s] (stick climb and rc velocity guidance, PidController::altitudeHoldClimbRate()).
+/// A safety limit near the ceiling, separate from the altitude hold gain altitude.alt.kp: it keeps the value 0.45 1/s that altitude.alt.kp
+/// had until 2026-11-23, so raising the hold gain to 0.85 does not loosen the taper. The hard side above the ceiling plus margin
+/// (limitClimbAboveCeiling()) deliberately keeps using the loop's own kp for the descent back to the ceiling.
+/// 高度上限の手前で上昇指令を絞るゲイン [1/s]: kAltitudeCeilingM より下では、上昇指令を
+/// kAltitudeCeilingTaperPerS × (kAltitudeCeilingM − 高度) [m/s] 以下に制限する（スティック上昇と rc 速度誘導。
+/// PidController::altitudeHoldClimbRate()）。上限の手前の安全の制限で、高度保持のゲイン altitude.alt.kp とは別。値は
+/// altitude.alt.kp が 2026-11-23 まで持っていた 0.45 1/s で、保持のゲインを 0.85 に上げても絞りが緩まない。上限 + 余裕を
+/// 超えた側（limitClimbAboveCeiling()）は、上限へ戻る降下に高度ループ自身の kp を使う（意図した選択）。
+inline constexpr float kAltitudeCeilingTaperPerS = 0.45f;
 /// Yaw turn rate limit [rad/s] and P gain [1/s] of the guidance yaw law (PidController: the guidance
 /// position mode seeks the target yaw with rate = gain x wrapped error, clamped to the limit). One definition for the controller, the
 /// API's `rc` yaw rate (full stick), and the `cw` / `ccw` guidance and wait (rotate_guidance.hpp). Neither is a parameter, a
