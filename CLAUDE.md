@@ -417,7 +417,7 @@ StampFly Ecosystem is an educational/research platform for drone control enginee
 **Current Status:** Vehicle firmware supports ACRO/STABILIZE/ALT_HOLD/POS_HOLD, with POS_HOLD validated on real hardware (±6-7cm hold accuracy). Controller firmware is implemented and buildable.
 
 **保留案件: プラットフォームレイヤー分離リファクタリング**
-- ブランチ `refactor/platform-layer` で Phase 1〜3 まで進めていたが、mainの大幅改修と衝突するため一時保留（2026-04-07）
+- ブランチ `refactor/platform-layer` で Phase 1〜3 まで進めていたが、mainの大幅改修と衝突するため一時保留（2026-04-07）。ブランチは 2026-12-06 に削除し、タグ `archive/refactor/platform-layer` に残した（取り出しは `git checkout -b refactor/platform-layer archive/refactor/platform-layer`）
 - mainが一区切りついた時点で、最新mainから再開予定
 - 詳細は auto-memory の `project_platform_refactor_suspended.md` を参照
 
