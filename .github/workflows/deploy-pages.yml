@@ -22,15 +22,17 @@ on:
     # firmware/・protocol/・control/ 等リポジトリ全域に散在するため、main への
     # push は常にサイトへ反映しうる。よって条件を絞らず常時デプロイする。
   workflow_dispatch:   # 手動実行も可 / allow manual run
-    # Retry a failed deploy with a NEW run (`gh workflow run deploy-pages.yml --ref main`),
-    # never with "Re-run failed jobs": build and deploy share one job, so a re-run
-    # uploads a second `github-pages` artifact and actions/deploy-pages refuses
-    # ("Multiple artifacts named github-pages"). Seen 2026-09-13 during a GitHub
-    # Pages incident (deployment API returned HTTP 500).
-    # 配信の再試行は「失敗ジョブの再実行」ではなく新規実行で行う
-    # （`gh workflow run deploy-pages.yml --ref main`）。ビルドと配信が 1 ジョブのため、
-    # 再実行すると成果物 `github-pages` が 2 個になり配信が拒否される（2026-09-13 に
-    # GitHub Pages 障害＝deployment API の HTTP 500 の際に確認）。
+    # Retry a failed deploy with a NEW run (`gh workflow run deploy-pages.yml --ref main`).
+    # Until 2026-12-05 build and deploy shared one job, so "Re-run failed jobs" uploaded
+    # a second `github-pages` artifact and actions/deploy-pages refused it ("Multiple
+    # artifacts named github-pages", seen 2026-09-13). Since the split into two jobs a
+    # re-run of only the failed deploy job should reuse the build job's artifact; this
+    # has not been tried yet, so a new run stays the documented way.
+    # 配信の再試行は新規実行で行う（`gh workflow run deploy-pages.yml --ref main`）。
+    # 2026-12-05 まではビルドと配信が 1 ジョブで、「失敗ジョブの再実行」をすると成果物
+    # `github-pages` が 2 個になり配信が拒否された（2026-09-13 に確認）。2 ジョブに分けた後は
+    # 失敗した deploy ジョブだけの再実行で build ジョブの成果物を使えるはずだが、まだ
+    # 試していないので、手順としては新規実行のままとする。
   release:
     types: [published]
     # The web flasher page bundles the latest release's firmware binaries, so
@@ -56,12 +58,20 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Two jobs, as in GitHub's own Pages template: "build" assembles the site and
+# uploads the artifact, "deploy" publishes it. With build and deploy in one job,
+# actions/deploy-pages asked for the artifact about 0.3 s after the upload
+# finished and was told there was none ("Found 0 artifact(s)") on 3 of 4 runs
+# from 2026-11-25 to 2026-12-05, although the upload had succeeded. The deploy
+# job starts only after the build job has ended, so the artifact is listed by then.
+# GitHub の Pages 用の雛形と同じく 2 ジョブに分ける: build がサイトを組み立てて成果物を
+# 送り、deploy がそれを公開する。1 ジョブのときは、送り終えた約 0.3 s 後に
+# actions/deploy-pages が成果物を探し、送信は成功していたのに「0 件」と返された
+# （2026-11-25〜2026-12-05 の 4 回中 3 回）。deploy ジョブは build ジョブの終了後に
+# 始まるので、その時点では成果物が一覧に載っている。
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -183,6 +193,15 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    # Publish the artifact the build job uploaded
+    # build ジョブが送った成果物を公開する
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
