@@ -163,9 +163,11 @@ private:
     //                  descends at landing_descent_rate_ regardless of flight mode (a
     //                  comm-loss landing can start from ACRO/STABILIZE, which have no
     //                  altitude loop). Attitude stays the PILOT's WHILE THE LINK IS LIVE
-    //                  (a pilot-commanded landing is steerable, INV-2); on a stale link
-    //                  (comm-loss failsafe, no pilot) the single level gate forces
-    //                  roll/pitch/yaw to zero. Touchdown is detected by TakeoffLandingMgr
+    //                  (a pilot-commanded landing is steerable, INV-2; in POS_HOLD and above
+    //                  the position hold owns roll/pitch down to kLandingPositionHoldCutoffM);
+    //                  on a stale link (comm-loss failsafe, API-only flight) a stale stick is
+    //                  never used: the hold runs with centred sticks, otherwise the single
+    //                  level gate forces roll/pitch to zero (yaw always). Touchdown is detected by TakeoffLandingMgr
     //                  (INV-3), which drives LANDING → IDLE_GROUND → disarm.
     // 鉛直飛行フェーズ。INV-1: 全フェーズが compute() の単一姿勢+レートパイプラインを共有
     // し、フェーズが変えてよいのは鉛直チャネル（推力/上昇/降下）と自身の脱出条件のみ。姿勢則は
@@ -177,8 +179,10 @@ private:
     //   Airborne     — 通常のモード則（捕捉した目標 or 飛行中切替で現在高度を保持）。
     //   Landing      — 自動着陸: 鉛直チャネルが landing_descent_rate_ で降下（モード非依存=
     //                  ACRO/STABILIZE からの通信途絶着陸にも対応）。リンク生存中は姿勢は
-    //                  パイロット（操縦可, INV-2）、リンク途絶（パイロット不在）時のみ単一の
-    //                  水平判定で roll/pitch/yaw を 0 にする。接地は TakeoffLandingMgr が検出
+    //                  パイロット（操縦可, INV-2。POS_HOLD 以上は打ち切り高度まで位置保持が
+    //                  roll/pitch を持つ）、リンク途絶（パイロット不在、API だけの飛行）では古い
+    //                  スティックを使わない: 保持は中立のスティックで動き、それ以外は単一の
+    //                  水平判定で roll/pitch を 0 にする（yaw は常に 0）。接地は TakeoffLandingMgr が検出
     //                  （INV-3）し LANDING→IDLE_GROUND→disarm へ。
     enum class VerticalPhase : uint8_t { Grounded, TakeoffClimb, Airborne, Landing };
     VerticalPhase phase_ = VerticalPhase::Grounded;
@@ -719,6 +723,17 @@ private:
     static constexpr float kLandingSettleRampS     = 1.0f;   // [s] ramp duration hover→floor / ランプ時間
     float landing_settle_t_ = 0.0f;       // [s] time below the settle altitude / アシスト高度未満の経過時間
 
+    // Position hold during the LANDING (POS_HOLD and above): the cascade runs down to this estimated height, below it the tilt is the
+    // stick's (level under the API). 0 = hold to the touchdown. Basis: the height at which the estimator takes up position tracking at
+    // takeoff (kEstimatorReleaseHeightM, 0.08 m); on the way down the estimator pins position and velocity at zero once the ground flag
+    // is set (ToF below 0.05 m, two valid samples, ImuTask::applyVerticalGroundHandoff), and a pinned position against a hold target
+    // that is not 0 would be a constant error; the cutoff stays above that height with a margin. CANDIDATE.
+    // LANDING の位置保持（POS_HOLD 以上）: 推定高度がこの値まで位置カスケードを動かし、これより下の傾きはスティックのもの（リンク途絶、例えば API だけの飛行では水平）。
+    // 0 = 接地まで保持。根拠: 離陸で推定器が位置の追従を始める高さ（kEstimatorReleaseHeightM、0.08 m）。降下では接地フラグが立つ（ToF が 0.05 m 未満、
+    // 有効な 2 サンプル。ImuTask::applyVerticalGroundHandoff）と推定器が位置・速度を 0 に固定し、0 でない保持目標に対して固定した位置は一定の誤差になるので、
+    // 打ち切り高度はその高さの上に余裕を持たせる。候補値。
+    static constexpr float kLandingPositionHoldCutoffM = sf::limits::kEstimatorReleaseHeightM;   // [m]
+
     // Descent without a ToF (Landing phase while state.tof_silent): the altitude estimate and the ToF
     // touchdown detection cannot be trusted, and the ESKF vertical velocity is not usable either
     // (no altitude observation; pinned at zero below the ToF handoff height). The thrust is bounded by
@@ -747,6 +762,10 @@ private:
     float landingBaseThrust() const;   // base of the closed-loop landing: the hover estimate, bounded by the support reference (calibrated, early estimate or lowered hover estimate) / 閉ループ着陸の基準: ホバー推力の見積もり（支持推力の基準 = 較正値、早い推定、低くしたホバー推力の見積もりで上を抑える）
     float brakeRiseInLanding(float thrust, float climb_rate) const;   // while the craft rises in the LANDING, thrust at most a falling fraction of the support reference / LANDING 中に機体が上昇しているあいだ、推力を支持推力の基準の（下がる）割合以下に
     float landingSettleCeiling(float altitude, float dt);   // near-ground settle assist: the falling thrust ceiling / 近地面の着地アシスト: 下がる推力の上限
+    bool  landingPositionHoldActive(const StateEstimate& state) const;   // LANDING: does the position cascade run (POS_HOLD or above, ToF alive, above the cutoff; the link is not a condition) / LANDING で位置カスケードを動かすか（POS_HOLD 以上、ToF 動作、打ち切り高度より上。リンクは条件でない）
+    bool  landingLinkLive() const;   // LANDING: the setpoint is fresher than kLandingLinkStaleUs / 設定点が kLandingLinkStaleUs より新しい
+    void  applyLandingLevelGate(bool position_hold_ran, float& roll_sp, float& pitch_sp, float& rate_sp_yaw) const;   // the single level gate of the LANDING (INV-2) / LANDING の単一の水平判定（INV-2）
+    CommandSetpoint landingHoldSetpoint(const CommandSetpoint& setpoint) const;   // the setpoint the cascade reads: centred roll/pitch in LANDING on a stale link / カスケードが読む設定点: リンク途絶の LANDING では roll/pitch を中立に
     float closedLoopLandingThrust(const StateEstimate& state, float dt);   // the ToF-alive descent / ToF 生存中の降下
     float last_thrust_            = 0.0f;    // [-] thrust commanded last cycle (all phases) / 前周期の指令推力（全フェーズ）
     SupportThrustFilter support_filter_;     // means of the commanded thrust and of the upward specific force over the window that opens when the craft

@@ -1,0 +1,48 @@
+# api_land_hold_no_link_gust.expect — API-only flight with no transmitter: the landing keeps the position hold with centred sticks (INV-2: a stale stick is never used)
+#                                     送信機なしの API だけの飛行: 着陸が中立のスティックで位置保持を続ける（INV-2: 古いスティックは使わない）
+#
+# Measured (truth, noise off, gust 0.04 N behind the craft during the climb only, `land` at 19.8 s, no transmitter stream), before the change -> after the change:
+#   the true distance from the launch point after the landing, 24-26.5 s: 0.134 -> 0.028   <- the check that tells the two apart; its bound 0.08 lies between them
+#     (the sweep of 17 `land` times 17.00-21.00 s: before 0.019-0.185 with a transmitter stream; after 0.007-0.031 without one and 0.015-0.039 with one)
+#   the largest tilt in the last 0.2 m of the descent, 21.3-22.3 s: 0.0183 rad (1.05 deg, the touchdown included); the sweep's largest in the last 0.2 m is 0.0173 rad (0.99 deg). Its bound 0.035 rad (2 deg) is twice the sweep's
+#     largest: it catches a hold that tilts the craft hard near the floor (the cutoff 0.08 m is there to stop the hold before the estimator pins the position at the floor).
+#   the craft 0.245 m from the launch point at the completion (7.8-8.0 s) and at most 0.090 m in the hold (12-19.8 s).
+# The levelling of INV-2 acts only below the cutoff height (or with the ToF silent): above it the hold runs with centred sticks and no stale stick steers.
+# SILS has no flow-sensor error at low height, so this checks that the hold runs through the descent, not the size of the drift of a real flight.
+# 実測（真値、ノイズなし、上昇中だけ機体の後ろ向き 0.04 N の突風、19.8 s に `land`、送信機の送信なし）、変更前 → 変更後:
+#   着陸の後 24〜26.5 s の離陸点からの真の距離: 0.134 → 0.028   ← 二つを分ける判定。上限 0.08 は二つの間
+#     （`land` の時刻 17.00〜21.00 s の 17 点の掃引: 変更前は送信機の送信ありで 0.019〜0.185、変更後は送信機なしで 0.007〜0.031、送信ありで 0.015〜0.039）
+#   降下の最後の 0.2 m（21.3〜22.3 s）の傾きの最大: 0.0183 rad（1.05 度、接地を含む）。掃引の最後の 0.2 m の最大は 0.0173 rad（0.99 度）。上限 0.035 rad（2 度）は掃引の最大の 2 倍:
+#     床の近くで保持が機体を強く傾けることを検出する（打ち切り高度 0.08 m は、推定器が床で位置を固定する前に保持を止めるためにある）。
+#   完了（7.8〜8.0 s）で離陸点から 0.245 m、保持（12〜19.8 s）で最大 0.090 m。
+# INV-2 の水平化は打ち切り高度より下（または ToF が出力停止）でだけ働く: それより上では保持が中立のスティックで動き、古いスティックは操縦しない。
+# SILS は低い高さのフローの誤差を持たないので、これは保持が降下の間じゅう動くことの確認であり、実機のずれの大きさの確認ではない。
+exit 0
+# Transitions: the API takeoff, the hold target, the landing and the touchdown. / 遷移: API の離陸、保持の目標、着陸、接地。
+log_contains any "cmd: takeoff"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "Takeoff hold: target N 0.000 E 0.000 m (controller hold point)"
+log_contains any "cmd: land"
+log_contains any "Transition: FLYING → LANDING"
+log_contains any "Autonomous landing engaged"
+log_contains any "Transition: LANDING → IDLE_GROUND"
+log_absent any "Auto-takeoff aborted"
+log_absent any "Comm lost"
+log_absent any "COMM_LOST"
+order "Auto-takeoff complete" "cmd: land"
+order "cmd: land" "Transition: FLYING → LANDING"
+order "Transition: FLYING → LANDING" "Transition: LANDING → IDLE_GROUND"
+# The condition of the scenario: the craft is 0.1-0.3 m from the launch point at the completion. / シナリオの条件: 完了のとき機体は離陸点から 0.1〜0.3 m にいる。
+metric launch_offset_max > 0.10 in 7.8 8.0
+metric launch_offset_max < 0.30 in 7.8 8.0
+# The hold stays bounded and at 0.5 m (the measured maximum 0.090). / 保持は有界で 0.5 m（実測の最大 0.090）。
+metric launch_offset_max < 0.15 in 12.0 19.8
+metric alt_mean > 0.40 in 12.0 19.8
+metric alt_mean < 0.55 in 12.0 19.8
+# After the landing the craft is near the launch point (before the change: 0.134). / 着陸の後、機体は離陸点の近くにいる（変更前は 0.134）。
+metric launch_offset_last < 0.08 in 24.0 26.5
+metric alt_max < 0.05 in 24.0 26.5
+# No hard tilt near the floor (last 0.2 m of the descent, touchdown at about 22.1 s). / 床の近くで強い傾きがない（降下の最後の 0.2 m、接地は約 22.1 s）。
+metric tilt_max < 0.035 in 21.3 22.3
+metric tilt_max < 0.25 in 7.0 26.5
+metric duty_max < 0.92 in 7.0 26.5
