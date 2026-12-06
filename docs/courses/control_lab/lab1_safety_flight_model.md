@@ -69,7 +69,7 @@ $b$ は、トルク指令から角加速度までのゲインで、単位は 1/(
 
 $$b=\frac{c}{I_{xx}},\qquad c=\frac{\text{実際のモータ・プロペラの duty から推力への勾配}}{\text{ファームウェアのモータ曲線が想定する勾配}}$$
 
-$c$ はホバリングの動作点（モータの duty と電池電圧）で変わる。電池電圧が低いと同じ duty でも回転数が下がり、$c$ も変わる。また、推力は回転数の 2 乗に比例するため、動作点での推力の勾配は回転数が低いほど小さい。その結果、モータの時定数 $T$ も回転数が低いほど長くなる。
+$c$ はホバリングの動作点（モータの duty と電池電圧）で変わる。電池電圧が低いと同じ duty でも回転数が下がり、$c$ も変わる。また、プロペラの空気抵抗によるトルクは回転数の 2 乗に比例し、回転を減衰させる効果は回転数に比例して強くなる。このため、モータの時定数 $T$ は回転数が低いほど長くなる。
 
 したがって、諸元から計算した $b=1/I_{xx}$ と $T=0.020$ s は設計の初期値にすぎない。実機の値は、ホバリング中の飛行ログから同定して確かめる（第 2 週）。むだ時間 $L$ には、制御周期（2.5 ms）ごとに指令を保持することによる遅れ（周期の半分、約 1.25 ms）が含まれる。
 
@@ -442,7 +442,7 @@ The motors of the real vehicle and of the simulator do not exactly match the mot
 
 $$b=\frac{c}{I_{xx}},\qquad c=\frac{\text{actual slope of thrust versus duty of the motor and propeller}}{\text{slope assumed by the firmware motor curve}}$$
 
-$c$ changes with the hovering operating point (the motor duty and the battery voltage). When the battery voltage is low, the rotation speed drops even at the same duty, and $c$ changes as well. Thrust is proportional to the square of the rotation speed, so the slope of thrust at the operating point is smaller when the rotation speed is lower. As a result, the motor time constant $T$ also becomes longer when the rotation speed is lower.
+$c$ changes with the hovering operating point (the motor duty and the battery voltage). When the battery voltage is low, the rotation speed drops even at the same duty, and $c$ changes as well. The aerodynamic drag torque of the propeller is proportional to the square of the rotation speed, so its damping effect grows in proportion to the speed. For this reason, the motor time constant $T$ is longer when the rotation speed is lower.
 
 Therefore, $b=1/I_{xx}$ and $T=0.020$ s calculated from the specifications are only initial values for the design. Check the values of the real vehicle by identifying them from the flight log taken in hover (Week 2). The dead time $L$ includes the delay caused by holding the command for each control period (2.5 ms), which is half of the period, about 1.25 ms.
 
