@@ -32,6 +32,7 @@ docs/
 ├── contributing/                 # 開発規約
 ├── plans/                          # 計画文書（状態を明記、アーカイブは作らない）
 ├── events/                          # 勉強会・講座
+├── courses/                          # 学期の授業・学生実験の教材
 ├── assets/, stylesheets/              # 画像・生成図・サイトのスタイル
 └── bonus/, experiments/                 # 番外資料・実験手順
 ```
@@ -49,6 +50,7 @@ docs/
 | `contributing/` | 文書スタイル・コミット規約・コマンド追加手順などの開発規約 |
 | `plans/` | 機能ごとの計画・見直し文書。冒頭に状態（計画中／実装中／実装済み／見直し中）を書く |
 | `events/` | イベント単位のディレクトリ + 共有素材 `_shared/`。Workshop は `events/stampfly_workshop/` にあり、L0 `ws::` API 上の実習。API・レッスンを現行設計へ更新する対象（廃棄ではない） |
+| `courses/` | 学期の授業・学生実験の教材（科目ごとのディレクトリ）。現在は `control_lab/`（制御工学実験 3 週）。イベント単位の `events/` と区別する |
 
 プロトコルの文章仕様（メッセージ一覧・オフセット表）は `protocol/README.md` と
 `docs/reference/flight-log-format.md` にある。`docs/protocol/` は置かない。
@@ -93,6 +95,7 @@ docs/
 ├── contributing/                 # Development conventions
 ├── plans/                          # Plan documents (state noted, no archive dir)
 ├── events/                          # Workshops and courses
+├── courses/                          # Semester course and student laboratory material
 ├── assets/, stylesheets/              # Images, generated figures, site styling
 └── bonus/, experiments/                 # Extra material and experiment procedures
 ```
@@ -110,6 +113,7 @@ docs/
 | `contributing/` | Development conventions: writing style, commit guidelines, how to add a command |
 | `plans/` | Per-feature plan and review documents. State it up front (planned / in progress / done / under review) |
 | `events/` | One directory per event plus shared material in `_shared/`. The Workshop lives in `events/stampfly_workshop/`; its exercises run on the L0 `ws::` API, whose API and lessons are to be brought up to the current design (not discarded) |
+| `courses/` | Material for semester courses and student laboratories (one directory per course). Currently `control_lab/` (the 3-week control engineering laboratory). Not to be confused with `events/`, which is organized per event |
 
 The prose spec for the protocol (message list, offset tables) lives in `protocol/README.md` and
 `docs/reference/flight-log-format.md`. There is no `docs/protocol/`.

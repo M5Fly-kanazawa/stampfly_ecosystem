@@ -1,6 +1,6 @@
 # StampFly Ecosystem PROJECT_PLAN
 
-最終更新: 2026-09-13（2026-09-12 の棚卸しに基づく全面改訂の後、目指す姿・整理結果・用語辞書を反映）。
+最終更新: 2026-11-21（制御工学実験 `docs/courses/control_lab/` を §3・§11・§16 に反映。それ以前は 2026-09-13 に、2026-09-12 の棚卸しに基づく全面改訂の後、目指す姿・整理結果・用語辞書を反映）。
 
 本文書は **リポジトリ構造の原典** である。各ディレクトリの責務と設計判断を書く。
 構造（ディレクトリ・責務・命名）を変えるときは、本文書を同じコミットで更新する（§15）。
@@ -100,6 +100,7 @@ docs/
 ├── contributing/      # 開発規約（文書スタイル・用語辞書 terminology.md・コミット規約・コマンド追加手順）
 ├── plans/             # 計画文書。冒頭に状態を明記し、アーカイブは作らない（§15）
 ├── events/            # 勉強会・講座（イベント単位のディレクトリ + 共有素材 _shared/）
+├── courses/           # 学期の授業・学生実験の教材（科目単位のディレクトリ。イベント単位の events/ と区別する）
 ├── assets/, stylesheets/  # 画像・生成図・サイトのスタイル
 └── bonus/, experiments/   # 番外資料・実験手順（LaTeX）
 ```
@@ -115,6 +116,8 @@ docs/
 - `events/`: `stampfly_workshop/`（Workshop。§4 の `firmware/workshop/` と対）、`dxh2026/`、`sci_tutorial_2026/`
   （いずれも L0 `ws::` API 上の実習。L0 の API・レッスン更新後に再検証が要る）。
   ほかに `flight_experience/`（操縦体験会で配る A4 パンフレットと操縦ガイド。実習は含まない）
+- `courses/`: 学期の授業・学生実験の教材。科目ごとにディレクトリを切る。現在は `control_lab/`（制御工学実験 3 週。§11）のみ。
+  単発の講座・勉強会の資料は `events/` に置き、ここには置かない
 - プロトコルの文章仕様は `protocol/README.md`（メッセージ一覧・オフセット表）と
   `docs/reference/flight-log-format.md` にある。`docs/protocol/` は置かない
 
@@ -384,6 +387,11 @@ simulator/
 決めてから着手する。トップレベルの `examples/` はこれに伴い無くなった。ファームウェア側の例題は
 `firmware/vehicle/examples/`（01〜12、§4）にある。
 
+別に、2026-11-21 に制御工学実験（3 週、ロール軸の角速度ループの同定と設計。ファームウェアは書き換えず、`sf sysid` と
+`sf log` だけを使う）を `docs/courses/control_lab/` に新しく作った。L1 の講習資料（制御）に当たり、
+学生用テキスト 3 本（第 1〜3 週）・科目の概要（`README.md`）からなる。教員用の手引きは別に用意してある（公開するかは未定のため、このリポジトリには置かない）。7 週（大学院講義）・15 週（学部講義）への拡張は
+`README.md` に週割りの案があるだけで、実験手順書があるのは 3 週分のみ。実機での通し確認は済んでいない。
+
 ---
 
 ## 12. scripts/ とインストーラ
@@ -448,7 +456,7 @@ ROS2 連携の再設計・再実装（旧ブリッジ `ros/` は `vehicle_old` �
 ## 16. 整備状況の地図（階層 × 道具・雛形・資料・講習）
 
 §1 の「目指す姿」を、階層ごとに何が揃っていて何が無いかで追う表。`coding_and_education.md` §4 の
-一本道の章立て表（Ch.1〜10）の後継であり、整備が進むごとにここを更新する。2026-09-13 時点の実態。
+一本道の章立て表（Ch.1〜10）の後継であり、整備が進むごとにここを更新する。2026-09-13 時点の実態（L1 の「講習資料（制御）」の欄のみ 2026-11-21 に更新）。
 凡例: ○ あり／△ 部分的／× なし／— 対象外。
 
 | 階層 | プログラミング（`sf app`） | 雛形 | 仕様・実験・分析の資料 | 講習資料（制御） | 講習資料（組み込み） | 講師支援（`sf lesson`） |
@@ -456,15 +464,15 @@ ROS2 連携の再設計・再実装（旧ブリッジ `ros/` は `vehicle_old` �
 | 外側: ブロック | ○ `sf blocks`（Blockly、Tello 互換 API 経由。実機 E2E 未実施） | △ ブラウザ上の既定ワークスペース | ○ `docs/guides/block_programming.md`、Tello 互換 API 参照 | × | — | ×（ブロックのレッスンを `sf lesson` で扱う仕組みが無い） |
 | 外側: Python | ×（`sf app` の対象外。道具は Tello 互換 SDK `tools/stampfly_py`） | △ `tools/stampfly_py` の例 | △ `docs/architecture/tello-api-reference.md`（2026-09-13 に現行実装へ更新） | ×（大学講義用は 2026-09-13 に削除、計画のみ `university-course-plan.md`） | × | × |
 | L0 Workshop API（`ws::`） | ×（`sf lesson` 側のみ） | ○ `firmware/workshop/`（vehicle 基盤上の `ws::` ラッパー） | △ `docs/events/sci_tutorial_2026/cheatsheet.md`（`ws::` 早見表） | △ Workshop レッスン・SCI 2026（`ws::` 上のレート／姿勢の実習） | △ 同（モータ・センサの読み書き） | ○ `sf lesson`（13 レッスン＋`sci2026` コース）。L0 のレッスンのみ |
-| L1 Topic API（`sf::api`、`IController`/`IEstimator`） | ○ `sf app new/sils/build/flash`（Topic の書き込みは未実装） | ○ `11_app_controller`・`12_app_task_hello`（PidController 委譲前提） | ○ `topic_reference.md`、設計 6 文書、`params.cpp`、`sf sysid`・`sf autotune` | △ `docs/guides/custom_program.md`（ACRO PID を 0 から、1 本） | × | × |
+| L1 Topic API（`sf::api`、`IController`/`IEstimator`） | ○ `sf app new/sils/build/flash`（Topic の書き込みは未実装） | ○ `11_app_controller`・`12_app_task_hello`（PidController 委譲前提） | ○ `topic_reference.md`、設計 6 文書、`params.cpp`、`sf sysid`・`sf autotune` | △ `docs/guides/custom_program.md`（ACRO PID を 0 から、1 本）、`docs/courses/control_lab/`（制御工学実験 3 週。実機での通し確認が未了。2026-11-21） | × | × |
 | L2 HAL 直叩き | × | ○ 例題 01〜08（単独ビルド、SILS 不可） | ○ HAL ドライバ README・データシート要約 | — | △ 例題 README（改造課題なし） | × |
 | L3 BSP・ファーム全体 | × | × | ○ `hardware_init.md`・`architecture.md`・`coding_and_education.md` | — | × | × |
 
 欠けの要点（優先順）:
-1. 講習資料が L0（旧基盤）と外側の Python に偏り、**制御教育・組み込み教育の段階的な教材が L1〜L3 に無い**（P4・P6）
+1. 講習資料が L0（旧基盤）と外側の Python に偏り、**制御教育・組み込み教育の段階的な教材が L1〜L3 に無い**（P4・P6）。2026-11-21 に L1 の制御教育として `docs/courses/control_lab/`（3 週）が加わったが、実機での通し確認が未了で、組み込み教育と L2・L3 の教材は残る
 2. **`sf app` は L1 のみ、L3 には入口が無い**。L1 の Topic API は読み取りのみ（P1）
 3. **`sf lesson` が L0 のレッスンにしか対応していない**。L0 の API・レッスンの更新と、レッスンの置き場・階層に依存しない道具への再設計が先（P5）
-4. **実験→パラメータ→分析を一通り追える手順書が無い**。道具（`sf sysid`・`sf cal`・`sf log`）は揃っている（P3）
+4. **実験→パラメータ→分析を一通り追える手順書が無い**。道具（`sf sysid`・`sf cal`・`sf log`）は揃っている（P3）。2026-11-21 に、ロール軸の角速度ループ 1 本について加振→同定→設計→検証を追う手順書が `docs/courses/control_lab/` にできた（実機の測定値は未記入）。ほかの軸・姿勢ループ・`sf cal` 系の手順書は残る
 5. 資料が 3 か所（`firmware/vehicle/docs`・`docs/architecture`・`control/models`）に散在し、入口からの導線が無い（P2）
 
 ---

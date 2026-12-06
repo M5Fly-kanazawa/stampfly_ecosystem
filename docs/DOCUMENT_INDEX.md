@@ -94,6 +94,10 @@
 | [events/sci_tutorial_2026/README.md](events/sci_tutorial_2026/README.md) | SCI/SICE チュートリアル講座 2026: 概要・事前準備・資料索引 |
 | [events/sci_tutorial_2026/handson_guide.md](events/sci_tutorial_2026/handson_guide.md) | チュートリアル復習手順ガイド（セッション別） |
 | [events/sci_tutorial_2026/cheatsheet.md](events/sci_tutorial_2026/cheatsheet.md) | sf CLI・ws:: API 早見表 |
+| [courses/control_lab/README.md](courses/control_lab/README.md) | 制御工学実験（3 週、ロール軸の角速度ループの同定と設計）: 科目の概要・記号とモデル・7 週／15 週への拡張案 |
+| [courses/control_lab/lab1_safety_flight_model.md](courses/control_lab/lab1_safety_flight_model.md) | 制御工学実験 第 1 週 学生用テキスト（安全・飛行・モデル） |
+| [courses/control_lab/lab2_identification.md](courses/control_lab/lab2_identification.md) | 制御工学実験 第 2 週 学生用テキスト（周波数応答による同定） |
+| [courses/control_lab/lab3_design_validation.md](courses/control_lab/lab3_design_validation.md) | 制御工学実験 第 3 週 学生用テキスト（設計と検証） |
 
 ### 開発計画 (`plans/`)
 
@@ -309,6 +313,10 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [events/stampfly_workshop/workshop_schedule.md](events/stampfly_workshop/workshop_schedule.md) | Workshop schedule |
 | [events/stampfly_workshop/competition_rules.md](events/stampfly_workshop/competition_rules.md) | Competition rules |
 | [events/_shared/README.md](events/_shared/README.md) | Slide materials guide |
+| [courses/control_lab/README.md](courses/control_lab/README.md) | Control engineering laboratory (3 weeks, identification and design of the roll-axis angular rate loop): course overview, symbols and model, proposed 7-week / 15-week extensions |
+| [courses/control_lab/lab1_safety_flight_model.md](courses/control_lab/lab1_safety_flight_model.md) | Control laboratory, Week 1 student text (safety, flight, model) |
+| [courses/control_lab/lab2_identification.md](courses/control_lab/lab2_identification.md) | Control laboratory, Week 2 student text (identification by frequency response) |
+| [courses/control_lab/lab3_design_validation.md](courses/control_lab/lab3_design_validation.md) | Control laboratory, Week 3 student text (design and verification) |
 
 ### Development Plans (`plans/`)
 
