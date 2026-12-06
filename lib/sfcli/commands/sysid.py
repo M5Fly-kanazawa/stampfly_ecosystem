@@ -18,6 +18,7 @@ Subcommands:
     rate-excite - Rate-loop excitation signal generation (chirp/doublet)
     thrust-fit  - Vertical thrust -> acceleration plant, ToF delay and accelerometer noise
     thrust-excite - Fly the vertical thrust excitation via the Tello-style API
+    rate-margin - Stability margins of a given plant + PID gain pair
 """
 
 import argparse
@@ -80,6 +81,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     _register_rate_fit(sysid_subparsers)
     _register_rate_tune(sysid_subparsers)
     _register_rate_excite(sysid_subparsers)
+    _register_rate_margin(sysid_subparsers)
 
     # --- vertical thrust excitation (thrust_fit.py backend) ---
     _register_thrust_fit(sysid_subparsers)
@@ -595,6 +597,7 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("  rate-fit   Identify rate-loop plant G(s)=b*e^(-Ls)/(s(Ts+1)) (ETFE + fit)")
     console.print("  rate-tune  Auto-tune rate PID for a gain-crossover + phase-margin spec")
     console.print("  rate-excite Fly rate-loop excitation (chirp/doublet) via the API")
+    console.print("  rate-margin Stability margins of a given plant + PID gains (optional step response)")
     console.print()
     console.print("Run 'sf sysid <subcommand> --help' for details.")
     console.print()
@@ -607,6 +610,7 @@ def run_help(args: argparse.Namespace) -> int:
     console.print("  sf sysid rate-fit flight.sflog.zip --axis roll --plot   # duty-based, no --kp needed")
     console.print("  sf sysid rate-tune --fit fit.json --wc 25 --pm 60")
     console.print("  sf sysid rate-excite --axis roll --takeoff --land")
+    console.print("  sf sysid rate-margin --fit fit.json --kp 2.5e-4 --ti 0.4 --td 0.0066 --step")
     return 0
 
 
@@ -2091,3 +2095,113 @@ def run_thrust_excite(args) -> int:
         return 1
     finally:
         fly.close()
+
+
+# =============================================================================
+# rate-margin: stability margins of a GIVEN plant + PID gain pair (the reverse
+# of rate-tune, which solves gains from a spec).
+# rate-margin: 与えたプラントと PID ゲインの組の安定余裕（rate-tune の逆向き。
+# rate-tune は仕様からゲインを解く）。
+# =============================================================================
+
+def _register_rate_margin(subparsers):
+    parser = subparsers.add_parser(
+        "rate-margin",
+        help="Show the stability margins of a plant + PID gain pair (reverse of rate-tune)",
+        description=(
+            "Computes the gain crossover, phase margin and gain margin of the "
+            "rate loop C(s)G(s) for a GIVEN plant G(s)=b·e^(-Ls)/(s(Ts+1)) and PID "
+            "C(s)=Kp(1+1/(Ti s)+Td s/(0.125 Td s+1)). Plant from --fit JSON, "
+            "explicit --plant b,T,L, or --from-specs (mechanical parameters). "
+            "--step also integrates the closed-loop unit-step response and "
+            "prints overshoot, rise time and settling time. Exit code 0 when "
+            "computed, 1 on bad arguments."),
+    )
+    parser.add_argument("--fit", help="fit JSON from rate-fit")
+    parser.add_argument("--plant", help="explicit b,T,L (e.g. 109000,0.02,0.005)")
+    parser.add_argument("--from-specs", choices=["roll", "pitch", "yaw"],
+                        help="use the mechanical-spec plant for this axis")
+    parser.add_argument("--kp", type=float, help="PID Kp (required)")
+    parser.add_argument("--ti", type=float, help="PID Ti [s] (required)")
+    parser.add_argument("--td", type=float, help="PID Td [s] (required)")
+    parser.add_argument("--step", action="store_true",
+                        help="also compute the closed-loop unit-step response "
+                             "(overshoot, 10-90%% rise time, 2%% settling time)")
+    parser.set_defaults(func=run_rate_margin)
+
+
+def run_rate_margin(args) -> int:
+    rs = _rate_backend()
+    given = [x for x in (args.fit, args.plant, args.from_specs) if x]
+    if len(given) != 1:
+        console.error("give exactly one of --fit, --plant or --from-specs")
+        return 1
+    missing = [n for n in ("kp", "ti", "td") if getattr(args, n) is None]
+    if missing:
+        console.error("missing required argument(s): "
+                      + ", ".join("--" + n for n in missing))
+        return 1
+    kp, ti, td = args.kp, args.ti, args.td
+    if not (kp > 0.0 and ti > 0.0 and td >= 0.0):
+        console.error("need --kp > 0, --ti > 0 and --td >= 0")
+        return 1
+
+    try:
+        if args.fit:
+            import json as _json
+            fit = _json.loads(Path(args.fit).read_text())
+            b, T, L = float(fit["b"]), float(fit["T"]), float(fit["L"])
+        elif args.plant:
+            parts = args.plant.split(",")
+            if len(parts) != 3:
+                raise ValueError("--plant needs three comma-separated numbers b,T,L")
+            b, T, L = (float(x) for x in parts)
+        else:
+            axis = args.from_specs
+            b = 1.0 / rs.SPEC_INERTIA[axis]
+            T, L = rs.SPEC_MOTOR_T, rs.SPEC_DELAY_L
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        console.error(f"cannot read the plant: {exc}")
+        return 1
+    if not (b > 0.0 and T > 0.0 and L >= 0.0):
+        console.error("need plant b > 0, T > 0 and L >= 0")
+        return 1
+
+    console.info(f"plant: b={b:.0f} T={T * 1e3:.1f}ms L={L * 1e3:.2f}ms")
+    console.info(f"PID: kp={kp:.4e}  ti={ti:.4f}  td={td:.5f}")
+    m = rs.loop_margins(b, T, L, kp, ti, td)
+    wc = f"{m['wc']:.1f} rad/s" if m["wc"] is not None else "none"
+    pm = f"{m['pm_deg']:.1f} deg" if m["pm_deg"] is not None else "n/a"
+    if m["gm_db"] is not None:
+        gm = f"{m['gm_db']:.1f} dB (w180={m['w180']:.0f} rad/s)"
+    else:
+        gm = "n/a (no phase crossover)"
+    console.info(f"margins: wc={wc}  PM={pm}  GM={gm}")
+
+    stable = rs.margins_stable(m)
+    if not stable:
+        reasons = []
+        if m["wc"] is None:
+            reasons.append("no gain crossover found")
+        elif m["pm_deg"] <= 0.0:
+            reasons.append("PM <= 0")
+        if m["gm_db"] is not None and m["gm_db"] <= 0.0:
+            reasons.append("GM <= 0 dB")
+        console.warning("closed loop is UNSTABLE (" + ", ".join(reasons) + ")")
+
+    if args.step:
+        if not stable:
+            console.info("step: skipped (closed loop is unstable)")
+        else:
+            st = rs.closed_loop_step(b, T, L, kp, ti, td)
+            rise = f"{st['rise_s']:.4f} s" if st["rise_s"] is not None else "n/a"
+            if st["settled"]:
+                settle = f"{st['settle_s']:.3f} s"
+            else:
+                settle = f"not settled within {st['t_end']:.0f} s"
+            console.info(f"step: overshoot={st['overshoot_pct']:.1f} %  "
+                         f"rise(10-90%)={rise}  settle(2%)={settle}")
+            if not st["settled"]:
+                console.warning("step response did not settle within the "
+                                "simulation limit; the settling time is not available")
+    return 0

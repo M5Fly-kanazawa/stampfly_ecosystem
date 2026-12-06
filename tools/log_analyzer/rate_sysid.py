@@ -368,6 +368,155 @@ def loop_margins(b, T, L, kp, ti, td, eta=ETA):
     return out
 
 
+def margins_stable(m):
+    """True if the margins dict from loop_margins() describes a stable loop:
+    a gain crossover exists, PM > 0, and (if a phase crossover exists) GM > 0.
+    This is the usual margin criterion, not a full Nyquist test.
+    loop_margins() の戻り値が安定なループを表すか: ゲイン交差があり、PM > 0、
+    位相交差があるなら GM > 0。通常の余裕による判定で、ナイキストの完全な判定ではない。"""
+    if m.get("wc") is None or m.get("pm_deg") is None:
+        return False
+    if m["pm_deg"] <= 0.0:
+        return False
+    if m.get("gm_db") is not None and m["gm_db"] <= 0.0:
+        return False
+    return True
+
+
+# =============================================================================
+# 6. Closed-loop unit-step response (numerical time integration)
+#    閉ループ単位ステップ応答（数値時間積分）
+# =============================================================================
+
+STEP_DT = 1.0 / 4000.0       # integration step [s] / 積分刻み
+STEP_T_END = 3.0             # default simulation time [s] / 既定のシミュレーション時間
+STEP_T_MAX = 30.0            # upper bound when the response has not settled [s] / 整定しない場合の上限
+
+
+def simulate_step(b, T, L, kp, ti, td, eta=ETA, dt=STEP_DT, t_end=STEP_T_END):
+    """Unit-step response y(t) of T(s) = CG/(1+CG), C = Kp(1 + 1/(Ti s) + Td s/(eta Td s + 1)),
+    G = b e^{-Ls}/(s(Ts+1)), by fixed-step RK4 time integration.
+    States: integral of e, derivative-filter state z (D = (e - z)/eta, z' = (e - z)/(eta Td)),
+    motor lag a (T a' = b u(t-L) - a), rate y (y' = a). The dead time L is a delay on
+    the history of u, read with linear interpolation (L = 0 uses u directly).
+    The step is shortened if needed so that RK4 stays stable for small eta*Td or T.
+    Returns (t, y) as numpy arrays.
+    C = Kp(1 + 1/(Ti s) + Td s/(eta Td s + 1)) と G = b e^{-Ls}/(s(Ts+1)) の閉ループ
+    T(s) = CG/(1+CG) の単位ステップ応答 y(t) を、固定刻みの RK4 で時間積分して求める。
+    状態: e の積分、不完全微分の状態 z（D = (e - z)/eta）、モータ 1 次遅れ a、角速度 y。
+    むだ時間 L は u の履歴に対する遅延（線形補間で読む。L = 0 なら u を直接使う）。
+    eta*Td や T が小さいときは RK4 が不安定にならないよう刻みを自動で縮める。"""
+    if ti <= 0.0 or kp <= 0.0 or td < 0.0 or T <= 0.0 or b <= 0.0 or L < 0.0:
+        raise ValueError("need kp>0, ti>0, td>=0, b>0, T>0, L>=0")
+    h = float(dt)
+    h = min(h, 0.5 * T)
+    if td > 0.0:
+        h = min(h, 0.5 * eta * td)
+    n = int(math.ceil(t_end / h))
+    inv_ti = 0.0 if math.isinf(ti) else 1.0 / ti
+    tau_d = eta * td
+
+    def u_of(x):
+        e = 1.0 - x[3]
+        u = kp * (e + x[0] * inv_ti)
+        if td > 0.0:
+            u += kp * (e - x[1]) / eta
+        return u
+
+    def deriv(x, ud):
+        e = 1.0 - x[3]
+        dz = (e - x[1]) / tau_d if td > 0.0 else 0.0
+        return (e, dz, (b * ud - x[2]) / T, x[2])
+
+    hist = np.zeros(n + 1)           # u at grid times t_k = k h / 格子時刻での u
+    t = np.arange(n + 1) * h
+    y = np.zeros(n + 1)
+    x = (0.0, 0.0, 0.0, 0.0)
+
+    def delayed(tau, k):
+        """u(tau) from the history up to index k. / 履歴（添字 k まで）から u(tau)。"""
+        if tau < 0.0:
+            return 0.0
+        j = tau / h
+        i = int(j)
+        if i >= k:                   # needs u beyond the last stored point: extrapolate
+            if k == 0:
+                return hist[0]
+            return hist[k] + (hist[k] - hist[k - 1]) * (j - k)
+        f = j - i
+        return hist[i] * (1.0 - f) + hist[i + 1] * f
+
+    for k in range(n):
+        hist[k] = u_of(x)
+        if L == 0.0:
+            def f_at(xs, c):
+                return deriv(xs, u_of(xs))
+        else:
+            def f_at(xs, c, k=k):
+                return deriv(xs, delayed(t[k] + c * h - L, k))
+        k1 = f_at(x, 0.0)
+        x2 = tuple(xi + 0.5 * h * ki for xi, ki in zip(x, k1))
+        k2 = f_at(x2, 0.5)
+        x3 = tuple(xi + 0.5 * h * ki for xi, ki in zip(x, k2))
+        k3 = f_at(x3, 0.5)
+        x4 = tuple(xi + h * ki for xi, ki in zip(x, k3))
+        k4 = f_at(x4, 1.0)
+        x = tuple(xi + h / 6.0 * (a1 + 2 * a2 + 2 * a3 + a4)
+                  for xi, a1, a2, a3, a4 in zip(x, k1, k2, k3, k4))
+        y[k + 1] = x[3]
+    return t, y
+
+
+def step_metrics(t, y, final=1.0, band=0.02):
+    """Overshoot [%], rise time 10->90% [s], settling time (last exit from +-band
+    of `final`, then stays inside) [s] from a step response. A value is None if
+    it does not exist in the record (e.g. never reaches 90%, not settled).
+    ステップ応答から、オーバーシュート [%]・立ち上がり時間（10%→90%）[s]・整定時間
+    （±band に入って以後出ない最初の時刻）[s] を求める。記録内に無ければ None。"""
+    yn = np.asarray(y) / final
+    overshoot = max(0.0, (float(np.max(yn)) - 1.0) * 100.0)
+
+    def first_cross(level):
+        idx = np.where(yn >= level)[0]
+        if len(idx) == 0:
+            return None
+        i = int(idx[0])
+        if i == 0:
+            return float(t[0])
+        f = (level - yn[i - 1]) / (yn[i] - yn[i - 1])
+        return float(t[i - 1] + f * (t[i] - t[i - 1]))
+
+    t10, t90 = first_cross(0.1), first_cross(0.9)
+    rise = None if (t10 is None or t90 is None) else t90 - t10
+    outside = np.where(np.abs(yn - 1.0) > band)[0]
+    if len(outside) == 0:
+        settle = float(t[0])
+    elif outside[-1] + 1 >= len(yn):
+        settle = None
+    else:
+        settle = float(t[outside[-1] + 1])
+    return {"overshoot_pct": overshoot, "rise_s": rise, "settle_s": settle}
+
+
+def closed_loop_step(b, T, L, kp, ti, td, eta=ETA, dt=STEP_DT,
+                     t_end=STEP_T_END, t_max=STEP_T_MAX):
+    """simulate_step() + step_metrics(). If the response has not settled by t_end
+    the simulation time is doubled, up to t_max. Returns the metrics dict plus
+    't_end' (the time simulated) and 'settled'.
+    simulate_step() と step_metrics() の組。t_end までに整定しなければ、t_max を上限に
+    シミュレーション時間を 2 倍にして再計算する。"""
+    te = float(t_end)
+    while True:
+        t, y = simulate_step(b, T, L, kp, ti, td, eta=eta, dt=dt, t_end=te)
+        m = step_metrics(t, y)
+        if m["settle_s"] is not None or te >= t_max:
+            break
+        te = min(2.0 * te, float(t_max))
+    m["t_end"] = float(t[-1])
+    m["settled"] = m["settle_s"] is not None
+    return m
+
+
 def plot_fit(omega, G_hat, coh, b, T, L, axis, path):
     """Bode (measured ETFE vs fitted model) + coherence, saved to `path` (PNG).
     Bode（実測 ETFE vs フィット）＋コヒーレンスを path に保存。コヒーレンスが低い帯域＝外乱支配で
