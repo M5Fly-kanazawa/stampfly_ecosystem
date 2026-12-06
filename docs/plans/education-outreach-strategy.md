@@ -46,7 +46,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 |------|------|--------|-----------|----------------|------|
 | **StampFly** | $49.95 / ¥10,439 | （潜在的に）小中〜研究者 | 完全公開（MIT） | 本文書で構築 | 導入摩擦・可視性・パッケージ不在 |
 | CoDrone EDU | $249 / ¥59,800 | 小5〜高校 | 非公開（バイナリのみ） | クラスセット+PD研修+指導案+競技会（ドロカツ）+代理店網。米9,000校・日本140校以上 | 高価格・クローズド・制御則を学べない・上位層で頭打ち |
-| Crazyflie 2.1+ | $240〜（バンドル$270〜$5,000） | 大学〜研究者 | 完全公開（GPL3） | 研究プラットフォームが大学講義へ降りる（Princeton・UC Berkeley・Chalmers・CMU） | 高価格・英語圏中心・K-12に降りられない |
+| Crazyflie 2.1+ | \$240〜（バンドル\$270〜\$5,000） | 大学〜研究者 | 完全公開（GPL3） | 研究プラットフォームが大学講義へ降りる（Princeton・UC Berkeley・Chalmers・CMU） | 高価格・英語圏中心・K-12に降りられない |
 | Hula-JP | ¥49,500 | 小中 | 不明 | 代理店（レッドクリフ）経由。産技高専等に導入 | 「体験重視・年間カリキュラム弱い」（代理店比較記事の評） |
 | ESP-Drone | — | — | 公開（GPL3） | なし | 2022年末以降ほぼ休眠・教育実績なし |
 | PX4 / ArduPilot | 機体次第 | 大学院〜研究 | 公開 | 学会・Developer Summit・トレーニング拠点 | 初学者に不向き・機体高価 |
@@ -340,7 +340,7 @@ An outreach strategy for making StampFly Ecosystem penetrate the full educationa
 
 ## 2. Situation Analysis (Summary)
 
-**Market opportunity:** DJI's education exit (announced 2023-12) left the programmable-education-drone market to CoDrone EDU ($249, closed-source, caps out at high school) and Hula-JP (weak curriculum). Crazyflie ($240+, GPL3) owns the university-and-above tier but does not reach K-12 and is priced 5x higher than StampFly ($49.95).
+**Market opportunity:** DJI's education exit (announced 2023-12) left the programmable-education-drone market to CoDrone EDU (\$249, closed-source, caps out at high school) and Hula-JP (weak curriculum). Crazyflie (\$240+, GPL3) owns the university-and-above tier but does not reach K-12 and is priced 5x higher than StampFly (\$49.95).
 
 **Regulatory advantage:** Under Japan's amended Aviation Act (2022), sub-100g aircraft (StampFly ≈ 37g) are exempt from registration and flight permits; indoor flight is outside the Act entirely. Facility-level rules (flight plans, insurance confirmation, spotters) still apply and should be templated (see P0-5).
 

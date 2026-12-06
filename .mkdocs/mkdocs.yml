@@ -61,6 +61,14 @@ plugins:
 extra_css:
   - docs/stylesheets/extra.css
 
+# Math rendering (MathJax 3, version pinned). Follows the Material for MkDocs recommendation:
+# arithmatex (generic) wraps $...$ / $$...$$ and MathJax typesets them in the browser.
+# 数式の組版（MathJax 3、版固定）。Material for MkDocs の推奨方式：arithmatex (generic) が
+# $...$ / $$...$$ を包み、ブラウザ側で MathJax が組版する。
+extra_javascript:
+  - docs/javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
 markdown_extensions:
   - tables
   - admonition
@@ -72,6 +80,8 @@ markdown_extensions:
       permalink: true
   - attr_list
   - def_list
+  - pymdownx.arithmatex:
+      generic: true
 
 # Exclude non-documentation directories from processing
 # ドキュメント対象外のディレクトリを除外
@@ -172,6 +182,11 @@ nav:
         - 概要と事前準備: docs/events/sci_tutorial_2026/README.md
         - 復習手順ガイド: docs/events/sci_tutorial_2026/handson_guide.md
         - コマンド・API 早見表: docs/events/sci_tutorial_2026/cheatsheet.md
+      - 制御工学実験:
+        - 科目の概要: docs/courses/control_lab/README.md
+        - 第 1 週 安全・飛行・モデル: docs/courses/control_lab/lab1_safety_flight_model.md
+        - 第 2 週 同定: docs/courses/control_lab/lab2_identification.md
+        - 第 3 週 設計と検証: docs/courses/control_lab/lab3_design_validation.md
     - 開発ガイドライン:
       - スタイルガイド: docs/contributing/style-guide.md
       - 用語・言い換え辞書: docs/contributing/terminology.md

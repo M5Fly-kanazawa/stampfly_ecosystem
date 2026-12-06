@@ -23,6 +23,7 @@ sf sysid <subcommand> [options]
 | `validate` | バリデーション・整合性チェック |
 | `plan` | 飛行試験計画の生成 |
 | `rate-fit` | レート制御ループのプラント b・T・L を、励振飛行のフライトログから同定（励振区間だけを使う） |
+| `rate-margin` | 与えたプラントと PID ゲインの組の安定余裕（ゲイン交差角周波数・位相余裕・ゲイン余裕）とステップ応答を計算する |
 | `thrust-excite` | 鉛直の推力励振の飛行を API で自動化（離陸 → 高さ 0.7 m → 励振 → 着陸） |
 | `thrust-fit` | 推力 → 上向き加速度のプラント・ToF の遅れ・加速度計の雑音を記録から同定 |
 
@@ -35,7 +36,7 @@ sf sysid params show
 ```
 
 > 詳細なドキュメントは今後追加予定です（推力励振の 2 コマンドは下記）。
-> [English version of the rate-fit and thrust-excitation sections follows below.](#english-thrust)
+> [English version of the rate-fit, rate-margin and thrust-excitation sections follows below.](#english-thrust)
 
 ## レート同定（rate-fit）
 
@@ -59,6 +60,35 @@ sf sysid rate-fit <バンドル> --axis roll --f-lo 1 --f-hi 25
 | `--nperseg` | 自動 | Welch 法の区間長。前後の時間を足した範囲が 4096 サンプル以上なら 1024、未満なら 512 |
 
 電圧（status ストリームは 1 Hz で、400 Hz のストリームより遅れて始まる）が先頭で欠けているときは、近い有効値で補い、補った行数を `duty_reason` に残す。周波数応答に有限な点が無い、またはコヒーレンスが有限でないときは、初期値を返さずエラーで止まる。
+
+## 安定余裕の計算（rate-margin）
+
+```bash
+sf sysid rate-margin --from-specs roll --kp 2.5462e-4 --ti 0.4 --td 0.00662 --step
+```
+
+プラント G(s) = b·e^(−Ls) / (s(Ts+1)) と PID ゲイン C(s) = Kp(1 + 1/(Ti s) + Td s/(0.125 Td s + 1)) の組を与え、開ループ C(s)G(s) のゲイン交差角周波数 wc・位相余裕 PM・ゲイン余裕 GM を計算する。仕様からゲインを解く `rate-tune` の逆向きで、「諸元のプラントで設計したゲインを、同定したプラントに当てると余裕がどう変わるか」の確認に使う。
+
+| オプション | 意味 |
+|-----------|------|
+| `--fit FILE` / `--plant b,T,L` / `--from-specs {roll,pitch,yaw}` | プラントの指定（`rate-fit` の JSON／値を直接／機体諸元から。いずれか 1 つ必須） |
+| `--kp` `--ti` `--td` | 調べる PID ゲイン（3 つとも必須。Ti, Td の単位は s） |
+| `--step` | 閉ループ T(s) = CG/(1+CG) の単位ステップ応答も計算し、オーバーシュート [%]・立ち上がり時間（10%→90%）[s]・整定時間（±2% に入って以後出ない最初の時刻）[s] を表示する |
+
+終了コードは、計算できれば 0、引数の誤り（プラントの指定が 0 個または 2 個以上、`--kp` などの欠落、値の範囲外）なら 1。
+
+```text
+[INFO] plant: b=63731 T=38.0ms L=1.35ms
+[INFO] PID: kp=2.5462e-04  ti=0.4000  td=0.00662
+[INFO] margins: wc=14.3 rad/s  PM=55.8 deg  GM=47.5 dB (w180=671 rad/s)
+[INFO] step: overshoot=19.7 %  rise(10-90%)=0.0862 s  settle(2%)=0.827 s
+```
+
+（上は `--plant 63731,0.038,0.00135 --kp 2.5462e-4 --ti 0.4 --td 0.00662 --step` の出力。w180 は位相が −180° になる角周波数。）
+
+**不安定の判定。** ゲイン交差が見つからない、PM ≦ 0、GM ≦ 0 dB のいずれかなら、余裕の値を表示したうえで `[WARN] closed loop is UNSTABLE (…)` を出す（終了コードは 0）。`--step` を付けても不安定なときはステップ応答の数値を出さず `step: skipped` と表示する。これは余裕による判定で、ナイキストの安定判別法の完全な判定ではない。
+
+**ステップ応答の計算。** 連続系を刻み 1/4000 s の固定刻み（4 次のルンゲ・クッタ法）で時間積分する。むだ時間は入力の履歴の遅延、微分は PID の不完全微分の状態、プラントは積分器と 1 次遅れとして扱う（微分項は目標値ではなく誤差 e = 1 − y に掛ける）。既定のシミュレーション時間は 3 s で、整定しなければ倍々に延ばして 30 s を上限とし、それでも整定しない場合は `settle(2%)=not settled within 30 s` と表示する。オーバーシュートは最終値 1 に対する超過の割合。
 
 ---
 
@@ -231,3 +261,26 @@ The weights are computed on the rows actually used (with their real timestamps),
 | `--nperseg` | auto | Welch segment length: 1024 if the padded window has at least 4096 samples, else 512 |
 
 Battery voltage (the status stream is 1 Hz and starts later than the 400 Hz streams) that is missing at the start is filled from the nearest valid sample, and the number of filled rows is reported in `duty_reason`. If the frequency response has no finite points or the coherence is not finite, the command stops with an error instead of returning the start values.
+
+
+---
+
+## Stability margins (rate-margin)
+
+```bash
+sf sysid rate-margin --from-specs roll --kp 2.5462e-4 --ti 0.4 --td 0.00662 --step
+```
+
+Give a plant G(s) = b·e^(−Ls) / (s(Ts+1)) and PID gains C(s) = Kp(1 + 1/(Ti s) + Td s/(0.125 Td s + 1)); the command computes the gain crossover wc, phase margin PM and gain margin GM of the open loop C(s)G(s). It is the reverse of `rate-tune` (which solves gains from a specification): use it to see how gains designed on the specification plant behave on an identified plant.
+
+| Option | Meaning |
+|--------|---------|
+| `--fit FILE` / `--plant b,T,L` / `--from-specs {roll,pitch,yaw}` | The plant: the `rate-fit` JSON, explicit values, or the vehicle specification (exactly one is required) |
+| `--kp` `--ti` `--td` | The PID gains to check (all three required; Ti and Td in s) |
+| `--step` | Also integrates the closed-loop unit-step response T(s) = CG/(1+CG) and prints overshoot [%], rise time (10% to 90%) [s] and settling time (the first time after which the response stays within +-2%) [s] |
+
+Exit code: 0 when computed; 1 on bad arguments (no plant or more than one, a missing `--kp` etc., a value out of range).
+
+**Unstable detection.** If no gain crossover exists, PM <= 0 or GM <= 0 dB, the margins are printed and then `[WARN] closed loop is UNSTABLE (...)` (exit code 0). With `--step`, an unstable loop prints `step: skipped` instead of numbers. This is a margin-based judgement, not the complete Nyquist criterion.
+
+**Step response.** The continuous system is integrated with a fixed step of 1/4000 s (4th-order Runge-Kutta). The dead time is a delay of the input history, the derivative is the state of the PID's filtered derivative, and the plant is an integrator plus a first-order lag (the derivative acts on the error e = 1 - y, not on the reference). The default simulation time is 3 s, doubled until the response settles, up to 30 s; if it still does not settle, `settle(2%)=not settled within 30 s` is printed. Overshoot is the excess over the final value 1.
