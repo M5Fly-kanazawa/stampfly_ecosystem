@@ -34,7 +34,9 @@ JSON レコードを並べたテキスト形式）は、一式から必要なと
 ## 3. sf log wifi
 
 WiFi 経由（UDP）でフルレートのテレメトリを取得し、一式として保存します。
-StampFly の電源を入れて WiFi AP に接続するだけでよく、USB での事前設定は不要です。
+StampFly の電源を入れ、PC を機体の WiFi（SoftAP: 機体自身が出す WiFi）に接続して実行します。
+**出荷時の設定（`wifi.mode` = 0 = STA、ルータの資格情報なし）ではテレメトリが無効**なので、
+最初の 1 回だけ USB で機体の設定を変えます（下の「初回の設定」）。
 
 ```bash
 sf log wifi -d 30
@@ -70,10 +72,24 @@ sf log wifi -i 192.168.10.5 --port 8890
 | `--port` | UDP テレメトリのポート番号 | 8890 |
 | `--no-save` | ファイルに保存せず統計のみ表示 | - |
 
+### 初回の設定（出荷時の状態から。1 回だけ）
+
+出荷時（既定値）の `wifi.mode` は `0`（STA。`wifi ssid`／`wifi pass` で保存したルータへ接続する。資格情報が無ければ ESP-NOW だけで、テレメトリは出ない）です。
+機体が自分で WiFi を出す `1`（SoftAP）に変えます。USB で機体をつなぎ、`sf monitor` の `stampfly>` に入力します。
+
+```
+param set wifi.mode 1
+param save
+reboot
+```
+
+`wifi.mode` は起動時にだけ読まれるため、再起動してはじめて反映されます。`param save` で NVS（電源を切っても残る保存領域）に書くので、2 回目以降は不要です（`param reset` は既定値（`wifi.mode` = 0）へ戻す命令で、`param save` するまで NVS は変わりません）。
+再起動後、機体は WiFi `StampFly-XXYY`（XXYY は機体ラベルと同じ MAC 下 4 桁）を出します。パスワードの既定は `stampfly`、機体の IP は `192.168.10.1`、チャンネルは `wifi.channel`（既定 1）です。
+
 ### 取得手順
 
-1. StampFly の電源を入れる（バッテリー駆動）
-2. PC を StampFly の WiFi AP（既定 IP `192.168.10.1`）に接続する
+1. StampFly の電源を入れる（バッテリー駆動）。初回は上の「初回の設定」を済ませておく
+2. PC を StampFly の WiFi（SSID `StampFly-XXYY`、既定 IP `192.168.10.1`）に接続する。機体の WiFi にはインターネットが無いので、取得後に元のネットワークへ戻す
 3. `sf log wifi -d 30` を実行する
 
 保存した直後に `sf log check`（後述）が自動実行され、電文の解析エラーや構造の異常があれば
@@ -496,7 +512,9 @@ newest bundle in `logs/` when none is given. A bundle name's extension may be om
 ## 3. sf log wifi
 
 Captures full-rate telemetry over WiFi (UDP) and saves it as a bundle. Just power
-on StampFly and connect to its WiFi AP — no USB setup step is needed beforehand.
+on StampFly and connect the PC to the vehicle's own WiFi (SoftAP). **With the factory setting
+(`wifi.mode` = 0 = STA, no router credentials) telemetry is disabled**, so a one-time change is
+needed over USB first (see "First-time setup" below).
 
 ```bash
 sf log wifi -d 30
@@ -534,8 +552,28 @@ sf log wifi -i 192.168.10.5 --port 8890
 
 ### Capture procedure
 
-1. Power on StampFly (on battery)
-2. Connect the PC to StampFly's WiFi AP (default IP `192.168.10.1`)
+### First-time setup (from the factory state; once)
+
+The factory default of `wifi.mode` is `0` (STA: it joins a router saved with `wifi ssid`/`wifi pass`;
+with no credentials it uses ESP-NOW only and sends no telemetry). Change it to `1` (SoftAP: the
+vehicle serves its own WiFi). Connect the vehicle by USB and type at the `stampfly>` prompt of `sf monitor`:
+
+```
+param set wifi.mode 1
+param save
+reboot
+```
+
+`wifi.mode` is read only at boot, so it takes effect after the reboot. `param save` writes it to
+NVS (storage that survives power-off), so later sessions do not need this (`param reset` restores the defaults, including
+`wifi.mode` = 0, and NVS changes only after `param save`). After the reboot the vehicle serves the WiFi
+`StampFly-XXYY` (XXYY = the last 4 hex digits of the MAC, same as the vehicle label). The default
+password is `stampfly`, the vehicle IP is `192.168.10.1`, and the channel is `wifi.channel` (default 1).
+
+### Steps
+
+1. Power on StampFly (on battery). For the first time, finish the "First-time setup" above
+2. Connect the PC to the vehicle's WiFi (SSID `StampFly-XXYY`, default IP `192.168.10.1`). That WiFi has no Internet, so switch back to your normal network after the capture
 3. Run `sf log wifi -d 30`
 
 Right after saving, `sf log check` (below) runs automatically and reports any wire-format parse
