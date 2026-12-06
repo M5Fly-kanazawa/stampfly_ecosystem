@@ -20,12 +20,13 @@
  * 制御出力を計算し、モーターdutyを発行する。
  *
  * @subscriber estimate_state, command_setpoint, controller_command, system_mode, thrust_excitation_command
- * @publisher control_output, controller_status, actuator_motor, log_stream, nonfinite_status
+ * @publisher control_output, controller_status, actuator_motor, log_stream, nonfinite_status, learned_params
  * @design architecture.md §5 — Main pipeline: Control + Actuation     [OK]
  * @design architecture.md §6 — ControlTask: Control + Actuation       [OK]
  * @design detailed_design.md §8 — ControlTask: 400Hz IMU-sync, pri 23 [OK]
  * @design coding_and_education.md §2 — 1 function 1 responsibility    [OK]
  * @design architecture.md §3 — R13 @publisher/@subscriber annotation  [OK]
+ * @design detailed_design.md §6 — ControlTask never writes NVS: learned values go to learned_params  [OK]
  */
 
 #include "freertos/FreeRTOS.h"
@@ -268,6 +269,26 @@ static sf::ControllerStatus publishControllerStatus(sf::IController& controller)
     return status;   // the log stream records the same facts / ログのストリームも同じ事実を記録する
 }
 
+/// While the craft is disarmed, hand the values learned in the flight that just ended to learned_params, once
+/// (the controller reports them only when learning changed them). ControlTask never writes NVS: LogTask saves the
+/// published values while the craft is disarmed. Whatever ended the flight (landing, impact DISARM, emergency), the
+/// first disarmed cycle publishes them.
+/// 機体が DISARM の間、終わったばかりの飛行で学習した値を learned_params へ 1 回渡す（制御器は、学習が値を変えたときだけ
+/// 報告する）。ControlTask は NVS を書かない: 発行した値は、機体が DISARM の間に LogTask が保存する。飛行が何で終わっても
+/// （着陸・衝撃の DISARM・緊急停止）、DISARM の最初の周期が発行する。
+///
+/// @design detailed_design.md §6 — Learned values are saved by LogTask, never by ControlTask  [OK]
+static void publishLearnedParams(sf::IController& controller, uint32_t& revision)
+{
+    sf::LearnedParams learned = {};
+    if (!controller.fetchLearnedParams(learned)) {
+        return;
+    }
+    learned.revision  = ++revision;
+    learned.timestamp = static_cast<uint32_t>(esp_timer_get_time());
+    sf::learned_params.publish(learned);
+}
+
 /// Inject the ToF-silence level and the airborne fact into the controller's LOCAL copy of the state (the
 /// controller is a core component: it may not read topics).
 /// ToF 出力停止のレベルと airborne の事実を、制御器に渡す「ローカルコピー」の state へ注入する（制御器は
@@ -350,6 +371,7 @@ void ControlTask(void* pvParameters)
     sf::tasks::NonFiniteScope nonfinite(sf::nonfinite_status);
 
     uint32_t thrust_excitation_poll_count = 0;   // armed cycles seen, for the decimated poll of the thrust-excitation queue / 推力励振のキューを間引いて見るための、ARM 中の周期の数
+    uint32_t learned_revision = 0;               // publication counter of learned_params / learned_params の発行の通し番号
 
     while (true) {
         loop_timing.endCycle();   // close the previous cycle before waiting / 待つ前に前の周期を閉じる
@@ -480,6 +502,7 @@ void ControlTask(void* pvParameters)
             // disarm 中も Data Stream は記録を続ける（制御ゼロのレコード）:
             // 静止時センサノイズやハンドリング等の地上データも解析に必要。
             publishLogStream({}, mode.state, mode.sub_mode, sf::ControllerStatus{});
+            publishLearnedParams(controller, learned_revision);   // the flight that just ended, once; never written to NVS here / 終わったばかりの飛行の値を 1 回。ここでは NVS へ書かない
             continue;
         }
 

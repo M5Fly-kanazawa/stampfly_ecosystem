@@ -593,7 +593,7 @@ ESP_LOG（どのタスクでも）──→ ログシンク（sf_core/log_sink.c
 | ApiTask | 50Hz(ポーリング) | 6 | 6KB | 外部API(Tello風 UDP:8889) + スケジュールautotune |
 | TelloStateTask | 10Hz | 6 | 4KB | テレメトリ(Tello状態 UDP:8890) |
 | CLITask | 20Hz | 5 | 8KB | CLI + パラメータ |
-| LogTask | 非同期 | 5 | 6KB | データロガー + Blackbox + ログシンク（ESP_LOG の出力） |
+| LogTask | 非同期 | 5 | 8KB | データロガー + Blackbox + ログシンク（ESP_LOG の出力）+ 学習した値の NVS 保存（DISARM の間だけ） |
 
 ### 統合の理由
 
@@ -932,7 +932,7 @@ The numeric streams (the unified packet 0x50 and the status packet 0x4F of the D
 | ApiTask | 50Hz(polling) | 6 | 6KB | External API(Tello-style UDP:8889) + scheduled autotune |
 | TelloStateTask | 10Hz | 6 | 4KB | Telemetry(Tello state UDP:8890) |
 | CLITask | 20Hz | 5 | 8KB | CLI + Parameters |
-| LogTask | Async | 5 | 6KB | Data Logger + Blackbox + log sink (ESP_LOG output) |
+| LogTask | Async | 5 | 8KB | Data Logger + Blackbox + log sink (ESP_LOG output) + saving the learned values to NVS (disarmed only) |
 
 ### Log Output Path (400 Hz tasks never wait for the console)
 

@@ -62,6 +62,7 @@ Topic<ToFHealth,       Latest, 1>      tof_health;
 Topic<LoopTiming,      Latest, 1>      imu_loop_timing;
 Topic<LoopTiming,      Latest, 1>      control_loop_timing;
 Topic<NonFiniteStatus, Latest, 1>      nonfinite_status;
+Topic<LearnedParams,   Latest, 1>      learned_params;
 Topic<PairingStatus,   Latest, 1>      pairing_state;
 Topic<PairingComplete, Latest, 1>      pairing_complete;
 Topic<PairingDiag,     Latest, 1>      pairing_diag;
@@ -107,6 +108,7 @@ void topics_init()
     imu_loop_timing.init();
     control_loop_timing.init();
     nonfinite_status.init();
+    learned_params.init();
     pairing_state.init();
     pairing_complete.init();
     pairing_diag.init();

@@ -1,0 +1,23 @@
+# persist_learned_params.expect — saved while disarmed after the impact DISARM, before ARM #2; nothing saved after ARM #2
+#                                 衝撃の DISARM の後、ARM #2 の前に DISARM の間に保存される。ARM #2 のあとには保存されない
+#
+# The save lines come from LogTask ("Persist: ..."). The old defect saved every parameter with params::save() ("Saved N
+# parameters to NVS") in the first compute() after the next ARM; the learning no longer calls params::save() at all, so that
+# line must not appear anywhere. The assertions compare first occurrences, so ARM #2 is made after a marker that appears
+# once: the ALT switch going OFF ("Mode change: ALT_HOLD → STABILIZE") at row G.
+# 保存のログは LogTask が出す（"Persist: ..."）。旧不具合は次の ARM の後の最初の compute() で params::save() により全パラメータを
+# 保存した（"Saved N parameters to NVS"）。いまの学習は params::save() を一切呼ばないので、その行はどこにも出てはならない。
+# 判定は最初の出現を比べるので、ARM #2 は 1 回しか出ない目印の後に置く: 行 G の ALT スイッチ OFF（"Mode change: ALT_HOLD → STABILIZE"）。
+exit 0
+log_contains any "Takeoff complete"                       # flight 1 reached FLYING / 飛行 1 が FLYING に達した
+log_contains any "emergency DISARM"                        # the touchdown ended with the impact DISARM / 接地は衝撃の DISARM で終わった
+log_contains any "Persist: saving revision 1 (disarmed)"   # LogTask saved the learned values / LogTask が学習した値を保存した
+log_contains any "Persist: saved revision 1"
+log_contains any "set: hover.thrust_corr"                  # the learner moved the hover thrust / 学習器がホバー推力を動かした
+log_contains any "Mode change: ALT_HOLD → STABILIZE"       # the marker before ARM #2 / ARM #2 の前の目印
+log_absent   any "Saved "                                  # no full save (params::save) at all: the old path is gone / 全件保存（params::save）は一切ない
+log_absent   any "Persist: armed during the save"          # the save was not cut off by an ARM / 保存は ARM に中断されなかった
+log_absent   any "Persist: saving revision 2"              # ARM #2 produced no second save / ARM #2 は 2 回目の保存を生まない
+order "Takeoff complete" "emergency DISARM"                 # the impact DISARM ended flight 1 / 衝撃の DISARM が飛行 1 を終えた
+order "emergency DISARM" "Persist: saving revision 1"       # saved after the flight, disarmed / 飛行の後、DISARM の間に保存
+order "Persist: saved revision 1" "Mode change: ALT_HOLD → STABILIZE"   # finished before the marker, so before ARM #2 / 目印より前、つまり ARM #2 より前に終わった

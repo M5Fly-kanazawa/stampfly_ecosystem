@@ -625,6 +625,21 @@ struct LoopTiming {
     uint32_t armed_over_budget_count;
 };
 
+/// Values the controller learned in flight and wants kept across power cycles (learned_params, ControlTask → LogTask).
+/// ControlTask publishes it once while the craft is disarmed after a flight in which learning changed a value (never
+/// while armed, and it never writes the flash itself); LogTask saves it to NVS while the craft is disarmed.
+/// `revision` counts the publications (0 = nothing learned since boot): the saver writes each revision once.
+/// 制御器が飛行中に学習し、電源を切っても残したい値（learned_params、ControlTask → LogTask）。学習が値を変えた飛行のあと、
+/// 機体が DISARM の間に ControlTask が 1 回発行する（ARM 中は発行せず、自分ではフラッシュを書かない）。LogTask が機体の
+/// DISARM の間に NVS へ保存する。`revision` は発行の通し番号（0 = 起動以降まだ学習なし）。保存する側は 1 つの revision を 1 回だけ書く。
+struct LearnedParams {
+    uint32_t revision;           // publication counter, 0 = nothing learned / 発行の通し番号、0 = 学習なし
+    uint32_t timestamp;          // [us] when published / 発行時刻
+    float    hover_thrust_corr;  // [-] learned hover thrust / (m·g), parameter hover.thrust_corr / 学習したホバー推力 ÷ (m·g)（パラメータ hover.thrust_corr）
+    float    roll_trim;          // [rad] learned roll trim, parameter attitude.roll.trim / 学習したロールのトリム（パラメータ attitude.roll.trim）
+    float    pitch_trim;         // [rad] learned pitch trim, parameter attitude.pitch.trim / 学習したピッチのトリム（パラメータ attitude.pitch.trim）
+};
+
 /// The boundaries of the control path at which ControlTask checks that numbers are finite, from the input
 /// to the motor. The values are the indices of NonFiniteStatus::stage_count.
 /// 制御経路のうち、ControlTask が数の有限性を検査する境界（入力からモータの順）。値は

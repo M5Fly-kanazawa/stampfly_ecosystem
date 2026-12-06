@@ -55,12 +55,14 @@ inline bool needsYawRateDerivativeNotice(float yaw_rate_td_s)
 // -----------------------------------------------------------------------------
 // The defaults of altitude.alt.kp / altitude.vel.kp / altitude.vel.ti_hover changed from 0.45 / 0.1 / 2.5 to
 // 0.85 / 0.12 / 2.0, the counterpart of switching the downward ToF histogram merge off. A value saved in NVS
-// overrides the default, and the on-board learning calls params::save() (which writes EVERY parameter) when a
-// landing ends on the ground, so a craft that has landed that way holds the gains that were live then. The old set is on the safe side
+// overrides the default. Until 2026-12 the on-board learning called params::save() (which writes EVERY parameter) when a
+// landing ended on the ground, so a craft that landed that way with an older firmware holds the gains that were live then (the
+// learning now saves only its own three values, from LogTask). The old set is on the safe side
 // (more phase margin against the faster sensor) but is not the intended behaviour. The values are never rewritten.
 // altitude.alt.kp / altitude.vel.kp / altitude.vel.ti_hover の既定値は、下向き ToF のヒストグラム併合を切ったことと
-// 対で、0.45 / 0.1 / 2.5 から 0.85 / 0.12 / 2.0 に変わった。NVS の保存値は既定値を上書きし、オンボード学習は着陸のたびに
-// params::save()（全パラメータを書く）を呼ぶので、そうして着陸した機体はそのときのゲインを保持している。古い組は
+// 対で、0.45 / 0.1 / 2.5 から 0.85 / 0.12 / 2.0 に変わった。NVS の保存値は既定値を上書きする。2026-12 までオンボード学習は
+// 着陸のたびに params::save()（全パラメータを書く）を呼んでいたので、古いファームでそうして着陸した機体はそのときのゲインを
+// 保持している（いまの学習は自分の 3 つの値だけを LogTask から保存する）。古い組は
 // 安全側（速くなったセンサに対して位相余裕が大きい）だが、意図した挙動ではない。値は書き換えない。
 
 /// Superseded defaults (through 2026-11-22). / 置き換えられた旧既定値（2026-11-22 まで）。
