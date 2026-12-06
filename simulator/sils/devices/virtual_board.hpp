@@ -116,6 +116,15 @@ void sils_board_set_tof_invalid(int invalid);
 // Plant には依存しない。
 void sils_board_set_tof_deadzone(int enabled);
 
+// Scenario `surface`: a raised box (a table) under the craft, in the NED horizontal plane [m] (x north, y east) with its
+// top `height_m` above the floor. While the craft's TRUE horizontal position is inside the box, the downward ToF distance
+// and the optical-flow height are measured from the box top. `enabled` = 0 removes it. The barometer and the plant's floor
+// contact are unchanged (the box is not an obstacle).
+// シナリオ `surface`: 機体の下の持ち上がった箱（机）。NED の水平面 [m]（x 北、y 東）、上面は床から `height_m`。機体の
+// 真の水平位置が箱の中にある間、下向き ToF の距離とオプティカルフローの高さは箱の上面から測る。`enabled` = 0 で取り除く。
+// 気圧計と Plant の床との接触は変えない（箱は障害物ではない）。
+void sils_board_set_surface(int enabled, float x_min, float x_max, float y_min, float y_max, float height_m);
+
 // Fault injection (scenario `tof_offline`): the downward ToF stops answering on the I2C bus (1: every transaction is
 // NACKed, as if its supply or its bus connection were lost) / answers again (0), but without its configuration: no
 // sample until the firmware has reset and initialised it. Unlike `tof_silent` the firmware sees bus errors.

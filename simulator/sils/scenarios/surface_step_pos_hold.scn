@@ -1,0 +1,52 @@
+# surface_step_pos_hold.scn — POS_HOLD (API) crossing a table (a raised surface under the craft) at ~1.0 m
+#                             POS_HOLD（API）で机（機体の下の持ち上がった面）の上を通過する（高さ約 1.0 m）
+#
+# Purpose: as surface_step_alt_hold.scn, but flown by the Tello-style API in POS_HOLD: `command`, `takeoff`
+# (0.5 m), `up 50` (about 1.0 m), then `forward 300` (3 m toward +y), which carries the craft over the
+# table; then 12 s or more over the bare floor before `land`. The scenario channel `surface` makes the downward
+# ToF and the optical flow measure from the table top while the craft's TRUE horizontal position is
+# inside the box; the barometer and the plant's floor contact are unchanged (not an obstacle). The real
+# vehicle was observed (owner, real flights) to climb after passing a table, hit the ceiling and fall;
+# this scenario records what SILS does and bounds the safety-relevant outcome (no climb away, back near the
+# flight height, no crash). The height over the table is NOT checked (follow the table top or hold the
+# height above the floor is a design choice).
+# 目的: surface_step_alt_hold.scn と同じ内容を、Tello 風 API の POS_HOLD で飛ばす: `command`、`takeoff`（0.5 m）、
+# `up 50`（約 1.0 m）、続く `forward 300`（+y へ 3 m）が机の上を通り、その後 12 s 以上は何もない床の上を飛んでから
+# `land`。シナリオのチャネル `surface` は、機体の真の水平位置が箱の中にある間、下向き ToF とオプティカルフローが
+# 机の上面から測るようにする。気圧計と Plant の床との接触は変えない（障害物ではない）。実機（オーナーの実飛行）では
+# 机の上を通過した後に機体が上昇し、天井に当たって落ちた。このシナリオは SILS が何をするかを記録し、安全に関わる結果
+# （上昇して逃げない・飛行高度の近くへ戻る・墜落しない）だけを判定する。机の上の高さは判定しない（設計の選択）。
+#
+# Frame: NED metres (x north, y east, as the `wind` channel). The craft starts at (0, 0) with its nose
+# toward +y, so `forward` moves it toward +y. The table is the box x -1.0..1.0, y 1.4..2.0 (0.6 m along
+# the flight line), top 0.45 m above the floor, put in at 6.0 s while the craft is on the ground at (0, 0).
+# 座標系: NED の m（x 北、y 東。`wind` チャネルと同じ）。機体は (0, 0) から機首を +y に向けて始まるので、`forward` は
+# +y 向き。机は x -1.0..1.0、y 1.4..2.0（飛行線に沿って 0.6 m）、上面は床から 0.45 m。6.0 s に置く（機体は地上の (0, 0)）。
+#
+# Timeline (s) / 時系列:
+#   0 -  6.0  A: boot, still calibration; at 6.0 s the table is put in / 起動、静止較正。6.0 s に机を置く
+#   6.0       B: `command` (SDK mode), `takeoff` / SDK モード、離陸
+#   6.0 - 16.0  C: auto-takeoff to 0.5 m and hold (neutral RC) / 0.5 m へ自動離陸して保持（RC は中立）
+#  16.0       D: `up 50` / 約 1.0 m へ
+#  16.0 - 21.0  E: climb and settle at about 1.0 m / 上昇して整定
+#  21.0       F: `forward 300` / +y へ 3 m
+#  21.0 - 41.0  G: the move runs. The craft enters the table at about 27.0 s and leaves at about 28.4 s;
+#                  the bare floor follows until `land` at 41.0 s (more than 12 s) / 移動。約 27.0 s に机へ入り
+#                  約 28.4 s に出る。その後 41.0 s の `land` まで（12 s 超）何もない床の上
+#  41.0       H: `land` / 着陸
+#  41.0 - 49.0  I: neutral RC through touchdown / 接地まで RC は中立
+#
+# Run: sf sils scenario simulator/sils/scenarios/surface_step_pos_hold.scn --target vehicle --duration 53000000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot at rest — still calibration completes
+   +    surface -1.0 1.0 1.4 2.0 0.45                                            # table: x -1..1, y 1.4..2.0, top 0.45 m
+   +    api  "command"                                                           # B: enter SDK mode
+   +    api  "takeoff"                                                           # B: take off -> POS_HOLD hover at 0.5 m
+   +    rc   2048  2048   2048    2048  0     10000     50                       # C: neutral RC while the API flies
+   +    api  "up 50"                                                             # D: climb 50 cm to about 1.0 m
+   +    rc   2048  2048   2048    2048  0     5000      50                       # E: neutral RC, settle at about 1.0 m
+   +    api  "forward 300"                                                       # F: 3 m toward +y, over the table
+   +    rc   2048  2048   2048    2048  0     20000     50                       # G: the move, then bare floor
+   +    api  "land"                                                              # H: autonomous landing
+   +    rc   2048  2048   2048    2048  0     8000      50                       # I: neutral RC through touchdown

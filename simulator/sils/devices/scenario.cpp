@@ -46,7 +46,7 @@ extern "C" void sils_scenario_register_api_inject(void (*fn)(const char*))
     g_api_inject_fn = fn;
 }
 
-enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro };
+enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro, Surface };
 
 // Which injector an "rc"-family event uses: the paired transmitter (rc), a
 // different non-paired one exercised AFTER bind (rc_foreign — crosstalk test), or
@@ -112,6 +112,13 @@ struct Event {
     // tof_offline: the downward ToF does not answer on the bus (1) / answers again, unconfigured (0) (fault injection).
     // tof_offline: 下向き ToF がバスに応答しない（1）/ 再び応答する（0）（故障注入）。
     int   tof_offline = 0;
+
+    // surface: a raised box under the craft, in the NED horizontal plane [m] (x = north, y = east, as `wind`),
+    // top height [m above the floor]. surface_on = 0 removes it.
+    // surface: 機体の下の持ち上がった箱。NED の水平面 [m]（x = 北、y = 東。`wind` と同じ）、上面の高さ [床からの m]。
+    // surface_on = 0 で取り除く。
+    int   surface_on = 0;
+    float surface_x_min = 0.0f, surface_x_max = 0.0f, surface_y_min = 0.0f, surface_y_max = 0.0f, surface_height = 0.0f;
 
     // param: firmware parameter name (text) and value, applied mid-run (fault / error injection).
     // param: ファームのパラメータ名（text）と値。実行中に適用する（故障・誤差の注入）。
@@ -414,6 +421,50 @@ int parseHandleChannel(const std::string& ch, std::istringstream& iss, Event& e,
     return 1;
 }
 
+// Parse the `surface` channel (same return convention as parseTofChannel()).
+// `surface` チャネルを解釈する（戻り値の約束は parseTofChannel() と同じ）。
+int parseSurfaceChannel(const std::string& ch, std::istringstream& iss, Event& e, const char* path, int lineno)
+{
+    if (ch != "surface") return 0;
+    // surface <x_min> <x_max> <y_min> <y_max> <height> — a raised box under the craft (NED metres: x north, y east, the
+    // frame of `wind`; height above the floor). The downward ToF and the optical flow see its top while the craft's true
+    // horizontal position is inside it. `surface off` removes it. One box at a time.
+    // surface <x_min> <x_max> <y_min> <y_max> <height> — 機体の下の持ち上がった箱（NED の m。x は北、y は東で `wind` と
+    // 同じ座標系。height は床からの高さ）。機体の真の水平位置が箱の中にある間、下向き ToF とオプティカルフローは
+    // その上面を見る。`surface off` で取り除く。同時に 1 つ。
+    e.ch = Channel::Surface;
+    std::string first;
+    if (!(iss >> first)) { err(path, lineno, "surface needs <x_min> <x_max> <y_min> <y_max> <height> or off"); return -1; }
+    if (first == "off") { e.surface_on = 0; return 1; }
+    e.surface_on = 1;
+    try { e.surface_x_min = std::stof(first); } catch (...) {
+        err(path, lineno, "surface needs <x_min> <x_max> <y_min> <y_max> <height> or off"); return -1;
+    }
+    if (!(iss >> e.surface_x_max >> e.surface_y_min >> e.surface_y_max >> e.surface_height)) {
+        err(path, lineno, "surface needs <x_min> <x_max> <y_min> <y_max> <height> or off"); return -1;
+    }
+    if (e.surface_x_min >= e.surface_x_max || e.surface_y_min >= e.surface_y_max || e.surface_height <= 0.0f) {
+        err(path, lineno, "surface needs x_min < x_max, y_min < y_max and height > 0"); return -1;
+    }
+    return 1;
+}
+
+// Apply a `surface` event.
+// `surface` の事象を適用する。
+void applySurfaceEvent(const Event& e)
+{
+    sils_board_set_surface(e.surface_on, e.surface_x_min, e.surface_x_max, e.surface_y_min, e.surface_y_max,
+                           e.surface_height);
+    char note[128];
+    if (e.surface_on) {
+        std::snprintf(note, sizeof(note), "x %.3f..%.3f y %.3f..%.3f height %.3f", e.surface_x_min, e.surface_x_max,
+                      e.surface_y_min, e.surface_y_max, e.surface_height);
+    } else {
+        std::snprintf(note, sizeof(note), "off");
+    }
+    sils_emu_record_note("surface", note);
+}
+
 // Parse the channels beyond rc / key / api / wind / fault / bias / btn: the downward-ToF fault injection,
 // `param` and `handle`. Return value as parseTofChannel().
 // rc / key / api / wind / fault / bias / btn の他のチャネルを解釈する: 下向き ToF の故障注入、`param`、`handle`。
@@ -427,6 +478,8 @@ int parseExtraChannel(const std::string& ch, std::istringstream& iss, Event& e, 
     result = parseBatteryChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     result = parseBaroChannel(ch, iss, e, path, lineno);
+    if (result != 0) return result;
+    result = parseSurfaceChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     return parseHandleChannel(ch, iss, e, path, lineno);
 }
@@ -563,6 +616,7 @@ void applyExtraEvent(const Event& e)
         case Channel::Handle:      applyHandleEvent(e); break;
         case Channel::Battery:     applyBatteryEvent(e); break;
         case Channel::Baro:        applyBaroEvent(e);   break;
+        case Channel::Surface:     applySurfaceEvent(e); break;
         default:                   break;
     }
 }
@@ -972,6 +1026,7 @@ void sils_scenario_driver_task(void* /*arg*/)
             case Channel::Param:
             case Channel::Battery:
             case Channel::Baro:
+            case Channel::Surface:
             case Channel::Handle:
                 applyExtraEvent(e);   // ToF fault injection, param, handle / ToF の故障注入、param、handle
                 break;

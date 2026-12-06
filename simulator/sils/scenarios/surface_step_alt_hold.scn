@@ -1,0 +1,59 @@
+# surface_step_alt_hold.scn — ALT_HOLD crossing a table (a raised surface under the craft) at ~1.0 m
+#                             ALT_HOLD で机（機体の下の持ち上がった面）の上を通過する（高さ約 1.0 m）
+#
+# Purpose: characterise what the craft does while a raised surface passes under the downward ToF and
+# the optical flow, and AFTER the surface ends. SILS had no terrain (both sensors saw the floor at
+# z = 0). The scenario channel `surface` adds one box: the sensors measure from its top while the
+# craft's TRUE horizontal position is inside it. The barometer and the plant's floor contact are
+# unchanged (the table is not an obstacle). The real vehicle was observed (owner, real flights) to climb
+# after it had passed over a table in ALT_HOLD / POS_HOLD, hit the ceiling and fall; this scenario only
+# records what SILS does, and bounds the safety-relevant outcome (no climb away, back near the flight
+# height, no crash). It does NOT check the height over the table (follow the table top or hold the
+# height above the floor is a design choice).
+# 目的: 下向き ToF とオプティカルフローの下を持ち上がった面が通る間と、面が終わった「後」に機体が何をするかを
+# 特徴づける。SILS には地形が無かった（2 つのセンサとも床 z = 0 を見ていた）。シナリオのチャネル `surface` が箱を
+# 1 つ足す: 機体の真の水平位置が箱の中にある間、センサは箱の上面から測る。気圧計と Plant の床との接触は変えない
+# （机は障害物ではない）。実機（オーナーの実飛行）では、ALT_HOLD / POS_HOLD で机の上を通過した後に機体が上昇し、
+# 天井に当たって落ちた。このシナリオは SILS が何をするかを記録し、安全に関わる結果（上昇して逃げない・飛行高度の
+# 近くへ戻る・墜落しない）だけを判定する。机の上の高さは判定しない（机の上面を追うか、床からの高さを保つかは設計の選択）。
+#
+# Frame: NED metres (x north, y east, as the `wind` channel). The craft starts at (0, 0) with its nose
+# toward +y; the pitch stick BELOW centre (raw < 2048) moves it toward +y. The table is the box
+# x -1.0..1.0, y 1.4..2.0 (0.6 m long along the flight line), top 0.45 m above the floor, put in at 6.0 s
+# while the craft is still on the ground at (0, 0), outside the box.
+# 座標系: NED の m（x 北、y 東。`wind` チャネルと同じ）。機体は (0, 0) から機首を +y に向けて始まり、ピッチ
+# スティックが中央より下（raw < 2048）だと +y 向きに動く。机は x -1.0..1.0、y 1.4..2.0（飛行線に沿って 0.6 m）、
+# 上面は床から 0.45 m。6.0 s に置く（機体はまだ地上の (0, 0) にいて、箱の外）。
+#
+# Timeline (s) / 時系列:
+#   0 -  6.0  A: boot, still calibration / 起動、静止較正
+#   6.0       surface event: the table is put in / 机を置く
+#   6.0 -  7.5  B: ALT switch ON while disarmed / 地上で ALT スイッチ ON
+#   7.5 -  8.5  C: ARM in ALT_HOLD; the auto-takeoff starts / ALT_HOLD で ARM、自動離陸が始まる
+#   8.5 - 13.5  D: auto-takeoff, hold 0.5 m / 自動離陸、0.5 m を保持
+#  13.5 - 16.5  E: throttle stick up (raw 3072) for 3 s: climb to about 1.0 m / スロットルを上げて約 1.0 m へ上昇
+#  16.5 - 21.5  F: stick centre, hold about 1.0 m (the flight height above the floor) / 約 1.0 m を保持
+#  21.5 - 22.5  G: pitch stick forward (raw 1700) for 1 s: the craft accelerates toward +y / 前進
+#  22.5 - 36.5  H: stick centre; the craft keeps moving. It enters the table at about 24.2 s and leaves at
+#                  about 25.2 s (about 0.6 m/s, 1 s over the table); the bare floor follows for 11 s or more,
+#                  until the end of the flight at 37.0 s / スティック中央。約 24.2 s に机へ入り約 25.2 s に出る
+#                  （約 0.6 m/s、机の上は 1 s）。その後 11 s 以上は何もない床の上
+#  36.5 - 37.0  I: release the ARM button / ARM ボタンを離す
+#  37.0 - 43.0  J: DISARM in ALT_HOLD -> auto-land / ALT_HOLD での DISARM = 自動着陸
+#  43.0 - 43.6  K: settle / 整定
+#
+# Run: sf sils scenario simulator/sils/scenarios/surface_step_alt_hold.scn --target vehicle --duration 46600000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot at rest — still calibration completes
+   +    surface -1.0 1.0 1.4 2.0 0.45                                            # table: x -1..1, y 1.4..2.0, top 0.45 m
+   +    rc   2048  2048   2048    2048  0     1500      50        1              # B: ALT switch ON while disarmed
+   +    rc   2048  2048   2048    2048  1     1000      50        1              # C: ARM in ALT_HOLD — auto-takeoff starts
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # D: auto-takeoff, hold 0.5 m
+   +    rc   3072  2048   2048    2048  1     3000      50        1              # E: throttle up 3 s — climb to about 1.0 m
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # F: hold about 1.0 m
+   +    rc   2048  2048   1700    2048  1     1000      50        1              # G: pitch forward 1 s (toward +y)
+   +    rc   2048  2048   2048    2048  1     14000     50        1              # H: coast over the table and 11 s or more of bare floor
+   +    rc   2048  2048   2048    2048  0     500       50        1              # I: release the ARM button
+   +    rc   2048  2048   2048    2048  1     6000      50        1              # J: DISARM in ALT_HOLD -> auto-land
+   +    rc   2048  2048   2048    2048  0     600       50                       # K: settle

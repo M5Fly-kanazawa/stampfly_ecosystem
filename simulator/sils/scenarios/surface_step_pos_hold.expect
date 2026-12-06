@@ -1,0 +1,33 @@
+# surface_step_pos_hold.expect — POS_HOLD (API) crossing a 0.45 m table at about 1.0 m: no climb away, back near the flight height, no crash
+# POS_HOLD（API）で高さ約 1.0 m、0.45 m の机の上を通過: 上昇して逃げない・飛行高度の近くへ戻る・墜落しない
+#
+# Safety requirement only. The height over the table is NOT checked (design choice). The bounds come from the runs (SILS,
+# noise off) of table 0.15 / 0.30 / 0.45 m at flight heights 0.5 and 1.0 m (flight height 1.0 m, table 0.45 m: maximum true
+# height 1.476 m, minimum 0.905 m after the table; true height 5 s after leaving 1.099 m, 0.975-1.099 m in the window below):
+#   - alt_max < 1.60 m = flight height 1.0 + table 0.45 + 0.15 (SILS has no ceiling: "does not climb away"); below the 1.63 m
+#     limit of the emulated ToF.
+#   - alt_min > 0.75 m from the start of the move: no crash or fall (the lowest true height after the table is 0.905 m).
+#   - window 33.5-38.5 s = 5.1-10.1 s after the craft leaves the table (about 28.4 s): true height within 0.85-1.25 m.
+# 安全の要件だけを判定する。机の上の高さは設計の選択で、判定しない。上下限は実行（SILS、ノイズなし）から: 机 0.15 / 0.30 /
+# 0.45 m × 飛行高度 0.5 / 1.0 m（飛行高度 1.0 m・机 0.45 m: 真の高さの最大 1.476 m、机の後の最小 0.905 m、机を出て 5 s 後
+# 1.099 m、下の窓では 0.975〜1.099 m）。
+#   - alt_max < 1.60 m = 飛行高度 1.0 + 机 0.45 + 0.15（SILS に天井は無い: 「上昇して逃げない」）。模擬した ToF の上限 1.63 m の内側。
+#   - alt_min > 0.75 m（移動の開始から）: 墜落・落下がない（机の後の真の高さの最低は 0.905 m）。
+#   - 窓 33.5〜38.5 s = 机を出て（約 28.4 s）5.1〜10.1 s 後: 真の高さが 0.85〜1.25 m。
+exit 0
+log_contains any "cmd: command"
+log_contains any "cmd: takeoff"
+log_contains any "Mode change: STABILIZE → POS_HOLD"
+log_contains any "Auto-takeoff complete"
+log_contains any "cmd: up 50"
+log_contains any "cmd: forward 300"
+log_contains any "cmd: land"
+log_contains any "Transition: LANDING → IDLE_GROUND"
+log_absent  any "SILS surface: craft below the table top"      # the table is lower than the flight height
+order "cmd: forward 300" "cmd: land"
+order "cmd: land" "Impact detected"                            # the only impact is the touchdown of the landing
+metric alt_max < 1.60 in 20.0 41.0      # does not climb away (1.0 m flight + 0.45 m table + 0.15 m)
+metric alt_min > 0.75 in 21.0 41.0      # no fall: after the table the lowest true height is 0.905 m
+metric alt_min > 0.85 in 33.5 38.5      # back near the flight height after the table ...
+metric alt_max < 1.25 in 33.5 38.5      # ... and not above it
+metric alt_max < 0.05 in 47.0 49.0      # landed
