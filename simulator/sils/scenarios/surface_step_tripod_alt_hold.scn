@@ -25,13 +25,15 @@
 # ALT normal / fast pulse and POS_HOLD; noise off for 132 runs and noise n2 with 3 seeds for 54): NO CLIMB AWAY. This
 # run: the craft is over the object for 0.19 s, the ToF returns 4 short-range samples (0.316 m, status 0) between two
 # invalid samples (status 7), the estimated altitude does not follow them, and the true altitude stays within
-# +0.05 m of the flight height afterwards. The real vehicle climbed; SILS does not reproduce it (a gap in SILS, not
-# evidence that the firmware is safe).
+# +0.05 m of the flight height afterwards. With a top of 0.60-0.80 m as one step every reading differs from the estimate
+# by more than 0.5 m and is rejected, so this scenario does not climb. A lower top (0.40-0.45 m) does climb: see
+# surface_step_low_object_alt_hold (the real tripod may still give in-between readings; not known).
 # 掃引の結果（SILS、186 本: 箱 0.06 / 0.12 / 0.25 m、上面 0.60 / 0.70 / 0.80 m、飛行高度 0.8 / 0.9 / 1.0 / 1.2 m、ALT の
 # 通常・速いパルスと POS_HOLD。ノイズなしが 132 本、ノイズ n2・シード 3 つが 54 本）: 上昇して逃げる事象は無い。この
 # 実行: 物体の上は 0.19 s、ToF は無効（status 7）の標本 2 つの間に近距離の標本 4 つ（0.316 m、status 0）を返し、推定の高度は
-# それに従わず、真の高度はその後も飛行高度の +0.05 m 以内。実機は上昇したが SILS は再現しない（SILS の差であり、
-# ファームが安全である証拠ではない）。
+# それに従わず、真の高度はその後も飛行高度の +0.05 m 以内。上面 0.60〜0.80 m の 1 段の段差では、どの読みも
+# 推定との差が 0.5 m を超えて棄却されるので、このシナリオは上昇しない。上面がもっと低い（0.40〜0.45 m）と上昇する:
+# surface_step_low_object_alt_hold を見よ（実際の三脚が中間の読みを返す可能性は未確認）。
 #
 # Not modelled: the ToF beam seeing both the tripod and the floor at the edges (here a hard step, one sample), the ToF
 # range 1.63-2.0 m (the emulated ToF has no target above 1.63 m), the real tripod's shape (legs, head), the flow texture

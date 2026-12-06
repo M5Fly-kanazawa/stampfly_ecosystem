@@ -2,7 +2,9 @@
 # POS_HOLD（API）で高さ約 1.0 m、0.12 m の三脚（上面 0.70 m）の上を通過: 上昇して逃げない・飛行高度の近くへ戻る・墜落しない
 #
 # Safety requirement only; the height over the object is not checked. The real vehicle climbed to the ceiling (about 2 m)
-# after passing over the tripod; SILS does not reproduce it, and these bounds only say that SILS stays as measured.
+# after passing over the tripod. With a top of 0.60-0.80 m as one step every reading is rejected (more than 0.5 m from the
+# estimate), so this scenario does not climb and these bounds only say that SILS stays as measured; a lower top (0.40-0.45 m)
+# does climb: see surface_step_low_object_alt_hold.
 # Measured on this scenario (SILS, noise off): pre-object true height 1.006 m; over the object 27.654-27.912 s (0.26 s);
 # true height after the object (27.912 s to `land` at 45.0 s): minimum 0.985 m, maximum 1.011 m; in the window 5-10 s after
 # the object (33.0-38.0 s): 0.990-1.008 m. The sweep (186 runs) gave a maximum true height of 1.277 m in any run and never
@@ -13,8 +15,10 @@
 #   - window 33.0-38.0 s (5.1-10.1 s after the object): 0.85-1.25 m = flight height 1.0 m +-0.25 m (measured 0.990-1.008 m).
 #   - log_absent "SILS surface: craft below the table top"; the only impact is the landing touchdown (order check).
 #   - landed: alt_max < 0.05 m after 52.0 s (measured 0.021 m). `surface off` before `land` removes the object, so the landing is never over it.
-# 安全の要件だけを判定する。物体の上の高さは判定しない。実機は三脚の上を通過した後、天井（約 2 m）まで上昇した。SILS は
-# それを再現せず、この上下限は SILS が測った値の範囲に収まることだけを言う。このシナリオの実測（SILS、ノイズなし）: 物体の
+# 安全の要件だけを判定する。物体の上の高さは判定しない。実機は三脚の上を通過した後、天井（約 2 m）まで上昇した。上面
+# 0.60〜0.80 m の 1 段の段差では、どの読みも棄却される（推定との差が 0.5 m 超）ので、このシナリオは上昇せず、この上下限は
+# SILS が測った値の範囲に収まることだけを言う。上面がもっと低い（0.40〜0.45 m）と上昇する: surface_step_low_object_alt_hold。
+# このシナリオの実測（SILS、ノイズなし）: 物体の
 # 手前の真の高さ 1.006 m、物体の上 27.654〜27.912 s（0.26 s）、物体の後（27.912 s から 45.0 s の `land` まで）の真の高さは
 # 最小 0.985 m・最大 1.011 m、物体の 5〜10 s 後（33.0〜38.0 s）は 0.990〜1.008 m。掃引（186 本）でどの実行も最大 1.277 m、
 # 1.63 m（モデルの ToF の限界）・1.9 m・2.0 m に達した実行は無い。

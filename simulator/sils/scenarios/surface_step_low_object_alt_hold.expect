@@ -1,0 +1,26 @@
+# surface_step_low_object_alt_hold.expect — ALT_HOLD over a LOW 0.12 m object (top 0.40 m) at about 1.0 m: must not climb away (KNOWN FAILURE, SILS reproduces the real climb)
+# ALT_HOLD で高さ約 1.0 m、低い 0.12 m の物体（上面 0.40 m）の上を通過: 上昇して逃げてはならない（既知の不合格。SILS が実機の上昇を再現する）
+#
+# The requirement is the same as for the tripod scenarios (no climb away); this scenario fails it today. The decisive check
+# is `metric alt_max < 1.60 in 23.5 25.5`: the TRUE height (alt_max is -pos_z of the truth stream in lib/sfcli/commands/sils.py,
+# not the estimate). The craft enters the object at 24.53 s (true position in the box 24.5295-24.7195 s); the window is 1.0 s
+# before to 1.0 s after the entry. 1.60 m separates the runaway (above 2.0 m within 1 s) from the ordinary transient (the
+# non-climbing runs of the sweeps peaked at 1.24 m at most).
+# Measured: alt_max 2.113 m in the window (pre-object height 1.026 m), so the check fails by 0.51 m; the true height later
+# peaks at 3.85 m (27.88 s, the SILS-only runaway beyond the real ceiling of about 2 m, no ceiling in SILS). Margin to
+# the line when it passes: a fix must keep alt_max below 1.60 m; the non-climbing peak 1.24 m leaves 0.36 m.
+# One takeoff and one ARM only; the SILS landing (ToF silent, FLYING -> LANDING about 1.2-1.3 s after the object) follows
+# and the craft ends on the ground. The other checks pass today, so the failure is the one decisive check.
+# 要件は三脚のシナリオと同じ（上昇して逃げない）。このシナリオは今それを満たさない。決め手は
+# `metric alt_max < 1.60 in 23.5 25.5`: 真の高さ（alt_max は sils.py で truth ストリームの -pos_z、推定ではない）。機体が
+# 物体に入るのは 24.53 s（真の位置が箱の中: 24.5295〜24.7195 s）で、窓は入る 1.0 s 前から 1.0 s 後まで。1.60 m は暴走
+# （1 s 以内に 2.0 m 超）と通常の過渡（掃引の上昇しない実行の最大 1.24 m）を分ける。
+# 実測: 窓の alt_max は 2.113 m（物体の手前の高さ 1.026 m）で、線を 0.51 m 超えて不合格。真の高さはその後 3.85 m（27.88 s）
+# まで上がる（実機の天井約 2 m を超える SILS だけの暴走。SILS に天井は無い）。直ったときの余裕: 修正後も alt_max を
+# 1.60 m 未満に保つこと。上昇しない実行の最大 1.24 m に対して 0.36 m の余裕。
+# 離陸と ARM は 1 回だけ。その後 SILS の着陸（ToF が測れなくなったことによる。物体の約 1.2〜1.3 s 後に FLYING -> LANDING）が来て、機体は地上で
+# 終わる。他の検査は今も合格し、不合格は決め手の 1 行だけ。
+xfail: readings of a 0.40 m object inside the 0.5 m ToF test pull the estimated height and vertical velocity down; the floor readings are then rejected for good and the craft climbs at full thrust; firmware not fixed yet (simulation-policy backlog #28)
+exit 0
+log_contains any "Auto-takeoff complete"
+metric alt_max < 1.60 in 23.5 25.5      # does not climb away (measured 2.113 m: fails)
