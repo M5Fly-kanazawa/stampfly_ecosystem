@@ -1,0 +1,78 @@
+# surface_step_tripod_pos_hold.scn — POS_HOLD (API) passing over a camera tripod (a small object seen for an instant) at ~1.0 m
+#                                    POS_HOLD（API）でカメラ三脚（一瞬だけ見える小さな物体）の上を通過する（高さ約 1.0 m）
+#
+# The owner's real case, flown by the Tello-style API: the real vehicle, flying in ALT_HOLD / POS_HOLD at about 0.9-1.0 m,
+# passed over a camera tripod (top 0.6-0.8 m above the floor, small seen from above); the downward ToF saw it only for an
+# instant. After the craft had passed it, the real vehicle climbed, hit the ceiling (about 2 m) and fell from the impact.
+# This scenario: `command`, `takeoff` (0.5 m), `up 50` (about 1.0 m), `forward 300` (3 m toward +y, over the object),
+# 24 s of neutral RC, `surface off`, `land`. It bounds the safety-relevant outcome only (no climb away, back near the flight
+# height, no crash, the only impact is the landing).
+# オーナーの実際の事例を Tello 風 API で飛ばす: 実機が ALT_HOLD / POS_HOLD で高さ約 0.9〜1.0 m を飛び、カメラ三脚（上面が
+# 床から 0.6〜0.8 m、上から見ると小さい）の上を通過した。下向き ToF が見たのは一瞬だけ。通過した後、実機は上昇して天井
+# （約 2 m）に当たり、衝撃で落ちた。このシナリオ: `command`、`takeoff`（0.5 m）、`up 50`（約 1.0 m）、`forward 300`（+y へ
+# 3 m、物体の上を通る）、RC 中立で 24 s、`surface off`、`land`。安全に関わる結果（上昇して逃げない・飛行高度の近くへ戻る・
+# 墜落しない・衝撃は着陸の接地だけ）だけを判定する。
+#
+# Object model: the scenario channel `surface` — one box in the NED horizontal plane (x north, y east, as `wind`), top
+# 0.70 m above the floor, here 0.12 x 0.12 m (x -0.06..0.06, y 1.64..1.76) on the flight line. While the craft's TRUE
+# horizontal position is inside it, the downward ToF distance (tilt included) and the optical-flow height are measured
+# from the top. The barometer and the plant's floor contact are unchanged (the object is not an obstacle). The craft
+# starts at (0, 0) with its nose toward +y, so `forward` moves it toward +y. `surface off` just before `land` removes the
+# object, so the landing can never be on it (in this run the craft is at y = 2.8 m, 1.0 m from the object, then).
+# 物体のモデル: シナリオのチャネル `surface` — NED の水平面（x 北、y 東。`wind` と同じ）の箱 1 つ。上面は床から 0.70 m、
+# ここでは 0.12 x 0.12 m（x -0.06..0.06、y 1.64..1.76）で飛行線上に置く。機体の真の水平位置が箱の中にある間、下向き ToF の
+# 距離（傾きを含む）とオプティカルフローの高さを上面から測る。気圧計と Plant の床との接触は変えない（物体は障害物では
+# ない）。機体は (0, 0) から機首を +y に向けて始まるので `forward` は +y 向き。`land` の直前の `surface off` で物体を
+# 取り除くので、着陸が物体の上になることはない（この実行では機体は y = 2.8 m で、物体から 1.0 m）。
+#
+# Result of the sweep (SILS, 186 runs: boxes 0.06 / 0.12 / 0.25 m, tops 0.60 / 0.70 / 0.80 m, flight 0.8 / 0.9 / 1.0 / 1.2 m,
+# ALT normal / fast pulse and POS_HOLD; noise off for 132 runs and noise n2 with 3 seeds for 54): NO CLIMB AWAY. This
+# run: the craft is over the object for 0.26 s, the ToF returns 7 short-range samples (0.300 m, status 0) between two
+# invalid samples (status 7), the estimated altitude does not follow them, and the true altitude stays within -0.02 /
+# +0.02 m of the flight height afterwards. In POS_HOLD with the object at 0.8-0.9 m flight the craft moves back and forth
+# over the object (2-5 intervals over it, up to 1 s each). With a top of 0.60-0.80 m as one step every reading differs from the
+# estimate by more than 0.5 m and is rejected, so this scenario does not climb. A lower top (0.40-0.45 m) does climb: see
+# surface_step_low_object_alt_hold (the real tripod may still give in-between readings; not known).
+# 掃引の結果（SILS、186 本: 箱 0.06 / 0.12 / 0.25 m、上面 0.60 / 0.70 / 0.80 m、飛行高度 0.8 / 0.9 / 1.0 / 1.2 m、ALT の
+# 通常・速いパルスと POS_HOLD。ノイズなしが 132 本、ノイズ n2・シード 3 つが 54 本）: 上昇して逃げる事象は無い。この
+# 実行: 物体の上は 0.26 s、ToF は無効（status 7）の標本 2 つの間に近距離の標本 7 つ（0.300 m、status 0）を返し、推定の高度は
+# それに従わず、真の高度はその後も飛行高度の -0.02 / +0.02 m 以内。POS_HOLD で飛行高度 0.8〜0.9 m の物体では、機体が物体の
+# 上を行き来する（物体の上に 2〜5 回、各 1 s まで）。上面 0.60〜0.80 m の 1 段の段差では、どの読みも推定との差が
+# 0.5 m を超えて棄却されるので、このシナリオは上昇しない。上面がもっと低い（0.40〜0.45 m）と上昇する:
+# surface_step_low_object_alt_hold を見よ（実際の三脚が中間の読みを返す可能性は未確認）。
+#
+# Not modelled: the ToF beam seeing both the tripod and the floor at the edges (here a hard step, one sample), the ToF
+# range 1.63-2.0 m (the emulated ToF has no target above 1.63 m), the real tripod's shape (legs, head), the flow texture
+# and reflectivity of its top, the barometer (it keeps reading the height above the floor), the ceiling (SILS has none),
+# and the object as an obstacle.
+# 模擬していないもの: 縁で ToF のビームが三脚と床の両方を見ること（ここでは 1 標本の段差）、ToF の 1.63〜2.0 m の範囲
+# （模擬した ToF は 1.63 m より上では目標なし）、実際の三脚の形（脚・雲台）、上面のフローの模様と反射率、気圧計（床からの
+# 高さを読み続ける）、天井（SILS には無い）、障害物としての物体。
+#
+# Timeline (s) / 時系列:
+#   0 -  6.0   A: boot, still calibration; at 6.0 s the object is put in / 起動、静止較正。6.0 s に物体を置く
+#   6.0        B: `command` (SDK mode), `takeoff` / SDK モード、離陸
+#   6.0 - 16.0   C: auto-takeoff to 0.5 m and hold (neutral RC) / 0.5 m へ自動離陸して保持（RC は中立）
+#  16.0        D: `up 50` / 約 1.0 m へ
+#  16.0 - 21.0   E: climb and settle at about 1.0 m / 上昇して整定
+#  21.0        F: `forward 300` / +y へ 3 m
+#  21.0 - 45.0   G: the move runs. The craft is over the object from about 27.65 to 27.91 s; the flight goes on 17 s after
+#                   it / 移動。約 27.65〜27.91 s に物体の上。その後 17 s 飛ぶ
+#  45.0        H: `surface off`, then `land` / 物体を取り除き、着陸
+#  45.0 - 53.0   I: neutral RC through touchdown / 接地まで RC は中立
+#
+# Run: sf sils scenario simulator/sils/scenarios/surface_step_tripod_pos_hold.scn --target vehicle --duration 57000000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot at rest — still calibration completes
+   +    surface -0.06 0.06 1.64 1.76 0.70                                        # tripod: 0.12 x 0.12 m on the flight line, top 0.70 m
+   +    api  "command"                                                           # B: enter SDK mode
+   +    api  "takeoff"                                                           # B: take off -> POS_HOLD hover at 0.5 m
+   +    rc   2048  2048   2048    2048  0     10000     50                       # C: neutral RC while the API flies
+   +    api  "up 50"                                                             # D: climb 50 cm to about 1.0 m
+   +    rc   2048  2048   2048    2048  0     5000      50                       # E: neutral RC, settle at about 1.0 m
+   +    api  "forward 300"                                                       # F: 3 m toward +y, over the object
+   +    rc   2048  2048   2048    2048  0     24000     50                       # G: the move, then bare floor
+   +    surface off                                                              # H: the landing is never over the object
+   +    api  "land"                                                              # H: autonomous landing
+   +    rc   2048  2048   2048    2048  0     8000      50                       # I: neutral RC through touchdown

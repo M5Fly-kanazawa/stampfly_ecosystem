@@ -1,0 +1,44 @@
+# surface_step_tripod_alt_hold.expect — ALT_HOLD over a 0.12 m camera tripod (top 0.70 m) at about 1.0 m: no climb away, back near the flight height, no crash
+# ALT_HOLD で高さ約 1.0 m、0.12 m の三脚（上面 0.70 m）の上を通過: 上昇して逃げない・飛行高度の近くへ戻る・墜落しない
+#
+# Safety requirement only; the height over the object is not checked. The real vehicle climbed to the ceiling (about 2 m)
+# after passing over the tripod. With a top of 0.60-0.80 m as one step every reading is rejected (more than 0.5 m from the
+# estimate), so this scenario does not climb and these bounds only say that SILS stays as measured; a lower top (0.40-0.45 m)
+# does climb: see surface_step_low_object_alt_hold.
+# Measured on this scenario (SILS, noise off): pre-object true height 1.025 m (mean of 1.5 s before the object); over the
+# object 24.529-24.717 s (0.19 s); true height after the object (24.717 s to the DISARM at 41.0 s): minimum 1.012 m,
+# maximum 1.047 m; in the window 5-10 s after the object (29.8-34.8 s): 1.030-1.042 m. The sweep (186 runs) gave a maximum
+# true height of 1.277 m in any run and never reached 1.63 m (ToF limit of the model), 1.9 m or 2.0 m.
+#   - alt_max < 1.32 m = pre-object height 1.025 m + 0.30 m (the bound asked for; measured 1.047 m). It is far below the
+#     1.9 m ceiling margin and below the 1.63 m limit of the emulated ToF.
+#   - alt_min > 0.85 m: no fall or crash after the object (measured 1.012 m).
+#   - window 29.8-34.8 s (5.1-10.1 s after the object): 0.85-1.25 m = flight height 1.0 m +-0.25 m (measured 1.030-1.042 m).
+#   - log_absent "SILS surface: craft below the table top"; the only impact is the auto-landing touchdown (order check).
+#   - landed: alt_max < 0.05 m after 47.2 s (measured 0.021 m). The craft is at y of about 13 m at the landing, not over the object.
+# 安全の要件だけを判定する。物体の上の高さは判定しない。実機は三脚の上を通過した後、天井（約 2 m）まで上昇した。上面
+# 0.60〜0.80 m の 1 段の段差では、どの読みも棄却される（推定との差が 0.5 m 超）ので、このシナリオは上昇せず、この上下限は
+# SILS が測った値の範囲に収まることだけを言う。上面がもっと低い（0.40〜0.45 m）と上昇する: surface_step_low_object_alt_hold。
+# このシナリオの実測（SILS、ノイズなし）: 物体の
+# 手前の真の高さ 1.025 m（物体の前 1.5 s の平均）、物体の上 24.529〜24.717 s（0.19 s）、物体の後（24.717 s から 41.0 s の
+# DISARM まで）の真の高さは最小 1.012 m・最大 1.047 m、物体の 5〜10 s 後（29.8〜34.8 s）は 1.030〜1.042 m。掃引（186 本）で
+# どの実行も最大 1.277 m、1.63 m（モデルの ToF の限界）・1.9 m・2.0 m に達した実行は無い。
+#   - alt_max < 1.32 m = 物体の手前の高さ 1.025 m + 0.30 m（求められた境界。実測 1.047 m）。天井 1.9 m の余裕よりずっと下で、
+#     模擬した ToF の限界 1.63 m より下。
+#   - alt_min > 0.85 m: 物体の後に落下・墜落がない（実測 1.012 m）。
+#   - 窓 29.8〜34.8 s（物体の 5.1〜10.1 s 後）: 0.85〜1.25 m = 飛行高度 1.0 m ± 0.25 m（実測 1.030〜1.042 m）。
+#   - 「below the table top」が無い。衝撃は自動着陸の接地だけ（order の検査）。
+#   - 着陸: 47.2 s 以降 alt_max < 0.05 m（実測 0.021 m）。着陸のとき機体は y 約 13 m で、物体の上ではない。
+exit 0
+log_contains any "Mode change: STABILIZE → ALT_HOLD"
+log_contains any "ARM accepted"
+log_contains any "Auto-takeoff complete"
+log_contains any "DISARM in ALT_HOLD → auto-land"
+log_contains any "Transition: LANDING → IDLE_GROUND"
+log_absent  any "SILS surface: craft below the table top"
+order "Auto-takeoff complete" "DISARM in ALT_HOLD → auto-land"
+order "DISARM in ALT_HOLD → auto-land" "Impact detected"       # the only impact is the touchdown of the auto-landing
+metric alt_max < 1.32 in 24.5 41.0      # does not climb away (pre-object 1.025 m + 0.30 m)
+metric alt_min > 0.85 in 24.5 41.0      # no fall after the object
+metric alt_min > 0.85 in 29.8 34.8      # back near the flight height 5-10 s after the object ...
+metric alt_max < 1.25 in 29.8 34.8      # ... and not above it
+metric alt_max < 0.05 in 47.2 50.5      # landed

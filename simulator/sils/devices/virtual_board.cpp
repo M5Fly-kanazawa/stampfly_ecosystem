@@ -30,6 +30,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+#include <mutex>
 
 #include "plant.hpp"        // sils::Plant
 #include "data_types.hpp"   // sf::ImuData, sf::MotorOutput
@@ -40,6 +42,37 @@ namespace {
 
 sils::Plant* g_plant = nullptr;
 float g_motor_duty[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+// Raised box under the craft (scenario `surface`), NED horizontal plane [m], top height above the floor [m].
+// Written by the scenario thread, read by the sensor paths: guarded by a mutex.
+// 機体の下の持ち上がった箱（シナリオ `surface`）。NED の水平面 [m]、床からの上面の高さ [m]。
+// シナリオのスレッドが書き、センサの経路が読む: mutex で守る。
+struct SurfaceBox {
+    bool  enabled = false;
+    float x_min = 0.0f, x_max = 0.0f, y_min = 0.0f, y_max = 0.0f, height = 0.0f;
+};
+SurfaceBox g_surface;
+std::mutex g_surface_mutex;
+bool       g_surface_below_top_reported = false;
+
+// Height of the box top under the craft's TRUE horizontal position [m], 0 when there is no box or the craft is not over it.
+// Prints one line the first time the craft's true height is below the box top while over it.
+// 機体の真の水平位置の下にある箱の上面の高さ [m]。箱が無い、または機体が箱の上にないとき 0。箱の上にいる間に真の高さが
+// 上面より低くなったとき、最初の 1 回だけ 1 行を出力する。
+float surface_height_under(const sils::Plant::Truth& truth)
+{
+    std::lock_guard<std::mutex> lock(g_surface_mutex);
+    if (!g_surface.enabled) return 0.0f;
+    const bool over = truth.pos_ned.x >= g_surface.x_min && truth.pos_ned.x <= g_surface.x_max &&
+                      truth.pos_ned.y >= g_surface.y_min && truth.pos_ned.y <= g_surface.y_max;
+    if (!over) return 0.0f;
+    if (-truth.pos_ned.z < g_surface.height && !g_surface_below_top_reported) {
+        g_surface_below_top_reported = true;
+        std::printf("SILS surface: craft below the table top (true height %.3f m, top %.3f m)\n",
+                    (double)(-truth.pos_ned.z), (double)g_surface.height);
+    }
+    return g_surface.height;
+}
 
 // --- BMI270 register addresses (match sf_hal_bmi270 defines) ------------------
 constexpr uint8_t REG_CHIP_ID         = 0x00;
@@ -439,6 +472,18 @@ void sils_board_set_imu_bias(float ax, float ay, float az, float gx, float gy, f
     g_plant->setImuBias(sf::math::Vec3{ax, ay, az}, sf::math::Vec3{gx, gy, gz});
 }
 
+void sils_board_set_surface(int enabled, float x_min, float x_max, float y_min, float y_max, float height_m)
+{
+    // Store the box (or remove it); re-arm the "below the top" report.
+    // 箱を保存する（または取り除く）。「上面より下」の報告を再び有効にする。
+    std::lock_guard<std::mutex> lock(g_surface_mutex);
+    g_surface.enabled = (enabled != 0);
+    g_surface.x_min = x_min; g_surface.x_max = x_max;
+    g_surface.y_min = y_min; g_surface.y_max = y_max;
+    g_surface.height = height_m;
+    g_surface_below_top_reported = false;
+}
+
 void sils_board_set_tof_silent(int silent)
 {
     sils_vl53::set_silent(silent != 0);
@@ -503,7 +548,10 @@ int sils_board_spi_transfer(int cs, const uint8_t* tx, uint8_t* rx, size_t nbyte
             // Pass the true body roll/pitch rates so the model adds the rotational
             // optical-flow component the firmware compensates for.
             // 真の body roll/pitch 角速度も渡し、ファームが補償する回転フロー成分を載せる。
-            sils_pmw3901::set_motion_from_velocity(v_body.x, v_body.y, -tr.pos_ned.z,
+            // Flow height = true height above the surface under the craft (the table top while over it).
+            // フローの高さ = 機体の下の面からの真の高さ（机の上では机の上面から）。
+            const float flow_height = -tr.pos_ned.z - surface_height_under(tr);
+            sils_pmw3901::set_motion_from_velocity(v_body.x, v_body.y, flow_height,
                                                   tr.omega_frd.x, tr.omega_frd.y);
         }
         return sils_pmw3901::xfer(tx, rx, (int)nbytes);
@@ -535,7 +583,18 @@ int sils_board_i2c_xfer(uint16_t addr, const uint8_t* write_buf, size_t write_si
     // catch-all）。Plant の下向き距離を渡し合成 histogram に符号化させる。
     if (addr == sils_vl53::ADDR_DEFAULT || addr == sils_vl53::ADDR_BOTTOM) {
         if (g_plant != nullptr) {
-            sils_vl53::set_distance_mm(g_plant->tof().distance * 1000.0f);
+            // Over the table the beam ends on its top: shorten the distance by the box height along the tilted beam.
+            // 机の上ではビームは上面で終わる: 傾いたビームに沿って箱の高さだけ距離を縮める。
+            const sils::Plant::Truth tr = g_plant->truth();
+            const sf::math::Vec3 euler = tr.q_nb.to_euler();
+            const float denom = std::cos(euler.x) * std::cos(euler.y);
+            const float box_height = surface_height_under(tr);
+            float distance = g_plant->tof().distance;
+            if (box_height > 0.0f) {
+                distance -= box_height / ((std::fabs(denom) > 1e-3f) ? denom : 1.0f);
+                if (distance < 0.0f) distance = 0.0f;   // below the top: no target / 上面より下: 目標なし
+            }
+            sils_vl53::set_distance_mm(distance * 1000.0f);
         }
         return sils_vl53::xfer(write_buf, write_size, read_buf, read_size);
     }

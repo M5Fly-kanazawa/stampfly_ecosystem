@@ -47,6 +47,11 @@
  *                                                  transaction is NACKed), 0 = it answers again but has lost its configuration
  *   <t> battery <volts|model>                      hold the battery terminal voltage [V] at this value (motors' supply
  *                                                  and the power monitor's reading), or `model` to release the hold
+ *   <t> surface <x_min> <x_max> <y_min> <y_max> <height>
+ *                                                  a raised box (a table) under the craft: NED metres (x north,
+ *                                                  y east, as `wind`), top height [m above the floor]; while the
+ *                                                  craft's TRUE horizontal position is inside it the downward ToF
+ *                                                  and the optical flow see its top. `surface off` removes it
  *   <t> param   <name> <value>                     set one firmware parameter mid-run (type-correct,
  *                                                  range-validated; the change callback fires, so a
  *                                                  controller parameter is reloaded)

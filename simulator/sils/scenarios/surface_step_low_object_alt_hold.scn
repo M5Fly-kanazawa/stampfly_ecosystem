@@ -1,0 +1,112 @@
+# surface_step_low_object_alt_hold.scn — ALT_HOLD passing over a LOW small object (top 0.45 m) at ~1.0 m: a climb like the one of the real flight
+#                                        ALT_HOLD で高さ約 1.0 m、低い小さな物体（上面 0.45 m）の上を通過: 実機と同じ種類の上昇
+#
+# What it reproduces: the kind of climb seen in the owner's real flight (ALT_HOLD at about 1.0 m, passed over a camera tripod, climbed, hit the ceiling
+# of about 2 m and fell). The tripod scenarios (top 0.60-0.80 m) do not climb in SILS; a lower top does. Same timeline and
+# the same 0.12 x 0.12 m box position as surface_step_tripod_alt_hold, only the top is 0.45 m.
+# 再現するもの: オーナーの実機の飛行で起きたのと同じ種類の上昇（ALT_HOLD で高さ約 1.0 m、カメラ三脚の上を通過、上昇して約 2 m の天井に当たって落ちた）。
+# 三脚のシナリオ（上面 0.60〜0.80 m）は SILS では上昇しないが、上面がもっと低いと上昇する。時系列と 0.12 x 0.12 m の箱の
+# 位置は surface_step_tripod_alt_hold と同じで、上面だけ 0.45 m。
+#
+# Mechanism (SILS, flight height about 1.0 m, noise off; true height 1.025 m before the object; the craft is inside the box
+# 24.5295-24.7195 s): the ToF reads the object 4 times (24.592-24.691 s, 0.10 s), each reading about 0.46 m shorter than the
+# floor reading (0.585-0.599 m against 1.04 m). The first one differs from the estimated height by 0.458 m, 0.042 m inside the
+# estimator's fixed 0.5 m test (`eskf.gate.tof_innov`, EskfCore::updateToF in sf_estimator_eskf/eskf_core.cpp), and is adopted,
+# as are the others. The adopted readings pull the estimated height down (1.04 -> 0.49 m by the exit) and give the estimated
+# vertical velocity a downward error (-1.8 to -2.4 m/s while the true vertical velocity is 0 to +0.3 m/s). At the exit the first
+# reading after the object is status 7 (emulated sensor); a valid floor reading there would be about 0.57 m from the estimate,
+# 0.07 m outside the test. The first valid floor reading (24.757 s) is 0.63 m from the estimate and is rejected; the test has no
+# counter or time limit while the readings stay valid, and the estimate keeps falling, so every later floor reading is
+# rejected. The altitude loop uses only the estimated height and velocity; it sees the craft below its target and sinking, and
+# the thrust saturates at its upper limit 0.503 N (hover about 0.343 N) from 24.625 s. The true height passes 1.3 m 0.44 s,
+# 1.63 m 0.65 s and 2.0 m 0.83 s after the first near reading. alt_max in the check window 23.5-25.5 s is 2.168 m; the true
+# height later peaks at 4.31 m (28.29 s; SILS has no ceiling).
+# 仕組み（SILS、飛行高度約 1.0 m、ノイズなし。物体の手前の真の高さ 1.025 m。機体が箱の中にあるのは 24.5295〜24.7195 s）:
+# ToF は物体を 4 回（24.592〜24.691 s、0.10 s）読み、どの読みも床の読みより約 0.46 m 短い（床 1.04 m に対して 0.585〜0.599 m）。
+# 最初の読みと推定の高度との差は 0.458 m で、推定器の固定の 0.5 m の判定（`eskf.gate.tof_innov`、sf_estimator_eskf/eskf_core.cpp の
+# EskfCore::updateToF）の 0.042 m 内側にあり、採用される。ほかの読みも採用される。採用された読みは推定の高度を引き下げ
+# （物体を出るまでに 1.04 -> 0.49 m）、推定の鉛直速度に下向きの誤差を与える（真の鉛直速度が 0〜+0.3 m/s のとき推定は
+# -1.8〜-2.4 m/s）。物体を出た直後の最初の読みは status 7（模擬したセンサ）で、そこに有効な床の読みがあったとしても推定との差は
+# 約 0.57 m、判定の 0.07 m 外側。最初の有効な床の読み（24.757 s）は推定との差が 0.63 m で棄却される。この判定には、読みが
+# 有効なあいだの回数や時間の上限がなく、推定は下がり続けるので、以後の床の読みはすべて棄却される。高度の制御は推定の高度と
+# 速度だけを使うので、目標より下で沈んでいると見て、推力は 24.625 s から上限 0.503 N（ホバーは約 0.343 N）で飽和する。
+# 真の高度は、最初の近い読みから 0.44 s で 1.3 m、0.65 s で 1.63 m、0.83 s で 2.0 m を通過する。検査の窓 23.5〜25.5 s の
+# alt_max は 2.168 m。真の高度はその後 28.29 s に 4.31 m まで上がる（SILS に天井はない）。
+#
+# Why 0.45 m and not 0.40 m: with a top of 0.40 m the climb also occurs, but the emulated sensor returns one invalid reading
+# (status 7) at the exit, and a valid floor reading there would have been 0.46-0.50 m from the estimate, inside the 0.5 m test,
+# and would likely have been adopted; the first valid floor reading, 33 ms later, was 0.53-0.56 m away and was rejected. So the
+# 0.40 m climb may depend on that emulated-sensor reading. With 0.45 m the difference at the same moment is already 0.54-0.59 m
+# (all 4 runs: noise off, and noise n2 with seeds 1-3), so the floor reading is rejected either way. Margins at 0.45 m: 0.042 m
+# inside the test at the entry, 0.07 m outside at the exit.
+# 0.40 m でなく 0.45 m にした理由: 上面 0.40 m でも上昇するが、模擬したセンサは物体を出た所で無効な読み（status 7）を 1 回返す。
+# そこに有効な床の読みがあれば推定との差は 0.46〜0.50 m で 0.5 m の判定の内側になり、採用されたと思われる。33 ms 後の最初の
+# 有効な床の読みは差が 0.53〜0.56 m で棄却された。つまり 0.40 m の上昇は、模擬したセンサのこの読みに左右されるかもしれない。
+# 0.45 m では同じ時点の差がすでに 0.54〜0.59 m（4 本すべて: ノイズなし、ノイズ n2 のシード 1〜3）で、床の読みはどちらでも棄却される。
+# 0.45 m の余裕: 入るときは判定の 0.042 m 内側、出るときは 0.07 m 外側。
+#
+# Limits of SILS for this case: (1) the emulated ToF has no target above 1.63 m, so the climb ends in a ToF-silent landing
+# (FLYING -> LANDING about 1.2-1.3 s after the object); the real sensor measures up to about 2 m, so the real craft keeps
+# climbing to the ceiling. (2) In SILS the first reading after every step is status 7 (at the entry as well: the first reading
+# over the object is status 7; the real sensor might return it as valid, giving 5 near readings instead of 4, and 5 readings at
+# 0.45 m climbed in the time-scripted runs); in the owner's 84 real vehicle logs (about 34,000 airborne readings) status 7
+# occurred 6 times, all in flip tests, and steps of 0.5-1.0 m arrived as valid readings, so the real sensor may deliver
+# in-between readings that SILS drops. (3) Not known: whether the real tripod (top 0.6-0.8 m) gives the ToF 2-5 readings within
+# 0.5 m of the floor reading (edge of the head, legs, both surfaces in the beam); that needs the real sensor. No firmware has
+# been changed.
+# SILS の限界: (1) 模擬した ToF は 1.63 m より上に目標がないので、上昇は ToF が測れなくなったことによる着陸で終わる（物体の約 1.2〜1.3 s
+# 後に FLYING -> LANDING）。実機のセンサは約 2 m まで測るので、実機は天井まで上がり続ける。(2) SILS では段差の後の最初の
+# 読みがすべて status 7 になる（入るときも同じで、物体の上の最初の読みが status 7。実機のセンサでは有効な読みになり、近い読みが
+# 4 回でなく 5 回になるかもしれない。0.45 m の 5 回は時刻で与えた実行で上昇した）。オーナーの実機ログ 84 本（空中の読み約 34,000）
+# では status 7 は 6 回で、すべて宙返りの試験、0.5〜1.0 m の段差は有効な読みで届いた。実機のセンサは SILS が捨てる中間の読みを
+# 返す可能性がある。(3) 未確認: 実際の三脚（上面 0.6〜0.8 m）が床の読みから 0.5 m 以内の読みを ToF に 2〜5 回返すか
+# （雲台の縁、脚、ビームが両方の面を見る場合）。実機のセンサが要る。ファームは変えていない。
+#
+# Sweeps behind it: (1) second sweep (30 runs): a time-scripted level h then the floor: h 0.40 / 0.45 m with 2-5 readings climbed
+# 6 of 6; 1 or 10 readings 0 of 4; h 0.20 / 0.30 m 0 of 10. Crossing the 0.12 m object in ALT_HOLD: top 0.45 m, noise off and
+# noise n2 seeds 1-3, climbed 4 of 4 (exit difference 0.54-0.59 m, independent of the status-7 reading); top 0.40 m, noise off
+# and seeds 1-3, climbed 4 of 4 but the exit status-7 reading hid a floor reading 0.46-0.50 m from the estimate, so these climbs
+# may depend on the emulated sensor; top 0.30 m 0 of 1; POS_HOLD top 0.40 m (7 readings) 0 of 1. (2) First sweep (32 runs,
+# staircase of in-between levels before a 0.6-0.8 m top): climbed whenever at least one valid in-between reading got through
+# (15 runs); runs whose in-between readings came out as status 7 did not climb. Tops 0.60-0.80 m as one step (the earlier 186
+# runs): every reading is rejected, no climb.
+# 掃引: (1) 第 2 の掃引（30 本）: 時刻で与えた高さ h から床へ戻す場合、h 0.40 / 0.45 m で読み 2〜5 回は 6 本中 6 本が上昇、読み
+# 1 回または 10 回は 4 本中 0 本、h 0.20 / 0.30 m は 10 本中 0 本。ALT_HOLD で 0.12 m の物体の上を通る場合は、上面 0.45 m（ノイズ
+# なしとノイズ n2 のシード 1〜3）が 4 本中 4 本上昇（出口の差 0.54〜0.59 m で status 7 の読みに左右されない）、上面 0.40 m
+# （ノイズなしとシード 1〜3）は 4 本中 4 本上昇だが、出口の status 7 の読みが推定との差 0.46〜0.50 m の床の読みを隠していたので、
+# この上昇は模擬したセンサに左右されるかもしれない。上面 0.30 m は 1 本中 0 本、POS_HOLD の上面 0.40 m（読み 7 回）は 1 本中 0 本。
+# (2) 第 1 の掃引（32 本、上面 0.6〜0.8 m の手前に中間の高さの階段を置いた）: 有効な中間の読みが 1 回でも通った実行（15 本）は
+# 上昇し、中間の読みが status 7 になった実行は上昇しなかった。上面 0.60〜0.80 m の 1 段の段差（先の 186 本）はどの読みも棄却され、
+# 上昇しない。
+#
+# After the object the sticks stay centred and the ARM value stays 1 (no new 0 -> 1 press): in earlier runs a scripted
+# DISARM press re-armed the craft after the SILS landing. The scenario ends about 12 s after the object with the craft on
+# the ground after its own landing.
+# 物体の後はスティックを中央のままにし、ARM の値は 1 のまま（新しい 0 -> 1 の押下なし）。以前の実行では、シナリオの DISARM の
+# 押下が SILS の着陸の後に機体を再 ARM したため。物体の約 12 s 後、機体が自分の着陸で地上にある状態で終える。
+#
+# Timeline (s) / 時系列:
+#   0 -  6.0   A: boot, still calibration / 起動、静止較正
+#   6.0        surface event: the object is put in (top 0.45 m) / 物体を置く（上面 0.40 m）
+#   6.0 -  7.5   B: ALT switch ON while disarmed / 地上で ALT スイッチ ON
+#   7.5 -  8.5   C: ARM in ALT_HOLD; the auto-takeoff starts / ALT_HOLD で ARM、自動離陸が始まる
+#   8.5 - 13.5   D: auto-takeoff, hold 0.5 m / 自動離陸、0.5 m を保持
+#  13.5 - 16.5   E: throttle stick up for 3 s: climb to about 1.0 m / スロットルを上げて約 1.0 m へ上昇
+#  16.5 - 21.5   F: stick centre, hold about 1.0 m / 約 1.0 m を保持
+#  21.5 - 22.5   G: pitch stick forward for 1 s / 前進
+#  22.5 - 37.0   H: sticks centre, ARM stays 1; the craft crosses the object (about 24.5 s), climbs, lands by itself, and
+#                   stays on the ground to 37.0 s / スティック中央、ARM は 1 のまま。物体を通過（約 24.5 s）、上昇、自力で
+#                   着陸し、37.0 s まで地上
+#
+# Run: sf sils scenario simulator/sils/scenarios/surface_step_low_object_alt_hold.scn --target vehicle --duration 37200000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot at rest — still calibration completes
+   +    surface -0.06 0.06 1.64 1.76 0.45                                        # low object: 0.12 x 0.12 m on the flight line, top 0.45 m
+   +    rc   2048  2048   2048    2048  0     1500      50        1              # B: ALT switch ON while disarmed
+   +    rc   2048  2048   2048    2048  1     1000      50        1              # C: ARM in ALT_HOLD — auto-takeoff starts
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # D: auto-takeoff, hold 0.5 m
+   +    rc   3072  2048   2048    2048  1     3000      50        1              # E: throttle up 3 s — climb to about 1.0 m
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # F: hold about 1.0 m
+   +    rc   2048  2048   1700    2048  1     1000      50        1              # G: pitch forward 1 s (toward +y)
+   +    rc   2048  2048   2048    2048  1     14500     50        1              # H: coast over the object, then bare floor; ARM stays 1 (no new edge) until the end

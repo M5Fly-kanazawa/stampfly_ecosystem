@@ -1,0 +1,33 @@
+# surface_step_alt_hold.expect — ALT_HOLD crossing a 0.45 m table at about 1.0 m: no climb away, back near the flight height, no crash
+# ALT_HOLD で高さ約 1.0 m、0.45 m の机の上を通過: 上昇して逃げない・飛行高度の近くへ戻る・墜落しない
+#
+# Safety requirement only. The height over the table (follow the table top or hold the height above the floor) is a design
+# choice and is NOT checked. The bounds come from the runs (SILS, noise off) of table 0.15 / 0.30 / 0.45 m at flight heights
+# 0.5 and 1.0 m (flight height 1.0 m, table 0.45 m: maximum true height 1.478 m, minimum 0.935 m after the table; true height
+# 5 s after leaving 1.118 m, 1.0-1.12 m in the 5 s window below):
+#   - alt_max < 1.60 m = flight height 1.0 + table 0.45 + 0.15: SILS has no ceiling, so this stands for "does not climb away".
+#     It stays below the 1.63 m limit of the emulated ToF, so the bound does not hide in the range the model does not cover.
+#   - alt_min > 0.75 m: no crash or fall (the lowest true height after the table is 0.935 m).
+#   - window 30.5-35.5 s = 5.3-10.3 s after the craft leaves the table (about 25.2 s): true height within 0.85-1.25 m (the
+#     flight height 1.0 m +-0.25 m; the runs read 1.01-1.10 m).
+# 安全の要件だけを判定する。机の上の高さ（机の上面を追うか、床からの高さを保つか）は設計の選択で、判定しない。上下限は
+# 実行（SILS、ノイズなし）から: 机 0.15 / 0.30 / 0.45 m × 飛行高度 0.5 / 1.0 m（飛行高度 1.0 m・机 0.45 m: 真の高さの最大
+# 1.478 m、机の後の最小 0.935 m、机を出て 5 s 後 1.118 m、下の窓では 1.0〜1.12 m）。
+#   - alt_max < 1.60 m = 飛行高度 1.0 + 机 0.45 + 0.15。SILS に天井は無いので「上昇して逃げない」の代わり。模擬した ToF の
+#     上限 1.63 m の内側なので、モデルが扱わない範囲に隠れた判定にならない。
+#   - alt_min > 0.75 m: 墜落・落下がない（机の後の真の高さの最低は 0.935 m）。
+#   - 窓 30.5〜35.5 s = 机を出て（約 25.2 s）5.3〜10.3 s 後: 真の高さが 0.85〜1.25 m（飛行高度 1.0 m ± 0.25 m。実行は 1.01〜1.10 m）。
+exit 0
+log_contains any "Mode change: STABILIZE → ALT_HOLD"
+log_contains any "ARM accepted"
+log_contains any "Auto-takeoff complete"
+log_contains any "DISARM in ALT_HOLD → auto-land"
+log_contains any "Transition: LANDING → IDLE_GROUND"
+log_absent  any "SILS surface: craft below the table top"      # the table is lower than the flight height
+order "Auto-takeoff complete" "DISARM in ALT_HOLD → auto-land"
+order "DISARM in ALT_HOLD → auto-land" "Impact detected"       # the only impact is the touchdown of the auto-landing
+metric alt_max < 1.60 in 20.0 37.0      # does not climb away (1.0 m flight + 0.45 m table + 0.15 m)
+metric alt_min > 0.75 in 22.0 37.0      # no fall: after the table the lowest true height is 0.935 m
+metric alt_min > 0.85 in 30.5 35.5      # back near the flight height after the table ...
+metric alt_max < 1.25 in 30.5 35.5      # ... and not above it
+metric alt_max < 0.05 in 43.0 46.0      # landed

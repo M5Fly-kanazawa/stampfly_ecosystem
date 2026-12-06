@@ -1,0 +1,77 @@
+# surface_step_tripod_alt_hold.scn — ALT_HOLD passing over a camera tripod (a small object seen for an instant) at ~1.0 m
+#                                    ALT_HOLD でカメラ三脚（一瞬だけ見える小さな物体）の上を通過する（高さ約 1.0 m）
+#
+# The owner's real case: the real vehicle, flying in ALT_HOLD / POS_HOLD at about 0.9-1.0 m, passed over a camera
+# tripod (its top 0.6-0.8 m above the floor, small seen from above). The downward ToF saw the tripod only for an instant.
+# After the craft had passed it, the real vehicle climbed, hit the ceiling (about 2 m) and fell from the impact.
+# This scenario flies the same situation in SILS and bounds the safety-relevant outcome only (no climb away, back
+# near the flight height, no crash, the only impact is the landing).
+# オーナーの実際の事例: 実機が ALT_HOLD / POS_HOLD で高さ約 0.9〜1.0 m を飛び、カメラ三脚（上面が床から 0.6〜0.8 m、
+# 上から見ると小さい）の上を通過した。下向き ToF が三脚を見たのは一瞬だけ。通過した後、実機は上昇して天井（約 2 m）に
+# 当たり、衝撃で落ちた。このシナリオは同じ状況を SILS で飛ばし、安全に関わる結果（上昇して逃げない・飛行高度の近くへ
+# 戻る・墜落しない・衝撃は着陸の接地だけ）だけを判定する。
+#
+# Object model: the scenario channel `surface` — one box in the NED horizontal plane (x north, y east, as `wind`), top
+# 0.70 m above the floor, here 0.12 x 0.12 m (x -0.06..0.06, y 1.64..1.76) on the flight line. While the craft's TRUE
+# horizontal position is inside it, the downward ToF distance (tilt included) and the optical-flow height are measured
+# from the top. The barometer and the plant's floor contact are unchanged (the object is not an obstacle). The craft
+# starts at (0, 0) with its nose toward +y; the pitch stick below centre moves it toward +y.
+# 物体のモデル: シナリオのチャネル `surface` — NED の水平面（x 北、y 東。`wind` と同じ）の箱 1 つ。上面は床から 0.70 m、
+# ここでは 0.12 x 0.12 m（x -0.06..0.06、y 1.64..1.76）で飛行線上に置く。機体の真の水平位置が箱の中にある間、下向き ToF の
+# 距離（傾きを含む）とオプティカルフローの高さを上面から測る。気圧計と Plant の床との接触は変えない（物体は障害物では
+# ない）。機体は (0, 0) から機首を +y に向けて始まり、ピッチスティックが中央より下だと +y 向きに動く。
+#
+# Result of the sweep (SILS, 186 runs: boxes 0.06 / 0.12 / 0.25 m, tops 0.60 / 0.70 / 0.80 m, flight 0.8 / 0.9 / 1.0 / 1.2 m,
+# ALT normal / fast pulse and POS_HOLD; noise off for 132 runs and noise n2 with 3 seeds for 54): NO CLIMB AWAY. This
+# run: the craft is over the object for 0.19 s, the ToF returns 4 short-range samples (0.316 m, status 0) between two
+# invalid samples (status 7), the estimated altitude does not follow them, and the true altitude stays within
+# +0.05 m of the flight height afterwards. With a top of 0.60-0.80 m as one step every reading differs from the estimate
+# by more than 0.5 m and is rejected, so this scenario does not climb. A lower top (0.40-0.45 m) does climb: see
+# surface_step_low_object_alt_hold (the real tripod may still give in-between readings; not known).
+# 掃引の結果（SILS、186 本: 箱 0.06 / 0.12 / 0.25 m、上面 0.60 / 0.70 / 0.80 m、飛行高度 0.8 / 0.9 / 1.0 / 1.2 m、ALT の
+# 通常・速いパルスと POS_HOLD。ノイズなしが 132 本、ノイズ n2・シード 3 つが 54 本）: 上昇して逃げる事象は無い。この
+# 実行: 物体の上は 0.19 s、ToF は無効（status 7）の標本 2 つの間に近距離の標本 4 つ（0.316 m、status 0）を返し、推定の高度は
+# それに従わず、真の高度はその後も飛行高度の +0.05 m 以内。上面 0.60〜0.80 m の 1 段の段差では、どの読みも
+# 推定との差が 0.5 m を超えて棄却されるので、このシナリオは上昇しない。上面がもっと低い（0.40〜0.45 m）と上昇する:
+# surface_step_low_object_alt_hold を見よ（実際の三脚が中間の読みを返す可能性は未確認）。
+#
+# Not modelled: the ToF beam seeing both the tripod and the floor at the edges (here a hard step, one sample), the ToF
+# range 1.63-2.0 m (the emulated ToF has no target above 1.63 m), the real tripod's shape (legs, head), the flow texture
+# and reflectivity of its top, the barometer (it keeps reading the height above the floor), the ceiling (SILS has none),
+# and the object as an obstacle.
+# 模擬していないもの: 縁で ToF のビームが三脚と床の両方を見ること（ここでは 1 標本の段差）、ToF の 1.63〜2.0 m の範囲
+# （模擬した ToF は 1.63 m より上では目標なし）、実際の三脚の形（脚・雲台）、上面のフローの模様と反射率、気圧計（床からの
+# 高さを読み続ける）、天井（SILS には無い）、障害物としての物体。
+#
+# Timeline (s) / 時系列:
+#   0 -  6.0   A: boot, still calibration / 起動、静止較正
+#   6.0        surface event: the object is put in / 物体を置く
+#   6.0 -  7.5   B: ALT switch ON while disarmed / 地上で ALT スイッチ ON
+#   7.5 -  8.5   C: ARM in ALT_HOLD; the auto-takeoff starts / ALT_HOLD で ARM、自動離陸が始まる
+#   8.5 - 13.5   D: auto-takeoff, hold 0.5 m / 自動離陸、0.5 m を保持
+#  13.5 - 16.5   E: throttle stick up (raw 3072) for 3 s: climb to about 1.0 m / スロットルを上げて約 1.0 m へ上昇
+#  16.5 - 21.5   F: stick centre, hold about 1.0 m / 約 1.0 m を保持
+#  21.5 - 22.5   G: pitch stick forward (raw 1700) for 1 s / 前進
+#  22.5 - 40.5   H: stick centre; the craft keeps moving toward +y. It is over the object from about 24.53 to 24.72 s;
+#                   the flight goes on 16 s after the object, to 40.5 s. The craft is then at y of about 13 m, far from
+#                   the object (the landing is not over the object) / スティック中央。約 24.53〜24.72 s に物体の上。
+#                   物体の後 16 s 飛び、40.5 s まで。そのとき機体は y 約 13 m で物体から遠い（着陸は物体の上ではない）
+#  40.5 - 41.0   I: release the ARM button / ARM ボタンを離す
+#  41.0 - 47.0   J: DISARM in ALT_HOLD -> auto-land / ALT_HOLD での DISARM = 自動着陸
+#  47.0 - 47.6   K: settle / 整定
+#
+# Run: sf sils scenario simulator/sils/scenarios/surface_step_tripod_alt_hold.scn --target vehicle --duration 50600000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot at rest — still calibration completes
+   +    surface -0.06 0.06 1.64 1.76 0.70                                        # tripod: 0.12 x 0.12 m on the flight line, top 0.70 m
+   +    rc   2048  2048   2048    2048  0     1500      50        1              # B: ALT switch ON while disarmed
+   +    rc   2048  2048   2048    2048  1     1000      50        1              # C: ARM in ALT_HOLD — auto-takeoff starts
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # D: auto-takeoff, hold 0.5 m
+   +    rc   3072  2048   2048    2048  1     3000      50        1              # E: throttle up 3 s — climb to about 1.0 m
+   +    rc   2048  2048   2048    2048  1     5000      50        1              # F: hold about 1.0 m
+   +    rc   2048  2048   1700    2048  1     1000      50        1              # G: pitch forward 1 s (toward +y)
+   +    rc   2048  2048   2048    2048  1     18000     50        1              # H: coast over the object and 16 s or more of bare floor
+   +    rc   2048  2048   2048    2048  0     500       50        1              # I: release the ARM button
+   +    rc   2048  2048   2048    2048  1     6000      50        1              # J: DISARM in ALT_HOLD -> auto-land
+   +    rc   2048  2048   2048    2048  0     600       50                       # K: settle
