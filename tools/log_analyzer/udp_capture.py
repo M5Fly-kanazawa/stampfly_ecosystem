@@ -55,6 +55,9 @@ Examples:
 """
 
 import argparse
+import os
+import shutil
+import signal
 import socket
 import struct
 import sys
@@ -67,13 +70,20 @@ from collections import defaultdict
 import pandas as pd
 
 import sflog
+from sflog import rawcapture
 
 # save_bundle()'s meta.json `tool.version` -- this script's own version, not
 # lib/sflog's (sflog.__version__, the on-disk format's implementation).
 # save_bundle() が meta.json の `tool.version` に書く値 -- 本スクリプト
 # 自身の版であり、lib/sflog 側の版（sflog.__version__、形式実装の版）とは
 # 別。
-_TOOL_VERSION = '1.0.0'
+_TOOL_VERSION = '1.1.0'
+
+# Receive loop: how often it wakes without a packet to look at a stop request (a signal), and the kernel
+# receive-queue size it asks for.
+# 受信ループ: パケットが無くても停止要求（シグナル）を見に起きる間隔と、要求するカーネル受信キューの大きさ。
+RECEIVE_POLL_S = 0.2
+RECEIVE_BUFFER_BYTES = 4 * 1024 * 1024
 
 # =============================================================================
 # Packet definitions (must match udp_telemetry.hpp)
@@ -1041,10 +1051,26 @@ class UDPTelemetryCapture:
         self._text_seq_seen = set()
         self.text_duplicate_packets = 0
 
+        # Raw packet file writer (rawcapture.RawWriter) or None, why the capture loop ended
+        # ('duration_elapsed' or a signal name), and the datagrams whose processing raised.
+        # 生パケットファイルの書き手（rawcapture.RawWriter）または None、取得ループが終わった理由
+        # （'duration_elapsed' かシグナル名）、処理中に例外を出したデータグラムの数。
+        self.raw_writer = None
+        self.end_reason = None
+        self.stop_signum = None
+        self.processing_errors = 0
+        self._first_processing_error = None
+
     def start(self):
         """Create socket, send start command, begin capture."""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.settimeout(1.0)
+        self.sock.settimeout(RECEIVE_POLL_S)
+        # A larger kernel receive queue rides out a short stall of the disk write in the receive loop.
+        # カーネルの受信キューを大きくして、受信ループ内のディスク書き込みの短い停止をしのぐ。
+        try:
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, RECEIVE_BUFFER_BYTES)
+        except OSError:
+            pass
 
         # Bind to receive responses
         # 応答を受信するためにバインド
@@ -1075,9 +1101,26 @@ class UDPTelemetryCapture:
                 pass
             time.sleep(2.0)
 
-    def capture(self, duration: float, progress_cb=None) -> bool:
-        """Run capture for specified duration.
-        Returns True on success."""
+    def capture(self, duration: float, progress_cb=None, raw_writer=None, stop_request=None) -> bool:
+        """Run capture for specified duration. Returns True when at least one sample arrived.
+
+        Every datagram goes to `raw_writer` (a rawcapture.RawWriter, optional) BEFORE it is parsed, so a
+        parser exception or a killed process still leaves the datagram on disk. The loop ends when the
+        duration has elapsed or `stop_request` (a StopRequest, see below) reports a signal; `end_reason`
+        and `stop_signum` say which. A KeyboardInterrupt (no StopRequest installed) ends it too.
+        指定時間だけ取得する。標本が 1 個でも届けば True。
+
+        各データグラムは、パースの「前に」raw_writer（rawcapture.RawWriter、省略可）へ書く。パーサが例外を
+        出しても、プロセスが止められても、データグラムはディスクに残る。ループは指定時間が経つか、
+        stop_request（StopRequest、下記）がシグナルを報告すると終わる。どちらかは end_reason と
+        stop_signum が示す。KeyboardInterrupt（StopRequest が無い場合）でも終わる。
+        """
+        own_stop_request = stop_request is None
+        if own_stop_request:
+            stop_request = StopRequest()
+            stop_request.install()
+        self.raw_writer = raw_writer
+        self.end_reason = 'duration_elapsed'
 
         self.start()
 
@@ -1087,15 +1130,29 @@ class UDPTelemetryCapture:
         hb_thread.start()
 
         deadline = time.time() + duration
+        warned_writer = False
 
         try:
             while time.time() < deadline and self.running:
+                if stop_request.signum is not None:
+                    self.end_reason = stop_request.name
+                    self.stop_signum = stop_request.signum
+                    break
                 try:
                     data, addr = self.sock.recvfrom(2048)
                 except socket.timeout:
                     continue
 
-                self._process_datagram(data)
+                if raw_writer is not None:
+                    raw_writer.write(time.time(), data)
+                    if raw_writer.failed and not warned_writer:
+                        warned_writer = True
+                        sys.stderr.write(
+                            f"\n  WARNING: cannot write the raw capture file ({raw_writer.error}); "
+                            "capturing in memory only -- a killed process now loses the capture.\n"
+                            f"  警告: 生の取得ファイルに書けない（{raw_writer.error}）。メモリだけで取得を続ける"
+                            " -- 今プロセスが止められると取得を失う。\n")
+                self.feed_datagram(data)
 
                 # Progress callback
                 if progress_cb:
@@ -1103,11 +1160,30 @@ class UDPTelemetryCapture:
                     progress_cb(elapsed, duration, sum(self.sample_count.values()))
 
         except KeyboardInterrupt:
-            pass
+            self.end_reason = 'SIGINT'
+            self.stop_signum = getattr(signal, 'SIGINT', 2)
         finally:
             self.stop()
+            if raw_writer is not None:
+                raw_writer.close()
+            if own_stop_request:
+                stop_request.restore()
 
         return sum(self.sample_count.values()) > 0
+
+    def feed_datagram(self, data: bytes) -> None:
+        """Process one datagram; a datagram that makes the parser raise is counted and skipped instead
+        of ending the capture. The single entry point of both the live receive loop and the recovery
+        replay (recover_raw_file()), so the two convert identically.
+        データグラム 1 個を処理する。パーサが例外を出すデータグラムは、取得を止めずに数えて飛ばす。
+        ライブの受信ループと復元の再生（recover_raw_file()）の唯一の入口なので、両者の変換は同一になる。
+        """
+        try:
+            self._process_datagram(data)
+        except Exception as exc:  # noqa: BLE001 -- a parser bug must not end a capture / パーサのバグで取得を止めない
+            self.processing_errors += 1
+            if self._first_processing_error is None:
+                self._first_processing_error = f'{type(exc).__name__}: {exc}'
 
     def _unwrap_unified_seq(self, raw_seq: int) -> int:
         """Unwrap the unified packet's 16-bit header `sequence` into an
@@ -1259,7 +1335,7 @@ class UDPTelemetryCapture:
         """
         import math
 
-        duration = (self.end_time or time.time()) - self.start_time
+        duration = max((self.end_time or time.time()) - self.start_time, 1e-3)
         total_samples = sum(self.sample_count.values())
 
         print(f"\n{'='*70}")
@@ -1469,6 +1545,7 @@ class UDPTelemetryCapture:
         tool_version: str = _TOOL_VERSION,
         capture_info: dict = None,
         notes: str = None,
+        firmware: dict = None,
     ):
         """Save the captured samples as a StampFly flight-log v1 bundle
         (docs/plans/flight-log-format-plan.md section 2): one CSV per
@@ -1506,6 +1583,12 @@ class UDPTelemetryCapture:
                 asked for).
             notes: optional free-form string, appended to this method's own
                 default note about the `seq` column's definition.
+            firmware: optional meta.json `firmware` object (see query_firmware_version()).
+
+        A `.zip` bundle is written to a hidden temporary file and renamed into place, so a process
+        stopped during the write never leaves a half-written bundle under the final name.
+        `.zip` の一式は隠しの一時ファイルへ書いてから改名するので、書き込み中にプロセスが止められても
+        最終名の下に書きかけの一式が残らない。
 
         Returns:
             The sflog.FlightLog that was written.
@@ -1608,6 +1691,9 @@ class UDPTelemetryCapture:
             # テキストログが途中と機体で失った分（print_stats() 参照）。
             merged_capture['text_packets_lost'] = self.text_packets_lost()
             merged_capture['text_lines_dropped_by_vehicle'] = self.text_lines_dropped_by_vehicle()
+        if self.processing_errors:
+            merged_capture['processing_errors'] = self.processing_errors
+            merged_capture['first_processing_error'] = self._first_processing_error
         if capture_info:
             merged_capture.update(capture_info)
 
@@ -1619,12 +1705,13 @@ class UDPTelemetryCapture:
             tool_name=tool_name,
             tool_version=tool_version,
             capture=merged_capture,
+            firmware=firmware,
             notes=combined_notes,
             streams=streams,
         )
         schema_json = sflog.schema.schema_for(streams.keys())
         log = sflog.FlightLog(meta=meta, schema=schema_json, streams=streams)
-        log.save(path)
+        _save_atomically(log, path)
 
         print(f"  Saved: {path} ({len(streams)} streams)")
         return log
@@ -1644,6 +1731,463 @@ class UDPTelemetryCapture:
         ストリームは `timestamp_us`。
         """
         return pd.DataFrame(rows).sort_values(sort_key, kind='stable').reset_index(drop=True)
+
+
+# =============================================================================
+# Stop signals and atomic save
+# 停止シグナルと保存の原子性
+# =============================================================================
+
+class StopRequest:
+    """Turns SIGINT / SIGTERM / SIGHUP (and SIGBREAK on Windows, which has no SIGHUP) into a flag the
+    capture loop polls, so a capture stopped from outside still saves what it has. The FIRST signal only
+    sets the flag; a SECOND one restores the previous handlers and re-raises, so an impatient user (or a
+    stuck save) can still end the process. Installs nothing outside the main thread (Python's rule).
+    SIGINT / SIGTERM / SIGHUP（Windows では SIGHUP が無いので SIGBREAK）を、取得ループが見る旗に変える。
+    外から止められた取得でも、ここまでの分を保存するため。最初のシグナルは旗を立てるだけ。2 回目は元の
+    ハンドラへ戻して再送するので、待ちきれない利用者（や固まった保存）でもプロセスを終わらせられる。
+    メインスレッド以外では何も設定しない（Python の規則）。
+    """
+
+    SIGNAL_NAMES = ('SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK')
+
+    def __init__(self):
+        self.signum = None
+        self._previous = {}
+        self._count = 0
+
+    @property
+    def name(self):
+        return signal.Signals(self.signum).name if self.signum is not None else None
+
+    def install(self):
+        if threading.current_thread() is not threading.main_thread():
+            return
+        for signal_name in self.SIGNAL_NAMES:
+            number = getattr(signal, signal_name, None)
+            if number is None:
+                continue
+            try:
+                self._previous[number] = signal.signal(number, self._handle)
+            except (ValueError, OSError):
+                pass
+
+    def restore(self):
+        for number, handler in self._previous.items():
+            try:
+                signal.signal(number, handler)
+            except (ValueError, OSError, TypeError):
+                pass
+        self._previous = {}
+
+    def _handle(self, signum, frame):
+        self._count += 1
+        if self._count == 1:
+            self.signum = signum
+            sys.stderr.write(
+                f"\n  {signal.Signals(signum).name} received: stopping and saving what was captured "
+                "(send it again to abort immediately; the raw file keeps the data).\n")
+            return
+        self.restore()
+        signal.raise_signal(signum)
+
+
+def _save_atomically(log, path) -> None:
+    """Write a bundle so the final name never holds a half-written file: a `.zip` goes to a hidden
+    temporary `.zip` beside it and is renamed over `path`; a directory bundle is written in place.
+    最終名に書きかけのファイルが現れないように一式を書く: `.zip` は隣の隠しの一時 `.zip` へ書いて
+    から `path` へ改名する。フォルダ形式はそのまま書く。
+    """
+    path = Path(path)
+    if path.suffix != '.zip':
+        log.save(path)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f'.{path.name}.tmp.zip')
+    try:
+        log.save(temporary)
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
+
+
+# =============================================================================
+# Vehicle firmware version (TCP CLI `version`)
+# 機体ファームウェアの版（TCP CLI の `version`）
+# =============================================================================
+
+CLI_TCP_PORT = 23
+CLI_PROMPT = b'stampfly> '
+
+
+def _read_cli_until_prompt(sock, timeout_s: float) -> str:
+    deadline = time.time() + timeout_s
+    received = b''
+    while CLI_PROMPT not in received and time.time() < deadline:
+        try:
+            chunk = sock.recv(1024)
+        except socket.timeout:
+            break
+        if not chunk:
+            break
+        received += chunk
+    return received.decode('utf-8', errors='replace')
+
+
+def query_firmware_version(ip: str, port: int = CLI_TCP_PORT, timeout_s: float = 2.0):
+    """Ask the vehicle's TCP CLI (telnet port 23) for `version`; returns the meta.json `firmware` object,
+    or None if the CLI could not be reached within `timeout_s`.
+
+    The CLI serves ONE client at a time: while someone else is connected our connection just waits
+    in the listen queue, the banner never comes, and we give up after `timeout_s` and close (the
+    vehicle then accepts and drops our dead connection when the other session ends). The session
+    itself is one `version` line and a close, a few tens of milliseconds. Because it still occupies the
+    single CLI slot, the caller makes it opt-in (`--fw-version`).
+    What `version` prints is only `__DATE__ __TIME__` of cli_task.cpp (firmware/vehicle/tasks/): the
+    compile time of that one file, not a git hash and not a whole-firmware build stamp.
+    機体の TCP CLI（telnet のポート 23）に `version` を問い合わせ、meta.json の `firmware` オブジェクトを返す。
+    `timeout_s` 以内に CLI へ届かなければ None。
+
+    CLI は同時に 1 クライアントだけを相手にする。他の人が接続中なら、こちらの接続は待ち行列で待つだけで
+    バナーは来ないので、`timeout_s` で諦めて閉じる（機体は他方の接続が終わると、こちらの死んだ接続を受けて
+    すぐ捨てる）。セッションは `version` 1 行と切断で数十ミリ秒。それでも唯一の CLI の枠を占有するので、
+    呼び出し側は選択式（`--fw-version`）にしている。
+    `version` が出すのは cli_task.cpp（firmware/vehicle/tasks/）の `__DATE__ __TIME__` だけ: そのファイル 1 つの
+    コンパイル時刻であり、git のハッシュでもファーム全体のビルド時刻でもない。
+    """
+    try:
+        with socket.create_connection((ip, port), timeout=timeout_s) as sock:
+            sock.settimeout(timeout_s)
+            if CLI_PROMPT.decode() not in _read_cli_until_prompt(sock, timeout_s):
+                return None
+            sock.sendall(b'version\n')
+            reply = _read_cli_until_prompt(sock, timeout_s)
+    except OSError:
+        return None
+    build_date = None
+    for line in reply.splitlines():
+        if line.strip().startswith('build'):
+            build_date = line.split(':', 1)[-1].strip()
+    if build_date is None:
+        return None
+    return {
+        'version': None,
+        'git_hash': None,
+        'build_date': build_date,
+        'source': 'tcp_cli version command (compile time of cli_task.cpp only)',
+    }
+
+
+# =============================================================================
+# Capture session (raw file -> bundle) and recovery
+# 取得セッション（生ファイル -> 一式）と復元
+# =============================================================================
+
+PARTIAL_SUFFIX = rawcapture.PARTIAL_SUFFIX
+KEPT_SUFFIX = rawcapture.KEPT_SUFFIX
+# Raw bytes per second of a real capture is about 40-60 KB/s; the free-space warning assumes 100 KB/s
+# and room for the bundle (a similar size) beside it.
+# 実機の取得の生データは毎秒およそ 40〜60 KB。空き容量の警告は毎秒 100 KB と、隣に作る一式（同程度の
+# 大きさ）の分を見込む。
+ESTIMATED_RAW_BYTES_PER_S = 100 * 1024
+DISK_SAFETY_FACTOR = 3
+
+
+def raw_partial_path(output) -> Path:
+    """The working file of a capture whose bundle is `output`: `<output>.partial`.
+    一式が `output` の取得の作業ファイル: `<output>.partial`。
+    """
+    output = Path(output)
+    return output.with_name(output.name + PARTIAL_SUFFIX)
+
+
+def raw_kept_path(output) -> Path:
+    """Where a finished capture's raw file is kept: the bundle name without `.sflog.zip`, plus `.sfraw`.
+    取得が終わった後に生ファイルを残す場所: 一式の名前から `.sflog.zip` を除いて `.sfraw` を付けたもの。
+    """
+    output = Path(output)
+    name = output.name
+    for suffix in ('.sflog.zip', '.zip'):
+        if name.endswith(suffix):
+            name = name[:-len(suffix)]
+            break
+    return output.with_name(name + KEPT_SUFFIX)
+
+
+def _emit_print(level: str, text: str) -> None:
+    print(text if level in ('plain', 'info', 'success') else f'{level.upper()}: {text}')
+
+
+def _repo_git_hash():
+    try:
+        return sflog.bundle._tool_git_hash()
+    except Exception:  # noqa: BLE001 -- informational only / 参考情報のみ
+        return None
+
+
+def _disk_space_warning(directory: Path, duration_s: float):
+    try:
+        free = shutil.disk_usage(directory).free
+    except OSError:
+        return None
+    needed = int(duration_s * ESTIMATED_RAW_BYTES_PER_S * DISK_SAFETY_FACTOR)
+    if free < needed:
+        return (f'only {free / 1e6:.0f} MB free in {directory} for a {duration_s:.0f} s capture '
+                f'(about {needed / 1e6:.0f} MB wanted for the raw file and the bundle)')
+    return None
+
+
+def _finish_bundle(capture, output: Path, capture_info: dict, *, tool_name: str, firmware, emit) -> bool:
+    """Save the bundle and run the structure check (`sf log check`). Returns True when it is written
+    and has no error. Neither a write failure nor a failed check raises.
+    一式を保存し、構造検査（`sf log check`）を通す。書けて、かつエラーが無ければ True。書き込みの失敗も
+    検査の不合格も例外にはしない。
+    """
+    try:
+        capture.save_bundle(str(output), tool_name=tool_name, capture_info=capture_info, firmware=firmware)
+    except Exception as exc:  # noqa: BLE001
+        emit('error', f'could not write the bundle {output}: {exc}')
+        return False
+    emit('success', f'Saved: {output}')
+    # Validate the freshly written bundle -- catches a writer bug (or a firmware wire-format drift
+    # parse_packet() silently tolerated) before the user carries a bad capture into analysis.
+    # 書いたばかりの一式を検証する -- 解析に持ち込む前に、書き出し側のバグ（または parse_packet() が
+    # 黙って許容したファーム側の電文形式のずれ）を検出する。
+    findings = sflog.check_bundle(output)
+    for finding in findings:
+        emit('plain', str(finding))
+    if not sflog.is_ok(findings):
+        emit('error', 'Bundle failed validation (sf log check) -- see errors above.')
+        return False
+    return True
+
+
+def _keep_or_remove_raw(raw_path: Path, output: Path, keep_raw: bool, emit) -> None:
+    """After a good bundle: remove the working file, or with `keep_raw` rename it to `<name>.sfraw`.
+    良い一式ができた後: 作業ファイルを消す。`keep_raw` なら `<名前>.sfraw` へ改名して残す。
+    """
+    try:
+        if keep_raw:
+            kept = raw_kept_path(output)
+            os.replace(raw_path, kept)
+            emit('info', f'Raw capture kept: {kept}')
+        else:
+            raw_path.unlink()
+    except OSError as exc:
+        emit('warning', f'could not finish with the raw file {raw_path}: {exc}')
+
+
+def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw: bool = False,
+                        fetch_firmware: bool = False, tool_name: str = 'udp_capture.py',
+                        progress_cb=None, emit=_emit_print) -> int:
+    """One capture from start to a saved bundle -- shared by `sf log wifi` and `python udp_capture.py`.
+
+    Order: (1) refuse to start over a leftover `<output>.partial`; (2) open the raw file (so an unwritable
+    folder fails BEFORE the capture starts); (3) optionally read the firmware version; (4) capture, every
+    datagram appended to the raw file; (5) on the signals in StopRequest, stop the vehicle and still
+    save; (6) save the bundle (atomically), run the structure check, and only then remove the raw file.
+    Exit code: 0 complete; 1 failure (the raw file is kept); 128 + signal number when stopped by a signal
+    and the partial bundle was saved. `output` None means `--no-save`: statistics only, no files.
+    取得の開始から一式の保存まで 1 回分 -- `sf log wifi` と `python udp_capture.py` が共有する。
+
+    順序: (1) 残っている `<output>.partial` があれば開始を断る、(2) 生ファイルを開く（書けないフォルダは
+    取得の開始「前」に失敗する）、(3) 必要ならファームの版を読む、(4) 取得（全データグラムを生ファイルへ
+    追記）、(5) StopRequest のシグナルでは機体に停止を送り、それでも保存する、(6) 一式を（原子的に）保存し、
+    構造検査を通してから、初めて生ファイルを消す。終了コード: 0 完了、1 失敗（生ファイルは残る）、
+    シグナルで止められ途中までの一式を保存したときは 128 + シグナル番号。`output` が None は
+    `--no-save`（統計のみ、ファイルは作らない）。
+    """
+    raw_path = None
+    writer = None
+    firmware = None
+    started_at = datetime.now().astimezone()
+
+    if output is not None:
+        output = Path(output)
+        raw_path = raw_partial_path(output)
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            emit('error', f'cannot use the output folder {output.parent}: {exc}')
+            return 1
+        if raw_path.exists():
+            emit('error', f'{raw_path} is left over from a capture that did not finish. Nothing was '
+                          f'started. Rebuild the bundle with `sf log recover {raw_path}`, then move or '
+                          'delete it (or choose another -o).')
+            return 1
+        for leftover in sorted(output.parent.glob('*' + PARTIAL_SUFFIX)):
+            emit('warning', f'unrecovered capture file: {leftover} -- run `sf log recover {leftover}`')
+        warning = _disk_space_warning(output.parent, duration)
+        if warning:
+            emit('warning', warning)
+
+    if fetch_firmware:
+        firmware = query_firmware_version(ip)
+        if firmware is None:
+            emit('warning', f'could not read the firmware version from {ip}:{CLI_TCP_PORT} '
+                            '(the CLI may be in use); the bundle will have firmware = null.')
+        else:
+            emit('info', f"Firmware build: {firmware['build_date']}")
+
+    if raw_path is not None:
+        header = {
+            'vehicle_ip': ip,
+            'port': port,
+            'started_at': started_at.isoformat(),
+            'start_unix_s': started_at.timestamp(),
+            'requested_duration_s': duration,
+            'tool': {'name': tool_name, 'version': _TOOL_VERSION, 'git_hash': _repo_git_hash()},
+            'output': str(output),
+            'firmware': firmware,
+        }
+        try:
+            writer = rawcapture.RawWriter(raw_path, header)
+        except OSError as exc:
+            emit('error', f'cannot create the raw capture file {raw_path}: {exc}. Nothing was started '
+                          '(choose a writable folder with -o).')
+            return 1
+
+    stop_request = StopRequest()
+    stop_request.install()
+    capture = UDPTelemetryCapture(ip, port)
+    try:
+        try:
+            success = capture.capture(duration, progress_cb, raw_writer=writer, stop_request=stop_request)
+        except Exception as exc:  # noqa: BLE001
+            if writer is not None:
+                writer.close()
+            where = f' The packets received so far are in {raw_path}; `sf log recover` rebuilds them.' \
+                if raw_path is not None else ''
+            emit('error', f'UDP capture failed: {exc}.{where}')
+            return 1
+        print(file=sys.stderr)  # newline after the progress bar / プログレスバーの後の改行
+
+        if not success:
+            if writer is not None and writer.records == 0:
+                raw_path.unlink(missing_ok=True)
+            emit('error', 'No data received. Check WiFi connection and StampFly power.')
+            return 1
+
+        capture.print_stats()
+        if capture.processing_errors:
+            emit('warning', f'{capture.processing_errors} datagram(s) made the parser raise and were '
+                            f'skipped (first: {capture._first_processing_error}).')
+        if output is None:
+            return 0
+
+        elapsed = (capture.end_time or time.time()) - capture.start_time
+        interrupted = capture.stop_signum is not None
+        capture_info = {
+            'requested_duration_s': duration,
+            'completion': 'interrupted' if interrupted else 'complete',
+            'end_reason': capture.end_reason,
+        }
+        if interrupted:
+            emit('warning', f'Capture was stopped by {capture.end_reason} after {elapsed:.1f} s of the '
+                            f'requested {duration:.0f} s; saving what was received.')
+        if writer is not None and writer.failed:
+            emit('warning', f'the raw capture file stopped growing ({writer.error}); the bundle is built '
+                            'from memory.')
+
+        if not _finish_bundle(capture, output, capture_info, tool_name=tool_name, firmware=firmware, emit=emit):
+            if raw_path.exists():
+                emit('error', f'The raw packets are kept in {raw_path}; rebuild with `sf log recover {raw_path}`.')
+            return 1
+        _keep_or_remove_raw(raw_path, output, keep_raw, emit)
+        if interrupted:
+            return 128 + capture.stop_signum
+        return 0
+    finally:
+        stop_request.restore()
+
+
+def default_recover_output(raw_path) -> Path:
+    """Default bundle path for `sf log recover`: the working file's name without `.partial` (it already
+    ends in `.sflog.zip`), `<name>.sflog.zip` for a `.sfraw`; never an existing file (`_recovered`,
+    `_recovered2`, ... is added).
+    `sf log recover` の既定の出力先: 作業ファイルの名前から `.partial` を除いたもの（既に `.sflog.zip` で
+    終わる）、`.sfraw` なら `<名前>.sflog.zip`。既存のファイルは選ばない（`_recovered`、`_recovered2`… を付ける）。
+    """
+    raw_path = Path(raw_path)
+    name = raw_path.name
+    if name.endswith(PARTIAL_SUFFIX):
+        name = name[:-len(PARTIAL_SUFFIX)]
+    elif name.endswith(KEPT_SUFFIX):
+        name = name[:-len(KEPT_SUFFIX)] + '.sflog.zip'
+    if not name.endswith('.zip'):
+        name += '.sflog.zip'
+    candidate = raw_path.with_name(name)
+    number = 1
+    while candidate.exists():
+        stem = name[:-len('.sflog.zip')] if name.endswith('.sflog.zip') else name[:-len('.zip')]
+        suffix = '_recovered' if number == 1 else f'_recovered{number}'
+        candidate = raw_path.with_name(f'{stem}{suffix}.sflog.zip')
+        number += 1
+    return candidate
+
+
+def recover_raw_file(raw_path, output=None, *, emit=_emit_print, tool_name: str = 'sf log recover') -> int:
+    """Rebuild a bundle from a raw capture file by replaying its datagrams through
+    UDPTelemetryCapture.feed_datagram() -- the very entry point and save_bundle() a live capture uses.
+    The bundle's meta.json says `completion: "recovered"`, and `last_packet_truncated` when the file
+    ended inside a record (the half record is dropped). A good result renames `<x>.partial` to
+    `<x>.sfraw` so it is no longer reported as unfinished. Exit code 0 on success, 1 otherwise.
+    生の取得ファイルから、データグラムを UDPTelemetryCapture.feed_datagram()（ライブ取得と同じ入口）へ
+    再生して一式を作り直す。meta.json には `completion: "recovered"` を記録し、ファイルが記録の途中で
+    終わっていれば `last_packet_truncated`（半端な記録は捨てる）も記録する。成功したら `<x>.partial` を
+    `<x>.sfraw` に改名し、未完了として報告され続けないようにする。終了コード: 成功 0、それ以外 1。
+    """
+    raw_path = Path(raw_path)
+    try:
+        reader = rawcapture.RawReader(raw_path)
+    except (OSError, rawcapture.RawFormatError) as exc:
+        emit('error', f'cannot read {raw_path}: {exc}')
+        return 1
+    header = reader.header
+    output = Path(output) if output else default_recover_output(raw_path)
+    if output.exists():
+        emit('error', f'{output} already exists; choose another -o (nothing was overwritten).')
+        return 1
+
+    capture = UDPTelemetryCapture(header.get('vehicle_ip', '192.168.10.1'), header.get('port', UDP_LOG_PORT))
+    for _recv_time_s, datagram in reader:
+        capture.feed_datagram(datagram)
+    if sum(capture.sample_count.values()) == 0:
+        emit('error', f'{raw_path.name}: no samples in {reader.records} datagram(s); nothing to recover.')
+        return 1
+
+    start_unix_s = header.get('start_unix_s', reader.first_time_s)
+    capture.start_time = start_unix_s
+    capture.end_time = reader.last_time_s
+    recovered_s = max(reader.last_time_s - start_unix_s, 0.0)
+    emit('info', f'Read {reader.records} datagrams ({recovered_s:.1f} s of the requested '
+                 f"{header.get('requested_duration_s', '?')} s) from {raw_path.name}")
+    if reader.truncated:
+        emit('warning', f'the file ended inside a record: the last {reader.truncated_bytes} byte(s) '
+                        'were dropped (last_packet_truncated).')
+    capture.print_stats()
+
+    capture_info = {
+        'requested_duration_s': header.get('requested_duration_s'),
+        'completion': 'recovered',
+        'end_reason': 'unknown: the capture process ended without saving the bundle',
+        'recovered_from': raw_path.name,
+        'raw_datagrams': reader.records,
+        'last_packet_truncated': reader.truncated,
+        'started_at': header.get('started_at'),
+    }
+    if reader.truncated:
+        capture_info['truncated_bytes'] = reader.truncated_bytes
+    if not _finish_bundle(capture, output, capture_info, tool_name=tool_name,
+                          firmware=header.get('firmware'), emit=emit):
+        return 1
+    if raw_path.name.endswith(PARTIAL_SUFFIX):
+        _keep_or_remove_raw(raw_path, output, True, emit)
+    return 0
 
 
 # =============================================================================
@@ -1677,6 +2221,10 @@ def main():
     parser.add_argument('-i', '--ip', default='192.168.10.1', help="StampFly IP address (default: 192.168.10.1)")
     parser.add_argument('-p', '--port', type=int, default=UDP_LOG_PORT, help=f"UDP port (default: {UDP_LOG_PORT})")
     parser.add_argument('--no-save', action='store_true', help="Don't save to file, just display stats")
+    parser.add_argument('--keep-raw', action='store_true',
+                        help="Keep the raw packet file (<name>.sfraw) after a good bundle is saved")
+    parser.add_argument('--fw-version', action='store_true',
+                        help="Read the firmware version from the vehicle's TCP CLI first (uses its single CLI slot)")
     args = parser.parse_args()
 
     # Generate output filename -- the "flight_<capture-start-time>" naming
@@ -1689,6 +2237,8 @@ def main():
     if not output and not args.no_save:
         timestamp = datetime.now().strftime("%Y%m%dT%H%M%S")
         output = f"flight_{timestamp}.sflog.zip"
+    if args.no_save:
+        output = None
 
     print(f"Capturing UDP telemetry from {args.ip}:{args.port}")
     print(f"  Duration: {args.duration}s")
@@ -1696,20 +2246,8 @@ def main():
         print(f"  Output: {output}")
     print()
 
-    capture = UDPTelemetryCapture(args.ip, args.port)
-    success = capture.capture(args.duration, progress_bar)
-    print()  # Newline after progress bar
-
-    if not success:
-        print("No data received. Check WiFi connection and StampFly power.")
-        return 1
-
-    capture.print_stats()
-
-    if not args.no_save and output:
-        capture.save_bundle(output, capture_info={'requested_duration_s': args.duration})
-
-    return 0
+    return run_capture_session(args.ip, args.port, args.duration, output, keep_raw=args.keep_raw,
+                               fetch_firmware=args.fw_version, progress_cb=progress_bar)
 
 
 if __name__ == '__main__':
