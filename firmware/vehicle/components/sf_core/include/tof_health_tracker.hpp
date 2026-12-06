@@ -203,6 +203,14 @@ public:
     }
 
     bool altitudeReliable() const { return reliable_ && !stuck_; }
+    /// True once after a surface-change run asked for the re-acquisition (for one log line). / 面の変化の連続が
+    /// 取り込み直しを求めた後に 1 回だけ真（ログ 1 行用）。
+    bool takeSurfaceReacquireNote()
+    {
+        const bool note = surface_reacquire_note_;
+        surface_reacquire_note_ = false;
+        return note;
+    }
     bool invalidStuck() const { return stuck_; }
 
 private:
@@ -250,6 +258,38 @@ private:
         }
         const bool agrees = sample.adopted && (std::fabs(sample.innovation_m) <= limits::kTofReacquireInnovationM);
         agreement_streak_ = agrees ? bumpStreak(agreement_streak_) : 0;
+        trackSurfaceRun(sample);
+    }
+
+    // A run of valid samples rejected for their innovation that agree with each other: after
+    // kTofSurfaceRunUs in the air the surface below has changed (or the estimate has left it), so
+    // the next valid sample must come after the re-acquisition. Not a loss: reliable_ is kept, no
+    // silence episode starts. A tilt-rejected sample (innovation 0) or a FLIP/ground phase ends the run.
+    // イノベーションで棄却された有効サンプルが互いに一致して続く: 空中で kTofSurfaceRunUs 続いたら下の面が
+    // 変わった（または推定が面から離れた）ので、次の有効サンプルは取り込み直しの後にする。喪失ではない:
+    // reliable_ は保ち、出力停止のエピソードは始めない。傾きで棄却されたサンプル（イノベーション 0）や
+    // FLIP・地上のフェーズは連続を終わらせる。
+    void trackSurfaceRun(const ToFSampleFacts& sample)
+    {
+        const bool in_air = (sample.phase == ToFFlightPhase::Takeoff) || (sample.phase == ToFFlightPhase::Flying)
+                         || (sample.phase == ToFFlightPhase::Landing);
+        const bool rejected = !sample.adopted && (std::fabs(sample.innovation_m) > limits::kTofReacquireInnovationM);
+        if (!in_air || !rejected) {
+            surface_run_active_ = false;
+            return;
+        }
+        const bool consistent = surface_run_active_
+                             && (std::fabs(sample.distance_m - surface_run_last_m_) <= limits::kTofSurfaceConsistentM);
+        if (!consistent) {
+            surface_run_active_ = true;
+            surface_run_since_us_ = sample.now_us;
+        }
+        surface_run_last_m_ = sample.distance_m;
+        if (timestampAgeUs(sample.now_us, surface_run_since_us_) >= static_cast<int32_t>(limits::kTofSurfaceRunUs)) {
+            surface_run_active_ = false;
+            reacquire_pending_ = true;
+            surface_reacquire_note_ = true;
+        }
     }
 
     void onInvalidSample(const ToFSampleFacts& sample)
@@ -312,6 +352,10 @@ private:
     bool     stuck_              = false;
     bool     invalid_run_active_ = false;
     bool     reacquire_pending_  = true;   // starts as a loss (never seen a sample) / 起動時は喪失（サンプル未到達）
+    uint32_t surface_run_since_us_ = 0;      // [us] start of the current surface-change run / 面の変化の連続の始まり
+    float    surface_run_last_m_   = 0.0f;   // [m] last distance in that run / その連続の最後の距離
+    bool     surface_run_active_   = false;
+    bool     surface_reacquire_note_ = false;
 };
 
 /// The verdict Failsafe publishes: WHY the downward ToF is in a silence episode (None = no episode).

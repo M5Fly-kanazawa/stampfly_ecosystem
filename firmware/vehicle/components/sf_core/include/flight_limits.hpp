@@ -235,6 +235,31 @@ inline constexpr uint16_t kTofReacquireSamples     = 10;
 inline constexpr float    kTofReacquireInnovationM = 0.10f;      // [m]
 inline constexpr uint32_t kTofAliveMinUs           = 1000000;    // 1 s
 
+/// A run of VALID samples that the estimator rejects for their innovation (more than
+/// kTofReacquireInnovationM from the estimate) and that agree with each other (consecutive readings
+/// within kTofSurfaceConsistentM) for kTofSurfaceRunUs while the craft is in the air = the surface
+/// below has changed (a table, an object) or the estimate has drifted away from it. The tracker then
+/// asks for the same re-acquisition as after a silence (the next valid sample re-anchors the
+/// height), WITHOUT starting a silence episode: the ToF is healthy, only the estimate is off. Without
+/// it the innovation test rejects such samples for as long as they last (seen in SILS: a 0.45 m object
+/// under the craft for 0.1 s pulled the estimate and its vertical velocity down, the floor readings
+/// that followed were rejected for good and the craft climbed at full thrust).
+/// 推定器がイノベーション（推定との差が kTofReacquireInnovationM 超）で棄却する「有効な」サンプルが、
+/// 互いに一致したまま（連続する読みの差が kTofSurfaceConsistentM 以内）、機体が空中の間に
+/// kTofSurfaceRunUs 続いた = 下の面が変わった（机・物）か、推定が面からずれた。トラッカーは出力停止の後と
+/// 同じ取り込み直しを求める（次の有効サンプルで高さを合わせ直す）。出力停止のエピソードは始めない
+/// （ToF は健全で、ずれているのは推定だけ）。これが無いと、イノベーション判定はそのサンプルを続く限り
+/// 棄却し続ける（SILS: 0.45 m の物が 0.1 s 機体の下にあると推定と鉛直速度が下へ引かれ、その後の床の読みが
+/// 棄却され続けて機体は推力の上限で上昇した）。
+/// Candidate values (prototype, to be set from SILS sweeps): 0.3 s is longer than a small object seen
+/// while crossing it (0.1-0.26 s in the tripod scenarios); 0.15 m between consecutive readings is
+/// exceeded in only 15 of 30,759 FLYING readings of 81 real flight logs (single spikes).
+/// 候補値（試作。SILS の掃引で決める）: 0.3 s は、横切るときに小さな物が見える時間（三脚のシナリオで
+/// 0.1〜0.26 s）より長い。連続する読みの差 0.15 m を超えたのは、実機ログ 81 本の FLYING の読み 30,759 回の
+/// うち 15 回（単発の外れ値）。
+inline constexpr uint32_t kTofSurfaceRunUs       = 300000;   // 0.3 s
+inline constexpr float    kTofSurfaceConsistentM = 0.15f;    // [m]
+
 /// Only INVALID samples for this long while the craft is in the air = the ToF cannot be used (e.g. a
 /// floor material it cannot range), treated as silence. What counts as "in the air" is decided per
 /// phase (tof_health_tracker.hpp classifyInvalidSample()): never on the ground (an invalid sample below
