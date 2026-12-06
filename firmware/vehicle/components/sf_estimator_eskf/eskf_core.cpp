@@ -649,7 +649,7 @@ void EskfCore::updateToF(float distance)
     if (!tof_gate_suspended_ && fabsf(innovation) > cfg_.tof_innov_gate) return;
 
     if (tof_gate_suspended_) {
-        ESP_LOGI(TAG, "ToF re-acquired after a flip window / ToF silence (innovation=%.3fm)",
+        ESP_LOGI(TAG, "ToF re-acquired after a flip window / ToF silence / surface change (innovation=%.3fm)",
                  static_cast<double>(innovation));
         tof_gate_suspended_ = false;
         tof_gate_suspended_elapsed_s_ = 0.0f;

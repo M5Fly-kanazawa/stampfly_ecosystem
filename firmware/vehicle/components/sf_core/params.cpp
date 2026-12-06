@@ -730,7 +730,7 @@ namespace param_vars {
 
     // ESKF gates
     float eskf_mahalanobis  = 15.0f;
-    float eskf_tof_innov    = 0.5f;
+    float eskf_tof_innov    = 0.15f;   // PROTOTYPE (fix/tof-surface-reacquire): was 0.5 / 試作: 旧 0.5
     float eskf_baro_innov   = 0.5f;
     float eskf_flow_clamp   = 0.3f;
     int32_t eskf_flow_squal = 10;   // min PMW3901 SQUAL to fuse flow (L-1)
@@ -1032,7 +1032,7 @@ static const ParamEntry table[] = {
 
     // ESKF gates
     {"eskf.gate.mahalanobis", ParamType::FLOAT, &eskf_mahalanobis, 15.0f, 1.0f,  100.0f, &notifyEstimatorReload},
-    {"eskf.gate.tof_innov",   ParamType::FLOAT, &eskf_tof_innov,   0.5f,  0.01f, 5.0f,   &notifyEstimatorReload},
+    {"eskf.gate.tof_innov",   ParamType::FLOAT, &eskf_tof_innov,   0.15f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.baro_innov",  ParamType::FLOAT, &eskf_baro_innov,  0.5f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.flow_clamp",  ParamType::FLOAT, &eskf_flow_clamp,  0.3f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.flow_squal",  ParamType::INT,   &eskf_flow_squal,  10.0f, 0.0f,  255.0f, &notifyEstimatorReload},

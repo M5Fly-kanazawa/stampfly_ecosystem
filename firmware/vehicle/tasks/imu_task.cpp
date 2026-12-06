@@ -567,6 +567,10 @@ static bool consumeToFSamples(bool armed, bool in_landing_descent, sf::SensorSna
         // （鉛直の共分散を広げ、そのサンプルだけイノベーション判定を外す。宙返りの終わりと同じ
         // 仕組み）。ARM 中だけ: 地上では推定は既知の地上状態に固定されている。
         if (g_tof_health.needsReacquire(tof.valid) && armed) {
+            if (g_tof_health.takeSurfaceReacquireNote()) {
+                ESP_LOGI(TAG, "ToF: rejected readings agree for %.2f s: the surface below changed, re-acquiring",
+                         static_cast<double>(sf::limits::kTofSurfaceRunUs) * 1e-6);
+            }
             g_estimator->reacquireAltitude();
         }
         stepNoteUpdate(ObservationKind::Tof);
