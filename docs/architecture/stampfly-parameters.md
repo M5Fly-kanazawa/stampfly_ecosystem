@@ -411,7 +411,7 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | パラメータ | 既定値 | 範囲 | 備考 |
 |-----------|-------|------|------|
 | `hover.thrust_corr` | 1.12 | 0.5〜2.0 | モータ曲線が実機推力を約12%過大に見積もる分の補正係数（飛行実測） |
-| `hover.thrust.learn` | 1（有効） | 0/1 | オンボード自動ホバー推力学習（着陸時にNVS保存） |
+| `hover.thrust.learn` | 1（有効） | 0/1 | オンボード自動ホバー推力学習（学習した値は機体の DISARM の間に LogTask が NVS へ保存） |
 
 ### 位置制御
 
@@ -917,7 +917,7 @@ Parameter namespace: `altitude.*` (PI only — no Td)
 | Parameter | Default | Range | Notes |
 |-----------|---------|-------|-------|
 | `hover.thrust_corr` | 1.12 | 0.5-2.0 | Correction factor for the motor curve over-predicting real thrust by ~12% (flight-measured) |
-| `hover.thrust.learn` | 1 (on) | 0/1 | Onboard automatic hover-thrust learning (persisted to NVS on landing) |
+| `hover.thrust.learn` | 1 (on) | 0/1 | Onboard automatic hover-thrust learning (LogTask saves the learned value to NVS while the craft is disarmed) |
 
 ### Position Control
 

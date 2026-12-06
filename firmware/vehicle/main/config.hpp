@@ -117,7 +117,13 @@ inline constexpr uint32_t STACK_POWER     = 4096;
 inline constexpr uint32_t STACK_BUTTON    = 4096;
 inline constexpr uint32_t STACK_NOTIFY    = 4096;
 inline constexpr uint32_t STACK_CLI       = 8192;
-inline constexpr uint32_t STACK_LOG       = 6144;   // writes the log sink to the console (printf needs ~1.5 KB) / ログシンクをコンソールへ書く（printf は約 1.5 KB 要る）
+// LogTask writes the log sink to the console (printf needs ~1.5 KB) and saves the learned values to NVS (params::set_float
+// + save_one, the NVS path ControlTask ran on its 8 KB stack until 2026-12). The depth of the NVS path is not measured, so
+// LogTask gets the stack ControlTask had for it (+2 KB of internal RAM, see docs/hardware/mcu-memory.md).
+// LogTask はログシンクをコンソールへ書き（printf は約 1.5 KB 要る）、学習した値を NVS へ保存する（params::set_float + save_one。
+// 2026-12 まで ControlTask が 8 KB のスタックで動かしていた NVS の経路）。NVS の経路の深さは測っていないので、ControlTask が
+// その経路に持っていたのと同じスタックを LogTask に与える（内蔵 RAM +2 KB。docs/hardware/mcu-memory.md 参照）。
+inline constexpr uint32_t STACK_LOG       = 8192;
 inline constexpr uint32_t STACK_API       = 6144;   // Tello-style network API
 inline constexpr uint32_t STACK_TELLO_STATE = 4096; // Tello UDP:8890 state stream
 

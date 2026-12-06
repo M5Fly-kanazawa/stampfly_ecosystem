@@ -176,6 +176,9 @@ void PidController::loadParams()
     int32_t hover_learn = 1;
     params::get_int("hover.thrust.learn", hover_learn);
     hover_learn_enable_ = (hover_learn != 0);
+    // The hover thrust and the trims were just taken from the parameters: nothing learned is left to save.
+    // ホバー推力とトリムはパラメータから読んだばかり: 保存すべき学習値は残っていない。
+    learned_dirty_ = false;
 
     // Position control / 位置制御
     params::get_float("position.pos.kp", pos_x_.kp);
@@ -1259,12 +1262,11 @@ ControlOutput PidController::compute(
     output.angle_ref[0] = roll_sp;    // POS_HOLD: cascade output / ACRO: 0
     output.angle_ref[1] = pitch_sp;
 
-    // Persist the learned hover thrust on the landing edge (every cycle, all phases — the
-    // learn step above runs only in Airborne, but touchdown is seen as Grounded here).
-    // 学習したホバー推力を着陸エッジで保存（毎サイクル全フェーズ。上の学習は Airborne のみだが
-    // 接地はここで Grounded として検出される）。
-    persistHoverThrust();
-
+    // The learned hover thrust and trims are NOT written to NVS here: a flash write would stall this
+    // 400 Hz loop for tens of milliseconds. fetchLearnedParams() hands them to the task layer, and LogTask
+    // saves them while the craft is disarmed (detailed_design.md §6).
+    // 学習したホバー推力とトリムはここで NVS へ書かない: フラッシュの書き込みはこの 400 Hz のループを数十ミリ秒
+    // 止める。fetchLearnedParams() がタスク層へ渡し、機体の DISARM の間に LogTask が保存する（detailed_design.md §6）。
     return output;
 }
 
@@ -1278,34 +1280,16 @@ ControlOutput PidController::compute(
 void PidController::learnTrim(const StateEstimate& state, const CommandSetpoint& setpoint,
                              float yaw, float dt)
 {
-    // Disabled by param (attitude.trim.learn = 0): no observation, no persist — use
+    // Disabled by param (attitude.trim.learn = 0): no observation, nothing to save — use
     // when the optical flow is unreliable, or to tune the trim by hand only.
-    // param (attitude.trim.learn = 0) で無効化: 観測も保存もしない — オプティカルフローが
+    // param (attitude.trim.learn = 0) で無効化: 観測せず、保存するものもない — オプティカルフローが
     // 不安定なとき、または手動のみでトリムを詰めるときに使う。
     if (!trim_learn_enable_) return;
 
-    // Persist the learned trim to NVS on the landing edge (Airborne OR Landing ->
-    // Grounded — the autonomous descent passes through the Landing phase, so accept it
-    // too, else a landing that goes Airborne->Landing->Grounded never persists).
-    // Touchdown (Grounded) is the safe moment: thrust is gated, so the one-shot flash
-    // write cannot disturb flight. NOTE: this set_float+save runs in ControlTask; it is
-    // a single event at touchdown (not per-cycle), so the ~37ms flash stall lands after
-    // touchdown and is harmless. A stricter R5/R7-clean design would route it via a
-    // DISARM topic to a dedicated persister (future TODO).
-    // 学習トリムを着陸エッジ（Airborne または Landing -> Grounded。自動降下は Landing
-    // フェーズを通るので両方受理。さもないと Airborne->Landing->Grounded の着陸が永続
-    // しない）で NVS 保存。接地（Grounded）は安全な瞬間: 推力は判定済みゆえ単発フラッシュ
-    // 書込が飛行を乱さない。注: この set_float+save は ControlTask で実行されるが接地時の単発
-    // （毎サイクルでない）ゆえ ~37ms フラッシュ停止は接地後で無害。厳密な R5/R7 準拠は
-    // DISARM トピック経由で専用永続化タスクに回す（将来 TODO）。
-    if ((trim_prev_phase_ == VerticalPhase::Airborne ||
-         trim_prev_phase_ == VerticalPhase::Landing) &&
-        phase_ == VerticalPhase::Grounded) {
-        params::set_float("attitude.roll.trim",  roll_trim_);
-        params::set_float("attitude.pitch.trim", pitch_trim_);
-        params::save();
-    }
-    trim_prev_phase_ = phase_;
+    // The learned trim is not written to NVS here: this runs in ControlTask at 400 Hz, and a flash
+    // write stalls it. Learning only marks the values as changed (fetchLearnedParams()).
+    // 学習したトリムはここでは NVS へ書かない: これは 400 Hz の ControlTask で動き、フラッシュの書き込みは
+    // それを止める。学習は値が変わったことを印すだけ（fetchLearnedParams()）。
 
     // Gate: learn only in a hands-near-neutral hover in STABILIZE/ALT_HOLD (NOT
     // POS_HOLD — its position loop already cancels drift) while airborne and not under
@@ -1382,6 +1366,7 @@ void PidController::learnTrim(const StateEstimate& state, const CommandSetpoint&
     // Clamp to the param range (+/-kTrimMax). / param 範囲（±kTrimMax）にクランプ。
     roll_trim_  = fminf(fmaxf(roll_trim_,  -kTrimMax), kTrimMax);
     pitch_trim_ = fminf(fmaxf(pitch_trim_, -kTrimMax), kTrimMax);
+    learned_dirty_ = true;   // the trims changed: offer them for saving after the flight / トリムが変わった: 飛行のあとの保存に出す
 }
 
 // -----------------------------------------------------------------------------
@@ -1409,11 +1394,10 @@ void PidController::learnHoverThrust(float thrust_correction, float vz_up,
                                     float climb_rate_sp, float dt)
 {
     // Disabled by param (hover.thrust.learn = 0): no learning — use the manual
-    // hover.thrust_corr only (e.g. while diagnosing the vertical loop). The landing-edge
-    // NVS persist is a separate every-cycle step (persistHoverThrust), since touchdown is
-    // seen in the Grounded phase where THIS function is not called.
-    // param (hover.thrust.learn = 0) で無効化: 学習せず手動 corr のみ。着陸エッジの NVS 保存は
-    // 別の毎サイクル処理（persistHoverThrust）— 接地は Grounded フェーズで起き本関数は呼ばれない。
+    // hover.thrust_corr only (e.g. while diagnosing the vertical loop). The learned value is
+    // saved by LogTask after the flight (fetchLearnedParams()), never from here.
+    // param (hover.thrust.learn = 0) で無効化: 学習せず手動 corr のみ。学習した値は飛行のあと
+    // LogTask が保存する（fetchLearnedParams()）。ここからは書かない。
     if (!hover_learn_enable_ || dt <= 0.0f) return;
     if (thrust_excitation_.suppressesLearning()) return;   // the response to the thrust excitation is not a hover-thrust error / 推力励振への応答はホバー推力の誤差ではない
 
@@ -1442,28 +1426,7 @@ void PidController::learnHoverThrust(float thrust_correction, float vz_up,
     // しないよう hover.thrust_corr 範囲にクランプ。
     hover_thrust_ += (dt / kHoverLearnTau) * thrust_correction;
     hover_thrust_ = fminf(fmaxf(hover_thrust_, kHoverCorrMin * kMassG), kHoverCorrMax * kMassG);
-}
-
-// -----------------------------------------------------------------------------
-// persistHoverThrust — save the learned hover thrust to NVS on the landing edge.
-// Called EVERY cycle (not from learnHoverThrust, which only runs in Airborne) because
-// touchdown is seen in the Grounded phase. Mirrors learnTrim's landing-edge persist:
-// touchdown (Grounded) is the safe one-shot flash window — thrust is gated, so the ~37ms
-// flash stall lands after touchdown and cannot disturb flight.
-// persistHoverThrust — 学習したホバー推力を着陸エッジで NVS 保存。毎サイクル呼ぶ
-// （learnHoverThrust は Airborne のみゆえ）。接地は Grounded フェーズで起きる。learnTrim の
-// 着陸エッジ保存と同じ安全な接地時単発窓（推力判定済み）。
-// -----------------------------------------------------------------------------
-void PidController::persistHoverThrust()
-{
-    if (hover_learn_enable_ &&
-        (hover_prev_phase_ == VerticalPhase::Airborne ||
-         hover_prev_phase_ == VerticalPhase::Landing) &&
-        phase_ == VerticalPhase::Grounded) {
-        params::set_float("hover.thrust_corr", hover_thrust_ / kMassG);
-        params::save();
-    }
-    hover_prev_phase_ = phase_;
+    learned_dirty_ = true;   // the hover thrust changed: offer it for saving after the flight / ホバー推力が変わった: 飛行のあとの保存に出す
 }
 
 // -----------------------------------------------------------------------------
@@ -2415,6 +2378,24 @@ bool PidController::fetchSysidResult(SysidFreqResult& out)
     return true;
 }
 
+// -----------------------------------------------------------------------------
+// fetchLearnedParams — hand the values learned in flight to the task layer (once per change)
+// fetchLearnedParams — 飛行中に学習した値をタスク層へ渡す（変化 1 回につき 1 回）
+//
+// @design detailed_design.md §6 — the controller never writes NVS; LogTask saves while disarmed   [OK]
+// -----------------------------------------------------------------------------
+bool PidController::fetchLearnedParams(LearnedParams& out)
+{
+    if (!learned_dirty_) {
+        return false;
+    }
+    learned_dirty_ = false;
+    out.hover_thrust_corr = hover_thrust_ / kMassG;
+    out.roll_trim         = roll_trim_;
+    out.pitch_trim        = pitch_trim_;
+    return true;
+}
+
 void PidController::reset()
 {
     rate_roll_.reset();  rate_pitch_.reset();  rate_yaw_.reset();
@@ -2442,10 +2423,11 @@ void PidController::reset()
     takeoff_settle_cycles_  = 0;
     takeoff_elapsed_cycles_ = 0;
     trim_learn_init_ = false;                    // re-seed the trim-learner filter / トリム学習フィルタ再初期化
-    trim_prev_phase_ = VerticalPhase::Grounded;  // landing-edge sync / 着陸エッジ整合
-    // NOTE: roll_trim_/pitch_trim_ are NOT cleared — the learned/loaded trim persists
-    // across resets (config, not integrator state). / roll_trim_/pitch_trim_ はクリア
-    // しない — 学習/読込トリムは reset を跨いで保持（積分器状態でなく構成値）。
+    // NOTE: roll_trim_/pitch_trim_, hover_thrust_ and learned_dirty_ are NOT cleared — the learned/loaded
+    // values persist across resets (config, not integrator state), and values learned in a flight that
+    // ended by an impact DISARM are still handed over by fetchLearnedParams(). / roll_trim_/pitch_trim_・
+    // hover_thrust_・learned_dirty_ はクリアしない — 学習/読込の値は reset を跨いで保持（積分器状態でなく構成値）。
+    // 衝撃の DISARM で終わった飛行で学習した値も fetchLearnedParams() が渡す。
     flip_.reset();                              // idle + cooldown handling, keeps the last result_ / idle化+クールダウン処理、最終result_は保持
     flip_start_pending_ = false;
     flip_prev_phase_    = FlipSequencer::Phase::Idle;

@@ -263,6 +263,21 @@ public:
     virtual void reloadParams() {}
 
     // =========================================================================
+    // Learned values (read by the task layer)
+    // 学習した値（タスク層が読む）
+    // =========================================================================
+
+    /// Fetch the values the controller learned in flight (hover thrust, attitude trim): returns true once
+    /// when learning has changed them since the previous fetch or parameter load. The controller never writes
+    /// the flash itself (ControlTask runs at 400 Hz and a flash write stalls it): ControlTask publishes the
+    /// values on learned_params while the craft is disarmed and LogTask saves them. Default: nothing learned.
+    /// 制御器が飛行中に学習した値（ホバー推力・姿勢トリム）を取り出す。前回の取り出しまたはパラメータの読み込みの
+    /// あとに学習が値を変えていれば 1 回だけ true。制御器は自分ではフラッシュを書かない（ControlTask は 400 Hz で動き、
+    /// フラッシュの書き込みはそれを止める）: ControlTask が機体の DISARM の間に learned_params へ発行し、LogTask が保存する。
+    /// 既定: 学習なし。
+    virtual bool fetchLearnedParams(LearnedParams& out) { (void)out; return false; }
+
+    // =========================================================================
     // Flip Maneuver (Tello-compatible flip l/r/f/b)
     // 宙返りマニューバ（Tello 互換 flip l/r/f/b）
     //

@@ -1,0 +1,31 @@
+# persist_learned_params.scn — the values learned in flight are saved while disarmed, never by ControlTask
+#                              飛行中に学習した値は DISARM の間に保存され、ControlTask は NVS を書かない
+#
+# 2026-11-22: ControlTask saved 144 parameters (about 27 ms of stalled control) in the first cycle after an ARM that
+# followed a flight ended by the impact DISARM. Now the controller only hands the learned hover thrust / trims to the
+# learned_params topic, ControlTask publishes it while disarmed, and LogTask saves it while disarmed.
+# This run: ARM #1 → auto-takeoff → 20 s hover (the learner moves the hover thrust) → DISARM in ALT_HOLD → auto-land; the
+# touchdown ends with the impact DISARM (tof_deadzone 0, as alt_disarm_land.scn; with the ToF histogram merge off the touchdown
+# is detected as an impact) → IDLE_GROUND (the save must happen here) → ALT switch OFF → ARM #2 in STABILIZE at zero throttle (no
+# save may happen after it; compute() runs while armed on the ground, the cycle in which the old design saved).
+# 2026-11-22: 衝撃の DISARM で終わった飛行の次の ARM の直後、最初の周期で ControlTask が 144 個のパラメータを保存した（制御が約
+# 27 ms 止まった）。いまは制御器は学習したホバー推力・トリムを learned_params トピックへ渡すだけで、ControlTask が DISARM の間に
+# 発行し、LogTask が DISARM の間に保存する。
+# この実行: ARM #1 → 自動離陸 → ホバー 20 秒（学習器がホバー推力を動かす）→ ALT_HOLD での DISARM → 自動着陸。接地は衝撃の DISARM で
+# 終わる（tof_deadzone 0、alt_disarm_land.scn と同じ。ToF のヒストグラム併合なしでは接地は衝撃として検出される）→ IDLE_GROUND
+# （ここで保存される）→ ALT スイッチ OFF → スロットル 0 の STABILIZE で ARM #2（そのあとは保存されない。地上で ARM 中に compute() が
+# 呼ばれる。旧設計が保存した周期）。
+#
+# Run: sf sils scenario simulator/sils/scenarios/persist_learned_params.scn --target vehicle --duration 46000000
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt>
+   0    tof_deadzone 0                                                             # dead zone model OFF (as alt_disarm_land.scn) / 不感帯モデルなし
+   0    rc   2048  2048   2048    2048  0     6000      50                       # A: boot, the still calibration completes / 起動、静止校正が終わる
+   +    rc   2048  2048   2048    2048  0     1500      50        1              # B: ALT switch ON (disarmed) / ALT スイッチ ON（DISARM 中）
+   +    rc   2048  2048   2048    2048  1     1000      50        1              # C: ARM #1 → auto-takeoff / ARM #1 → 自動離陸
+   +    rc   2048  2048   2048    2048  1     24000     50        1              # D: climb and hover 20 s (learning) / 上昇してホバー 20 秒（学習）
+   +    rc   2048  2048   2048    2048  0     500       50        1              # E: release the ARM button / ARM ボタンを離す
+   +    rc   2048  2048   2048    2048  1     6000      50        1              # F: DISARM → auto-land → touchdown (impact DISARM) / DISARM → 自動着陸 → 接地（衝撃の DISARM）
+   +    rc   2048  2048   2048    2048  0     4000      50                       # G: release, ALT switch OFF (marker "Mode change: ALT_HOLD → STABILIZE"); the save has run before / 離す、ALT スイッチ OFF（目印）。保存はその前に済んでいる
+   +    rc   2048  2048   2048    2048  1     3000      50                       # H: ARM #2 in STABILIZE, throttle at zero: compute() runs on the ground (a save here would be the old defect) / STABILIZE で ARM #2、スロットル 0: 地上で compute() が呼ばれる（ここでの保存は旧不具合）
+   +    rc   2048  2048   2048    2048  0     500       50                       # I: release / 離す

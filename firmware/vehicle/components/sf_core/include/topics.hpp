@@ -92,6 +92,7 @@ extern Topic<ToFHealth,       Latest, 1>      tof_health;      // downward-ToF f
 extern Topic<LoopTiming,      Latest, 1>      imu_loop_timing;     // how well ImuTask keeps its 400 Hz period, 1 Hz (ImuTask → CLI status) / ImuTask が 400 Hz の周期をどれだけ守れているか、1 Hz（ImuTask → CLI status）
 extern Topic<LoopTiming,      Latest, 1>      control_loop_timing; // the same for ControlTask, 1 Hz (ControlTask → CLI status) / ControlTask について同じ内容、1 Hz（ControlTask → CLI status）
 extern Topic<NonFiniteStatus, Latest, 1>      nonfinite_status;    // non-finite numbers (NaN, infinity) seen on the control path, 1 Hz and at every detecting cycle (ControlTask → CLI status) / 制御経路で見つかった有限でない数（NaN・無限大）、1 Hz と検出した周期ごと（ControlTask → CLI status）
+extern Topic<LearnedParams,   Latest, 1>      learned_params;      // values learned in flight, published once while disarmed after a flight that changed them (ControlTask → LogTask, which saves them to NVS) / 飛行中に学習した値。値を変えた飛行のあと DISARM の間に 1 回発行（ControlTask → LogTask。LogTask が NVS へ保存する）
 
 // =============================================================================
 // Pairing Topics — transmitter↔vehicle binding (crosstalk prevention)

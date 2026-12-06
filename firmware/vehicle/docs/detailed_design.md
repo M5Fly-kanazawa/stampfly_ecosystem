@@ -687,7 +687,7 @@ $$|C(-1)| = k_p\left(1 + \frac{1}{\eta}\right) = 9\,k_p \qquad (\eta = 0.125,\; 
 - 着陸と、高さの上限の手前の挙動を、新しいゲインで実機では確かめていない（モデルの位相余裕は保持の区間のもの）。
 - SILS の ToF のモデルは読みの古さを表さない（`simulation-policy.md` のバックログ #25）ので、**SILS の合格は、併合と対になった位相余裕の証拠にならない**（併合ありに戻した場合の劣化を SILS は検出できない）。
 
-**保存済みの値と起動時の注意。** NVS（本体の不揮発メモリ）の保存値は、起動時に既定値を上書きする。`param save` は全パラメータを書く。**さらに、オンボード学習（`attitude.trim.learn`・`hover.thrust.learn`。どちらも既定で有効）が、着陸が地上で終わる辺（空中または着陸フェーズから接地へ）で `params::save()` を呼ぶので、そうして着陸した機体は、その時点の高さのゲインを全部保存している**（`param save` を手で実行していなくても。実機の記録に「Saved 144 parameters to NVS」が見えるのは、2026-11 の記録では穏やかに着陸した飛行 1 回だけ）。**接地の衝撃で緊急 DISARM になった飛行 15 の着陸では、記録に保存の行が無い**（記録は着陸の後も続いているので、保存されなかったと読める。機体で `param get altitude.alt.kp` を実行するまでは未確認）。古い機体は 0.45 / 0.1 / 2.5 のまま起動し、新しい既定は効かない。この古い組は併合なしに対して余裕が大きい側（位相余裕が大きい）なので危険ではないが、新しい既定の性能にはならない。起動時の `params::init()` が NVS の読み込みの直後に、3 つのうち 1 つでも古い既定値（0.45 / 0.1 / 2.5）と一致していれば、警告を 1 行出す（値は書き換えない）。対処は `param set altitude.alt.kp 0.85`・`param set altitude.vel.kp 0.12`・`param set altitude.vel.ti_hover 2.0` の後に、着陸・DISARM してから `param save`（`param reset` は学習したホバー推力・トリムを含む全パラメータを既定に戻すので勧めない）。
+**保存済みの値と起動時の注意。** NVS（本体の不揮発メモリ）の保存値は、起動時に既定値を上書きする。`param save` は全パラメータを書く。**さらに、2026-12-06 より前のファームでは、オンボード学習（`attitude.trim.learn`・`hover.thrust.learn`。どちらも既定で有効）が、着陸のあと次の ARM の後の最初の制御周期などで `params::save()` を呼んでいたので、そのファームで飛んだ機体は、その時点の高さのゲインを全部保存している**（`param save` を手で実行していなくても。2026-11 の実機の記録に「Saved 144 parameters to NVS」が見える。2026-12-06 からは学習した 3 つの値だけを LogTask が保存する。§6「学習した値の保存」）。古い機体は 0.45 / 0.1 / 2.5 のまま起動し、新しい既定は効かない。この古い組は併合なしに対して余裕が大きい側（位相余裕が大きい）なので危険ではないが、新しい既定の性能にはならない。起動時の `params::init()` が NVS の読み込みの直後に、3 つのうち 1 つでも古い既定値（0.45 / 0.1 / 2.5）と一致していれば、警告を 1 行出す（値は書き換えない）。対処は `param set altitude.alt.kp 0.85`・`param set altitude.vel.kp 0.12`・`param set altitude.vel.ti_hover 2.0` の後に、着陸・DISARM してから `param save`（`param reset` は学習したホバー推力・トリムを含む全パラメータを既定に戻すので勧めない）。
 
 **併合の設定との対を守る手段。** 実機の経路では、全センサの設定は `VL53L3CXWrapper::Config::defaultBottom()` / `defaultFront()` を通り、下向きは併合なしの固定、前方は既定が併合なしで、設定または読み戻しの失敗はセンサの初期化の失敗になる（下向きが併合ありのまま飛ぶ経路は無い）。下向きの併合を切り替えるパラメータは無い（前方だけ `tof.front.hist_merge`、起動時にだけ読む。§5）。ワークショップ版（`firmware/workshop`）は vehicle のコンポーネントを使うので同じ。SILS は併合の有無を表さない（上記）。新しいゲインだけを、併合なしのコミットの無い枝へ持っていく経路は、コード上では防げない（この文書と `params.cpp` のコメント、`Config::histogram_merge_enabled` のコメントが相互に参照している）。
 
@@ -866,10 +866,30 @@ params::init();
 params::save();
 params::load();
 
+// Save ONE parameter to NVS (used by LogTask for the learned values)
+// 1 つのパラメータだけを NVS へ保存（LogTask が学習した値に使う）
+params::save_one("hover.thrust_corr");
+
 // Reset to defaults
 // デフォルト値にリセット
 params::resetAll();
 ```
+
+### 学習した値の保存（2026-12-06）
+
+オンボード学習（`hover.thrust.learn`・`attitude.trim.learn`。どちらも既定で有効）が飛行中に動かした値（`hover.thrust_corr`・`attitude.roll.trim`・`attitude.pitch.trim`）は、**400 Hz の ControlTask では保存せず、機体が DISARM の間に LogTask が保存する**。フラッシュの書き込みは、その間フラッシュ上のコードで動くすべてのタスクを止める（2026-11-22 の実機では、ARM 直後の制御周期の中で 144 個のパラメータの保存が起き、`Params: set` から `Saved 144 parameters` まで 26.6 ms、制御のループが約 27 ms 止まった）。
+
+| 工程 | 担い手 | 内容 |
+|----|--------|------|
+| 学習 | 制御器（`PidController`） | 学習が値を変えたことを印すだけ（`learned_dirty_`）。NVS にもパラメータの保管庫にも書かない。印は `reset()` を跨いで残り、パラメータの読み込み（`loadParams()`）で消える |
+| 発行 | ControlTask | DISARM の周期ごとに `IController::fetchLearnedParams()` を呼び、変化があれば `learned_params`（通し番号 `revision` 付き）を 1 回発行する。飛行が何で終わっても（着陸・衝撃の DISARM・緊急停止）、DISARM の最初の周期で発行する。ARM 中は発行しない |
+| 判断 | `sf::LearnedParamsPersistPolicy`（`learned_params_policy.hpp`、純粋ロジック） | IDLE_GROUND・IDLE_HELD が 2 周期（20 ms）続き、まだ保存していない `revision` のときだけ保存を許す。ARM で待ちは最初からやり直す |
+| 保存 | LogTask（優先度 5、締切なし） | 変わった項目（差が 1e-6 を超えるもの）を、まずすべて `params::set_float` でパラメータの保管庫へ写し（RAM だけ。コールバックで制御器が読み直す）、そのあと `params::save_one` で 1 つずつ NVS へ書く。書く前に毎回、飛行状態が IDLE_GROUND・IDLE_HELD であることを確かめる。ARM が来ていたら残りの項目は保存待ちのまま残し、その `revision` は次の DISARM で書く。ログは `Persist: saving revision N (disarmed)`・`Persist: saved revision N in M ms (LogTask stack free S B)` |
+| スタック | LogTask 8 KB | 以前この NVS の経路を動かしていた ControlTask と同じ 8 KB（2026-12-06 に 6 KB から変更。経路のスタックの深さは測っていない。内蔵 RAM は 2 KB 減る） |
+
+**ARM が保存の途中に来たとき。** フラッシュの書き込みの間は、両方のコアでフラッシュ上のコードが止まる（ESP-IDF がキャッシュを無効にし、もう一方のコアを IRAM 上の待ちで止める）ので、StateTask も ARM の要求を処理できず、要求は書き込みが終わってから処理される。そのあと LogTask は次の項目の前に飛行状態を読み直し、ARM されていれば残りを書かない。残る隙間は、LogTask が飛行状態を確かめてから `save_one` がフラッシュの操作を始めるまでの間（`nvs_open` と項目の検索の数十 µs 程度。未測定）に ARM が処理される場合だけで、そのときは ARM の直後に 1 項目分（通常は数 ms 以下、NVS のページの消去が重なると数十 ms）の停止が起こりうる。機体はまだ地上（ARMED_GROUND）である。この隙間を閉じるには ARM の判断と保存の間に排他が要り、ARM 前判定に「保存中」を足しても判定と書き込みの間の隙間は残るので、この版では足していない。
+
+**以前との違い。** 以前は学習が `params::save()`（全パラメータ）を ControlTask の中で呼んでいたので、学習した機体はそのときの全パラメータ（高さのゲインを含む）を NVS に保存していた。いまは学習した 3 つの値だけを保存する。ほかのパラメータの保存は `param save` だけが行う。学習を切った項目（`hover.thrust.learn = 0` など）は保存しない。
 
 ### 命名規則
 
@@ -1005,7 +1025,7 @@ storage,   data, spiffs,  0x310000, 0x200000,          # 2MB  — Blackbox
 
 ### RAMメモリ（ESP32-S3 512KB）
 
-タスクスタックの合計: 約104KB
+タスクスタックの合計: 約106KB
 
 TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗しても終了せず、ARM されていない間はセンサを再初期化する（注12）。待機中の CPU 負荷は数マイクロ秒/周期、スタックは再初期化でも起動時と同じ呼び出しなので増やさない。
 
@@ -1026,10 +1046,10 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | ApiTask | 6KB |
 | TelloStateTask | 4KB |
 | CLITask | 8KB |
-| LogTask | 6KB |
-| **合計** | **104KB** |
+| LogTask | 8KB（2026-12-06 に 6KB から変更。学習した値の NVS 保存、§6） |
+| **合計** | **106KB** |
 
-残り約408KBでPub-Subバッファ、ESKF行列、ヒープ等を賄う。
+残り約406KBでPub-Subバッファ、ESKF行列、ヒープ等を賄う。
 
 ### ログシンクとループ周期の監視（400Hz タスクの周期を守る）
 
@@ -1042,7 +1062,7 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | 対策 | `ESP_LOG` の出力関数を LogTask が差し替える（ログシンク: 出力の待ちを呼び出し側から切り離す受け渡しの仕組み。`sf_core/log_sink.cpp`）。呼び出し側は行をリング（円環状に使い回すバッファ。`sf::LogRing`、`log_ring.hpp`、4 KB、1 行は最大 384 文字）へコピーするだけで待たない。コンソールへ書くのは LogTask だけ。同じシンクにもう 1 つの出口（WiFi 取得）がある（下の「WiFi 取得への出口」） |
 | 変わらないもの | メッセージの文言・出る条件。`ESP_LOG` どうしの順序も保つ |
 | 変わるもの（順序・時刻） | `printf`（CLI の応答・プロンプト）との前後は変わりうる（ログは最大 10 ms 程度遅れる）。TCP の CLI では、`CLITask` が `stdout` をソケットへ差し替えているので、`CLITask` が出す `ESP_LOG`（コマンド処理中の警告など）はリングを通さず、そのソケットへ直接書く（`CLITask` は締切を持たないので待ってよい）。この行は USB には出ない。それ以外のタスクのログは USB へ出る |
-| 変わるもの | 満杯で行を捨てたときは、捨てた直後に入った最初の行の前に「log sink full: N lines dropped」を出す（どこで抜けたか分かる）。LogTask 自身がコンソールで最大 50 ms 待ちうるので、その間 Blackbox 有効時の記録が 1 周期抜けうる。リングの取り出しは排他（`reboot` の出し切りと LogTask が同時に取り出しても順序は入れ替わらない）。LogTask のスタックは 6 KB（コンソールの `printf` が約 1.5 KB 要る）。クリティカルセクションはリングへのコピー（取得中は WiFi 用リングへのコピーも）の間だけ（数 µs）。`reboot` の出し切りは、TCP の CLI セッションから打たれてもコンソールへ書く（取り出しの間だけ stdout をコンソールに向ける）。異常停止（panic・abort）のときは出し切らない: 停止の直前、最大で LogTask の 1 周期（10 ms）ぶんの行はリングに残ったまま失われる（異常停止の原因そのものは ESP-IDF がリングを通さずに出す）。ログを出す各タスクのスタックは、行の整形用に 385 バイト多く使う |
+| 変わるもの | 満杯で行を捨てたときは、捨てた直後に入った最初の行の前に「log sink full: N lines dropped」を出す（どこで抜けたか分かる）。LogTask 自身がコンソールで最大 50 ms 待ちうるので、その間 Blackbox 有効時の記録が 1 周期抜けうる。リングの取り出しは排他（`reboot` の出し切りと LogTask が同時に取り出しても順序は入れ替わらない）。LogTask のスタックは 8 KB（コンソールの `printf` が約 1.5 KB 要る。2026-12-06 からは学習した値の NVS 保存も行うので 6 KB から増やした。§6）。クリティカルセクションはリングへのコピー（取得中は WiFi 用リングへのコピーも）の間だけ（数 µs）。`reboot` の出し切りは、TCP の CLI セッションから打たれてもコンソールへ書く（取り出しの間だけ stdout をコンソールに向ける）。異常停止（panic・abort）のときは出し切らない: 停止の直前、最大で LogTask の 1 周期（10 ms）ぶんの行はリングに残ったまま失われる（異常停止の原因そのものは ESP-IDF がリングを通さずに出す）。ログを出す各タスクのスタックは、行の整形用に 385 バイト多く使う |
 | 範囲 | どのタスクの `ESP_LOG` も対象（400Hz の ImuTask・ControlTask が呼ぶ推定器・制御器・校正・離着陸判定・アクチュエータ・モータ HAL の各ログを含む）。呼び出し側のコードは変えない |
 
 #### WiFi 取得への出口（テキストログ）
@@ -1539,7 +1559,7 @@ The altitude control has two stages: a position PI (`altitude.alt.kp`, `altitude
 - The landing and the behaviour near the altitude ceiling with the new gains on a real craft (the model's phase margin is for the hold).
 - The SILS ToF model has no reading age (`simulation-policy.md` backlog #25), so **a SILS pass is not evidence of the phase margin that depends on the merge** (SILS cannot detect the degradation if the merge were turned back on).
 
-**Saved values and the boot notice.** A value saved in NVS (the on-board non-volatile memory) overrides the default at boot. `param save` writes every parameter. **In addition, the on-board learning (`attitude.trim.learn` and `hover.thrust.learn`, both on by default) calls `params::save()` at the edge where a landing ends on the ground (from the air or the landing phase to the ground phase), so a craft that landed that way has saved all the altitude gains that were live at that moment** (even if `param save` was never run by hand; in the 2026-11 flight records a "Saved 144 parameters to NVS" line appears for one gently landed flight only). **The landing of flight 15, which ended by the impact emergency DISARM, left no save line in the record** (the record continues after the landing, so it reads as not saved; unconfirmed until `param get altitude.alt.kp` is run on the craft). An older craft therefore boots with 0.45 / 0.1 / 2.5 and the new defaults do not take effect. That old set has a large margin against the merge-off sensor, so it is not dangerous, but it does not give the new default's behaviour. Right after the NVS load, `params::init()` logs one warning line when at least one of the three equals an old default (0.45 / 0.1 / 2.5); the value is not rewritten. The fix is `param set altitude.alt.kp 0.85`, `param set altitude.vel.kp 0.12`, `param set altitude.vel.ti_hover 2.0`, then `param save` after landing and DISARM (`param reset` is not recommended: it also resets the learned hover thrust and trim).
+**Saved values and the boot notice.** A value saved in NVS (the on-board non-volatile memory) overrides the default at boot. `param save` writes every parameter. **In addition, with a firmware older than 2026-12-06 the on-board learning (`attitude.trim.learn` and `hover.thrust.learn`, both on by default) called `params::save()` after a flight (for example in the first control cycle after the next ARM), so a craft flown with such a firmware has saved all the altitude gains that were live at that moment** (even if `param save` was never run by hand; "Saved 144 parameters to NVS" lines appear in the 2026-11 flight records. Since 2026-12-06 LogTask saves only the three learned values; §6 "Saving the learned values"). An older craft therefore boots with 0.45 / 0.1 / 2.5 and the new defaults do not take effect. That old set has a large margin against the merge-off sensor, so it is not dangerous, but it does not give the new default's behaviour. Right after the NVS load, `params::init()` logs one warning line when at least one of the three equals an old default (0.45 / 0.1 / 2.5); the value is not rewritten. The fix is `param set altitude.alt.kp 0.85`, `param set altitude.vel.kp 0.12`, `param set altitude.vel.ti_hover 2.0`, then `param save` after landing and DISARM (`param reset` is not recommended: it also resets the learned hover thrust and trim).
 
 **How the pairing with the merge setting is kept.** On a real craft every sensor setting goes through `VL53L3CXWrapper::Config::defaultBottom()` / `defaultFront()`, both with the merge off, and a failure to set or read back is a sensor bring-up failure (there is no path that flies with the merge on). There is no parameter for the downward sensor (fixed off); only the front sensor has `tof.front.hist_merge`, read at boot only (§5). The workshop build (`firmware/workshop`) uses the vehicle components and is the same. SILS does not represent the merge (above). Carrying only the new gains to a branch without the merge-off commit cannot be prevented in code (this document, the comment in `params.cpp` and the comment of `Config::histogram_merge_enabled` refer to each other).
 
@@ -1616,6 +1636,22 @@ Single-macro definition: one line per parameter covers declaration, validation, 
 PARAM_FLOAT("rate.roll.kp", 1.365e-3f, 0.0f, 1.0f, on_pid_changed)
 ```
 
+### Saving the learned values (2026-12-06)
+
+The values the on-board learning (`hover.thrust.learn`, `attitude.trim.learn`, both on by default) moves in flight (`hover.thrust_corr`, `attitude.roll.trim`, `attitude.pitch.trim`) are **not saved by the 400 Hz ControlTask; LogTask saves them while the craft is disarmed**. A flash write stalls every task that runs from flash for its duration (on 2026-11-22 a 144-parameter save ran inside the control cycle right after an ARM: 26.6 ms from `Params: set` to `Saved 144 parameters`, the control loop stopped for about 27 ms).
+
+| Stage | Owner | What it does |
+|-------|-------|--------------|
+| Learn | the controller (`PidController`) | Only marks that learning changed a value (`learned_dirty_`). Writes neither NVS nor the parameter store. The mark survives `reset()` and is cleared by a parameter load (`loadParams()`) |
+| Publish | ControlTask | Every disarmed cycle calls `IController::fetchLearnedParams()` and, when something changed, publishes `learned_params` once (with the counter `revision`). Whatever ended the flight (landing, impact DISARM, emergency), the first disarmed cycle publishes it. Never while armed |
+| Decide | `sf::LearnedParamsPersistPolicy` (`learned_params_policy.hpp`, pure logic) | Allows a save only after 2 periods (20 ms) of IDLE_GROUND / IDLE_HELD and only for a `revision` not saved yet. An ARM restarts the wait |
+| Save | LogTask (priority 5, no deadline) | Copies every changed item (difference above 1e-6) into the parameter store with `params::set_float` first (RAM only; the callback makes the controller reload), then writes them to NVS one at a time with `params::save_one`, checking before each write that the state is IDLE_GROUND / IDLE_HELD. If an ARM arrived, the remaining items stay pending and the `revision` is written at the next DISARM. Log lines: `Persist: saving revision N (disarmed)`, `Persist: saved revision N in M ms (LogTask stack free S B)` |
+| Stack | LogTask 8 KB | The 8 KB ControlTask had when it ran this NVS path (changed from 6 KB on 2026-12-06; the stack depth of the path is not measured; 2 KB less internal RAM) |
+
+**An ARM during a save.** While the flash is written, code that runs from flash stops on both cores (ESP-IDF disables the cache and parks the other core in an IRAM loop), so StateTask cannot process an ARM request either; it is processed after the write. LogTask then reads the flight state again before the next item and writes nothing more when armed. The remaining gap is an ARM processed between LogTask's state check and the start of the flash operation inside `save_one` (`nvs_open` and the item lookup, tens of microseconds; not measured): then one item's write (usually a few ms or less, tens of ms when an NVS page erase coincides) can stall the loop right after the ARM, with the craft still on the ground (ARMED_GROUND). Closing it needs mutual exclusion between the ARM decision and the save; an extra "saving" pre-arm check would still leave a gap between the check and the write, so this version does not add one.
+
+**Difference from before.** The learning used to call `params::save()` (every parameter) inside ControlTask, so a craft that learned saved every live parameter (the altitude gains included). Now only the three learned values are saved; other parameters are saved only by `param save`. An item whose learning is off (`hover.thrust.learn = 0`, ...) is not saved.
+
 ## 7. Directory Structure
 
 HAL components are copied into vehicle (fully independent). See Japanese section for complete tree.
@@ -1634,7 +1670,7 @@ storage,   data, spiffs,  0x310000, 0x200000,   # 2MB Blackbox
 
 ### Task Stack Summary
 
-Total task stacks: ~104KB out of 512KB RAM (LogTask 6KB, since it writes the log sink to the console). TofTask (8 KB, priority 14, 30 Hz) does not exit when the bottom sensor fails to come up: while the craft is not armed it re-initialises the sensor (note 12); its idle cost is a few microseconds per cycle, and its stack is not enlarged because a re-initialisation is the same call as the boot bring-up. Remaining ~408KB for Pub-Sub buffers, ESKF matrices, heap, etc.
+Total task stacks: ~106KB out of 512KB RAM (LogTask 8KB: it writes the log sink to the console and, since 2026-12-06, saves the learned values to NVS). TofTask (8 KB, priority 14, 30 Hz) does not exit when the bottom sensor fails to come up: while the craft is not armed it re-initialises the sensor (note 12); its idle cost is a few microseconds per cycle, and its stack is not enlarged because a re-initialisation is the same call as the boot bring-up. Remaining ~406KB for Pub-Sub buffers, ESKF matrices, heap, etc.
 
 ### Log Sink and Loop Timing Monitor (keeping the 400 Hz period)
 
@@ -1646,7 +1682,7 @@ Total task stacks: ~104KB out of 512KB RAM (LogTask 6KB, since it writes the log
 | Cause | At the ARM transition both tasks emit several `ESP_LOG` lines. `ESP_LOG` writes to the USB console, which makes the writer wait once the transmit buffer (256 bytes) is full (the host takes 64 bytes per millisecond; up to 50 ms when the host has stalled) |
 | Fix | LogTask replaces the output function of `ESP_LOG` (the log sink, `sf_core/log_sink.cpp`). A caller only copies its line into a ring (`sf::LogRing`, `log_ring.hpp`, 4 KB, at most 384 characters per line) and never waits; only LogTask writes to the console. The same sink has a second exit (the WiFi capture, below) |
 | Unchanged | The wording, order and conditions of every message; the console output is up to 10 ms later |
-| Changed | When a full ring drops a line, "log sink full: N lines dropped" is printed once. LogTask stack 6 KB (the console `printf` needs about 1.5 KB). The critical section lasts only for the copy into the ring (and, during a capture, into the WiFi ring; a few microseconds). The drain before `reboot` writes to the console even when typed on a TCP CLI session (stdout points at the console while draining). A crash (panic, abort) does not drain: the lines logged in the last LogTask period (up to 10 ms) before it stay in the ring and are lost (the crash report itself is printed by ESP-IDF without the ring). Each task that logs uses 385 more bytes of stack to format its line |
+| Changed | When a full ring drops a line, "log sink full: N lines dropped" is printed once. LogTask stack 8 KB (the console `printf` needs about 1.5 KB; raised from 6 KB on 2026-12-06 because LogTask now also saves the learned values to NVS, §6). The critical section lasts only for the copy into the ring (and, during a capture, into the WiFi ring; a few microseconds). The drain before `reboot` writes to the console even when typed on a TCP CLI session (stdout points at the console while draining). A crash (panic, abort) does not drain: the lines logged in the last LogTask period (up to 10 ms) before it stay in the ring and are lost (the crash report itself is printed by ESP-IDF without the ring). Each task that logs uses 385 more bytes of stack to format its line |
 | Scope | The `ESP_LOG` of every task, including the logs of the estimator, controller, calibration, takeoff/landing detector, actuator and motor HAL called from the 400 Hz ImuTask and ControlTask. The calling code is unchanged |
 
 #### The WiFi exit (text log)

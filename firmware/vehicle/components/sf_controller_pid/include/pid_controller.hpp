@@ -85,6 +85,10 @@ public:
     bool fetchSysidResult(SysidFreqResult& out);
     void reloadParams() override;
 
+    /// Learned hover thrust / trims for the task layer, once per change (see IController).
+    /// 学習したホバー推力・トリムをタスク層へ、変化 1 回につき 1 回渡す（IController 参照）。
+    bool fetchLearnedParams(LearnedParams& out) override;
+
 private:
     /// Load PID gains from parameter system / パラメータからゲインを読み込み
     void loadParams();
@@ -469,12 +473,14 @@ private:
     // hovering, so the pilot need not run sf trim analyze by hand. StateEstimate has
     // NO acceleration state, so the observation is the ESKF velocity differentiated to
     // a body-frame accel and EMA-smoothed; integrated with time constant kTrimLearnTau;
-    // clamped to kTrimMax (= the param range); persisted to NVS on the landing edge.
+    // clamped to kTrimMax (= the param range); handed to the task layer by fetchLearnedParams()
+    // and saved to NVS by LogTask while the craft is disarmed (never from this 400 Hz path).
     // See learnTrim(). Signs match sf trim analyze (SILS-verified).
     // 常時オンボード・トリム学習（ホバー限定）。ホバー中に roll_trim_/pitch_trim_ を
     // ゆっくり動かし定常水平ドリフトを打ち消す（手動 sf trim analyze 不要）。StateEstimate
     // に加速度状態が無いので、観測は ESKF 速度の微分による機体加速度を EMA 平滑、時定数
-    // kTrimLearnTau で積分、kTrimMax（=param 範囲）にクランプ、着陸エッジで NVS 保存。
+    // kTrimLearnTau で積分、kTrimMax（=param 範囲）にクランプ。fetchLearnedParams() がタスク層へ渡し、
+    // 機体の DISARM の間に LogTask が NVS へ保存する（この 400 Hz の経路からは保存しない）。
     // learnTrim() 参照。符号は sf trim analyze（SILS 検証済み）と一致。
     static constexpr float kTrimMax            = 0.1f;   // [rad] trim clamp (= param range)
     static constexpr float kTrimLearnTau       = 20.0f;  // [s] learning time constant
@@ -484,7 +490,6 @@ private:
     bool  trim_learn_init_   = false;            // first-hover-sample guard
     float trim_vel_prev_[2]  = {0.0f, 0.0f};     // [m/s] prev NED horiz velocity (N,E)
     float trim_accel_lpf_[2] = {0.0f, 0.0f};     // [m/s^2] EMA body accel (fwd,right)
-    VerticalPhase trim_prev_phase_ = VerticalPhase::Grounded;  // landing-edge detect
     void learnTrim(const StateEstimate& state, const CommandSetpoint& setpoint,
                    float yaw, float dt);
 
@@ -497,15 +502,15 @@ private:
     // loop output into hover_thrust_, so the feed-forward tracks the TRUE hover thrust and
     // the correction re-centres (full ±limit authority restored for climb/disturbance). The
     // vertical analogue of learnTrim() — a "hover thrust estimator" (cf. PX4/ArduPilot).
-    // Persisted to hover.thrust_corr on the landing edge, so degradation self-compensates
-    // across flights WITHOUT per-flight tuning. See learnHoverThrust().
+    // Saved to hover.thrust_corr by LogTask after the flight (fetchLearnedParams()), so degradation
+    // self-compensates across flights WITHOUT per-flight tuning. See learnHoverThrust().
     // 常時オンボード・ホバー推力学習（定常ホバー限定）。推力変動（飛行時間によるモータ劣化・
     // 電圧低下）へのロバスト化: ホバー推力は固定FF（mg·corr）で適応するのは制限付き補正
     // （±max_thrust_correction_）のみゆえ、補正の届く範囲を超えてモータが弱ると機体が沈む／
     // 上昇不足（→ hover.thrust_corr のフライト毎手調整＝場当たり）。本学習は定常ホバーの速度
     // ループ定常出力をゆっくり hover_thrust_ に移し、FF を真のホバー推力へ追従させ補正を
     // 中心化（離陸／外乱に ±上限の全権限が復活）。learnTrim() の鉛直版（"hover thrust
-    // estimator"）。着陸エッジで hover.thrust_corr に保存し、劣化を手調整なしで自己補償。
+    // estimator"）。飛行のあと LogTask が hover.thrust_corr に保存し（fetchLearnedParams()）、劣化を手調整なしで自己補償。
     // @design architecture.md INV-1 — vertical channel only; one pipeline  [OK]
     static constexpr float kMassG            = 0.037f * 9.80665f;  // mg [N]
     static constexpr float kHoverLearnTau    = 20.0f;   // [s] learning time constant
@@ -513,9 +518,13 @@ private:
     static constexpr float kHoverCorrMin     = 0.5f;    // hover.thrust_corr clamp (= params.cpp range)
     static constexpr float kHoverCorrMax     = 2.0f;
     bool  hover_learn_enable_ = true;            // param hover.thrust.learn (0 = off, manual corr only)
-    VerticalPhase hover_prev_phase_ = VerticalPhase::Grounded;  // landing-edge detect for NVS persist
     void learnHoverThrust(float thrust_correction, float vz_up, float climb_rate_sp, float dt);
-    void persistHoverThrust();   // NVS save on the landing edge (called every cycle)
+
+    // The controller never writes NVS: learning only marks the values as changed, and fetchLearnedParams()
+    // hands them to the task layer (ControlTask publishes them while disarmed, LogTask saves them).
+    // 制御器は NVS を書かない: 学習は値が変わったことを印すだけで、fetchLearnedParams() がタスク層へ渡す
+    // （ControlTask が DISARM の間に発行し、LogTask が保存する）。
+    bool learned_dirty_ = false;   // learning changed hover_thrust_ / the trims since the last fetch or load / 前回の取り出しまたは読み込みのあとに学習が hover_thrust_・トリムを変えた
 
     // --- Acceleration-based disturbance observer (DOB) for the altitude vel
     // loop (opt-in, param altitude.dob.fc = 0 disables it — default OFF). ---
