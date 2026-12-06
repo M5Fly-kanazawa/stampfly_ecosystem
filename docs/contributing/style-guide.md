@@ -229,6 +229,14 @@ pwm_set_frequency(20000);
 
 ---
 
+## 9. 数式
+
+数式は LaTeX 記法で、インラインは `$...$`、別行は `$$...$$` で書きます。GitHub 上でも公開サイト（mkdocs）でも組版されます。公開サイトでは `pymdownx.arithmatex`（`.mkdocs/mkdocs.yml`）が `$...$` を数式として解釈し、MathJax が表示します。
+
+- 地の文で `$` を文字として書くとき（例: 価格）は、`\$249` のようにエスケープするか、バッククォートで囲む。1 段落に `$` が 2 個あると、間の文章が数式に化ける。
+- 表の中の `|` を含む数式（絶対値など）は `$\|CG\|$` と書く。
+- `$$...$$` は独立した段落に置く（箇条書きや引用の中では、前後に空行または `>` だけの行を入れる）。
+
 ---
 
 <a id="english"></a>
@@ -457,3 +465,13 @@ motor_init();
 // PWM周波数を20kHzに設定
 pwm_set_frequency(20000);
 ```
+
+---
+
+## 9. Math
+
+Write math in LaTeX: `$...$` for inline and `$$...$$` for display. It is typeset both on GitHub and on the published site (mkdocs). On the site, `pymdownx.arithmatex` (`.mkdocs/mkdocs.yml`) treats `$...$` as math and MathJax renders it.
+
+- To write a literal `$` in prose (e.g. a price), escape it as `\$249` or put it in backticks. Two `$` in one paragraph turn the text between them into math.
+- Math containing `|` (e.g. absolute values) inside a table must be written `$\|CG\|$`.
+- Put `$$...$$` in its own paragraph (inside lists or blockquotes, add a blank line, or a bare `>` line, before and after).

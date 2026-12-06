@@ -80,9 +80,9 @@ $$G(s)=\frac{b\,e^{-Ls}}{s\,(T s+1)},\qquad C(s)=K_p\left(1+\frac{1}{T_i s}+\fra
 | $L$ | むだ時間 | s |
 | $K_p$ | 比例ゲイン | N·m·s/rad |
 | $T_i$, $T_d$ | 積分時間、微分時間 | s |
-| $\omega_c$ | ゲイン交差周波数（$|C G|=1$ となる角周波数） | rad/s |
+| $\omega_c$ | ゲイン交差周波数（$\|C G\|=1$ となる角周波数） | rad/s |
 | PM | 位相余裕（$\omega_c$ での $180^\circ + \angle CG$） | deg |
-| GM | ゲイン余裕（位相が $-180^\circ$ となる角周波数での $1/|CG|$ を dB で表したもの） | dB |
+| GM | ゲイン余裕（位相が $-180^\circ$ となる角周波数での $1/\|CG\|$ を dB で表したもの） | dB |
 
 諸元から計算する値（第 1 週で計算する）と、ファームウェアの既定ゲインは次のとおりである。
 
@@ -254,9 +254,9 @@ $$G(s)=\frac{b\,e^{-Ls}}{s\,(T s+1)},\qquad C(s)=K_p\left(1+\frac{1}{T_i s}+\fra
 | $L$ | Dead time | s |
 | $K_p$ | Proportional gain | N·m·s/rad |
 | $T_i$, $T_d$ | Integral time, derivative time | s |
-| $\omega_c$ | Gain crossover frequency (the angular frequency where $|C G|=1$) | rad/s |
+| $\omega_c$ | Gain crossover frequency (the angular frequency where $\|C G\|=1$) | rad/s |
 | PM | Phase margin ($180^\circ + \angle CG$ at $\omega_c$) | deg |
-| GM | Gain margin ($1/|CG|$ at the angular frequency where the phase is $-180^\circ$, in dB) | dB |
+| GM | Gain margin ($1/\|CG\|$ at the angular frequency where the phase is $-180^\circ$, in dB) | dB |
 
 The values calculated from the specifications (calculated in Week 1) and the default gains of the firmware are as follows.
 

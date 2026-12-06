@@ -61,6 +61,14 @@ plugins:
 extra_css:
   - docs/stylesheets/extra.css
 
+# Math rendering (MathJax 3, version pinned). Follows the Material for MkDocs recommendation:
+# arithmatex (generic) wraps $...$ / $$...$$ and MathJax typesets them in the browser.
+# 数式の組版（MathJax 3、版固定）。Material for MkDocs の推奨方式：arithmatex (generic) が
+# $...$ / $$...$$ を包み、ブラウザ側で MathJax が組版する。
+extra_javascript:
+  - docs/javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
 markdown_extensions:
   - tables
   - admonition
@@ -72,6 +80,8 @@ markdown_extensions:
       permalink: true
   - attr_list
   - def_list
+  - pymdownx.arithmatex:
+      generic: true
 
 # Exclude non-documentation directories from processing
 # ドキュメント対象外のディレクトリを除外
