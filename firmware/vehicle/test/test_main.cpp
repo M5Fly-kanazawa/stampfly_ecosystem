@@ -1065,7 +1065,7 @@ TEST(wire_quantize_flip_phi_saturation)
 // kUnifiedMaxSize, otherwise addEntry() silently drops the LAST one (mag) —
 // see the kUnifiedMaxSize doc. Sizes mirror DataStream::appendEntries().
 // 最悪ケース: 1 パケットにファームが積み得る全エントリが kUnifiedMaxSize に収まる
-// こと。収まらないと addEntry() が最後（mag）を黙って弾く。サイズは
+// こと。収まらないと addEntry() が最後（mag）を警告なしに弾く。サイズは
 // DataStream::appendEntries() と対応。
 TEST(wire_unified_worst_case_fits)
 {
@@ -1862,7 +1862,7 @@ TEST(land_blind_touchdown_impact_then_stillness)
     mgr.updateBlindTouchdown(blindSample(kHigh, 0.4f, 0.0f), true);
     ASSERT_TRUE(mgr.isBlindTouchdown());
 
-    // The blind landing ends (state left LANDING or the ToF is alive): cleared. / 終了でクリア。
+    // The blind landing ends (state left LANDING or the ToF is in use): cleared. / 終了でクリア。
     mgr.updateBlindTouchdown(blindSample(kRest, 0.4f, 0.0f), false);
     ASSERT_TRUE(!mgr.isBlindTouchdown());
 }

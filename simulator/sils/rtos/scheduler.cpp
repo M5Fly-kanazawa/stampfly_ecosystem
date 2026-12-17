@@ -429,7 +429,7 @@ BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char* name,
 void vTaskDelete(TaskHandle_t /*handle*/)
 {
     // The firmware only ever deletes itself (vTaskDelete(NULL)).
-    // 本体は自分自身しか削除しない（vTaskDelete(NULL)）。
+    // 本体は自身しか削除しない（vTaskDelete(NULL)）。
     Scheduler::instance().delete_self();
 }
 

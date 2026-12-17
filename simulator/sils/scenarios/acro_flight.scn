@@ -7,7 +7,7 @@
 # attitude/altitude needed. Doublets (brief +step then -step) keep the craft
 # bounded instead of flipping.
 # 目的: FLYING 到達後 ACRO（角速度制御）へ切替え、roll/pitch/yaw に短いレートダブレット
-# を与えて内側レート PID を動かす。ACRO はプラント同定の土台（ロードマップ §3）。生ジャイロ
+# を与えて内側レート PID を動かす。ACRO はプラント同定の前提となるモード（ロードマップ §3）。生ジャイロ
 # ＝制御対象で、姿勢/高度推定は不要。ダブレット（短い+ステップ→-ステップ）で機体を有界に保つ。
 #
 # The `acro` token (5th optional rc field, after alt) sets CTRL_FLAG_MODE → sf_comm
@@ -40,6 +40,6 @@
 #
 # Expectation: log shows ARMED_GROUND→TAKEOFF→FLYING then "Mode change: STABILIZE → ACRO";
 # trajectory shows roll/pitch/yawrate responding to each doublet and returning toward
-# neutral, bounded (rate loop tracks, no divergence/saturation runaway). DISARM cuts motors.
+# neutral, bounded (rate loop tracks, no divergence/saturation). DISARM cuts motors.
 # 期待: ログに ARMED_GROUND→TAKEOFF→FLYING と "Mode change: STABILIZE → ACRO"、
 # trajectory の roll/pitch/yawrate が各ダブレットに応答し中立へ戻り有界。DISARM でモータ停止。

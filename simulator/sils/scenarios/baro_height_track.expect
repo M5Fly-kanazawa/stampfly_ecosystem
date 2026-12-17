@@ -1,5 +1,5 @@
-# baro_height_track.expect — barometric height above the floor tracks the true height while the ToF is alive
-# ToF が生きている間、床からの気圧高度が真の高さに追従する
+# baro_height_track.expect — barometric height above the floor tracks the true height while the ToF is in use
+# ToF を使っている間、床からの気圧高度が真の高さに追従する
 #
 # The simulated BMP280 reads 35 m too high with drift, a propeller-wash term and noise (`baro typical`); after the offset is learned in flight the error
 # against the true height is 0.31 m at most (rms 0.12 m) over the hold (measured; the real-log study of analysis/scripts/baro_offset_study.py gives 0.2-0.3 m rms).

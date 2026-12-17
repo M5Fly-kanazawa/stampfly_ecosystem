@@ -32,7 +32,7 @@ def idf_command(args: List[str]) -> List[str]:
     shebang against PATH, and anything prepended to PATH AFTER
     setup_env.sh ran — e.g. pyenv shims added by .zshrc in the StampFly
     Terminal launcher's interactive handoff shell — shadows the venv
-    python with a bare interpreter and idf.py dies with a confusing
+    python with a bare interpreter and idf.py fails with a confusing
     "No module named 'click'" (observed 2026-07-22, macOS). Invoking
     idf.py with sys.executable's absolute path removes that PATH-order
     dependency entirely.
@@ -236,7 +236,7 @@ def find_sdkconfig_mismatches(project_dir: Path) -> list:
         # freshly generated sdkconfig (unmet Kconfig dependency, or a symbol
         # this IDF version does not know), so the warning would have no remedy.
         # sdkconfig に無いキーは報告しない。新規生成した sdkconfig でも無いまま
-        # （Kconfig の依存条件が不成立、またはこの IDF が知らないシンボル）で、
+        # （Kconfig の依存条件が不成立、またはこの IDF が定義していないシンボル）で、
         # 警告しても対処のしようがないため。
         if key not in current:
             continue

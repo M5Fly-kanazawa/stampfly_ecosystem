@@ -247,7 +247,7 @@ def _merge_asof_stream(result: pd.DataFrame, other: pd.DataFrame, name: str, dir
     # 得られる。ソートは安定でなければならない（既定の quicksort ではなく
     # kind="stable"）-- そうしないと、timestamp_us の同値
     # （ロックステップ系ストリームが古い IMU 標本を再利用した場合に
-    # 正当に起こる）が、2行を真の `seq` 順から黙って入れ替えてしまう。
+    # 正当に起こる）が、2行を真の `seq` 順から警告なしに入れ替える。
     return pd.merge_asof(
         result,
         other_renamed,

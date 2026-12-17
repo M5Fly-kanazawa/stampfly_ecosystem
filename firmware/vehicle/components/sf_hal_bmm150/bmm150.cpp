@@ -176,7 +176,7 @@ esp_err_t BMM150::read(MagData& data)
     // data it arrived with.
     // バースト内 DRDY（0x48 bit0、データと同一トランザクションで読む）で判定:
     // 変換完了時のみ立つので、受理サンプルは常に一貫している。「別読み」の
-    // ステータス事前確認は実機で不安定（mag が全滅する）。バースト内ビットは
+    // ステータス事前確認は実機で不安定（mag のサンプルがすべて失われる）。バースト内ビットは
     // 一緒に届いたデータと矛盾し得ない。
     if (!raw.drdy) {
         data.data_ready = false;
@@ -198,11 +198,11 @@ esp_err_t BMM150::read(MagData& data)
 
     // Saturation guard: the Bosch compensation returns NaN on sensor overflow
     // (magnetic saturation — realistic near high motor currents). A NaN must
-    // never leave the driver: one NaN entering a Kalman update poisons the
+    // never leave the driver: one NaN entering a Kalman update propagates through the
     // whole state/covariance irrecoverably. Report "no data" instead.
     // 飽和ガード: Bosch の補償はセンサオーバーフロー時に NaN を返す（磁気飽和 —
     // モータ大電流の近傍で現実に起こる）。NaN をドライバの外に出してはならない:
-    // Kalman 更新に NaN が1つ入ると状態・共分散全体が回復不能に汚染される。
+    // Kalman 更新に NaN が1つ入ると状態・共分散全体に NaN が伝播して回復不能になる。
     // 代わりに「データなし」として報告する。
     if (!std::isfinite(chip_x) || !std::isfinite(chip_y) || !std::isfinite(chip_z)) {
         data.data_ready = false;

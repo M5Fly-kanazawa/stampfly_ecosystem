@@ -915,11 +915,11 @@ def run_switch(args: argparse.Namespace) -> int:
     # ファイルの内容だけをコピーする（shutil.copyfile）。shutil.copy2 はコピー元
     # の更新時刻を引き継ぐため、直前ビルドのオブジェクトより古くなり、
     # `sf build workshop` / `sf sils build --target workshop` が切替後のコードを
-    # 再コンパイルせずに済ませてしまうことがあった。更新時刻が新しくなるので、
+    # 再コンパイルせずに済ますことがあった。更新時刻が新しくなるので、
     # 切替後に `touch` は一切不要。
-    # Keep the learner's edits: an edited user_code.cpp is saved to
+    # Preserve the learner's edits: an edited user_code.cpp is saved to
     # firmware/workshop/my_code/ before it is overwritten.
-    # 学習者の編集を守る: 編集済みの user_code.cpp は上書き前に
+    # 学習者の編集を保全する: 編集済みの user_code.cpp は上書き前に
     # firmware/workshop/my_code/ に退避する。
     backup = _backup_edited_user_code(dst)
     if backup is not None:
@@ -1193,8 +1193,8 @@ def _resolve_sils_scenario(raw: str) -> Optional[Path]:
     'acro' and 'step' are shorthands for the two scenarios used across the
     sci2026 slides (workshop_acro.scn / workshop_acro_step.scn); anything
     else is treated as a path, so an instructor can point at any other
-    scenario under simulator/sils/scenarios/ without lesson.py knowing
-    about it by name.
+    scenario under simulator/sils/scenarios/ without lesson.py needing
+    to list it by name.
     'acro'/'step' はsci2026スライド全体で使う2本のシナリオ
     （workshop_acro.scn / workshop_acro_step.scn）の短縮形。それ以外は
     パスとして扱うため、講師は lesson.py がその名前の情報を持っていなくても

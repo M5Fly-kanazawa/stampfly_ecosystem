@@ -69,7 +69,7 @@ TEST(rejects_values_outside_the_range)
 TEST(rejects_nan_which_both_comparisons_of_a_rejection_test_let_through)
 {
     // The rejection test `value < min || value > max` is false for a NaN, so it accepts it.
-    // `value < min || value > max` の拒否検査は NaN に対して偽になり、NaN を受理してしまう。
+    // `value < min || value > max` の拒否検査は NaN に対して偽になり、NaN を受理する。
     ASSERT_TRUE(!(kNotANumber < kRangeMin || kNotANumber > kRangeMax));
     ASSERT_TRUE(!isFloatInRange(kNotANumber, kRangeMin, kRangeMax));
 }

@@ -43,7 +43,7 @@ APP_BUNDLE_NAME = "StampFlyFlasher.app"
 # this kind of per-app bookkeeping data.
 # マニフェストは ~/Applications の .app の隣ではなく Application Support に
 # 置く。ユーザーに見える Applications フォルダに JSON が転がっていると
-# ゴミに見える（最悪、消されてしまう）。この種のアプリ管理データの
+# ゴミに見える（最悪、消される）。この種のアプリ管理データの
 # macOS 流の置き場所が Application Support である。
 APP_SUPPORT_DIR = Path.home() / "Library" / "Application Support" / "StampFly"
 # Matches the PyInstaller `--name StampFlyFlasher` used to build the app,

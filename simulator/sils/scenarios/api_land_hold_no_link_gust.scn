@@ -9,7 +9,7 @@
 # times, 17.00-21.00 s, gave 0.019-0.185 m with a transmitter stream). After it the craft touches down 0.028 m from the launch point at this land time (a sweep of the same 17 land times without a transmitter gave 0.007-0.031 m, with one 0.015-0.039 m).
 # SILS has no flow-sensor error at low height, so this checks that the hold runs through the descent, not the size of the drift of a real flight.
 #
-# `rc` の事象が一つも無いので、指令リンクは飛行の間じゅう生存しない（スティックの電文は一度も届かない）。API の `takeoff`（POS_HOLD）で離陸し、0.5 m を保持して `land` で着陸する。
+# `rc` の事象が一つも無いので、指令リンクは飛行の間じゅう確立されない（スティックの電文は一度も届かない）。API の `takeoff`（POS_HOLD）で離陸し、0.5 m を保持して `land` で着陸する。
 # 機体の後ろ向きの水平力 0.04 N を上昇中だけ加える（api_takeoff_climb_gust.scn と同じ突風: 真の -East 軸の `wind 0 -0.04 0`、7.15 s に加え 7.85 s に外す）ので、完了のとき機体は離陸点から
 # 0.23 m にいて、位置保持が引き戻す。検証する仕様: INV-2 と detailed_design.md §3.1「FLYING → LANDING」（2026-12-06）: リンクが途絶、または一度も来ていないとき、着陸は降下の始めに水平化せず、
 # 0.08 m（kLandingPositionHoldCutoffM）より上では中立のスティックで位置保持を続ける。変更前は着陸が直ちに機体を水平にし、保持が残した速度で流れた: 離陸点から 0.134 m の所に接地した

@@ -5,9 +5,9 @@
 Goal / 目的
 -----------
 The vertical disturbance-observer (DOB) feasibility is set by the lag between the
-commanded total_thrust and the ACTUAL vertical force the airframe feels. This script
+commanded total_thrust and the ACTUAL vertical force the airframe experiences. This script
 splits the velocity loop's known total lag (TAU=0.11s) into:
-  - the motor/ESC/prop actuation lag (what the DOB has to fight), and
+  - the motor/ESC/prop actuation lag (what the DOB has to counteract), and
   - the ESKF estimation lag (what a DOB bypasses by using raw accel instead of the
     velocity-loop's filtered vz).
 高度DOBの実現可能性は「推力コマンド→機体が実際に感じる鉛直力」の遅れで決まる。
@@ -194,7 +194,7 @@ def zoh_interp(tg, t_native, x_native):
 def antialias_lowpass(x, fs_native, cutoff_hz, order=4):
     """Zero-phase (filtfilt) Butterworth low-pass, used BEFORE decimating the
     400Hz-native f_up down to a coarser analysis grid (200Hz for step2, 100Hz
-    for step4). Without this, naive np.interp decimation aliases the large
+    for step4). Without this, plain np.interp decimation aliases the large
     20-200Hz accelerometer/vibration content (RMS ~2.3 m/s^2, see step3) into
     the decimated series: measured ablation shows the FULL-BAND std of
     d_ext_acc inflates ~1.8x on log A (1.2x on log C) without this filter.
@@ -232,10 +232,10 @@ def detect_window_by_threshold(t_ctrl, thrust, t_pv, alt, thrust_thr=0.2, alt_th
     0.160m mid-flight), fragmenting this "largest single run" into a much
     shorter piece than the true flight. detect_flight_window() below (motor
     duty based, with gap-bridging) is what main() actually uses.
-    注記: 参考用に残すのみ。POS_HOLDの高度ボブで一時的にalt_thrを割ることがあり
+    注記: 参考用に残すのみ。POS_HOLDの高度の上下動で一時的にalt_thrを割ることがあり
     （ログAは飛行中に0.155m/0.160mまで低下）、「最大単一連続区間」だと真の飛行区間
     より大幅に短く分断される。main()が実際に使うのは下のdetect_flight_window()
-    （motor duty基準、ギャップ橋渡し付き）。"""
+    （motor duty基準、ギャップの補間付き）。"""
     alt_on_tcr = np.interp(t_ctrl, t_pv, alt)
     mask = (thrust > thrust_thr) & (alt_on_tcr > alt_thr)
     if not np.any(mask):
@@ -255,7 +255,7 @@ def detect_flight_window(t_ctrl, motor_duty, min_duration_s=10.0, merge_gap_s=2.
     of a POS_HOLD altitude bob instead of fragmenting on them. Returns the
     LONGEST merged segment (t0, t1) in raw ts seconds.
     実際にmain()が使う頑健な飛行窓検出: motor_duty基準（yawlib.detect_flight_segments）。
-    POS_HOLDの高度ボブによる一時的な低高度をギャップ橋渡しで吸収する。最長の
+    POS_HOLDの高度の上下動による一時的な低高度をギャップの補間で吸収する。最長の
     結合区間 (t0, t1) を返す（raw ts秒）。"""
     segs = detect_flight_segments(t_ctrl, motor_duty, min_duration_s=min_duration_s,
                                    merge_gap_s=merge_gap_s)
@@ -577,10 +577,10 @@ def plateau_crossing(t, x, t_edge, pre_win, post_win, rising):
     restricted to a TIGHT window around the located edge. This avoids the
     failure mode of a single global min/max threshold over a wide window
     picking up an unrelated earlier oscillation (POS_HOLD altitude bob) as
-    the "crossing" -- which is what a naive whole-window threshold does.
+    the "crossing" -- which is what a plain whole-window threshold does.
     局所的な前後プラトー中央値から閾値を作り、局所化した窓内でのみ交差時刻を
-    探す。広い窓で全体min/maxから閾値を作ると、無関係な早い振動（高度ボブ）を
-    誤って「交差」と検出してしまう失敗モードを避ける。"""
+    探す。広い窓で全体min/maxから閾値を作ると、無関係な早い振動（高度の上下動）を
+    誤って「交差」と検出する失敗モードを避ける。"""
     before = (t >= t_edge - pre_win) & (t < t_edge - 0.02)
     after = (t > t_edge + 0.02) & (t <= t_edge + post_win)
     if before.sum() < 2 or after.sum() < 2:
@@ -738,9 +738,9 @@ def step3_noise_budget(d, flight_window):
     # that is present because log A's "hover" is a real hands-off flight, not a
     # bench-clamped motors-off test -- through Q, so it conflates true low-freq
     # disturbance signal with sensor noise).
-    # 20-100Hz帯（実機の姿勢/ボブ運動は無視できるはずの帯域=BMI270ノイズ+振動結合が
+    # 20-100Hz帯（実機の姿勢/高度の上下動は無視できるはずの帯域=BMI270ノイズ+振動結合が
     # 支配的）から外挿した「純粋なセンサノイズ床」。以下の測定PSDそのまま版（実際の
-    # POS_HOLDボブという「真の低周波外乱」まで込みで積分する上限値）を補う下限値。
+    # POS_HOLDの高度の上下動という「真の低周波外乱」まで込みで積分する上限値）を補う下限値。
     hf_band = (f >= 20.0) & (f <= 100.0)
     Pxx_floor = float(np.median(Pxx[hf_band])) if hf_band.sum() >= 2 else float(np.median(Pxx))
 

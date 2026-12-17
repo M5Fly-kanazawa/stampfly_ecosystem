@@ -577,7 +577,7 @@ jobs:
         # inspection (no real install commands executed) and catches
         # drift regardless of which file was edited.
         # scripts/test_gui_installer_parity.py は、scripts/installer.py と
-        # 本GUIがやむを得ず重複させているPython自動導入ロジックを守る
+        # 本GUIがやむを得ず重複させているPython自動導入ロジックの一致を検査する
         # （GUIはリポジトリのクローン前に動くため scripts/installer.py を
         # importできない -- 同テストのdocstringとインストーラ重複監査の
         # 計画参照）。テスト自体は純粋なソース検査（実際のインストール

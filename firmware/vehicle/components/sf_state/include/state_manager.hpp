@@ -133,7 +133,7 @@ public:
     /// API 離陸のための ARM: `takeoff_mode`（API が求める自動離陸のモード）へ切り替え、IDLE_GROUND から ARM
     /// する。ARM が拒否されたとき（ARM 前判定: 傾き・電池・ペアリング・校正 …）は、呼び出し前の飛行モードに
     /// 戻す。拒否された離陸が痕跡を残さないようにするため: RC の電文が無いと地上でモードを調停し直す
-    /// ものがなく、後の ARM（機体のボタン）が、拒否された要求の残したモードで自動離陸を始めてしまう。
+    /// ものがなく、後の ARM（機体のボタン）が、拒否された要求の残したモードで自動離陸を始める。
     /// ARMED_GROUND では ARM を要求せず（既に ARM 済み）、切り替えたモードのままにする。
     ///
     /// @return true if the craft is armed after the call
@@ -198,7 +198,7 @@ public:
     /// Tell the manager that a bench motor test has run and its estimator re-level is
     /// still owed (set by StateTask). While set, or while a motor test is active, ARM is
     /// rejected so the craft never flies on an estimate shaken off by the test.
-    /// ベンチ用モータテストが走り、推定器の再水平化が未実施であることを通知する
+    /// ベンチ用モータテストが実行され、推定器の再水平化が未実施であることを通知する
     /// （StateTask が設定）。設定中、またはモータテスト実行中は ARM を拒否し、テストで
     /// 外れた推定のまま飛ばないようにする。
     ///
@@ -231,7 +231,7 @@ public:
     /// ToF なしの接地が墜落と取り違えられないよう、ログに出し、ここに残す。
     enum class LandingEnd : uint8_t {
         None = 0,            ///< LANDING has not ended yet / まだ終わっていない
-        Detected,            ///< touchdown detector (ToF alive: ground / stalled; silent: impact-then-still or the floor) / 接地検出器
+        Detected,            ///< touchdown detector (ToF in use: ground / stalled; silent: impact-then-still or the floor) / 接地検出器
         ToFSilentImpact,     ///< "ToF なし接地（衝撃）": the 3 G impact while the ToF was silent / ToF 出力停止中の 3 G の衝撃
         ToFSilentTimeout,    ///< time limit while the ToF was silent / ToF 出力停止中の時間切れ
     };
@@ -515,7 +515,7 @@ private:
 
     // A bench motor test has run and its estimator re-level is still owed
     // (see setBenchRelevelPending). Read by the pre-arm gate in requestArm().
-    // ベンチ用モータテストが走り、推定器の再水平化が未実施（setBenchRelevelPending 参照）。
+    // ベンチ用モータテストが実行され、推定器の再水平化が未実施（setBenchRelevelPending 参照）。
     // requestArm() の ARM 前判定が読む。
     bool bench_relevel_pending_ = false;
 
@@ -537,7 +537,7 @@ private:
 
     // Why the latest flight-mode change request was refused (SystemMode.mode_block); republished
     // on change only. Set by requestModeChange() when it refuses an altitude mode while the ToF
-    // is silent, cleared when a request is accepted or the ToF is alive again.
+    // is silent, cleared when a request is accepted or the ToF is in use again.
     // 直近のモード変更要求が拒否された理由（SystemMode.mode_block）。変化時のみ再発行。ToF が出力
     // 停止中に高度モードを拒否したとき requestModeChange() が立て、要求が受理されるか ToF が
     // 復帰すると下ろす。
@@ -566,7 +566,7 @@ private:
 
     // LANDING timer: how long the state has been LANDING, from the moment it entered LANDING (no ToF → no touchdown
     // detection by height, so a landing that meets a silent ToF is ended by time, see
-    // sf::limits::kBlindLandingTimeoutUs). Runs while LANDING, whether the ToF is alive or silent.
+    // sf::limits::kBlindLandingTimeoutUs). Runs while LANDING, whether the ToF is in use or silent.
     // LANDING のタイマ: 状態が LANDING に入った時刻からの経過時間（ToF が無いと高さで接地を検出できないため、
     // 出力停止した ToF に出会った着陸は時間で終える。sf::limits::kBlindLandingTimeoutUs 参照）。
     // ToF が動作していても出力停止でも、LANDING の間は計時する。

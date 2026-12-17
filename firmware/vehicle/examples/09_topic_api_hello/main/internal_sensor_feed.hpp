@@ -37,19 +37,19 @@
  * しており、本サンプルのような単体プロジェクトが REQUIRES できるコンポーネントには
  * なっていない。
  *
- * So this file implements the smallest honest subset the design allows: read
+ * So this file implements the smallest plain subset the design allows: read
  * the real BMI270 over SPI, run ONE `IEstimator` implementation's predict()
  * step, and publish both `sensor_imu` and `estimate_state` — exactly the two
  * Topics main.cpp's L1 code depends on. There is no calibration, failsafe, or
  * takeoff/landing logic here: this build is deliberately NOT flight-capable,
- * but the numbers it publishes come from a real, moving sensor, not a canned
+ * but the numbers it publishes come from a real, moving sensor, not a fixed dummy
  * value.
  *
  * そこで本ファイルは、設計が許す「最小の実態に合った部分集合」を実装する: 実際の
  * BMI270 を SPI で読み、1つの `IEstimator` 実装の predict() を1ステップ実行し、
  * `sensor_imu` と `estimate_state` の2つの Topic — main.cpp の L1 コードが依存する
  * まさにその2つ — に publish する。校正・フェイルセーフ・離着陸ロジックは無く、
- * このビルドは意図的にフライト不可能だが、publish される数値は缶詰の値ではなく
+ * このビルドは意図的にフライト不可能だが、publish される数値は固定のダミー値ではなく
  * 実際に動くセンサに由来する。
  *
  * A Tier L1 learner never has to write a file like this one — see

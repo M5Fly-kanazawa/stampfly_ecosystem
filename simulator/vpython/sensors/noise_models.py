@@ -237,7 +237,7 @@ class IMUNoiseGenerator:
         )
         self._gyro_bias += bias_walk
 
-        # Limit bias magnitude to prevent runaway
+        # Limit bias magnitude to prevent divergence
         # バイアスの発散を防ぐため大きさを制限
         max_bias = self.gyro_params.bias_instability * 3
         self._gyro_bias = np.clip(self._gyro_bias, -max_bias, max_bias)

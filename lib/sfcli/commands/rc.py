@@ -250,7 +250,7 @@ def _interactive_loop(host: str, rate: int) -> int:
                 break
 
             # Send one rc line (fire-and-forget)
-            # rc を 1 行送る（撃ちっぱなし）
+            # rc を 1 行送る（応答を待たない）
             stream.send(rc_state["a"], rc_state["b"], rc_state["c"], rc_state["d"])
 
             _display_status(rc_state, start_time)

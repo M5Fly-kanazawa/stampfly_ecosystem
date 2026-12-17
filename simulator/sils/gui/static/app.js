@@ -409,7 +409,7 @@ let renderer, scene, camera, controls, worldGroup, drone, props = [], trailLine,
 // size relative to the flight, so altitudes/drifts read honestly (the chase cam + zoom keep
 // the small craft in view). The toolbar "機体" selector can EXAGGERATE it (×3…×20) to make
 // attitude/props easier to read — that is an optional aid, not the default. 既定は実寸(×1)。
-// 飛行に対し正直なスケール。ツールバーの選択で拡大は任意に。
+// 飛行の実寸に合ったスケール。ツールバーの選択で拡大は任意に。
 let modelScale = 1.0;
 
 // Dolly the camera toward/away from the orbit target by `factor` (<1 = zoom in), clamped to

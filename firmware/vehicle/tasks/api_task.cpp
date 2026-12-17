@@ -262,12 +262,12 @@ std::atomic<bool>     g_client_known{false};
 std::atomic<int>      g_flight_time_s{0};
 
 // Receive one datagram without blocking (MSG_DONTWAIT: the loop must keep draining SILS
-// injections; a parked blocking receive would starve them) and mirror its sender for the
+// injections; a parked blocking receive would leave them without CPU time) and mirror its sender for the
 // state stream. It does NOT touch the reply target (g_client): each line is answered at its own
 // sender (see ReplyTarget), so a line read while another command blocks cannot redirect that
 // command's reply. Returns false when nothing is pending or there is no socket.
 // 1 データグラムをブロックせず受信（MSG_DONTWAIT: ループは SILS 注入の drain を続ける必要があり、
-// ブロッキング受信のパークはそれを飢餓させる）し、送信元を状態ストリーム用にミラーする。返信先
+// ブロッキング受信のパークはそれを処理が回ってこない状態にする）し、送信元を状態ストリーム用にミラーする。返信先
 // （g_client）には触れない: 各行はその送信元へ返信する（ReplyTarget 参照）ので、別のコマンドの
 // 待機中に読んだ行が、そのコマンドの返信先を書き換えることはない。何も届いていない、またはソケットが
 // 無いとき false。
@@ -324,7 +324,7 @@ void reply(const char* text)
 // Used so that every line — executed at once, deferred or cancelled — is answered at its OWN
 // sender, and a command that blocks keeps answering its original sender.
 // このスコープの間、reply() は現在の返信先でなく指定の送信元へ返信し、抜けると元の返信先に戻す。
-// `from == nullptr`（注入行）は変更しない。実行・後回し・取り消しのどの行も「自分の」送信元へ
+// `from == nullptr`（注入行）は変更しない。実行・後回し・取り消しのどの行も「自身の」送信元へ
 // 返信し、待機中のコマンドは元の送信元へ返信し続けるようにするため。
 class ReplyTarget {
 public:
@@ -426,7 +426,7 @@ sf::FlightState g_watched_state = sf::FlightState::INIT;
 // seen first) and at every pass of the main loop. A line that arrives after the edge is not touched.
 // 機体が armed から地上へ戻ったとき、原因を問わず（送信機の DISARM・機体のボタン・CLI の `disarm` / `emergency`・API・
 // フェイルセーフ・離陸の中止・着陸の完了）、後回しの行を捨てる唯一の場所: それらの行は終わった飛行のために出されたもので、
-// 残ると後回しの `takeoff` が機体をまた ARM してしまう。判断は StateManager が持ったまま（INV-3）: ここは発行済みの状態を
+// 残ると後回しの `takeoff` が機体をまた ARM する。判断は StateManager が持ったまま（INV-3）: ここは発行済みの状態を
 // 観測し、自タスクの待ち行列を管理するだけ。waitUntil の各ポーリング（述語より前。述語が待機の終わりとみなす状態を先に見る
 // ため）と主ループの各周回で呼ぶ。エッジより後に届いた行には触れない。
 // @design detailed_design.md §3.1 — DISARM drops the parked API lines [OK]
@@ -444,7 +444,7 @@ void watchDisarmEdge()
 // End the wait in progress because the flight ended, and drop the lines parked behind it: they
 // were issued for that flight, and a parked `takeoff` would otherwise ARM the craft again.
 // 進行中の待機を、飛行が終わったために打ち切り、その後ろに置かれた行を捨てる: それらはその
-// 飛行のために出された行で、後回しの `takeoff` が残ると機体をまた ARM してしまう。
+// 飛行のために出された行で、後回しの `takeoff` が残ると機体をまた ARM する。
 void endWaitByFlightEnd()
 {
     ESP_LOGW(TAG, "flight ended during a wait - parked lines cancelled");
@@ -880,9 +880,9 @@ void cmdRotate(float delta_yaw_rad, float speed_unused)
     float published_rad = start_heading_rad;
     const bool reached = waitTurnComplete(goal_rad, start_heading_rad, published_rad);
     // A turn that timed out leaves the controller on the point it was last given, so the target
-    // bookkeeping follows it (a stop or emergency has already set its own).
-    // 時間切れの回頭では制御器は最後に渡された点に居るので、目標の帳簿もそれに合わせる
-    // （stop・emergency は既に自分の値を設定済み）。
+    // record follows it (a stop or emergency has already set its own).
+    // 時間切れの回頭では制御器は最後に渡された点を目標にしているので、目標の記録もそれに合わせる
+    // （stop・emergency は既に自身の値を設定済み）。
     if (!reached && g_wait_interrupt == WaitInterrupt::None) {
         g_target_yaw = sf::math::wrapAngleRad(published_rad);
     }
@@ -897,7 +897,7 @@ bool cmdStop()
     // guidance (or a mode change does), the API must NOT silently re-grab control
     // with a stop/hover — the operator re-engages explicitly via takeoff/go (M-3).
     // move/rotate と同様に有効な API 目標を要求する: パイロットが誘導を解除（またはモード
-    // 変更で解除）した後、API が stop/hover で黙って制御を奪い返してはならない — 操縦者が
+    // 変更で解除）した後、API が stop/hover で通知なしに制御を奪い返してはならない — 操縦者が
     // takeoff/go で明示的に再係合する (M-3)。
     if (currentState() != sf::FlightState::FLYING || !g_target_valid) {
         reply("error not flying or guidance released - takeoff/go to re-engage");
@@ -961,7 +961,7 @@ void deferLine(const char* text, const sockaddr_in* from)
 // `reason_text`. Called when an emergency / accepted stop ends a wait: the parked lines were
 // issued before it and belong to the operation it cancelled — replaying them afterwards could
 // take off again right after an emergency.
-// 後回しにした行を全て実行せずに捨て、それぞれ「自分の」送信元へ reason_text を返信する。
+// 後回しにした行を全て実行せずに捨て、それぞれ「自身の」送信元へ reason_text を返信する。
 // emergency / 受理された stop が待機を終わらせたときに呼ぶ: 後回しの行はそれより前に出されたもので、
 // 取り消された操作に属する — 後で再生すると emergency の直後に再離陸しうる。
 void cancelDeferredLines(const char* reason_text)
@@ -1154,7 +1154,7 @@ const char* flipAbortErrorText(sf::FlipResult result)
 // caller still has to publish and wait). Split out of cmdFlip to keep each
 // function under coding_and_education.md's 50-line guideline.
 // flipPreflight — 方向解析＋状態・モード・実行条件判定（plan §3.1
-// C1/C3-C8）。不成立ならエラー応答を自分で送り false を返す。成立時は
+// C1/C3-C8）。不成立ならエラー応答を自身で送り false を返す。成立時は
 // dir/mode を埋めて true を返す（応答はまだ送らない — 発行と待機は
 // 呼び出し元の役割）。coding_and_education.md の50行目安を守るため
 // cmdFlip から分離した。
@@ -1258,7 +1258,7 @@ void cmdFlip(const char* direction_token)
 void cmdRc(float a, float b, float c, float d)
 {
     if (currentState() != sf::FlightState::FLYING || !g_target_valid) {
-        return;   // fire-and-forget: silently ignore off-state / 状態外は黙って無視
+        return;   // fire-and-forget: ignore off-state without output / 状態外は何も出力せずに無視
     }
     auto clamp100 = [](float v) {
         if (v >  100.0f) return  100.0f;
@@ -1488,7 +1488,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
                                      14.0f, 20.0f, 27.0f, 35.0f};
     constexpr int kNumFreqs = sizeof(kFreqsHz) / sizeof(kFreqsHz[0]);
     constexpr float kAmpRadps = 0.35f;   // ~20 dps per point / 点あたり約20dps
-    // A lock-in response below this amplitude [rad/s] is a dead/untrusted tone (coh=0).
+    // A lock-in response below this amplitude [rad/s] is an absent/untrusted tone (coh=0).
     // この振幅未満のロックイン応答は無応答の周波数点とみなす（coh=0）。約0.57 dps。
     constexpr float kMinOnAmp = 0.01f;
 
@@ -1534,7 +1534,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         // Coherence/SNR proxy: on-tone gyro power / (on-tone + off-tone noise floor).
         // coh→1 = clean, coh→0 = disturbance-dominated. The coherence-weighted fit uses
         // this per-point weight to ignore tones a disturbance corrupts (e.g. low-freq yaw).
-        // A DEAD tone (excitation never reached the loop / saturation / disarm-edge) is the
+        // An ABSENT tone (excitation never reached the loop / saturation / disarm-edge) is the
         // LEAST trustworthy case ⇒ coh=0 (NOT 1, else it would inflate the fit's sufficiency
         // guard). Floor on the absolute lock-in AMPLITUDE (N-independent), clamp, NaN→0.
         // コヒーレンス/SNR代理: オン周波数点電力/(オン周波数点+オフ周波数点雑音床)。無応答の周波数点は最も信頼度を低く扱う→coh=0。
@@ -1543,7 +1543,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
                            ? 2.0f * sqrtf(on_pow) / static_cast<float>(res.samples) : 0.0f;
         float coh = (on_pow + res.off_power > 1e-20f)
                   ? on_pow / (on_pow + res.off_power) : 0.0f;
-        if (on_amp < kMinOnAmp) coh = 0.0f;   // weak/dead tone ⇒ untrusted regardless of ratio
+        if (on_amp < kMinOnAmp) coh = 0.0f;   // weak/absent tone ⇒ untrusted regardless of ratio
         if (!(coh >= 0.0f))     coh = 0.0f;   // NaN ⇒ 0
         if (coh > 1.0f)         coh = 1.0f;
         points[collected].coh = coh;
@@ -1686,7 +1686,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
     // |PM-target|>5 would wrongly reject an over-damped design — yaw at wc=18 lands at
     // PM~80 (PI-only already exceeds 60, so td clips to 0), which is safe, not a failure.
     // 達成PMが目標以上なら採用（高PM=より減衰=安全）。目標未満だけ棄却。等値判定は過減衰設計を
-    // 誤棄却してしまう（yaw wc=18 は PM~80 で安全）。
+    // 誤棄却する（yaw wc=18 は PM~80 で安全）。
     if (tune.pm_deg < pm_deg - 5.0f) {
         sf::params::set_float(rk_rej, 6.0f);
         reply("error phase margin below target - gains unchanged");
@@ -1783,10 +1783,10 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
 // -----------------------------------------------------------------------------
 // Commands with numbers. Every number parsed from a line is checked at this boundary
 // (sf::api_arguments) before a command uses it; a non-finite or out-of-range number is
-// answered kOutOfRangeReply (`rc`, fire-and-forget, is ignored silently).
+// answered kOutOfRangeReply (`rc`, fire-and-forget, is ignored without any reply).
 // 数を伴うコマンド。行から解析した数は、コマンドが使う前にこの境界で検査する
 // （sf::api_arguments）。有限でない数・範囲外の数には kOutOfRangeReply を返す
-// （撃ちっぱなしの `rc` は黙って無視する）。
+// （撃ちっぱなしの `rc` は何も返さずに無視する）。
 // -----------------------------------------------------------------------------
 
 // `speed x` — set the session cruise speed for the verb moves (Tello: 10-100 cm/s, clamped).
@@ -2218,7 +2218,7 @@ void runDeferredCommands()
         const DeferredLine& parked = g_deferred[g_deferred_tail % kDeferredSlots];
         std::strncpy(line, parked.text, sizeof(line) - 1);
         line[sizeof(line) - 1] = '\0';
-        const ReplyTarget target(parked.from_udp ? &parked.from : nullptr);   // own sender / 自分の送信元
+        const ReplyTarget target(parked.from_udp ? &parked.from : nullptr);   // own sender / 自身の送信元
         ++g_deferred_tail;
         processLine(line);
     }

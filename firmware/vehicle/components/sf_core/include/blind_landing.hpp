@@ -271,8 +271,8 @@ inline float blindThrustCeiling(float support_thrust, float cap_ratio = limits::
 }
 
 /**
- * @brief Base thrust of the closed-loop landing (ToF alive): the hover-thrust estimate, bounded by the support reference
- *        閉ループ着陸（ToF 生存）の基準推力: ホバー推力の見積もり。支持推力の基準で上を抑える
+ * @brief Base thrust of the closed-loop landing on the ToF: the hover-thrust estimate, bounded by the support reference
+ *        ToF を使う閉ループ着陸の基準推力: ホバー推力の見積もり。支持推力の基準で上を抑える
  *
  * min(hover_thrust, kLandingBaseOverSupportMax x support_reference). The bound holds before the calibration too (the support reference is then the
  * early estimate, or the lowered hover estimate): an estimate that is too high must not start the descent above the weight.

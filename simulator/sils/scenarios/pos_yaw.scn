@@ -43,7 +43,7 @@
 # .expect window/threshold change can turn an actual ground impact into a pass. It needs a
 # firmware-side look (yaw-rate PID / mixer differential headroom under this base duty).
 # 既知の未解決事項（XFAIL、pos_yaw.expect 参照。ODE プラント、ホバー duty 約0.745 で観測）: C1 のヨー回転スティック（raw yaw=2700、POS_HOLD
-# 係合前の STABILIZE 中）で m1/m3 がステップ後約0.3秒で duty=1.0 に張り付き、以後回復せず、
+# 係合前の STABILIZE 中）で m1/m3 がステップ後約0.3秒で duty=1.0 で飽和し、以後回復せず、
 # 持続的で補正されないヨーレート（約0.9~1.0rad/s、「回転して保持」ではなく回り続ける）を
 # 生む。機体は高度を失い t≈18.7s で地面に衝突（衝撃フェイルセーフ→緊急DISARM。台本末尾の
 # 意図した DISARM ではないため log_contains "DISARM accepted" と order チェックの両方が

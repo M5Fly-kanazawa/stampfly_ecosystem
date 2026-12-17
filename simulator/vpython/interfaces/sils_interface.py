@@ -133,7 +133,7 @@ class SILSInterface:
     ソフトウェアインザループインターフェース
 
     Bridges simulator physics with control algorithms.
-    シミュレータ物理と制御アルゴリズムを橋渡し。
+    シミュレータ物理と制御アルゴリズムを接続する。
 
     Usage:
         sils = SILSInterface()

@@ -35,8 +35,8 @@
 #include <string>
 #include <vector>
 
-// Angle brackets: the quoted form would pick up the stub esp_log.h / esp_timer.h next to this file; this test wants the SILS shims.
-// 山括弧: 引用符の形はこのファイルの隣のスタブ esp_log.h / esp_timer.h を拾ってしまう。この試験が使うのは SILS のシム。
+// Angle brackets: the quoted form would pick up the stub esp_log.h / esp_timer.h next to this file; this test requires the SILS shims.
+// 山括弧: 引用符の形はこのファイルの隣のスタブ esp_log.h / esp_timer.h を拾う。この試験が使うのは SILS のシム。
 #include <esp_log.h>
 #include <esp_timer.h>
 #include "log_sink.hpp"
@@ -216,7 +216,7 @@ TEST(a_log_storm_is_counted_exactly_and_reported_at_the_place_it_happened)
     ASSERT_TRUE(after_gap.size() == 1);
     ASSERT_TRUE(after_gap[0].info.dropped_before == refused);
     ASSERT_TRUE(sf::log_sink::wifiDroppedTotal() == refused);   // the total is not reduced by delivery / 累計は送っても減らない
-    // The console exit reports its own loss at the same kind of place. / コンソール側の出口も同じように自分の欠落を報告する。
+    // The console exit reports its own loss at the same kind of place. / コンソール側の出口も同じように自身の欠落を報告する。
     sf::log_sink::drainToConsole(0);
     ASSERT_TRUE(g_console.find("log sink full:") != std::string::npos);
     sf::log_sink::setWifiCapture(false);

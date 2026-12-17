@@ -33,7 +33,7 @@
  * capture was active are not delivered and are not reported as lost.
  *
  * ESP_LOG の全行は 1 つの出力関数（log_sink.cpp の sinkVprintf）を通る。呼び出し側（どのタスクでも。
- * ImuTask・ControlTask を含む）は自分のスタックで行を整形して「コピーするだけ」で、コンソールにもネット
+ * ImuTask・ControlTask を含む）は自身のスタックで行を整形して「コピーするだけ」で、コンソールにもネット
  * ワークにも触れず、待たない:
  *   - コンソール用リングへ、常に。LogTask（優先度 5、締切なし）が USB コンソールへ書く。
  *   - WiFi 用リングへ、取得が有効な間だけ（`sf log wifi`）。TelemetryTask（Data Stream のソケットの
@@ -42,7 +42,7 @@
  * 書き込みや送信をまたいで保持しない）の中で行う。つまりコンソールと WiFi 取得は同じシンクの 2 つの出口で
  * あり、2 つのログ機構ではない。
  *
- * 欠落は黙って起こさない: 満杯のリングは行を断って数える。数は次にリングへ入る行と一緒に格納され
+ * 欠落は通知なしには起こさない: 満杯のリングは行を断って数える。数は次にリングへ入る行と一緒に格納され
  * （コンソールはその位置に「log sink full: N lines dropped」を出す。WiFi 側は行の `dropped_before` として
  * 送る）、WiFi 用リングの累計はステータスパケットで PC へ届く。リングが受け付ける長さを超える行は切り、改行で
  * 終え、切り詰めのフラグを付ける。

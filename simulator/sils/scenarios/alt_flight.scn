@@ -37,7 +37,7 @@
    0    rc   2048  2048   2048    2048  0     4000      50              # A: disarmed 4 s — boot reaches IDLE_GROUND before ARM edge
    +    rc   2048  2048   2048    2048  1     1000      50              # B: ARM rising edge (IDLE_GROUND → ARMED_GROUND), idle throttle 1 s
    +    rc   3171  2048   2048    2048  1     1300      50              # C: STABILIZE take-off — throttle up (>0.5) → TAKEOFF, dwell 0.5 s → FLYING; gentle climb off the ground. Throttle raw 3171 is above the open-loop hover raw 3088 (SILS sweep at 3.87 V). Dwell 1300 ms: a longer dwell (2500 ms) carries ~1.7 m/s of residual climb into the ALT_HOLD handoff, which pushes truth altitude past the ToF's 4.0 m valid range (plant.cpp) and destabilizes the estimate. Verified empirically (sweep of dwell 900–2500 ms): <1150 ms never leaves the ground / re-touches down, >=1300 ms gives a clean, bounded, DECAYING handoff transient with no ToF range exceedance. 1300 ms keeps the craft safely airborne (min alt 0.19 m post-handoff) with margin.
-   +    rc   2048  2048   2048    2048  1     12000     50        1     # D: switch to ALT_HOLD (alt=1) WHILE AIRBORNE; throttle raw 2048 = climb-rate 0 → captureAltitude + HOLD 12 s. WATCH truth alt for runaway vs hold.
+   +    rc   2048  2048   2048    2048  1     12000     50        1     # D: switch to ALT_HOLD (alt=1) WHILE AIRBORNE; throttle raw 2048 = climb-rate 0 → captureAltitude + HOLD 12 s. WATCH truth alt for divergence vs hold.
    +      rc    2048 2048 2048 2048  0     200       50              # release ARM button / ボタン離し
    +      rc    2048 2048 2048 2048  1     200       50              # press again → DISARM (toggle) / 再押下=DISARM
    +      rc    2048 2048 2048 2048  0     600       50              # settle disarmed / disarm 後整定
@@ -47,7 +47,7 @@
 #   Handoff (t≈5.75, ToF > 0.08 m = kEstimatorReleaseHeightM since 2026-11-23; t≈6.1 at 0.15 m before): resetPositionVelocity → ToF locks, est tracks truth.
 #   ALT_HOLD (t≈6.3–18.3): a bounded, DECAYING oscillation (peak ≈0.62 m, trough ≈0.19 m)
 #     settles to hold ~0.60 m by t≈15; ESKF est tracks truth throughout (rmse ≈0.02 m,
-#     well inside gate); motors settle near the new hover duty ~0.73. Bounded, no runaway.
+#     well inside gate); motors settle near the new hover duty ~0.73. Bounded, no divergence.
 #   DISARM (t≈18.5): motors cut, craft lands; est re-anchored to ~0 (no post-landing drift).
 # The plant's takeoff margin leaves a large residual climb speed at the handoff, so a large (but non-diverging) decaying
 # oscillation follows right after ALT_HOLD engages. It is not a true divergence (ESKF tracks throughout, rmse≈0.02 m), so the numeric

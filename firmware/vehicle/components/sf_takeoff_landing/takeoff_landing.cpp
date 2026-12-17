@@ -138,7 +138,7 @@ void TakeoffLandingMgr::evaluateToF(const TofData& tof)
     near_ground_ = (tof.distance < config_.near_ground_tof_m);
 
     // The estimator hold is released by its own, lower height (the ground flag below keeps its own); cleared together with the ground flag.
-    // 推定器の固定は、それ専用の（より低い）高さで解ける（下の接地フラグは自分の高さのまま）。接地フラグが立つときに一緒に下りる。
+    // 推定器の固定は、それ専用の（より低い）高さで解ける（下の接地フラグは接地フラグ自身の高さのまま）。接地フラグが立つときに一緒に下りる。
     if (tof.distance > config_.estimator_release_tof_m) {
         estimator_released_ = true;
     }

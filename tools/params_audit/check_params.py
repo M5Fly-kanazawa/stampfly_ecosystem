@@ -143,7 +143,7 @@ def check_entry(repo_root: Path, param_name: str, entry: ParamCheck,
     task's requirement is that a stale/broken pattern is never silently
     skipped, it always surfaces as a failure.
     ERROR は「ファイルが無い」と「正規表現が1件もマッチしない」の両方を含む
-    — 失効したパターンを黙ってスキップせず必ず失敗として表面化させる。
+    — 失効したパターンを警告なしにスキップせず必ず失敗として表面化させる。
     """
     location_base = f"{entry.file} (note: {entry.note})" if entry.note else entry.file
     if entry.file not in file_cache:

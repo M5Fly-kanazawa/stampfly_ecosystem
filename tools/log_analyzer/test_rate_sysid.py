@@ -8,7 +8,7 @@ from the bundle's text_log, unexcited noisy segments dominating a whole-log fit,
 fail-loudly guard on an empty/NaN ETFE.
 実機ログで露呈し、ノイズの無い SILS ログでは見えなかった点の試験: 先頭が NaN の電圧、
 text_log から取る励振区間、励振していないノイズ区間が全体フィットを支配すること、
-空/NaN の ETFE で黙らず失敗するガード。
+空/NaN の ETFE を見逃さずに失敗させるガード。
 """
 
 import sys

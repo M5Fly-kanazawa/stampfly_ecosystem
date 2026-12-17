@@ -470,7 +470,7 @@ def compute_body_bbox_center_landing(parts: list[Part]) -> np.ndarray:
     これは重心のごく粗い代用に過ぎない（真の質量重心とどれだけ離れて
     いるかを報告するためだけに残す）-- 部品の形状・質量を一切考慮しない
     （例えば中空のダクトリングと中身の詰まったモータ缶が同じbboxなら
-    等しく寄与してしまう）。
+    等しく寄与する）。
     """
     all_vertices = np.concatenate([p.triangles_mm_landing.reshape(-1, 3) for p in parts], axis=0)
     combined_min = all_vertices.min(axis=0)
@@ -497,7 +497,7 @@ def mesh_volume_and_centroid(triangles_mm: np.ndarray) -> tuple[float, np.ndarra
     (座標原点, v0, v1, v2) の符号付き体積を合計する。各パーツのメッシュが
     閉じている（水密）こと、かつ頂点の並びが全体で向きが揃っていることが
     前提（印刷可能な単一の中身入りパーツであれば通常のSTL規約として成立）。
-    （これは「個々の三角形に格納された法線ベクトルが信用できるか」とは
+    （これは「個々の三角形に格納された法線ベクトルが正しいか」とは
     別の話であり、本スクリプトはどこでもそれに頼っていない -- STL形式が
     実際に「外側」を定義するのは格納された法線ではなく頂点の並び順）。
     返す重心は、全体の向きが逆でも（分子・分母で符号が相殺するため）

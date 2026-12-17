@@ -35,7 +35,7 @@
  * a hover-thrust baseline) is a hand-picked placeholder ONLY so an untrained
  * network still drives the mixer with a plausible signal instead of ~0 N;
  * see the .cpp for the exact constants and the task report for why.
- * 全重みは未学習の固定シードプレースホルダー — 意味のある姿勢制御は期待
+ * 全重みは未学習の固定シードプレースホルダー — 意味のある姿勢制御は実現
  * できない。SILSでの落下/クラッシュは想定内（タスク仕様）。読み出し→物理単位
  * の写像（推力/トルクスケール＋ホバー推力ベースライン）は、未学習ネットワーク
  * でもミキサーに約0Nでない妥当な信号を渡すためだけの手作りプレースホルダー

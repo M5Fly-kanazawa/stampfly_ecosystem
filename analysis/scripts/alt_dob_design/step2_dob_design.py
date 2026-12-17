@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """step2_dob_design.py — Accel-based disturbance observer (DOB) design for the
 altitude velocity loop, built on the Step 1 actuation-path identification.
-加速度ベース外乱オブザーバ（DOB）の設計シミュレーション（高度制御向け、Step 1同定を土台）
+加速度ベース外乱オブザーバ（DOB）の設計シミュレーション（高度制御向け、Step 1同定をもとにした）
 
 Structure implemented (mirrors the firmware target, see task brief):
   residual   = M*f_up_meas - T_applied_model(thrust_cmd)*cos(tilt)   [N]
@@ -292,8 +292,8 @@ def vz_noise_for_segment(vzg_seg, fs=FS):
 # DOBフィルタ状態の区間頭初期化（2026-07-18レビュー対応の反証テスト対象）:
 # 旧"sample0"は生のd_ext単一サンプルを定常残差とみなすため、そのサンプルが
 # bandlimit_2hzのfiltfilt処理によるエッジの見かけの変動だった場合に誤ったDCでウォッシュ
-# アウトを初期化してしまう。区間が短いC/D(最短2.8s)ではウォッシュアウトの時定数
-# (~5.3s)がその誤りを消化しきるのに区間のほとんど/全部を使ってしまい、実機には
+# アウトを初期化する。区間が短いC/D(最短2.8s)ではウォッシュアウトの時定数
+# (~5.3s)がその誤りを消化しきるのに区間のほとんど/全部を使い、実機には
 # 存在しないリプレイ専用の過渡を作る。新"avg025s"は最初0.25秒(50サンプル)の
 # d_ext+M*n_accの平均を使う（マッチモデル下でresidual=d_ext+M*n_accがサンプル
 # 単位で厳密に成立するため、ループを回さず既知入力列の平均だけで求まる）。
@@ -507,7 +507,7 @@ def remove_log_dc(dext_per_seg):
     the persistent ~-40 to -80mN offset in d_ext_acc (thrust-calibration /
     HOVER_CORR model error, not a real external force) is something real
     hardware's PI integrator already silently absorbs, so it should not be
-    presented to the DOB as if it were a genuine disturbance to fight.
+    presented to the DOB as if it were a genuine disturbance to counteract.
     ログ全体で1つの定数(全有効区間の時間重み付き平均)をd_extから引く。d_ext_accの
     持続的な-40~-80mNオフセット(推力校正/HOVER_CORRのモデル誤差、真の外力ではない)
     は実機ではPI積分器が既に吸収している、という解釈の感度を見る。"""
@@ -937,7 +937,7 @@ def main():
     # instant injects the highly nonlinear takeoff transient's model-mismatch
     # (d_ext_acc peaks at ~+380mN, comparable to HOVER itself, right at t=0 of
     # the segment) as if it were a steady external disturbance -- this alone
-    # produces a spurious multi-metre runaway with no relation to the DOB
+    # produces a spurious multi-metre divergence with no relation to the DOB
     # design question. Trimmed by the SAME 3s margin step1 itself uses for its
     # own noise-budget/DC-gain windows (dc_gain_check, step3_noise_budget).
     # C/D windows are the task-given fixed values (already clear of the
@@ -945,7 +945,7 @@ def main():
     # EDGE_TRIM: A/Bの窓は自動検出のため離着陸のスラストステップの瞬間に一致する
     # （検証済み: flightA[0]はstep1の離陸イベント時刻とms単位で一致）。この瞬間を
     # そのまま再生すると、離陸過渡の強い非線形性によるモデル誤差(d_ext_accが
-    # t=0でHOVER相当の+380mN)を定常外乱として注入してしまい、DOB設計とは無関係な
+    # t=0でHOVER相当の+380mN)を定常外乱として注入し、DOB設計とは無関係な
     # 数m級の発散を生む。step1自身が使うのと同じ3sマージンでトリムする。
     # C/Dはタスク指定の固定窓（離着陸端から十分離れていることを確認済み）で変更しない。
     EDGE_TRIM_S = 3.0
@@ -1248,7 +1248,7 @@ def main():
 
     # ========================================================================
     # FALSIFICATION TEST 5: velocity-loop-ONLY open-loop margins, vkp=0.1 vs 0.2
-    # (honest lag model: G(s) delay+lag + ESKF lag E(s) INSIDE the loop, since
+    # (realistic lag model: G(s) delay+lag + ESKF lag E(s) INSIDE the loop, since
     # vz_meas passes through the ESKF before reaching the PI). Cross-check
     # against the firmware's own real-flight note (params.cpp): "raising
     # alt.vel.kp is counterproductive because the damping path sees the same

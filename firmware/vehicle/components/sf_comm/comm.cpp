@@ -142,7 +142,7 @@ void onIpEvent(void* /*arg*/, esp_event_base_t /*event_base*/,
 // range drop — telemetry resumes by itself; ESP-NOW is unaffected either way).
 // WIFI_EVENT ハンドラ: SoftAP 開始 = ネットワーク準備完了（AP は即時に自分自身の
 // アドレスを持ち DHCP 待ちなし）。STA 切断 = 自動再接続（ルータ再起動・距離切れ —
-// テレメトリは自力で復帰。ESP-NOW はいずれでも無影響）。
+// テレメトリは自動で復帰。ESP-NOW はいずれでも無影響）。
 void onWifiEvent(void* /*arg*/, esp_event_base_t /*event_base*/,
                  int32_t event_id, void* /*event_data*/)
 {
@@ -301,11 +301,11 @@ uint32_t Comm::timeSinceLastPacket() const
 // onEspNowRecv — static C callback (runs in WiFi task context).
 // onEspNowRecv — 静的 C コールバック（WiFi タスクコンテキストで実行される）。
 //
-// Validates length and CRC, then latches the raw fields. Drops silently on any
-// validation failure (educational note: a chatty log here would flood the
+// Validates length and CRC, then latches the raw fields. Drops without logging on any
+// validation failure (educational note: a log line here would flood the
 // console under noise). NO normalization or command publishing happens here —
 // that is sf_command's job, driven by CommTask.
-// 長さと CRC を検証し、生フィールドを保持する。検証失敗時は静かに破棄（ログを出すと
+// 長さと CRC を検証し、生フィールドを保持する。検証失敗時はログを出さずに破棄（ログを出すと
 // ノイズ下でコンソールが溢れる）。正規化やコマンド発行はここで行わない — それは
 // CommTask が駆動する sf_command の仕事。
 // -----------------------------------------------------------------------------
@@ -368,7 +368,7 @@ void Comm::onEspNowRecv(const esp_now_recv_info_t* info,
 // 包み、sink（CommTask が sf_command を指す。正規化・デッドバンド・スイッチデコードを行う
 // Service）へ渡すだけ。パケット到着時（ここ＝受信文脈）に処理することで実証済みの低レイテンシ
 // コマンド経路を保つ: 限界安定の POSITION_HOLD シナリオはコマンド配送の位相に敏感で、ポーリング
-// 受け渡しでは動特性がずれてしまう。sf_comm は依然 sf_command に依存しない — 関数ポインタ sink を
+// 受け渡しでは動特性がずれる。sf_comm は依然 sf_command に依存しない — 関数ポインタ sink を
 // 呼ぶだけ（依存は CommTask が注入）。
 // -----------------------------------------------------------------------------
 void Comm::forwardRawInput(const ControlPacket& pkt)
@@ -539,7 +539,7 @@ void Comm::handleControlPacket(const ControlPacket& pkt, const uint8_t* src_mac)
         // （own_mac_[3..5]）と一致すること。同時ペアリング（講習会場で複数組が同時に
         // 行う場合）では隣のコントローラが別の機体を選んでいても（画面選択、W3）同じ
         // チャンネルで送信し続けるため、このチェックが無いと「最初に届いた電文」を
-        // 無条件に相手局にしてしまう（本フィルタが直すクロスペアリングの原因そのもの）。
+        // 無条件に相手局にする（本フィルタが直すクロスペアリングの原因そのもの）。
         // 宛先が違う電文はカウントし（pairing_rejected_、`pair status` で見える診断値）、
         // それ以外は静かに破棄する — 本関数の「RX コールバックは軽量に保つ」規約どおり。
         if (pkt.drone_mac[0] != own_mac_[3] ||
@@ -715,10 +715,10 @@ void Comm::savePairingToNvs(const uint8_t mac[6])
         return;
     }
     // Check both steps: a failed save still flies this session (the bind is in
-    // RAM) but silently comes back UNPAIRED after reboot — warn the pilot that
+    // RAM) but comes back UNPAIRED after reboot with no indication — warn the pilot that
     // persistence did not happen.
     // 両ステップを検査: 保存に失敗しても今セッションは飛べる（バインドは RAM 上）が、
-    // 再起動後に黙って未ペアに戻る — 永続化されなかったことを警告する。
+    // 再起動後に通知なしに未ペアに戻る — 永続化されなかったことを警告する。
     const esp_err_t set_err    = nvs_set_blob(handle, kPairingNvsKey, mac, 6);
     const esp_err_t commit_err = nvs_commit(handle);
     nvs_close(handle);
@@ -927,7 +927,7 @@ void Comm::startSoftAp()
     // SSID 末尾は意図的に「ステーション側 MAC」の末尾にする。機体の識別子は 1 つ
     // （ペアリング用ラベル・コントローラの候補一覧・`mac` コマンドと同じ下 4 桁）。
     // ESP32 は SoftAP インターフェースに STA MAC + 1 を割り当てるため、それを使うと
-    // SSID がラベルと 1 違ってしまう。無線上の AP 側 MAC はそのままで、名前だけ
+    // SSID がラベルと 1 違う。無線上の AP 側 MAC はそのままで、名前だけ
     // STA 側から取る。
     uint8_t mac[6] = {};
     esp_read_mac(mac, ESP_MAC_WIFI_STA);

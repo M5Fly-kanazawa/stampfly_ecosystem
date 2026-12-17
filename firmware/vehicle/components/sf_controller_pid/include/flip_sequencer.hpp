@@ -119,7 +119,7 @@ public:
         // 必要トルク I·α（145 でロール 1.3 mN·m / ピッチ 1.9 mN·m）が
         // spin_torque_limit_nm を大きく下回るように選ぶ: レートループは線形のままで、
         // アクチュエータの遅れは計測波形を時間方向にずらすだけで面積は保たれる。
-        // 不採用の案: 閉ループ台形（300/500 rad/s²、計測角で Brake）はループをトルク上限に張り付かせ、
+        // 不採用の案: 閉ループ台形（300/500 rad/s²、計測角で Brake）はループをトルク上限で飽和させ、
         // 実機の宙返り試験で 1909 deg/s まで行き過ぎた
         // （flip-maneuver-plan.md 5.7 節）。
         float rate_ramp_rps2 = 145.0f;
@@ -245,7 +245,7 @@ public:
         // Post-flip settle window (param flip.settle_ms / flip.settle_tilt_deg):
         // for settle_ms after FlipComplete the position loop's tilt command is
         // capped at settle_tilt_deg and the yaw torque at
-        // spin_yaw_torque_limit_nm, so the outer loops cannot starve the mixer
+        // spin_yaw_torque_limit_nm, so the outer loops cannot use up the mixer headroom
         // (and the altitude loop) while the craft still carries the flip's
         // horizontal velocity. SILS: without it the position loop
         // demanded the full 10 deg and the yaw loop its full clamp right after a
@@ -253,7 +253,7 @@ public:
         // 宙返り直後の整定窓（param flip.settle_ms / flip.settle_tilt_deg）:
         // FlipComplete から settle_ms の間、位置ループの傾き指令を settle_tilt_deg、
         // ヨートルクを spin_yaw_torque_limit_nm に抑え、宙返りで付いた水平速度が
-        // 残る間に外側ループがミキサー（と高度ループ）の余裕を食い尽くさない
+        // 残る間に外側ループがミキサー（と高度ループ）の余裕を使い切らない
         // ようにする。SILS: これが無いとピッチ宙返り直後に位置ループが
         // 10° 一杯、ヨーループが上限一杯を要求してモータが飽和し 0.7 m/s で降下した。
         float settle_ms       = 1500.0f;
@@ -297,7 +297,7 @@ public:
         // sensor, so continuing the spin would be flying blind.
         // ジャイロ飽和の打ち切り（param flip.gyro_abort_dps）: IMU の飽和への
         // 保護であり、指令に対するスピンの行き過ぎへの保護ではない。BMI270 は
-        // ±2000 deg/s 設定（kGyroRangeDps）で、これを超えると出力が張り付き、
+        // ±2000 deg/s 設定（kGyroRangeDps）で、これを超えると出力が上限値で固定され、
         // 積算回転角が過小になりレートループは誤った誤差を見る。上限はレンジ
         // 直下（97.5 %）に置き、kGyroAbortConsecutiveSamples 周期連続で超えた
         // ときだけ作動するので、通常のオーバーシュート（実機:

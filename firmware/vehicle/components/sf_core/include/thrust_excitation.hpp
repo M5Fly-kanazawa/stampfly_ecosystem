@@ -54,7 +54,7 @@ namespace sf {
 
 /// Facts the judgement reads. The controller fills them from its own state and from what ControlTask injected into the
 /// StateEstimate (INV-3: detection stays in the existing layers, this struct carries only the result).
-/// 判断が読む事実。制御器が、自分の状態と、ControlTask が StateEstimate へ注入したものから埋める
+/// 判断が読む事実。制御器が、自身の状態と、ControlTask が StateEstimate へ注入したものから埋める
 /// （INV-3: 検出は既存の層に残り、この構造体は結果だけを運ぶ）。
 struct ThrustExcitationFacts {
     bool  airborne;                // vertical phase is Airborne / 鉛直フェーズが Airborne
@@ -389,8 +389,8 @@ private:
         state_ = ThrustExcitationState::RampDown;
     }
 
-    /// Standby: wait for a still craft; begin after kThrustExciteStartSettleHoldS, give up after kThrustExciteStartSettleTimeoutS.
-    /// Standby: 機体の静止を待つ。kThrustExciteStartSettleHoldS 静止が続けば始め、kThrustExciteStartSettleTimeoutS で諦める。
+    /// Standby: wait for a still craft; begin after kThrustExciteStartSettleHoldS, time out after kThrustExciteStartSettleTimeoutS.
+    /// Standby: 機体の静止を待つ。kThrustExciteStartSettleHoldS 静止が続けば始め、kThrustExciteStartSettleTimeoutS で打ち切る。
     void stepStandby(const ThrustExcitationFacts& facts)
     {
         const ThrustExcitationReason reason = decideThrustExcitationAbort(facts, 0.0f, 0.0f);

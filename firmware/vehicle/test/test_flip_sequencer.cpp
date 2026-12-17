@@ -202,10 +202,10 @@ struct PlannedProfile {
 
 /// Run a planned flip against an ideal plant (gyro = previous command) and record
 /// the commanded profile.
-/// 理想プラント（ジャイロ = 直前の指令）で Planned の宙返りを走らせ、指令プロファイルを記録する。
+/// 理想プラント（ジャイロ = 直前の指令）で Planned の宙返りを実行し、指令プロファイルを記録する。
 static PlannedProfile runPlannedProfile(FlipSequencer::Config cfg, FlipDirection dir)
 {
-    cfg.handoff_rate_dps = 50.0f;     // let the whole ramp-down run before Recover / Recover の前に減速ランプ全体を走らせる
+    cfg.handoff_rate_dps = 50.0f;     // let the whole ramp-down run before Recover / Recover の前に減速ランプ全体を実行する
     cfg.handoff_force_deg = 360.0f;
     FlipSequencer seq;
     seq.config = cfg;

@@ -38,7 +38,7 @@ idf_component_register(
     # Linker fragment: places the 400 Hz path (ImuTask, ESKF) code in IRAM.
     # hot_iram.lf itself is ASCII only (ldgen reads it with the platform's default
     # encoding), so the Japanese explanation is here.
-    # リンカフラグメント: 400 Hz の周期ごとに走るコード（ImuTask と ESKF）を、フラッシュではなく
+    # リンカフラグメント: 400 Hz の周期ごとに実行されるコード（ImuTask と ESKF）を、フラッシュではなく
     # IRAM（内蔵 RAM）に置く。フラッシュのコードは命令キャッシュ経由で読まれ、キャッシュが小さいと
     # ImuTask の 1 周期の処理時間が伸びる（根拠: docs/hardware/mcu-memory.md の 7・8 章）。
     # 動かすのは .text だけで、.rodata はフラッシュに残す。増える IRAM は約 19 KB。その分だけ

@@ -13,7 +13,7 @@
 #  3. Releasing the stick holds the altitude near the ceiling, and a stick DOWN still descends.
 #
 # 高度上限（sf::limits::kAltitudeCeilingM = 1.2 m）は、自動離陸の目標・API・ALT_HOLD のスティック上昇（と rc 速度誘導）を縛る。
-# 上限がスティックになければ、ToF が見える高さまで上げられてしまう。上限以上では上昇指令が 0 になり、高度目標は上限にクランプされる。検証する仕様:
+# 上限がスティックになければ、ToF が見える高さまで上げられる。上限以上では上昇指令が 0 になり、高度目標は上限にクランプされる。検証する仕様:
 #  1. 真値の高度は上限で止まる: 約 1.2 m まで上がり、それ以上は上がらない（推定と真値の数 cm のずれは
 #     ToF・ESKF の誤差。ノイズ n2 は alt_ceiling_stick_noise.scn）。
 #  2. 上昇は上限へ向けて絞られる（速さ = 高度ループのゲイン × 距離）ので、行き過ぎて上限のまわりで揺れない

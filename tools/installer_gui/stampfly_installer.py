@@ -700,7 +700,7 @@ def detect_default_language() -> str:
     # user setting LC_ALL asked for.)
     # POSIX の優先順位: LC_ALL > LC_MESSAGES > LANG であり、この順で最初に
     # 空でない変数が単独で決定する。(3つを連結してから "ja" を探すと、
-    # シェル全体の LANG=ja_JP が明示的な LC_ALL=en_US を覆してしまい、
+    # シェル全体の LANG=ja_JP が明示的な LC_ALL=en_US を覆し、
     # LC_ALL を設定したユーザーの意図と正反対になる。)
     for env_var_name in ("LC_ALL", "LC_MESSAGES", "LANG"):
         env_value = os.environ.get(env_var_name, "").strip()
@@ -835,7 +835,7 @@ STEP_HEADER_PATTERN = re.compile(r"Step (\d)/4:")
 # 同じ緩いパターンでソース全文をスキャンすると、
 # _run_sf_in_idf_env() の docstring 中の地の文("...(Step 4/4: GUI
 # Flasher install)." — header() 呼び出しではない)にも偶然マッチし、
-# 5件と過大カウントしてしまう。`header("` という前置を要求することで、
+# 5件と過大カウントする。`header("` という前置を要求することで、
 # ソーステキストのカウント対象を実際のステップインジケータ呼び出し箇所に
 # 限定する。確認済み: 2026-07-20、`grep -c` で scripts/installer.py 中の
 # 実呼び出し4件・素朴な部分文字列一致5件を確認。
@@ -942,7 +942,7 @@ def _windows_python_exe_candidates() -> List[Path]:
     画面はリポジトリの clone より前に動くため installer.py の複製を呼べず、
     ここに必要 -- これが無いと、PATH 外に入った Python("Add to PATH" 未
     チェックの一般的な Windows ケース)が、実際には導入成功するのに
-    誤って「NG」表示されてしまう。
+    誤って「NG」表示される。
     """
     candidates: List[Path] = []
     userprofile = os.environ.get("USERPROFILE", "")
@@ -1778,7 +1778,7 @@ class SetupOptions:
     非対話モードでは、自身の「デスクトップショートカットを作る?」prompt
     が常に既定値(Yes)に解決される。オプション画面のチェックボックスは、
     installer.py に対応する引数が追加されるまでは参考表示にとどまる --
-    黙って無視しているのではなく、既知のギャップとしてここに明記する。
+    何も出力せず無視しているのではなく、既知のギャップとしてここに明記する。
     """
 
     def __init__(self, install_dir: Path, action: str, skip_clone: bool, include_flasher: bool, minimal: bool,
@@ -1991,7 +1991,7 @@ def build_supported_run_kwargs(module, options: SetupOptions,
         # the user ever reaches this step. If Python is STILL missing by
         # the time installer.py's own Step 1 runs (e.g. the user proceeded
         # past the advisory NG anyway), let installer.py make its own
-        # attempt too rather than dead-ending in a non-interactive run
+        # attempt too rather than getting stuck in a non-interactive run
         # with no recourse -- see scripts/installer.py's
         # _offer_python_auto_install() for what this actually controls
         # (Linux's sudo-gated path ignores it and never runs unattended).
@@ -2209,7 +2209,7 @@ def run_selftest() -> int:
     SELFTEST_REPO_ENV_VAR、無ければ default_setup_repo() -- に対する
     ヘッドレスでCI向けのセルフチェック。Tk のインスタンス化は一切
     行わず、何も clone せず、Installer().run()/uninstall()(実際の
-    インストール/アンインストールを行ってしまう)も一切呼ばない --
+    インストール/アンインストールを行う)も一切呼ばない --
     このGUIが依存する契約のみを検証する:
 
       (1) scripts/installer.py をプロセス内 import できる。
@@ -2446,7 +2446,7 @@ class StampFlySetupApp:
         self._minimal_var = tk.BooleanVar(value=False)
         self._sils_toolchain_var = tk.BooleanVar(value=True)
         self._existing_mode_var = tk.StringVar(value=EXISTING_CHECKOUT_MODE_REPAIR)
-        # Keep the primary button's label honest when the user flips the
+        # Keep the primary button's label accurate when the user flips the
         # repair/uninstall radio on the Options page.
         # オプション画面で修復/アンインストールのラジオを切り替えたとき、
         # 主ボタンのラベルが実際の動作と食い違わないよう追従させる。
@@ -2460,7 +2460,7 @@ class StampFlySetupApp:
         # ようこそ画面の言語スイッチャー(_build_page_welcome()/
         # _on_language_changed() 参照)の状態を保持する。他の tk 変数と
         # 同様に __init__ で一度だけ作り、言語切替による _build_shell()
-        # の再実行をまたいでも生き残るため、再構築後にラジオの選択状態を
+        # の再実行をまたいでも保持されるため、再構築後にラジオの選択状態を
         # 作り直す必要が無い。
         self._language_var = tk.StringVar(value=get_language())
         self._language_var.trace_add("write", self._on_language_changed)
@@ -2732,7 +2732,7 @@ class StampFlySetupApp:
         return frame
 
     def _run_env_checks_async(self):
-        """Kick off all 4 prerequisite probes on a worker thread (network can take up to 3s)."""
+        """Start all 4 prerequisite probes on a worker thread (network can take up to 3s)."""
         # 4種の前提条件プローブをワーカースレッドで開始する(ネットワーク確認は最大3秒かかりうる)
         for name in ENV_CHECK_ORDER:
             self._env_status_vars[name].set(tr("env_check_checking"))
@@ -2753,7 +2753,7 @@ class StampFlySetupApp:
             # result -- all rows NG plus the error text -- so the UI can
             # recover instead of hanging.
             # 広めの except で保護する: ここで例外が捕捉されないとこの
-            # デーモンスレッド上で黙って落ち、ユーザーには何も表示されない
+            # デーモンスレッド上で何も出力せずに終了し、ユーザーには何も表示されない
             # まま「確認中...」に画面が固まる(Next ボタンを再度有効化する
             # 経路は _handle_env_check_result() のみのため)。必ず結果を
             # 積む(全行NG + エラー内容)ことで、固まる代わりに画面が
@@ -2793,13 +2793,13 @@ class StampFlySetupApp:
                 # the worker above so this stays real, exercised code (the
                 # legacy/system-Python path this GUI has no UI for today,
                 # and the parity test scripts/test_gui_installer_parity.py)
-                # rather than dead detection logic.
+                # rather than detection logic that is never used.
                 # 専用環境モード(本GUIが行う唯一のモード --
                 # build_supported_run_kwargs() 参照)は、このシステムに
                 # 何があろうと専用の Python 3.12 を SF_HOME へ導入するため、
                 # このプローブ結果は OK/NG として出さず、自動インストール
                 # ボタンも提示しない: それをすると、installer.py がどのみち
-                # 無関係にしてしまうものをユーザーに直させることになる。
+                # 無関係にするものをユーザーに直させることになる。
                 # check_python_available()/get_system_python_version_string()
                 # は引き続き上のワーカーから呼ぶことで、使われない検出コードに
                 # せず、実際に動くコード(本GUIに現状UIが無い旧来の
@@ -3310,7 +3310,7 @@ def main(argv=None) -> int:
         # CLI 例外バリア: --windowed 凍結では main() の外へ漏れた例外が
         # PyInstaller bootloader のモーダルなエラーダイアログを表示させる
         # -- ヘッドレスな CI ランナーでは誰もそれを押せないため、あらゆる
-        # クラッシュが無限ハングに化けてしまう
+        # クラッシュが無限ハングになる
         # (tools/flasher_gui/stampfly_flasher.py の main() と同じ故障
         # モード)。予期しない例外は全て traceback の表示 + 終了コード 1
         # に変換する。

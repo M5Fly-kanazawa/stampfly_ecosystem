@@ -16,7 +16,7 @@
 #  1. 無効サンプルは TAKEOFF の 2 s + 0.15 s の後に数えられる（トラッカーの時間の上限。ToF 無効の規則）: ToF 出力停止のエピソード。
 #  2. エピソードは接地フラグを「空中」にし（接地を示す証拠が無いので）、手動の TAKEOFF は床の上で FLYING になる: 許容する。スロットルはパイロットが握っている
 #     （"Takeoff complete -> FLYING/STABILIZE" が床の上で出うる）。
-#  3. STABILIZE は自分では着陸しない: "NO forced landing, fly on"。パイロットがスロットルを上げれば浮く。
+#  3. STABILIZE は自動では着陸しない: "NO forced landing, fly on"。パイロットがスロットルを上げれば浮く。
 #
 # Run: sf sils scenario simulator/sils/scenarios/weak_spool_stabilize.scn --target vehicle --duration 13000000
 #

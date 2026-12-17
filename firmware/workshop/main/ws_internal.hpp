@@ -32,7 +32,7 @@
  * （下記 ControlTargets）だけに供給する。
  *
  * 重要 — ロック不要: 全ての ws:: モータ/目標関数は loop_400Hz() 内から呼ばれ、
- * loop_400Hz() は WorkshopControlTask が「自分自身のタスク文脈」から直接
+ * loop_400Hz() は WorkshopControlTask が「自身のタスク文脈」から直接
  * 呼ぶ。よって motor_request()/control_targets() は WorkshopControlTask
  * タスクからしか触られず、タスク跨ぎのアクセスは発生しないためロックは不要。
  * これらの ws:: 関数を他のタスクから呼ばないこと。

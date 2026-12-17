@@ -36,7 +36,7 @@
  * デッキのPIDブロック図）。積分は台形則（Tustin風）＋条件付き積分アンチワインド
  * アップ（pid.hpp:96-125 のアルゴリズムを踏襲）だが、微分フィルタは pid.hpp の
  * 厳密な双一次変換ではなく単純な一次遅れ（オイラー近似）で代用している —
- * 教材用ウィジェットとしては十分だが、黙って一致させたことにはしない。
+ * 教材用ウィジェットとしては十分だが、一致しているとは主張しない。
  *
  * D-on-error (as in the engineering-form textbook formula above) creates a
  * derivative "kick" the instant the setpoint steps -- the exact problem the
@@ -219,7 +219,7 @@
   // `onResize` は最初の1回も含め毎回のリサイズ後に呼ばれる。コンテナは
   // マウント後にもサイズが変わりうる（ブラウザのリサイズ、スライドの
   // 再レイアウト）ため、バッファをリサイズするだけで再描画しないと
-  // キャンバスが白紙のまま残ってしまう。
+  // キャンバスが白紙のまま残る。
   function setupCanvas(wrap, onResize) {
     var canvas = document.createElement("canvas");
     wrap.appendChild(canvas);

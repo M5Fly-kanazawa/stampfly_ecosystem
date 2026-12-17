@@ -57,13 +57,13 @@ void start_all();
 /// current sf::params "wifi.channel", exactly once. Old workshop builds wrote
 /// the channel directly to that legacy key; the current param system uses its
 /// own NVS namespace ("sf_params"), so without this shim a student's saved
-/// channel would silently revert to the compiled default (1) on first boot of
+/// channel would revert without notice to the compiled default (1) on first boot of
 /// the rebuilt firmware.
 /// 旧 workshop の WiFi チャンネル（NVS "stampfly"/"wifi_ch"）を、現行の
 /// sf::params "wifi.channel" へ一度だけ取り込む。旧 workshop はチャンネルを
 /// その旧キーへ直接書き込んでいた。現行のパラメータ系は別の NVS 名前空間
 /// （"sf_params"）を使うため、このシムが無いと再構築ファーム初回起動時に
-/// 学生が保存したチャンネルが黙ってコンパイル時デフォルト(1)へ戻ってしまう。
+/// 学生が保存したチャンネルが通知なしにコンパイル時デフォルト(1)へ戻る。
 ///
 /// @design W1_SPEC.md §2-3 — Legacy channel import shim                [OK]
 static void importLegacyWifiChannel()

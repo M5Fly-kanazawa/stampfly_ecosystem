@@ -2,7 +2,7 @@
 # 通信途絶のフェイルセーフ着陸は古いスティックを無視して水平化（INV-2 ガード）
 #
 # Self-contained contrast within one run:
-#   • grace (FLYING, link dead, stale ROLL-RIGHT held): the craft follows the stale roll
+#   • grace (FLYING, link lost, stale ROLL-RIGHT held): the craft follows the stale roll
 #     → tilt_max > 8° in [11.5,13.5]. (Comm-loss hover-on-last-stick behavior.)
 #   • descent (LANDING): the single level gate sees the stale link and forces roll=0 → the
 #     craft LEVELS → tilt_max < 6° in [15.0,15.6] (the held tilt is ~11°). A pilot landing on a LIVE
@@ -25,6 +25,6 @@ log_contains any "Autonomous landing engaged"
 log_contains any "Transition: FLYING → LANDING"
 log_contains any "Transition: LANDING → IDLE_GROUND"
 order "Comm lost → LANDING" "Autonomous landing engaged"
-metric tilt_max > 0.1396  in 11.5 13.5  # 8.0 deg  # grace (FLYING, dead link): stale roll-right IS applied (~11°)
+metric tilt_max > 0.1396  in 11.5 13.5  # 8.0 deg  # grace (FLYING, lost link): stale roll-right IS applied (~11°)
 metric tilt_max < 0.1047  in 15.0 15.6  # 6.0 deg  # LANDING: level gate zeroed the stale roll → leveled (~3.6°)
 metric alt_max  < 0.10 in 17.5 18.5    # the craft actually landed (touchdown → IDLE_GROUND)

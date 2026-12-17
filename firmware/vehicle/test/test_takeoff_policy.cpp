@@ -496,7 +496,7 @@ TEST(the_run_above_the_ground_band_is_reset_with_the_watch_and_survives_a_wrap_o
     fresh.reset();
     feed(fresh, 1000000u, 40, 0.04f);
     feed(fresh, 3000000u, 20, 0.08f);                                      // 0.66 s above / 帯より上 0.66 s
-    fresh.reset();                                                         // forgets the run above the band, too / 帯より上の区間も忘れる
+    fresh.reset();                                                         // discards the run above the band, too / 帯より上の区間も破棄する
     feed(fresh, 4000000u, 40, 0.04f);                                      // latched again / またラッチ
     ASSERT_TRUE(fresh.seen());
     feed(fresh, 5000000u, 20, 0.08f);                                      // a fresh 0.66 s: not the 0.66 s + 0.66 s of before / 新しい 0.66 s: 以前の 0.66 s との合計ではない

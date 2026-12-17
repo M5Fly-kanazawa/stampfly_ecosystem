@@ -542,7 +542,7 @@ def bundle_to_jsonl(log: FlightLog, out_path) -> int:
         # as long as timestamps happen to be unique in that bundle).
         # timestamp_us ではなく `seq` で対応付ける: timestamp_us は
         # 正当に重複し得る（制御周期が古い IMU 標本を再利用した場合）ため、
-        # 時刻をキーにした辞書では別々の行が同じキーに潰れて黙って
+        # 時刻をキーにした辞書では別々の行が同じキーに集約されて警告なしに
         # 誤対応する。`seq` 列が無い（seq 導入前の）バンドルに限り
         # timestamp_us へフォールバックする（その場合はそのバンドル内で
         # 時刻がたまたま一意である限り正確）。

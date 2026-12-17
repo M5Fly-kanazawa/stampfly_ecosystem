@@ -180,8 +180,8 @@ public:
     /// ステータスパケットがテキストログの欠落として運ぶ。
     uint32_t totalDropped() const { return dropped_total_; }
 
-    /// Forget every stored line and every count (a capture starts from "now").
-    /// 格納した行と数をすべて忘れる（取得は「今」から始まる）。
+    /// Discard every stored line and every count (a capture starts from "now").
+    /// 格納した行と数をすべて破棄する（取得は「今」から始まる）。
     void clear()
     {
         head_          = 0;

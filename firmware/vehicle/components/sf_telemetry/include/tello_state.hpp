@@ -17,7 +17,7 @@
  *        Tello SDK 状態文字列ビルダ — DJI Tello が UDP 8890 へ ~10Hz で送る ASCII
  *        テレメトリ。djitellopy の connect() はこのパケットが最低1個届くことを必須とし
  *        （無いと例外）、全 get_*() getter がそのフィールドを読む。これを送ることが
- *        既存 Tello Python プログラムを StampFly で動かす鍵。本ヘッダは「書式」（純粋
+ *        既存 Tello Python プログラムを StampFly で動かすための必要条件。本ヘッダは「書式」（純粋
  *        関数）のみ。ソケット送信とトピック読みは TelloStateTask に置く。
  *
  * Wire form (SDK 2.0 superset, mission-pad fields prepended so every djitellopy

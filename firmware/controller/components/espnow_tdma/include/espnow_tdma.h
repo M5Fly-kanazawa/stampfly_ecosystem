@@ -205,7 +205,7 @@ esp_err_t pairing_send_probe(void);
 void pairing_link_reset(void);
 
 /**
- * @brief ペアリング成立（確定した機体が生きて応答している）を確認できたかを返す
+ * @brief ペアリング成立（確定した機体が応答している）を確認できたかを返す
  *
  * 2通りの経路のいずれかで立つ: (1) 確定した機体(drone_peer)宛の送信が
  * ESP-NOWのMAC層ACKで成功した（pairing_send_probe()の送信結果）。

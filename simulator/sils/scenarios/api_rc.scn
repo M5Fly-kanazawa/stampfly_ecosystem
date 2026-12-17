@@ -13,7 +13,7 @@
 #      north (horizontal drift grows) WITHOUT any transmitter stick input.
 #   3. CLIMB burst: "rc 0 0 50 0" re-injected → the craft climbs above 0.5 m.
 #   4. R16 auto-release: once the rc stream STOPS, the velocity decays to 0 and the
-#      craft HOLDS (no runaway) — verified by a bounded, settled altitude after.
+#      craft HOLDS (no divergence) — verified by a bounded, settled altitude after.
 #   5. PILOT OVERRIDE: deflecting the transmitter pitch stick while velocity guidance
 #      is engaged cancels it instantly ("Guidance cancelled by pilot stick", INV-2).
 #   6. land.

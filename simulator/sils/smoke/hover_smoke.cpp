@@ -51,7 +51,7 @@ void ImuTask(void*);
 void ControlTask(void*);
 void StateTask(void*);
 // ControlTask self-registers its handle (sf::tasks::control_handle(), R3).
-// ControlTask が自分自身のハンドルを登録する（sf::tasks::control_handle(), R3）。
+// ControlTask が自身のハンドルを登録する（sf::tasks::control_handle(), R3）。
 
 using sils::rtos::Scheduler;
 using sf::math::Vec3;
@@ -514,7 +514,7 @@ int main(int argc, char** argv)
     xTaskCreatePinnedToCore(ControlTask, "ControlTask", config::STACK_CONTROL,
                             nullptr, config::PRIORITY_CONTROL, &h_control, 1);
     // ControlTask registers its own handle in setup (sf::tasks::control_handle()).
-    // ControlTask は setup で自分自身のハンドルを登録する。
+    // ControlTask は setup で自身のハンドルを登録する。
     xTaskCreatePinnedToCore(ImuTask,     "ImuTask",     config::STACK_IMU,
                             nullptr, config::PRIORITY_IMU,     &h_imu,     1);
 

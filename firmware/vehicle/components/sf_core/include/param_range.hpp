@@ -27,7 +27,7 @@ namespace params {
 /// lets it through; this form decides on the finite test first and on the positive range test.
 /// `value` を、範囲 [min_val, max_val] の float パラメータに保存してよいとき true:
 /// 値が有限で、かつ範囲内。NaN はどの範囲にも入らないが、`value < min_val || value > max_val`
-/// の比較は NaN に対して両方とも偽になり、その書き方の拒否は NaN を通してしまう。この形は
+/// の比較は NaN に対して両方とも偽になり、その書き方の拒否は NaN を通す。この形は
 /// 有限かどうかを先に判定し、範囲は「入っている」ことを肯定形で判定する。
 inline bool isFloatInRange(float value, float min_val, float max_val)
 {

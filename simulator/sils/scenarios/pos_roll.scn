@@ -34,7 +34,7 @@
 # passes (0.58-0.69 m), and 1300 ms is chosen because it matches alt_flight.scn's row C dwell. pos_pitch.scn uses
 # the same 1300 ms; pos_flight.scn / pos_yaw.scn keep 2000 ms.
 # 行 C の dwell は 1300 ms。2000 ms は不採用: POS_HOLD 捕捉時の残留上昇運動量が大きく、高度が 1.7~2.9 m を
-# 漂った末にシナリオ末尾の DISARM 手順より前に接地してしまい、"DISARM accepted" に到達しない。
+# 漂った末にシナリオ末尾の DISARM 手順より前に接地し、"DISARM accepted" に到達しない。
 # dwell を 1300 ms にすると高度 0.92~1.11 m で安定する（1600 ms→1.25~1.53 m、1000 ms→0.58~0.69 m も通る
 # ことを掃引で確認済みで、1300 ms は alt_flight.scn の行 C と同じ値のため採用）。pos_pitch.scn も同じ 1300 ms で、
 # pos_flight.scn / pos_yaw.scn は 2000 ms のまま。

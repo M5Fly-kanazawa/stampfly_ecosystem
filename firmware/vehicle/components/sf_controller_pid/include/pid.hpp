@@ -104,11 +104,11 @@ struct PID {
         // (D-on-M, see file header). Computed before the integral so the
         // anti-windup saturation check below sees the full output. The first call
         // after reset only primes prev_measurement — differentiating from an
-        // arbitrary initial value would kick the output.
+        // arbitrary initial value would cause a step change in the output.
         // 不完全微分（双一次変換 / Tustin）、入力は「測定値」（D-on-M、ファイル先頭参照）。
         // アンチワインドアップの飽和判定が全出力を見られるよう、積分より先に計算する。
         // リセット後の初回は prev_measurement の初期化のみ — 任意の初期値からの微分は
-        // 出力に急変を与えてしまう。
+        // 出力に急変を与える。
         //
         // D(s) = Kp * Td * s / (eta*Td*s + 1), input = -measurement
         // Bilinear: s → 2/dt * (z-1)/(z+1)
@@ -148,7 +148,7 @@ struct PID {
         // allows ti down to exactly 0.01, which must still integrate (a strict
         // ">" silently disabled the integrator at the minimum allowed value).
         // Ti が有意なら積分する。境界は含む: パラメータは ti=0.01 ちょうどまで許容され、
-        // その値でも積分すべき（">" だと許容最小値で積分が黙って無効化されていた）。
+        // その値でも積分すべき（">" だと許容最小値で積分が警告なく無効化されていた）。
         // integration_enabled == false holds the integrator (see the member comment);
         // prev_error below still tracks, so the trapezoid has no stale term on resume.
         // integration_enabled == false なら積分器を保持（メンバのコメント参照）。下の

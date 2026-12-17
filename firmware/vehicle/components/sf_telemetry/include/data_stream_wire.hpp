@@ -80,7 +80,7 @@ inline constexpr uint8_t kPktCtrlRef   = 0x48;  // outer-loop refs + duty (50Hz 
 // 注意: 0x49 は空きではない -- udp_capture.py が PKT_ESKF_PDIAG（64B ESKF
 // P対角、現行ファームは未実装だが SAMPLE_INFO デコード表には存在）として
 // 既に予約済み。ここで 0x49 を使うと udp_capture.py がこの 64B duty
-// ペイロードを P対角共分散として誤デコードしてしまう（両方たまたま64B）。
+// ペイロードを P対角共分散として誤デコードする（両方たまたま64B）。
 // 0x4A は既存の 0x40-0x49/0x4F ブロックの次に空いている id。
 inline constexpr uint8_t kPktDuty400   = 0x4A;  // 400Hz motor duty (8 samples/entry)
 inline constexpr uint8_t kPktCtrlOutput400 = 0x4B;  // 400Hz commanded thrust+torque,
@@ -125,7 +125,7 @@ inline constexpr int    kSamplesPerPacket = 8;
 /// and asserts that every entry is accepted).
 /// データグラム上限は 1400B。フロー全量配送（100Hz で 1 パケット 2 エントリ）だけで
 /// 典型ペイロードが ~1040B となるため、上限 1024B では最後に積む mag（18B）が毎パケット
-/// 黙って弾かれる（実機で「Mag: 0 サンプル」）。上限は、固定部 916B（ヘッダ+ImuEskf+
+/// 警告なく破棄される（実機で「Mag: 0 サンプル」）。上限は、固定部 916B（ヘッダ+ImuEskf+
 /// PosVel+RateRef ブロック）+ entry_count 1B + duty エントリ 66B（[id][size] 2B +
 /// payload 64B）+ control_output エントリ 130B（[id][size] 2B + payload 128B =
 /// float4 × 8サンプル）+ 他のセンサエントリ（control 22B、ctrl_ref 32B、
@@ -158,10 +158,10 @@ inline constexpr size_t kUnifiedMaxSize   = 1400;
 ///     （普通の飛行のログは毎秒 2 行ほど）。行は最大 100 ms 待つが、文字列のログには許せる遅れ。
 ///   kTextLogBytesPerPacket = 1024: 1 パケットのレコード（8 バイトのレコードヘッダ＋本文）はこのバイト数まで。根拠: 最長の
 ///     レコード（8＋シンクの 1 行の上限 384 バイト＝392 B。下で static_assert）を 2 つ収められ、パケット（4＋1024＋1＝1029 B）が
-///     データグラムの上限 1400 B の内に収まる。テキスト側の WiFi の負担はログの嵐でも 1029 B × 毎秒 10 パケット = 10.3 KB/s
-///     （数値ストリームの約 5 分の 1）で抑えられ、4 KB の WiFi 用リングはその 4 パケット分（400 ms）を抱える。ARM の遷移の
+///     データグラムの上限 1400 B の内に収まる。テキスト側の WiFi の負担はログが大量に出る場合でも 1029 B × 毎秒 10 パケット = 10.3 KB/s
+///     （数値ストリームの約 5 分の 1）で抑えられ、4 KB の WiFi 用リングはその 4 パケット分（400 ms）を保持できる。ARM の遷移の
 ///     バースト（約 600 バイト）は 1 パケットで出る。
-/// 収まらない行は次のパケットまで WiFi 用リングで待つ。リングが抱えきれない分は欠落として数える（黙って落とさない）。
+/// 収まらない行は次のパケットまで WiFi 用リングで待つ。リングが保持しきれない分は欠落として数える（警告なしに落とさない）。
 inline constexpr size_t kTextLogBytesPerPacket   = 1024;
 inline constexpr int    kTextLogSendPeriodCycles = 5;
 
@@ -290,7 +290,7 @@ static_assert(sizeof(WireDuty400) == 8, "wire drift");
 /// of these (128B total payload), paired by INDEX with the same-cycle
 /// ImuEskf/RateRef/Duty400 samples — same convention as WireDuty400.
 /// Reading this directly lets `sf sysid fit`/`rate-fit` identify G_p(s)
-/// without knowing which mixer flew (no --mixer selection, no nonlinear
+/// regardless of which mixer flew (no --mixer selection, no nonlinear
 /// duty->thrust inversion) -- see docs/events/sci_tutorial_2026 rate-sysid
 /// design memo. Comparing this against the duty-reconstructed
 /// actual torque (WireDuty400 + the real motor curve) also gives the mixer's
@@ -308,7 +308,7 @@ static_assert(sizeof(WireDuty400) == 8, "wire drift");
 /// 不要に）G_p(s) を同定できる — レート同定設計メモ参照。
 /// duty から逆算した実トルク（WireDuty400 ＋ 実モータ曲線）と突き合わせれば、
 /// ログだけからミキサーの静的ゲイン誤差 `c` を診断値として求められる。duty の
-/// ような固定 [0,1] レンジが無く量子化すると黙ってクリップする恐れがあるため
+/// ような固定 [0,1] レンジが無く量子化すると警告なくクリップする恐れがあるため
 /// float のまま積む（量子化しない）。
 struct WireControlOutput400 {
     float thrust;      // [N] commanded total thrust
@@ -573,9 +573,9 @@ struct WireLinkHealth {
 static_assert(sizeof(WireLinkHealth) == 16, "wire drift");
 
 /// Status packet v4 extension — appended after the v3 payload (WireStatusPayload), so a reader that
-/// knows only the v1 to v3 lengths still decodes the prefix. 167 B; the whole packet is 4 + 52 + 167 + 1 =
+/// handles only the v1 to v3 lengths still decodes the prefix. 167 B; the whole packet is 4 + 52 + 167 + 1 =
 /// 224 B (kStatusV4PacketSize). The PC picks the version by the TOTAL length: 17, 53, 57, 224.
-/// ステータスパケット v4 の拡張部 — v3 のペイロード（WireStatusPayload）の後ろに追記する。v1〜v3 の長さしか知らない
+/// ステータスパケット v4 の拡張部 — v3 のペイロード（WireStatusPayload）の後ろに追記する。v1〜v3 の長さにしか対応しない
 /// 読み手も先頭部をデコードできる。167 B。パケット全体は 4 + 52 + 167 + 1 = 224 B（kStatusV4PacketSize）。
 /// PC は全長でバージョンを選ぶ: 17、53、57、224。
 /// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml streams tof_diagnostics, loop_timing, nonfinite, link_health [OK]
@@ -857,7 +857,7 @@ inline constexpr size_t kUnifiedFixedBytes =
 /// The largest unified packet: every kind of entry present, flow at its cap, plus the checksum byte. Add a new entry to
 /// the packet and this must grow with it; if the sum passes kUnifiedMaxSize the build stops here (entries do not fail at run time).
 /// 最大の統合パケット: 全種類のエントリが載り、フローが上限で、チェックサム 1 バイトを足したもの。パケットに
-/// エントリを足したらここにも足すこと。合計が kUnifiedMaxSize を超えればビルドがここで止まる（実行時に黙って落ちない）。
+/// エントリを足したらここにも足すこと。合計が kUnifiedMaxSize を超えればビルドがここで止まる（実行時に警告なく欠落しない）。
 inline constexpr size_t kUnifiedWorstCaseBytes =
     kUnifiedFixedBytes +
     entryBytes(sizeof(WireDuty400) * kSamplesPerPacket) +

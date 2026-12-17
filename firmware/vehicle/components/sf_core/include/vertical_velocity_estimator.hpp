@@ -60,7 +60,7 @@
  *      （オフセット・振動による読みの偏り・ESKF のバイアス誤差）を学習する。
  *   3. それ以外（エピソード中の ToF 出力停止・無効、ESKF の鉛直状態が固定中、または引き継ぎ直後）:
  *      v += (f_raw − g − B) dt。B は固定されたまま: 規則 1・2 が最後に成り立ってからの加速度計の積分。B は生の
- *      加速度計のオフセットなので、エピソード中に ESKF が自分のバイアス推定を動かしても（動く: SILS で降下の
+ *      加速度計のオフセットなので、エピソード中に ESKF が自身のバイアス推定を動かしても（動く: SILS で降下の
  *      最初の 0.6 s に +0.19 m/s^2）積分は動かない。
  *   接触（規則 3 の一部）: 上向きの読みが接触の閾値（接地の衝撃と同じ kBlindTouchdownAccelG）を kBlindTouchdownSamples
  *      サンプル連続で超えたら、床が機体を止めた。読みが解除の水準を下回った時点で速度を「0」にする（ゼロ速度更新）。
@@ -173,7 +173,7 @@ public:
     }
 
     /// Set the velocity to the ESKF's at once, when the ESKF has just taken a ToF sample again after a silence episode in flight (the
-    /// estimator re-acquired the altitude, its vertical state is free and it knows the climb rate). The integral of a long episode carries the
+    /// estimator re-acquired the altitude, its vertical state is free and it has the climb rate). The integral of a long episode carries the
     /// whole accelerometer offset error (SILS scenario ceiling_brake_stale_velocity: offset -0.4 m/s^2, 3.7 m/s after 15 s on a craft that was not climbing), and rule 2
     /// would wait kVerticalVelocityHandoffSettleS before it follows the ESKF; for that time every reader of the integral (the ceiling brake, the
     /// blind descent) would see a stale value. The integral error restarts at zero. The rise is not touched.
@@ -269,7 +269,7 @@ private:
     /// 規則 2: 相補オブザーバ（v' = a + (2/tau) e、B' = −(1/tau^2) e）。
     void followEskf(const VerticalVelocityInput& in, float acceleration, bool force_valid)
     {
-        if (!force_valid) {   // no accelerometer: nothing to complement / 加速度計が無い: 補う相手が無い
+        if (!force_valid) {   // no accelerometer: nothing to complement / 加速度計が無い: 補う対象が無い
             velocity_up_ = clampVelocity(in.eskf_velocity_up);
             return;
         }

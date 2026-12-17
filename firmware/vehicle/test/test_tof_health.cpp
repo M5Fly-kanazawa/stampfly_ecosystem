@@ -13,7 +13,7 @@
  *
  * Pure pieces, no ESP-IDF / FreeRTOS:
  *  1. sf::ToFHealthTracker — "the estimator has re-acquired the ToF" (N adopted samples with a small
- *     innovation AND the ToF alive for kTofAliveMinUs), the stuck-invalid verdict while flying,
+ *     innovation AND the ToF samples arriving without a break for kTofAliveMinUs), the stuck-invalid verdict while flying,
  *     the one-shot re-acquisition request, losses incl. silences beyond 36 / 72 minutes.
  *  2. sf::judgeToFSilenceReason — every cell of the verdict Failsafe publishes.
  *  3. sf::FailsafeStatusGuard — a failsafe_status nobody refreshes reads as silent.
@@ -126,7 +126,7 @@ struct Rig {
 TEST(boot_is_not_reliable_until_alive_for_one_second_with_enough_agreement)
 {
     Rig rig;
-    rig.agree(400000);   // 0.4 s: enough samples (12) but alive too short / 0.4 s: サンプルは足りる（12 個）が生存が短い
+    rig.agree(400000);   // 0.4 s: enough samples (12) but the unbroken time is too short / 0.4 s: サンプルは足りる（12 個）が途切れず届いた時間が短い
     ASSERT_TRUE(!rig.tracker.altitudeReliable());
     rig.agree(700000);   // total 1.1 s / 合計 1.1 s
     ASSERT_TRUE(rig.tracker.altitudeReliable());
@@ -159,16 +159,16 @@ TEST(silence_is_a_loss_and_recovery_needs_the_full_episode)
     ASSERT_TRUE(rig.tracker.altitudeReliable());
     rig.run(400000, false, false, false, 0.0f, false);   // 0.4 s without a sample (> 0.3 s) / 0.4 s サンプル無し（0.3 s 超）
     ASSERT_TRUE(!rig.tracker.altitudeReliable());
-    rig.agree(500000);                                    // samples are back; 0.5 s alive / サンプルが戻った。生存 0.5 s
+    rig.agree(500000);                                    // samples are back; 0.5 s unbroken / サンプルが戻った。途切れず 0.5 s
     ASSERT_TRUE(!rig.tracker.altitudeReliable());
-    rig.agree(700000);                                    // 1.2 s alive and > 10 agreeing samples / 生存 1.2 s、一致 10 個超
+    rig.agree(700000);                                    // 1.2 s unbroken and > 10 agreeing samples / 途切れず 1.2 s、一致 10 個超
     ASSERT_TRUE(rig.tracker.altitudeReliable());
 }
 
 TEST(a_flickering_sensor_never_reaches_reliable)
 {
-    // Alive for 0.5 s, silent for 0.4 s, repeated: the alive time restarts at every return.
-    // 0.5 s 生存、0.4 s 停止の繰り返し: 生存時間は復帰ごとにやり直し。
+    // Arriving for 0.5 s, silent for 0.4 s, repeated: the unbroken-arrival time restarts at every return.
+    // 0.5 s 届き、0.4 s 停止の繰り返し: 途切れず届く時間は復帰ごとにやり直し。
     Rig rig;
     rig.agree(1500000);
     for (int i = 0; i < 10; ++i) {
@@ -254,7 +254,7 @@ TEST(stuck_ends_with_a_valid_sample_and_the_altitude_must_be_re_acquired)
     ASSERT_TRUE(rig.tracker.invalidStuck());
     rig.run(30000, true, true, true, 0.01f, true);         // ONE valid sample again, innovation small / 有効サンプル「1 つ」が再び、イノベーション小
     ASSERT_TRUE(!rig.tracker.invalidStuck());
-    ASSERT_TRUE(!rig.tracker.altitudeReliable());           // not yet: the episode ends on agreement + life / まだ: 一致と生存でエピソードが終わる
+    ASSERT_TRUE(!rig.tracker.altitudeReliable());           // not yet: the episode ends on agreement + continuous arrival / まだ: 一致と連続到着でエピソードが終わる
     ASSERT_TRUE(rig.tracker.needsReacquire(true));           // and the estimator is asked to re-acquire / 推定器に取り込み直しを求める
     rig.run(1500000, true, true, true, 0.01f, true);
     ASSERT_TRUE(rig.tracker.altitudeReliable());
@@ -286,12 +286,12 @@ TEST(stuck_on_the_ground_is_not_started_and_a_started_one_survives_the_landing)
 
 TEST(trust_returns_after_an_invalid_only_flight_even_when_the_stream_is_older_than_the_clock_range)
 {
-    // The ToF has been alive for longer than 2^31 us (35.8 min), and than 2^32 us (71.6 min) in the second case, with
+    // The ToF has been delivering samples for longer than 2^31 us (35.8 min), and than 2^32 us (71.6 min) in the second case, with
     // continuous samples. A flight then ends in the "invalid only" verdict, the craft is disarmed, and the ground samples
-    // agree again: the trust must return with them (a stream that is alive stays alive; no new silence happened).
-    // ToF は連続したサンプルで 2^31 us（35.8 分）より長く、2 つ目の場合は 2^32 us（71.6 分）より長く生存している。その後の飛行が
+    // agree again: the trust must return with them (a stream that keeps arriving keeps arriving; no new silence happened).
+    // ToF は連続したサンプルで 2^31 us（35.8 分）より長く、2 つ目の場合は 2^32 us（71.6 分）より長く届き続けている。その後の飛行が
     // 「無効サンプルだけ」の判定で終わり、DISARM し、地上のサンプルがまた一致する: 信頼は一緒に戻らなければならない
-    // （生存しているストリームは生存のまま。新しい出力停止は起きていない）。
+    // （届き続けているストリームは届き続ける。新しい出力停止は起きていない）。
     constexpr uint32_t kChunkUs = 100000000u;   // [us] 100 s per step, so the end time never wraps inside run() / 1 回 100 s（run() の中で終了時刻が巻き戻らないように）
     for (uint32_t chunks : {22u, 43u, 44u}) {   // 2200 s > 2^31 us; 4300 s and 4400 s straddle 2^32 us (4295 s) / 2200 s は 2^31 us 超、4300・4400 s は 2^32 us（4295 s）をまたぐ
         Rig rig;
@@ -389,7 +389,7 @@ TEST(a_loss_then_invalid_only_samples_in_landing_is_stuck_not_reliable)
     // The case: a silence while flying, then LANDING with samples back but ALL invalid. They must
     // not count as agreement (the estimator would be declared reliable after ~1 s).
     // この場合: 飛行中の出力停止の後、サンプルは戻ったが LANDING で「全部」無効。一致と数えてはならない
-    // （約 1 s で推定器が信頼できる状態と判定されてしまう）。
+    // （約 1 s で推定器が信頼できる状態と判定される）。
     Rig rig;
     Scene flying = sceneOf(ToFFlightPhase::Flying);
     rig.runIn(flying, 1500000, true, true, true, 0.01f);                      // healthy flight at 0.5 m / 0.5 m で健全な飛行
@@ -569,10 +569,10 @@ TEST(arm_is_refused_during_an_episode_in_every_mode)
 
 TEST(tracker_constants_are_consistent)
 {
-    // 10 samples at ~30 Hz must fit well inside the alive time, so the alive time is the binding
+    // 10 samples at ~30 Hz must fit well inside the unbroken-arrival time, so that time is the binding
     // condition; the innovation threshold sits below the 0.15 m ground/airborne band and far below
     // the 0.5 m innovation gate; the invalid persist time is longer than the silence threshold.
-    // 約 30 Hz で 10 サンプルは生存時間よりずっと短いので、拘束条件は生存時間。イノベーションの
+    // 約 30 Hz で 10 サンプルは途切れず届く時間よりずっと短いので、拘束条件はその時間。イノベーションの
     // しきい値は接地/空中の帯 0.15 m より下で、イノベーション判定 0.5 m よりずっと下。無効の継続時間は
     // 出力停止のしきい値より長い。
     ASSERT_TRUE(sf::limits::kTofReacquireSamples * kSamplePeriodUs < sf::limits::kTofAliveMinUs);

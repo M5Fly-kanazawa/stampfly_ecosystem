@@ -211,7 +211,7 @@ bool fitPlant(const FreqPoint* points, int count, float b0, Plant& out)
     // as integrator+delay is conservative). The residual<0.3 + GM-floor + physical-bounds
     // gates carry the real safety. See yaw_axis_model.md.)
     // 残差非依存のデータ充足判定。「最悪信頼周波数点」判定は採用しない: ヨーの意図的な簡略化(積分器+遅れ)の
-    // 安全な LHP リード不一致(低域で大きな位相リード)を棄却してしまうため。残差<0.3＋GM下限＋物理境界が安全を担保。
+    // 安全な LHP リード不一致(低域で大きな位相リード)を棄却するため。残差<0.3＋GM下限＋物理境界が安全を担保。
     float wsum = 0.0f;
     int   n_eff = 0;          // points with coh>0.5 (TRUSTED) / 信頼できる点数
     for (int i = 0; i < n; i++) {

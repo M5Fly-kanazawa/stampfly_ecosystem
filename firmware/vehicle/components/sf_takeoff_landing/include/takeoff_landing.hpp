@@ -161,7 +161,7 @@ public:
     /// would stop about 0.1 m above the floor (SILS, a low hover or a weak craft at 0.05-0.15 m, then a lost link). It is called every cycle rather than only from update() (a ToF sample every ~33 ms) so that the stale flag is gone before StateTask can read it.
     /// 自動着陸の降下が指令されているか（FlightState::LANDING）を、「毎制御周期」教える。立ち上がりで着陸の判定を「新たに」行う: 経路 (1) (2) のレベルフラグと保持タイマーを消し、
     /// LANDING が始まった後に届いたサンプルだけがそれを終わらせられる。これが無いと、以前から残った判定（kTakeoffGroundBandM と kTakeoffAirborneBandM の間のヒステリシス帯では接地フラグが
-    /// 0.05〜0.15 m で true のまま: そこに居た弱い機体、低く保ったホバー）が、LANDING が始まった周期にそれを終わらせ、モータが床の約 0.1 m 上で止まってしまう（SILS の、低いホバーや 0.05〜0.15 m にいる弱い機体の後のリンク途絶）。update()（約 33 ms ごとの
+    /// 0.05〜0.15 m で true のまま: そこに居た弱い機体、低く保ったホバー）が、LANDING が始まった周期にそれを終わらせ、モータが床の約 0.1 m 上で止まる（SILS の、低いホバーや 0.05〜0.15 m にいる弱い機体の後のリンク途絶）。update()（約 33 ms ごとの
     /// ToF サンプル）からだけでなく毎周期呼ぶのは、古いフラグが StateTask に読まれる前に消えているようにするため。
     void noteLandingDescent(bool in_landing_descent);
 

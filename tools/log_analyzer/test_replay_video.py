@@ -34,7 +34,7 @@ def _make_log():
     sec = np.arange(n) / RATE
     seq = np.arange(n)
     # Yaw turns 0.5 rad/s; every 40th sample carries the sign-flipped quaternion
-    # (the same rotation), which a naive interpolation would break on.
+    # (the same rotation), which a plain interpolation would break on.
     # ヨーは 0.5 rad/s で回る。40 サンプルごとに符号反転した（同じ回転の）四元数を
     # 入れ、素朴な補間だと壊れる状況にする。
     yaw = 0.5 * sec

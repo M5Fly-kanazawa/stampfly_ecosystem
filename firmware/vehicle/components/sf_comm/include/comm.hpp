@@ -27,7 +27,7 @@
  * (responsibility #8). CommTask owns the CommandProcessor and INJECTS it as a
  * RawInputSink via setRawInputSink(); the receive path then hands each validated
  * packet straight to it, at packet time, with no added latency. sf_comm never
- * names sf_command — it only knows a function-pointer sink over the sf_core
+ * names sf_command — it only holds a function-pointer sink over the sf_core
  * RawControlInput type, so the physical layer never depends on the command layer
  * (dependency is injected by CommTask, which owns both).
  *
@@ -62,7 +62,7 @@
 namespace sf {
 
 /// Sink that consumes a validated raw input fact. CommTask points this at the
-/// CommandProcessor; sf_comm calls it without knowing what it is (dependency
+/// CommandProcessor; sf_comm calls it regardless of what it is (dependency
 /// injection — keeps the HAL free of any command-layer dependency).
 /// 検証済みの生入力（事実）を消費する sink。CommTask が CommandProcessor を指す。
 /// sf_comm は中身が何かを判別せずに呼ぶ（依存性注入 — HAL をコマンド層依存から切り離す）。

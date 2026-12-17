@@ -64,7 +64,7 @@ void sils_console_write(const char* bytes, int n)
     // Record exactly the bytes the firmware actually received (virtual-time
     // stamped). Recording AFTER the loop keeps the events log truthful even on a
     // partial write; a short write is also flagged so the drop is visible.
-    // ファームが実際に受け取ったバイトだけを記録（仮想時刻）。途中脱落も正直に残す。
+    // ファームが実際に受け取ったバイトだけを記録（仮想時刻）。途中脱落もそのまま残す。
     if (written > 0) {
         sils_emu_record_bytes("key", reinterpret_cast<const uint8_t*>(bytes), written);
     }

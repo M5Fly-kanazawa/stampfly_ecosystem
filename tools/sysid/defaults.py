@@ -38,9 +38,9 @@ from typing import Any, Dict, Tuple
 # No silent fallback on import failure: a missing/broken
 # _generated_params.py must surface as a loud ImportError here, not degrade
 # tools/sysid's physical constants to some other default.
-# import 失敗時に黙ってフォールバックしない: _generated_params.py が
+# import 失敗時に警告なしにフォールバックしない: _generated_params.py が
 # 欠落・破損していれば、ここで大きな ImportError として表面化させる
-# （tools/sysid の物理定数を別の既定値へ黙って劣化させない）。
+# （tools/sysid の物理定数を別の既定値へ警告なしに劣化させない）。
 # ==============================================================================
 # Dual import context, same pattern as tools/params_audit/check_params.py:
 # (a) package import (`from sysid import defaults` / `sysid.defaults`) uses
@@ -53,7 +53,7 @@ from typing import Any, Dict, Tuple
 # (b) 裸 import（tools/sysid を sys.path に載せて `import defaults` —
 # sf CLI 補助がこの形）は親パッケージが無いため、
 # 同一ディレクトリから絶対 import で解決する。_generated_params.py が
-# 欠落していればどちらの文脈でも大きく失敗する（黙って劣化しない）。
+# 欠落していればどちらの文脈でも大きく失敗する（警告なしに劣化しない）。
 try:
     from ._generated_params import (  # noqa: E402
         _CT_VALUE,

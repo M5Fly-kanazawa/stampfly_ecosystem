@@ -139,7 +139,7 @@ void PowerTask(void* pvParameters)
     // -------------------------------------------------------------------
     // Setup: borrow the shared I2C bus from the BSP and init the INA3221.
     // Power monitoring is Optional (hardware_init.md §5): on init failure we
-    // keep the task alive but stop publishing voltage (the 0 sentinel means
+    // keep the task running but stop publishing voltage (the 0 sentinel means
     // "unknown"), so flight stays possible — only the battery warning is lost.
     //
     // セットアップ: BSP から共有 I2C バスを借用し INA3221 を初期化する。
@@ -174,7 +174,7 @@ void PowerTask(void* pvParameters)
     // init() would silently use the struct defaults.
     // Failsafe はハードウェア不要 — トピックを読みアラートを発行する。閾値は
     // safety.* パラメータ（params SSOT）から取得 — 引数なしの init() は struct
-    // 既定値を暗黙に使ってしまう。
+    // 既定値を暗黙に使う。
     g_failsafe.init(sf::loadFailsafeConfigFromParams());
 
     TickType_t last_wake = xTaskGetTickCount();

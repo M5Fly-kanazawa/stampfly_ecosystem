@@ -82,7 +82,7 @@ TEST(timestamp_newer_than_now_is_fresh)
     // The false-positive case: the sensor task stored a timestamp 1 us / 5 us / 3 ms
     // AFTER PowerTask read now_us. Unsigned (now - ts) would be ~4.29e9 -> stale.
     // 偽陽性ケース: センサタスクが PowerTask の now_us 読み出しより 1 us / 5 us / 3 ms
-    // 「後」の時刻を保存。符号なしの (now - ts) は ~4.29e9 になり stale になってしまう。
+    // 「後」の時刻を保存。符号なしの (now - ts) は ~4.29e9 になり stale になる。
     ASSERT_TRUE(fresh(10000000u, 10000001u));
     ASSERT_TRUE(fresh(10000000u, 10000005u));
     ASSERT_TRUE(fresh(10000000u, 10003000u));
@@ -258,7 +258,7 @@ TEST(clock_not_advancing_does_not_age_silence)
 static bool silent_after_gap(uint32_t gap_minutes, uint32_t stamp_age_at_last_us)
 {
     // A live source observed at t0, then NOT observed for gap_minutes, then observed again
-    // with the SAME stamp (the source died right after the last observation).
+    // with the SAME stamp (the source stopped right after the last observation).
     // 動作していた発行元を t0 で観測し、gap_minutes 分観測せず、同じ時刻印で再観測する
     // （最後の観測の直後に発行元が止まった）。
     sf::SilenceWatch watch;
@@ -389,9 +389,9 @@ TEST(zero_stamp_after_nonzero_is_a_new_sample)
 
 TEST(observing_through_disarm_keeps_a_dead_link_silent)
 {
-    // The control-task scenario: setpoint stamp stops at t0 (link dies while DISARMED). The
+    // The control-task scenario: setpoint stamp stops at t0 (link is lost while DISARMED). The
     // watch is observed EVERY cycle (400 Hz here, scaled to 1 s steps for speed) through 40 min
-    // and then the vehicle is armed: the link must read dead the whole way, not revive when a
+    // and then the vehicle is armed: the link must read as lost the whole way, not recover when a
     // single 40 min difference would have wrapped. Contrast: the same stamp observed only at
     // t0 and at ARM (the pre-fix behaviour) is caught by the gap rule above.
     // 制御タスクの場面: setpoint の時刻印が t0 で止まる（DISARM 中にリンクが途絶える）。監視器を

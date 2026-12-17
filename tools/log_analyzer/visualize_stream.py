@@ -18,7 +18,7 @@ this module produces).
 protocol/spec/flight_log.yaml を参照）を描画する。この形式の描画処理は
 本モジュール1つに統合されている: 各パネルはそのストリーム自身の原時刻で
 描く -- ストリーム間の整列・前方補完・再標本化は一切行わない。v1 形式の
-核心は「一次記録の CSV は保持値・補間値を持たない」ことであり、整列表が
+要点は「一次記録の CSV は保持値・補間値を持たない」ことであり、整列表が
 欲しければ読み込み時の派生物（`lib/sflog/align.py`）を使う（本モジュールは
 作らない）。
 
@@ -67,7 +67,7 @@ NM_TO_MNM = 1000.0
 # whole overview fits one screen without squashing the panels vertically
 # (a single 16-panel column made the y-axis tick labels overlap once the
 # window was maximised).
-# 格子配置: パネルを `cols` 列（既定 3）に並べ、縦に潰さずに一画面へ収める
+# 格子配置: パネルを `cols` 列（既定 3）に並べ、縦に圧縮せずに一画面へ収める
 # （15 段の 1 列配置は最大化すると縦軸の目盛りラベルが重なっていた）。
 DEFAULT_COLUMNS = 3
 MAX_COLUMNS = 4
@@ -98,7 +98,7 @@ FIGURE_TITLE_FONT_SIZE = 14
 # Marker sizes for the slower (30-100 Hz) streams, where a marker per
 # sample stays legible instead of looking like a solid line.
 # 低速（30〜100Hz）ストリーム向けのマーカーサイズ。1標本1マーカーでも
-# 実線に潰れず見えるようにする。
+# 実線と区別できなくならず見えるようにする。
 HEIGHT_MARKER_SIZE = 3
 STATUS_MARKER_SIZE = 4
 

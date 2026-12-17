@@ -304,7 +304,7 @@ def _probe_power(times_s, values, frequency_hz: float) -> Optional[float]:
     bin (the noise gain of the fit is more than PROBE_GAIN_MAX times that of an ideal orthogonal fit), because
     such a bin cannot show the noise: its amplitude is blown up by the near-collinearity instead.
     `frequency_hz` の cos・sin と音の当てはめと同じ多項式の傾向を最小二乗で当てはめたときの |A|^2。雑音だけの格子点が
-    音の推定器に現れる電力。傾向が格子点を吸収してしまう（当てはめの雑音の倍率が理想の直交の場合の
+    音の推定器に現れる電力。傾向が格子点を吸収する（当てはめの雑音の倍率が理想の直交の場合の
     PROBE_GAIN_MAX 倍を超える）ときは None。そのような点は雑音を映さず、ほぼ一次従属による増幅だけが出るため。"""
     times = np.asarray(times_s, dtype=float)
     matrix = _design_matrix(times, np.array([frequency_hz]))
@@ -692,8 +692,8 @@ def analyze_steps_segment(record: ThrustRecord, segment: dict) -> dict:
     """Cut the step run out and estimate how late the acceleration rises after the thrust does.
     The step length is unknown to the PC, so the first half period is taken from the first sign
     change of the thrust deviation. The 20 % crossing times of the first step are compared.
-    階段の区間を切り出し、推力に対する加速度の立ち上がりの遅れを簡易に推定する。階段の長さは PC が
-    知らないので、最初の半周期は推力の偏差の最初の符号の反転から取る。最初の段の 20 % 通過時刻を比べる。"""
+    階段の区間を切り出し、推力に対する加速度の立ち上がりの遅れを簡易に推定する。階段の長さは PC 側で
+    分からないので、最初の半周期は推力の偏差の最初の符号の反転から取る。最初の段の 20 % 通過時刻を比べる。"""
     edge = segment["edge_row"]
     base = slice(max(edge - HIGH_PASS_WINDOW_CYCLES // 2, 0), edge)
     thrust = record.thrust[edge:segment["end_row"]] - np.nanmedian(record.thrust[base])

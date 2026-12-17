@@ -50,11 +50,11 @@ void start_all()
 {
     // Core pipeline. IMU + WorkshopControlTask live on core 1 (the strict
     // 400Hz loop pair) — identical placement/priority reasoning as vehicle
-    // (see tasks.cpp): StateTask on core 0 avoids starving on the INIT-stuck
+    // (see tasks.cpp): StateTask on core 0 avoids being left without CPU time in the INIT-stuck
     // failure mode observed on hardware.
     // コアパイプライン。IMU + WorkshopControlTask はコア1（厳格な400Hzループの
     // ペア）— vehicle と同一の配置・優先度根拠（tasks.cpp 参照）: StateTask を
-    // コア0に置くことで実機で観測された INIT 停止の飢餓モードを避ける。
+    // コア0に置くことで実機で観測された INIT 停止の処理が回ってこなくなる故障モードを避ける。
     xTaskCreatePinnedToCore(StateTask, "StateTask",
         config::STACK_STATE, nullptr, config::PRIORITY_STATE, nullptr, 0);
     xTaskCreatePinnedToCore(WorkshopControlTask, "ControlTask",

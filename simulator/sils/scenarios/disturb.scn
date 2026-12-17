@@ -9,7 +9,7 @@
 # is two events — set, then later clear — with an rc hold in between providing its
 # duration; the firmware flies through the disturbance the whole time.
 #
-# hover_alt.scn の空中 ALT_HOLD ホバーを土台に、2つの外乱を注入し制御の回復を確認する
+# hover_alt.scn の空中 ALT_HOLD ホバーをもとに、2つの外乱を注入し制御の回復を確認する
 # （G3: 姿勢/高度が有界で setpoint へ戻る、G4: 飽和率が低い）。外乱は rc ホールドの「間」の
 # 一瞬に持続ステップとして与え、50Hz rc 列を途切れさせない（長い無通信は ESP-NOW failsafe）。
 # 突風は2イベント（設定→後でクリア）で、間の rc ホールドが継続時間を与える。

@@ -249,7 +249,7 @@ void Failsafe::checkTofSilence()
     tof_watch_.observe(now, sensor_snapshot.latest().tof_timestamp);
     const bool no_new_sample = !tof_watch_.hasSeenSample() || tof_watch_.isSilent(limits::kTofSilenceUs);
 
-    // What the estimator side knows (ImuTask, tof_health): invalid samples only while flying, and
+    // What the estimator side holds (ImuTask, tof_health): invalid samples only while flying, and
     // whether the estimator has re-acquired the ToF. The episode lasts until it has.
     // 推定器側が持っていること（ImuTask、tof_health）: 飛行中に無効サンプルだけが続くか、推定器が ToF を
     // 取り込み直したか。エピソードは取り込み直すまで続く。

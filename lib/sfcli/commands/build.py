@@ -69,7 +69,7 @@ def make_run_args(**overrides) -> argparse.Namespace:
     )
     # Reject unknown keys so a typo fails loudly instead of silently
     # leaving the real attribute at its default.
-    # 未知のキーは即エラーにする。タイポが黙って無視され、本来の属性が
+    # 未知のキーは即エラーにする。タイポが何も出力されずに無視され、本来の属性が
     # デフォルトのまま残る事故を防ぐ。
     unknown = set(overrides) - set(defaults)
     if unknown:

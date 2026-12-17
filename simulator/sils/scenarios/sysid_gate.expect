@@ -36,7 +36,7 @@ metric duty_max < 0.95  in 6.0 24.0
 # pushed to the saturating side). The "up 65" climb margin (to about 1.2 m before the turn/chirp) keeps the craft
 # off the ground, so the duty bound is dropped from 24.0 s on (the model-match verdict itself is made by `sf sils sysid-gate`;
 # this .expect only checks normal completion, as the header comment says).
-# pitch/yaw chirp 励振中は差動トルク維持のため対角モータ対の一方が duty 上限(1.0)に張り付く
+# pitch/yaw chirp 励振中は差動トルク維持のため対角モータ対の一方が duty 上限(1.0)で飽和する
 # (実測、api_flight の cw90 と同じ機序: ホバー duty=0.7245 では差動トルク要求が飽和側へ押し出される)。
 # "up 65" の登坂余裕(旋回/chirp 前に約 1.2 m へ)により地面には届かないため、24.0 s 以降は duty 上限判定を外す
 # (モデル一致の判定自体は `sf sils sysid-gate` 側、この .expect は正常完走のみを見る旨は冒頭コメントの通り)。

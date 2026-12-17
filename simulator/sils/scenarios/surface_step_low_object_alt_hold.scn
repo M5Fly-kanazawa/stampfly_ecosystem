@@ -83,7 +83,7 @@
 # DISARM press re-armed the craft after the SILS landing. The scenario ends about 12 s after the object with the craft on
 # the ground after its own landing.
 # 物体の後はスティックを中央のままにし、ARM の値は 1 のまま（新しい 0 -> 1 の押下なし）。以前の実行では、シナリオの DISARM の
-# 押下が SILS の着陸の後に機体を再 ARM したため。物体の約 12 s 後、機体が自分の着陸で地上にある状態で終える。
+# 押下が SILS の着陸の後に機体を再 ARM したため。物体の約 12 s 後、機体が自身の着陸で地上にある状態で終える。
 #
 # Timeline (s) / 時系列:
 #   0 -  6.0   A: boot, still calibration / 起動、静止較正

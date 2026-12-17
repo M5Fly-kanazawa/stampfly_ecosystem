@@ -58,7 +58,7 @@ private:
     /// cycle, right where imu.accel is already in hand.
     /// ESKFコア状態＋当該周期の生加速度から公開用 StateEstimate を組み立てる。
     /// accel_raw を引数で渡す（メンバキャッシュにしない）: convertState() は
-    /// predict() サイクルごとに1回だけ、imu.accel が既に手元にある場所で呼ばれる。
+    /// predict() サイクルごとに1回だけ、imu.accel が既に参照できる場所で呼ばれる。
     StateEstimate convertState(uint32_t timestamp, const math::Vec3& accel_raw) const;
     EskfCore core_;
     StateEstimate cached_state_ = {};

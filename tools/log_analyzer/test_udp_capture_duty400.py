@@ -159,7 +159,7 @@ def test_duty400_entry_does_not_corrupt_a_following_entry():
 
 def test_unknown_entry_id_is_skipped_without_corrupting_later_entries():
     """Compatibility note (a): a future/unknown entry id (not the 0x4A this
-    parser knows, and not in SAMPLE_INFO) must be skipped by the [id][size]
+    parser handles, and not in SAMPLE_INFO) must be skipped by the [id][size]
     framing alone, without breaking a REAL entry that follows -- this is
     exactly the mechanism an OLD udp_capture.py relies on to safely ignore
     a NEW firmware's 0x4A duty entry."""

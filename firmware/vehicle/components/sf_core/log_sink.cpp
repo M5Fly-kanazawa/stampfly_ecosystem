@@ -52,8 +52,8 @@ constexpr uint64_t kMicrosecondsPerMillisecond = 1000;
 
 ConsoleRing     s_console_ring;                                 // lines waiting for the console / コンソールへの出力待ちの行
 WifiRing        s_wifi_ring;                                    // lines waiting for the WiFi capture / WiFi 取得への送信待ちの行
-bool            s_wifi_capture_active = false;                  // a capture is active; guarded by s_sink_lock / 取得が有効（s_sink_lock で守る）
-portMUX_TYPE    s_sink_lock = portMUX_INITIALIZER_UNLOCKED;     // guards both rings (any task, either core) / 両方のリングを守る（どのタスク・どのコアからでも）
+bool            s_wifi_capture_active = false;                  // a capture is active; guarded by s_sink_lock / 取得が有効（s_sink_lock で保護する）
+portMUX_TYPE    s_sink_lock = portMUX_INITIALIZER_UNLOCKED;     // guards both rings (any task, either core) / 両方のリングを保護する（どのタスク・どのコアからでも）
 vprintf_like_t  s_console_vprintf = nullptr;                    // the output function that was in place before the sink / シンクの前にあった出力関数
 FILE*           s_default_stdout  = nullptr;                    // stdout of LogTask = the console / LogTask の stdout ＝ コンソール
 std::mutex      s_drain_mutex;                                  // one drainer at a time, so lines keep their order / 取り出しは同時に 1 つだけ（行の順序を保つ）

@@ -73,7 +73,7 @@ from interfaces.joystick import Joystick
 # 単一の真実はプラント自身のモータモデル（core/motors.py）。下の逆モデル
 # （推力→電圧）は反転対象のプラントと厳密に同じパラメータを使わなければ
 # ホバー平衡がずれる — ここに手書き複製されたパラメータは 2026-07-15 の
-# 同定更新後に黙って乖離し（プラントは旧 Ct/電気系パッケージのまま、複製側
+# 同定更新後に警告なしに乖離し（プラントは旧 Ct/電気系パッケージのまま、複製側
 # だけ新 Ct）、スティック中立でも上昇し続けた。プラントのインスタンスから
 # 導出することで controller∘plant は「構造的に」自己整合になり、今後
 # core/motors.py の同定更新でトリムずれが再発することはない。
@@ -801,7 +801,7 @@ def flight_sim_2000hz(world_type='voxel', seed=None, control_mode='rate',
 
     # Force exit to terminate VPython's WebSocket server thread
     # VPythonのWebSocketサーバースレッドを終了するため強制終了
-    # (VPython's server thread is non-daemon and keeps the process alive on macOS)
+    # (VPython's server thread is non-daemon and keeps the process running on macOS)
     os._exit(0)
 
 

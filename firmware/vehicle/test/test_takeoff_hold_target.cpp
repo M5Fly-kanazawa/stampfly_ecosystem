@@ -100,7 +100,7 @@ static constexpr float kClimbHeightM = 0.5f;             ///< height of the craf
 static constexpr float kPinnedNorthM = 0.0f;             ///< the estimator pins the position at 0 until its release / 解除まで推定器は位置を 0 に固定する
 static constexpr float kClimbDriftNorthM = -0.09f;       ///< the drift of the 2026-11-22 flight (behind) [m] / 飛行のずれ（後ろ）
 static constexpr float kPointTolerance = 1.0e-6f;        ///< tolerance on a hold point [m] / 保持点の許容
-static constexpr int kCaptureCycles = 20;                ///< cycles to let the deferred capture run / 取り込みが走るまでの周期
+static constexpr int kCaptureCycles = 20;                ///< cycles to let the deferred capture run / 取り込みが実行されるまでの周期
 static constexpr int kPullBackCycles = 200;              ///< 0.5 s of position control / 0.5 s の位置制御
 static constexpr float kPullBackMinTiltRad = 0.001f;     ///< the pull-back must tilt at least this much [rad] / 引き戻しの最小の傾き
 

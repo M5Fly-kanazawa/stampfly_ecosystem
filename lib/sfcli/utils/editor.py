@@ -185,7 +185,7 @@ def launch(cmd: List[str]) -> int:
         return subprocess.run(cmd).returncode
 
     # Detach from the console: no shared stdio, and on POSIX a new session
-    # so Ctrl+C in this terminal does not kill the editor.
+    # so Ctrl+C in this terminal does not terminate the editor.
     # コンソールから切り離す: 標準入出力を共有せず、POSIX では別セッションにして
     # この端末での Ctrl+C がエディタを巻き込まないようにする。
     subprocess.Popen(

@@ -20,7 +20,7 @@
 # emergency の後に再離陸しない: takeoff の待機中に、二つ目の `takeoff`・`height?`・`rc` の
 # 3 行が届く。`emergency` は後回しの行を「捨て」、それぞれに "error cancelled by emergency" を
 # 返す（`rc` はその場で捨てる: 古いスティック入力を再生しない）。後回しの `takeoff` が
-# emergency の直後に実行されると、機体が再び離陸してしまう。
+# emergency の直後に実行されると、機体が再び離陸する。
 #
 # Timeline: takeoff at 6.0 s, the extra lines at 6.5 s, emergency at 7.0 s (the climb is under way).
 # Run: sf sils scenario simulator/sils/scenarios/api_takeoff_emergency.scn --target vehicle --duration 14000000

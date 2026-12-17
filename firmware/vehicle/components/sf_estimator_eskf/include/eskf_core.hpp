@@ -144,7 +144,7 @@ struct EskfConfig {
     // レートループに使うバイアスを引きずる経路にもなる。クランプは被害を有界化する:
     // 飛行中の推定は静止確認済み起動測定値の ± この値の範囲でのみバイアスを更新
     // できる。上限の根拠: BMI270 の温度ドリフトは ~0.02 dps/K → 30 K の昇温で ~0.6 dps ≈
-    // 0.01 rad/s。0.03 rad/s（~1.7 dps）は 3 倍の余裕を残しつつ、汚染時のレート
+    // 0.01 rad/s。0.03 rad/s（~1.7 dps）は 3 倍の余裕を残しつつ、誤差混入時のレート
     // フィードバックのオフセットを 0.03 rad/s に制限する（PX4 流バイアス制限）。
     float bg_deviation_max   = 0.03f;
 
@@ -360,9 +360,9 @@ private:
     // re-calibration cannot silently re-admit an uncalibrated mag (code_review
     // L-5). updateMag fuses only when (cfg_.use_mag && mag_calib_gate_).
     // 磁気校正判定。param 由来の cfg_.use_mag とは独立。起動磁気ポリシー(ImuTask)が
-    // 未校正時にこれを下ろし、eskf.use_mag に関わらずハードアイアンがヨーを汚染しない
+    // 未校正時にこれを下ろし、eskf.use_mag に関わらずハードアイアンの影響がヨーに混入しない
     // ようにする。setConfig()/reloadParams() では触らないので、ライブチューニングや再校正で
-    // 未校正磁気が黙って復帰しない (L-5)。updateMag は (cfg_.use_mag && mag_calib_gate_)
+    // 未校正磁気が通知なしに復帰しない (L-5)。updateMag は (cfg_.use_mag && mag_calib_gate_)
     // のときのみ融合する。
     bool mag_calib_gate_ = true;
 

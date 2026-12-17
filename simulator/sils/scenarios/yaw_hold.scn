@@ -51,7 +51,7 @@
 # firmware/mixer/plant-fidelity question (config::rate_yaw_max_torque headroom, or the
 # mixer's duty allocation under the necessarily higher base duty).
 # 既知の未解決事項（本判定は失敗する想定: yaw_hold.expect の `xfail:` 参照。隠すためのファーム/プラントの調整はしない）:
-# 新しい（より高い、約0.72-0.75の）ホバー基準 duty のもとで、故障窓 E-F の8秒間ずっと m1/m3 が duty=1.0 に張り付く（一過性ではない）。基準
+# 新しい（より高い、約0.72-0.75の）ホバー基準 duty のもとで、故障窓 E-F の8秒間ずっと m1/m3 が duty=1.0 で飽和する（一過性ではない）。基準
 # duty が高いほど、M1故障によるヨー/傾き補正を配分する mixer の余裕（1.0 までの差分）が
 # 少なくなるため。実測: yaw_band=5.40°（1.5° の判定が弾く対象である「ホールド無効」の対照実験 3.06° より
 # さらに悪い — 単にマージン外というだけでなく実質的な悪化）、alt_max=1.62m、duty_max=1.0

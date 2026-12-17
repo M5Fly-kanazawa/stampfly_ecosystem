@@ -47,7 +47,7 @@ static int tests_failed = 0;
     }
 
 // Small ring so wrap-around and overflow are reached in a few lines.
-// 一周と溢れを少ない行数で起こせる小さなリング。
+// 一周と溢れを少ない行数で到達できる小さなリング。
 using SmallRing = sf::LogRing<1024>;
 
 static bool pushText(SmallRing& ring, const std::string& text)

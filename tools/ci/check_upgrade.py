@@ -22,7 +22,7 @@ __file__) resolves to the fixture clone, never the real repository.
 なく実装そのものになるように）。`sf upgrade` は
 `PYTHONPATH=<clone>/lib python -m sfcli.cli upgrade [args...]` の形で
 cwd=<clone> のサブプロセスとして呼び出す -- これにより
-paths.root()（自分自身の__file__から上に辿る）はメインリポジトリでは
+paths.root()（自身の__file__から上に辿る）はメインリポジトリでは
 なく必ずこのフィクスチャのクローンに解決される。
 
 Covers / 対象（仕様C1テスト項目 (a)〜(g)）:
@@ -274,7 +274,7 @@ def _run_upgrade(
     # marker is its entire point.
     # 全ケースで pip を簡易な代替実装に置き換える（(d)だけではない）: 本試験プログラムは
     # fixture クローンに対して本物の pip を絶対に実行しない（ネットワーク
-    # アクセス・環境汚染に加え、依存同期の失敗は終了コードに反映される
+    # アクセス・環境の変更に加え、依存同期の失敗は終了コードに反映される
     # ため、サンドボックス/オフライン実行では無関係なケースまで失敗して
     # しまう）。ケース(d)は代替実装マーカーの検証自体が目的なので、同じ値を
     # 明示的に渡している。

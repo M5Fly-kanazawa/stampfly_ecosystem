@@ -359,7 +359,7 @@ def run_batch(cases, dt_ctrl=DT_CTRL, dt_phys=DT_PHYS, t_max=T_MAX, store_traj=F
     # (0.168 N) and "physical" (0.2 N) mechanical caps. The mixer and the
     # brake-trigger-angle formula below both use this effective (usually
     # electrically-bound) ceiling so their notion of "available torque" is
-    # physically honest.
+    # physically realistic.
     # モータ1個あたりの実効推力上限 = min(機械上限, その電源電圧での電気的定常上限)。
     # 3.7V では電気的定常上限が約0.163N/motorしかなく、ファーム機械上限(0.168N)にも
     # 物理上限(0.2N)にも届かない。ミキサーとブレーキ判定角の計算は両方ともこの

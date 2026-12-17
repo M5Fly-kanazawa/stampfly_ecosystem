@@ -7,7 +7,7 @@
 # duty_max 0.586, then the craft tumbles at liftoff (tilt 180 deg, emergency DISARM; no
 # "Takeoff complete"). With it: ground duty_spread_max 0.006, duty_max 0.280, liftoff tilt
 # 1.65 deg. Windows are in seconds: ground [8,29.5], liftoff+climb [30,33.5].
-# 実測値。積分器の保持なし（ゲート無効）: 地上 duty_spread_max 0.586、duty_max 0.586、
+# 実測値。積分器の保持なし（保持の判定を無効）: 地上 duty_spread_max 0.586、duty_max 0.586、
 # 離床で転倒（傾き 180 deg、緊急 DISARM、"Takeoff complete" なし）。保持あり: 地上
 # duty_spread_max 0.006、duty_max 0.280、離床時傾き 1.65 deg。窓は秒: 地上 [8,29.5]、離床+上昇 [30,33.5]。
 exit 0

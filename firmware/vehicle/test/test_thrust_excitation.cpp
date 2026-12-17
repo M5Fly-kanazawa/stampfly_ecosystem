@@ -22,7 +22,7 @@
  * 立ち上げ・実行・終了・段差のない打ち切りの立ち下げ・取り消し・reset）、長さ、階段の段、学習の停止時間。
  * 第 2 部（pid_controller.cpp を無改変でコンパイル。パラメータと時計は simulator/sils/compat）: 励振が動かないとき制御器の出力は
  * ビット単位で同じ（拒否された要求の後も）、励振は output.thrust に波形をちょうど足す、ホバー推力の学習は実行中と直後に動かない、
- * 制御器が自分で読む打ち切りの原因（モード・スティック・高さの窓・ToF・電池）、角速度の軸の励振との排他、reset()。
+ * 制御器自身が読む打ち切りの原因（モード・スティック・高さの窓・ToF・電池）、角速度の軸の励振との排他、reset()。
  *
  * @design detailed_design.md §3 — thrust excitation [OK]
  * @design coding_and_education.md §2 — bilingual comments, named constants [OK]

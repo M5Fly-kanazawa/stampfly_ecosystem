@@ -4,10 +4,10 @@ GUIフラッシャのネイティブインストール機能 - コア実装（OS
 
 This module implements the platform-independent half of "install the
 StampFly Flasher GUI as a native desktop app": detecting the current
-platform, talking to the GitHub Releases API, verifying downloads
+platform, communicating with the GitHub Releases API, verifying downloads
 against SHA256SUMS.txt, and dispatching to a per-OS backend module
-(_macos.py / _windows.py / _linux.py) that knows how to actually place
-files, create shortcuts, and register/unregister the app with the OS.
+(_macos.py / _windows.py / _linux.py) that actually places
+files, creates shortcuts, and registers/unregisters the app with the OS.
 
 このモジュールは「StampFly Flasher GUI をネイティブデスクトップアプリとして
 インストールする」機能のうち、OSに依存しない部分（現在のプラットフォーム判定、
