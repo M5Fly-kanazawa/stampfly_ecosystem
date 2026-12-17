@@ -177,6 +177,38 @@
 
 「ふらつき」（位置・姿勢の小さな不規則変動）は日常語として物にも使うが、機体の現象としては上表のとおり「位置の揺れ」「姿勢の揺れ」と量を添えて書く（2026-09-13 オーナー決定。制定時は判断待ちだった）。
 
+### 仕組み・経緯の説明に比喩を使わない（2026-12-17 追加）
+
+**原則**: 処理の役割、問題の調べ方、計画の進め方を説明するときも、物語・地形・身体・建物などに見立てない。何が何をするか、何が原因か、何が必要かをそのまま書く。2026-12-17 の全文書の点検で多かった語を挙げる。
+
+| 使わない比喩 | 言い換え |
+|---|---|
+| 門番・番人・見張り（処理を） | 実際の処理名（χ² 判定、監視する処理） |
+| 心臓・頭脳・中枢・司令塔 | 実際の役割（制御処理を担うマイコン、水平加速度を傾き角に変換する処理） |
+| 核心・鍵・突破口・急所 | 要点・必要な条件・原因 |
+| 壁・ハードル・関門（障害の意） | 課題・難しさ（何が難しいかを書く） |
+| 落とし穴・罠 | 問題・注意点 |
+| 地図（全体の構成・計画の意） | 全体図・全体構成・表。メモリの配置はメモリマップ |
+| 土台（制御以外） | 〜をもとに・前提・下位の層。制御系の関係は「用語運用」のとおり制御の言葉で書く |
+| 道筋・旅・物語・舞台・主役 | 手順・計画・経緯・役割 |
+| 探偵小説のように・事件・容疑者・犯人 | 調査の順に・問題・原因候補・原因 |
+| 綱渡り・崖の縁・紙一重 | 余裕のない状態・境目の条件・差がごくわずか（何の余裕・差かを書く） |
+| 張り付く（推定値が） | 固定される・〜に留まる |
+| 爆発する（値が） | 増大する・急増する・発散する |
+| 汚染する（測定値を） | 〜が混ざる・〜の混入 |
+| 直撃する | 大きな外乱として入る・直接影響する |
+| 盲目になる・見失う（推定器が） | 観測がなくなる・位置の誤差が増え続ける |
+| 嘘をつく・嘘の姿勢（センサ・推定が） | 誤った値を出力する・実際と異なる姿勢 |
+| 信用する・信じる（処理が値を） | 採用する・重みを置く |
+| 驚き（統計的な外れ） | 予測からの外れ（d² など量の名前を書く） |
+| 橋渡し・窓口 | 変換して渡す・中継する・インターフェース・手段 |
+| 生きている・生存（通信・センサ・文書が） | 応答している・有効な測定値が続く・継続中・現行の |
+| 叩く（API・HAL を） | 呼び出す・直接操作する |
+
+英語の節でも同じ扱いにする（trap → problem、wall → problem/limit、sticks → stays fixed、trusts → uses/acts on、alive/dies → responding/stops responding、starve → leave without CPU time、runaway → divergence、heart/brain → the part that does X、bridge → link/convert、honest/naive → simple/plain）。
+
+人が主語の言い方（受講者が気づく、規則を守る、自分のプロジェクト）、試験の定訳（期待結果・期待される出力）、統計の期待値、物理的な意味（ToF の測定対象の壁、プロペラを回す）は対象外。
+
 ## 5. 訳語・表記の決まり
 
 ### regression（統計の回帰／ソフトウェアの再確認試験）
@@ -449,6 +481,7 @@
 | 2026-11-22 | タスクの「起床」「起こす」（wake-up の直訳、擬人化）を 4 章に追加（→ 実行開始・実行を再開させる）。オーナー指摘。文書とコードの日本語コメント、ログ形式の定義の説明文を是正 |
 | 2026-11-25 | 同定の解析範囲を励振の前後に広げる時間（`--pad`）を「余白」と呼ぶのをやめる（→ 励振の前後に足す時間・解析に使う範囲）。何の比喩か分からない、とのオーナー指摘。`docs/commands/sf-sysid.md` を是正 |
 | 2026-12-17 | 8 章の適用範囲を学術論文・対外文書から全文書とコードのコメントへ広げ、「絵文字・装飾記号を使わない」を追加。オーナー指示（文書から AI らしさを除く。まず絵文字、続いて擬人化・比喩） |
+| 2026-12-17 | 4 章に「仕組み・経緯の説明に比喩を使わない」を追加（門番・心臓・核心・壁・落とし穴・地図・綱渡り・張り付く・爆発・汚染 等）。同日の全文書の擬人化・比喩の点検で決めた言い換えを収載 |
 
 ---
 
@@ -473,6 +506,8 @@ A merged table (see the Japanese section) of banned words, direct-translation ja
 Devices, tasks, and software should be described by what they actually do, not by human or animal metaphors (dying, sleeping, giving up, believing, etc.). A verb-substitution table and a short list of acceptable idioms (used with a one-time gloss) are given in the Japanese section, taken from `m5stamp_uwb_localizer`'s dictionary.
 
 Added 2026-09-13: phenomena observed on the StampFly (an engineering object) are described by axis, quantity, direction, magnitude, and time scale — never by personification, animal imagery, or metaphors borrowed from other objects (runaway, thrashing, kicking, bowing, cliff, breathing, ...). Established textbook terms of control, electronics, and estimation (overshoot, hunting, limit cycle, drift, saturation, wind-up, derivative kick, latch-up, spike, ringing, dead band, hysteresis, chattering) remain, with a one-sentence gloss at first use.
+
+Added 2026-12-17: the same applies when explaining the role of a process, how a problem was investigated, or how a plan proceeds — no gatekeepers, hearts and brains, keys, walls, traps, maps, tightropes, explosions or detective stories. Say what does what, what the cause is, and what is needed. The Japanese section lists the replacements chosen in the 2026-12-17 review of all documents (e.g. trap → problem, sticks → stays fixed, trusts → uses, alive/dies → responding/stops responding, starve → leave without CPU time, runaway → divergence).
 
 ## 5. Translation and Notation Conventions
 
