@@ -70,7 +70,7 @@ PID は back-calculation アンチワインドアップ（`pid.hpp`）、定常 
 | 項目 | 仕様 | 出典 |
 |------|------|----|
 | モード選択 | `ctrl_flags & CTRL_FLAG_ALT_MODE(0x08)` かつ POS 無し → ALTITUDE_HOLD | `control_task.cpp:387` |
-| 高度センサ無効時 | ALT_HOLD は **STABILIZE に降格**（ToF/Baro 必須）→ ToF が応答していることが**必須条件** | `control_task.cpp:407` |
+| 高度センサ無効時 | ALT_HOLD は **STABILIZE に降格**（ToF/Baro 必須）→ ToF のサンプルが届いていることが**必須条件** | `control_task.cpp:407` |
 | 高度キャプチャ | モード遷移時に現在の ESKF 高度（`-position.z`）を setpoint に。`captureAltitude` が [0.10, 3.0]m にクランプし `stick_unlocked_=false` にリセット | `control_task.cpp:432`, `altitude_controller.hpp:135` |
 | スティックロック解除 | キャプチャ後、スロットルが中央 deadzone（`\|(raw-2048)/2048\|<STICK_DEADZONE=0.1` ⇒ raw≈1843..2253）に**一度入る**まで `stickToClimbRate` は 0（保持）を返す | `altitude_controller.hpp:223` |
 | スロットル=レート | 中央=保持、上=上昇（最大 0.5 m/s）、下=下降（最大 0.3 m/s）。レートは setpoint を積分 | `altitude_controller.hpp:178`, `config.hpp:551` |
