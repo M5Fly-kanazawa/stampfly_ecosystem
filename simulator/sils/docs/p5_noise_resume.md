@@ -1,4 +1,4 @@
-# P5 センサノイズ N0 — ✅完了ノート＋P6 への引き継ぎ
+# P5 センサノイズ N0 — 完了ノート＋P6 への引き継ぎ
 
 > 自己完結の到達点メモ。空コンテキストの新セッションでも、このファイルだけで状況を把握できる。
 > P5 (sensor noise N0) is DONE; this note now hands off to P6.
@@ -10,7 +10,7 @@
 
 ---
 
-## 0. P5 ✅完了（What was done）
+## 0. P5 完了（What was done）
 
 **合格基準（RESET_PLAN §10）= G2（推定誤差有界）＋決定論＋統計テスト＋レビュー動画 — 全て達成。**
 
@@ -25,7 +25,7 @@
 - **検証**: G2＝`hover_alt`(16s) 7シード全て有界（保持窓 std 1.3–3.9cm）、`hover_long`(90s) で alt std~2.7cm・
   緩い有界ドリフト・姿勢チルト平均~4°(max10°)で発散なし。決定論＝同シードで traj/stdout/stderr 完全一致。
   レビュー動画＝`viz/out_scn_hover_alt/scn_hover_alt.mp4`（`render_video.py` 単一 run カメラを px/py 毎フレーム
-  追従に修正、床 3m→200m 拡大＝物理不変）。`sensor_noise.hpp` の `@design` を `[--]→[OK]`、RESET_PLAN P5 を ✅。
+  追従に修正、床 3m→200m 拡大＝物理不変）。`sensor_noise.hpp` の `@design` を `[--]→[OK]`、RESET_PLAN P5 を完了。
 
 **知見（→P6 動機）**: ALTITUDE_HOLD は水平位置を保持しないため、N0 残留 accel バイアスが ESKF 姿勢に~4°
 チルトを生み機体が水平に数十m ドリフトする（高度・姿勢は有界＝G2満たす）。`hover_long` 着地での 12m 上昇は
@@ -35,8 +35,8 @@
 
 ## 0b. 前提として完了済み（背景）
 
-- **P0〜P4 ✅**（更地化／物理SILS骨格／アルゴリズム非依存／CLI・ダッシュボード／レビュー動画）。
-- **エミュレータ E0〜E6 ✅**（実 app_main を14タスクでホスト実行・Plant 閉ループ・決定論シナリオ注入・
+- **P0〜P4 完了**（更地化／物理SILS骨格／アルゴリズム非依存／CLI・ダッシュボード／レビュー動画）。
+- **エミュレータ E0〜E6 完了**（実 app_main を14タスクでホスト実行・Plant 閉ループ・決定論シナリオ注入・
   VL53/INA3221/BMP280 モデル）。
 - **時間基準バグ修正済**（commit `cea0d8c`, 物理4000Hz・仮想時間1:1ロック）。詳細 `plant_timebase_bug.md`。
 
@@ -95,8 +95,8 @@ diff <trajectory or console>  # 完全一致なら決定論OK
 #   ※ 画像確認はサブエージェント限定(CLAUDE.md)。
 ```
 
-**合格判定（P5 達成済み・2026-06-03）**: ① noise n0 でホバーが有界（G2）✅ ② 同シード決定論 ✅
-③ 統計テスト（7シード有界）✅ ④ レビュー動画 ✅。`sensor_noise.hpp` `@design [--]→[OK]`、RESET_PLAN P5 ✅。
+**合格判定（P5 達成済み・2026-06-03）**: ① noise n0 でホバーが有界（G2）達成 ② 同シード決定論 達成
+③ 統計テスト（7シード有界）達成 ④ レビュー動画 達成。`sensor_noise.hpp` `@design [--]→[OK]`、RESET_PLAN P5 完了。
 
 ---
 
@@ -126,7 +126,7 @@ RESET_PLAN §10/§13 P6。**ゴール**: スロットル依存・帯域制限ノ
 と ToF/Baro/Flow の観測ノイズ（R 表）を加え、**ノイズ下で ESKF が相補フィルタより優位なことを定量化**
 （P4 比較動画をノイズ版に更新）＋ G4（飽和率）。仕様書 §7 の段階: N1→N2→(N3 Flow)。
 
-### 段階1/3 ✅ N1 スロットル依存振動（2026-06-03 実装済み）
+### 段階1/3 N1 スロットル依存振動（2026-06-03 実装済み）
 - `sensor_noise.hpp`: `Config::vib_enable`/`vib_accel_k[3]`/`vib_gyro_k[3]` を追加。`drawWhite()` で
   σ_axis=K[axis]·throttle² の白色振動を静的白色に加算（1サンプル rms ゆえ 1/√dt なし）。`setThrottle()` を
   Plant が substep 毎に4モータ平均 duty で呼ぶ。`SILS_EMU_NOISE=n1`（NOISE_LEVELS に追加、emu の
@@ -136,7 +136,7 @@ RESET_PLAN §10/§13 P6。**ゴール**: スロットル依存・帯域制限ノ
   広帯域ゆえ低周波成分がファーム LPF を通過し ESKF を実機以上に劣化させる＝**N2 帯域制限の動機**。
   SILS hover duty(~0.62-0.70)は legacy hover02 のフィット点より高く K·duty² が過大気味な点も留意。
 
-### 段階2/3 ✅ N2 帯域制限＋ToF/Baro 観測ノイズ（2026-06-03 実装済み）
+### 段階2/3 N2 帯域制限＋ToF/Baro 観測ノイズ（2026-06-03 実装済み）
 - `sensor_noise.hpp`: `vib_bandlimit`/`vib_freq_low,high`、2次帯域通過（RBJ・中心 √(500·667)≈577Hz、
   Q=f0/帯域幅）。**物理 4kHz substep で生成 → ファーム 400Hz 読みで ~100–177Hz にエイリアシング**
   （白色は read レート、振動は substep レートで色付け＝別経路。`stepVibration`/`biquadStep`/`computeBandpass`、
@@ -154,7 +154,7 @@ RESET_PLAN §10/§13 P6。**ゴール**: スロットル依存・帯域制限ノ
   duty(~0.7)が同定点より高く K·duty² が過大気味な点も。**→ フォロー**: ①ファーム IMU フィルタ設定が
   ~100–177Hz をどれだけ落とすか ②K の duty 整合 ③段階3 比較。
 
-### 段階3/3 ✅ ESKF vs 相補の比較・P6 判定（2026-06-04 達成）
+### 段階3/3 ESKF vs 相補の比較・P6 判定（2026-06-04 達成）
 - **試験プログラムの裏取り結果**: emu_vehicle は IEstimator(ESKF/相補)を持つが **airborne シナリオ無し・
   estimator 切替 env 無し**＝arm/離陸できず、忠実比較には数日（データ駆動フェーズと重複）。一方 hover_smoke は
   **実 vehicle の推定器を実 IEstimator ファクトリ経由（`estimator.type` param→`imu_task.cpp:72` createEstimator）

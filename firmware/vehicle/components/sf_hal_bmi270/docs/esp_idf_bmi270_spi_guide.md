@@ -318,7 +318,7 @@ esp_err_t bmi270_read_register(uint8_t reg_addr, uint8_t *data) {
     if (ret == ESP_OK) {
         // rx_data[0] = コマンドエコー（破棄）
         // rx_data[1] = ダミー（破棄）
-        *data = rx_data[2];  // ★ Byte 3が有効データ
+        *data = rx_data[2];  // Byte 3が有効データ
     }
 
     return ret;
@@ -484,7 +484,7 @@ esp_err_t bmi270_check_chip_id(void) {
     }
 
     if (chip_id == BMI270_CHIP_ID) {
-        ESP_LOGI("BMI270", "CHIP_ID verified: 0x%02X ✓", chip_id);
+        ESP_LOGI("BMI270", "CHIP_ID verified: 0x%02X", chip_id);
         return ESP_OK;
     } else {
         ESP_LOGE("BMI270", "Invalid CHIP_ID: 0x%02X (expected 0x%02X)",

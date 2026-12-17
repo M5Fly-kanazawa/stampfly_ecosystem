@@ -122,7 +122,7 @@ q_nb = q_we ⊗ q_mj ⊗ q_bf        # ⊗ は Hamilton 積（左が後から作
 
 導出: `v_frd →(M_bf)→ v_flu →(q_mj)→ v_enu →(M_we)→ v_ned` なので `R_nb = M_we · R(q_mj) · M_bf`。
 
-**検算（水平・北向き）:** 機体が水平で北を向くとき、StampFly では body FRD が NED と一致 → `q_nb = 単位元`。このとき MuJoCo は `q_mj = [0.7071,0,0,0.7071]`（ENU で北=+Y を向く 90°ヨー）。上式に代入すると `q_nb = (−1,0,0,0)`＝単位元（`q` と `−q` は同一回転）。✓
+**検算（水平・北向き）:** 機体が水平で北を向くとき、StampFly では body FRD が NED と一致 → `q_nb = 単位元`。このとき MuJoCo は `q_mj = [0.7071,0,0,0.7071]`（ENU で北=+Y を向く 90°ヨー）。上式に代入すると `q_nb = (−1,0,0,0)`＝単位元（`q` と `−q` は同一回転）。
 
 > 逆変換が要る場合（StampFly→MuJoCo）は各回転の共役/転置を使う: `q_mj = q_we* ⊗ q_nb ⊗ q_bf*`、`v_enu = M_we^T·v_ned`、`v_flu = M_bf·v_frd`。
 

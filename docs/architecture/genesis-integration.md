@@ -372,7 +372,7 @@ while running:
     real_time = get_wall_time()
     sim_time = physics_steps * PHYSICS_DT
 
-    # ❌ 制御ループが物理ループの外にある
+    # 悪い例: 制御ループが物理ループの外にある
     if sim_time >= next_control_time:
         # PID更新
         # Control allocation → target_duties更新
@@ -395,7 +395,7 @@ while running:
     real_time = get_wall_time()
     sim_time = physics_steps * PHYSICS_DT
 
-    # ✅ 制御ループが物理ループの中にある
+    # 良い例: 制御ループが物理ループの中にある
     while sim_time <= real_time:
         # 制御更新（400Hzタイミングで）
         if sim_time >= next_control_time:
@@ -428,11 +428,11 @@ while running:
 
 | 比較観点 | 見落としやすい | 重要 |
 |----------|--------------|------|
-| 数値（ゲイン等） | ✗ | ○ |
-| 座標変換 | ✗ | ○ |
-| アルゴリズム | ✗ | ○ |
-| **ループ構造** | **✓** | **◎** |
-| **実行タイミング** | **✓** | **◎** |
+| 数値（ゲイン等） | × | ○ |
+| 座標変換 | × | ○ |
+| アルゴリズム | × | ○ |
+| **ループ構造** | **○** | **◎** |
+| **実行タイミング** | **○** | **◎** |
 
 コードの比較では「**何を計算しているか**」だけでなく「**いつ計算しているか**」も確認すること。
 
@@ -534,7 +534,7 @@ while running:
     real_time = get_wall_time()
     sim_time = physics_steps * PHYSICS_DT
 
-    # ❌ Control loop is outside the physics loop
+    # Bad: Control loop is outside the physics loop
     if sim_time >= next_control_time:
         # PID update
         # Control allocation → update target_duties
@@ -557,7 +557,7 @@ while running:
     real_time = get_wall_time()
     sim_time = physics_steps * PHYSICS_DT
 
-    # ✅ Control loop is inside the physics loop
+    # Good: Control loop is inside the physics loop
     while sim_time <= real_time:
         # Control update (at 400Hz timing)
         if sim_time >= next_control_time:
@@ -578,11 +578,11 @@ while running:
 
 | Comparison Aspect | Easy to Overlook | Important |
 |-------------------|------------------|-----------|
-| Values (gains, etc.) | ✗ | ○ |
-| Coordinate transforms | ✗ | ○ |
-| Algorithms | ✗ | ○ |
-| **Loop structure** | **✓** | **◎** |
-| **Execution timing** | **✓** | **◎** |
+| Values (gains, etc.) | × | ○ |
+| Coordinate transforms | × | ○ |
+| Algorithms | × | ○ |
+| **Loop structure** | **○** | **◎** |
+| **Execution timing** | **○** | **◎** |
 
 When comparing code, verify not only "**what** is being computed" but also "**when** it is computed."
 

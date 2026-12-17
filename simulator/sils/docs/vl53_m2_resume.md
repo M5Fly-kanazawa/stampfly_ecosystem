@@ -27,7 +27,7 @@ frame 2=4(一過性)→**frame 3 以降ずっと 0**（14フレームで安定�
 **ピークは検出されていた（=1）が 3 つの別問題でレンジが無効だった**。オフライン probe（§3 Option B、実装済み）が
 即座に暴いた。真の原因と修正（実コード裏取り済み）:
 
-### 修正1: zero_distance_phase = 22528（zdp≠0）★最重要
+### 修正1: zero_distance_phase = 22528（zdp≠0）（最重要）
 - §5 は「phasecal_result__reference_phase=0 → zdp=0」と仮定していたが**誤り**。
   `VL53LX_hist_calc_zero_distance_phase`（vl53lx_core_support.c:165）は
   `zdp = (period + ref_phase + 2048·vcsel_start − 2048·cal_vcsel_start) % period`。
@@ -45,7 +45,7 @@ frame 2=4(一過性)→**frame 3 以降ずっと 0**（14フレームで安定�
 - 実証: raw bin 5 のピーク → output bin 1 → phase 3072 → range (3072−22528)×0.094 = **−1828mm**（probe と完全一致）。
 - **修正**: RAW buffer には `output_bin + AMBIENT_BIN_STRIP(4)` に置く。
 
-### 修正3: result__stream_count を進める ★status 0 昇格の鍵
+### 修正3: result__stream_count を進める（status 0 昇格の鍵）
 - 旧モデルは `g_vl.ptr == 0x0086` 完全一致で stream++。だが driver の measurement 再開
   （`init_and_start_range`）は **MODE_START(0x0087) を末尾に含むブロック書き込み**（StartMeasurement=0x0001..0x0088,
   ClearInterruptAndStartMeasurement=0x0044..0x0088）。先頭ポインタは下位アドレスなので**完全一致では捕捉できず

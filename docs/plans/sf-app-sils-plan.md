@@ -29,19 +29,19 @@
 
 ## 1. 何ができていないか（事実）
 
-調査は 2026-09-07 に実施し、行番号はその時点のもの。★は計画立案者が直接コードで再確認した項目。
+調査は 2026-09-07 に実施し、行番号はその時点のもの。「再確認済み」は計画立案者が直接コードで再確認した項目。
 
 ### vehicle ファームウェア層
 
 | 項目 | 現状 | 根拠 |
 |------|------|------|
-| コントローラの選択 ★ | `static sf::PidController controller;` の 1 行で固定。ファクトリ・レジストリ・弱シンボル・マクロは無い | `firmware/vehicle/tasks/control_task.cpp:63` |
-| 推定器の選択 ★ | `createEstimator()` がパラメータ `estimator.type` で ESKF と相補フィルタの**既存 2 実装**から選ぶだけ。ユーザー実装を差し込む口は無い | `firmware/vehicle/tasks/imu_task.cpp:115-129` |
+| コントローラの選択（再確認済み） | `static sf::PidController controller;` の 1 行で固定。ファクトリ・レジストリ・弱シンボル・マクロは無い | `firmware/vehicle/tasks/control_task.cpp:63` |
+| 推定器の選択（再確認済み） | `createEstimator()` がパラメータ `estimator.type` で ESKF と相補フィルタの**既存 2 実装**から選ぶだけ。ユーザー実装を差し込む口は無い | `firmware/vehicle/tasks/imu_task.cpp:115-129` |
 | タスク起動 | `start_all()` は 16 タスクの固定列挙。`app_main()` は 5 フェーズ（NVS → BSP → topics → params → `start_all()`）。ユーザー追加タスクを起動するフックは無い | `firmware/vehicle/tasks/tasks.cpp:42-104`、`firmware/vehicle/main/main.cpp:38-89` |
-| Topic API の範囲 ★ | `sf::api::` は「最新値の読み取り」のみ（`imu_latest()`、`estimate_latest()`、`command_latest()`、`control_latest()`、`motor_latest()`、`power_latest()`、`current_mode()`、`is_armed()`）。アクチュエータ操作・状態要求は「M5 に先送り」と明記 | `firmware/vehicle/components/sf_api/include/sf_api.hpp:24-34, 55-162` |
+| Topic API の範囲（再確認済み） | `sf::api::` は「最新値の読み取り」のみ（`imu_latest()`、`estimate_latest()`、`command_latest()`、`control_latest()`、`motor_latest()`、`power_latest()`、`current_mode()`、`is_armed()`）。アクチュエータ操作・状態要求は「M5 に先送り」と明記 | `firmware/vehicle/components/sf_api/include/sf_api.hpp:24-34, 55-162` |
 | `IController` | 12 メソッド（`compute` / `reset` / `onModeChange` / `onLanding` / `onTakeoff` / `onTakeoffComplete` / `isTakeoffComplete` / `setGuidanceTarget` / `isGuidanceActive` / `startExcitation` / `fetchSysidResult` / `reloadParams`）。実装は `PidController` のみ | `firmware/vehicle/components/sf_controller/include/controller.hpp:56-201` |
 | `IEstimator` | 実装は `EskfEstimator`、`ComplementaryEstimator` | `firmware/vehicle/components/sf_estimator/include/estimator.hpp:54-248` |
-| 外部ディレクトリの取り込み ★ | `EXTRA_COMPONENT_DIRS` は `components` と `../common` の 2 つ固定。`main/CMakeLists.txt` の `REQUIRES` は 27 コンポーネントの静的列挙 | `firmware/vehicle/CMakeLists.txt:13-16`、`firmware/vehicle/main/CMakeLists.txt:21-55` |
+| 外部ディレクトリの取り込み（再確認済み） | `EXTRA_COMPONENT_DIRS` は `components` と `../common` の 2 つ固定。`main/CMakeLists.txt` の `REQUIRES` は 27 コンポーネントの静的列挙 | `firmware/vehicle/CMakeLists.txt:13-16`、`firmware/vehicle/main/CMakeLists.txt:21-55` |
 | 新規 Topic の追加 | `data_types.hpp` → `topics.hpp` → `topics.cpp` → 文書更新、の vehicle 本体編集が前提。外部から追加する経路は無い | `firmware/vehicle/docs/topic_reference.md` §7（335-346 行） |
 
 ### 例題・`sf app` 層
@@ -59,7 +59,7 @@
 | 項目 | 現状 | 根拠 |
 |------|------|------|
 | SILS ターゲット | `SILS_TARGETS = ("vehicle", "vehicle_old", "workshop")` 固定。`sf sils scenario --target` は `choices` で `apps/<name>` を引数解析の段階で拒否 | `lib/sfcli/commands/sils.py:122-123, 374` |
-| `emu_vehicle` のソース ★ | `firmware/vehicle` の `main` / `tasks` / `components` を `GLOB_RECURSE` で収集し `docs` / `examples` / `test` / `build` を除外。外部ディレクトリを足す変数は無い | `simulator/sils/CMakeLists.txt:289-293` |
+| `emu_vehicle` のソース（再確認済み） | `firmware/vehicle` の `main` / `tasks` / `components` を `GLOB_RECURSE` で収集し `docs` / `examples` / `test` / `build` を除外。外部ディレクトリを足す変数は無い | `simulator/sils/CMakeLists.txt:289-293` |
 | `sf sils build` の configure | `-D` は `CMAKE_BUILD_TYPE`・コンパイラ・ジェネレータのみ | `sils.py:634-647` |
 | 近い前例 | `emu_workshop` は vehicle のソースから `main.cpp` / `control_task.cpp` / `tasks.cpp` を除き、`firmware/workshop/main/*.cpp` を足す。実機側 `firmware/workshop/main/CMakeLists.txt` も同じ除外をする。「vehicle の main コンポーネントに外部ソースを混ぜる」実働例 | `simulator/sils/CMakeLists.txt:437-511`、`firmware/workshop/main/CMakeLists.txt:30-92` |
 | テスト・CI | apps 向けシナリオ・CI ジョブは無い | `simulator/sils/scenarios/`、`.github/workflows/sils-regression.yml` |

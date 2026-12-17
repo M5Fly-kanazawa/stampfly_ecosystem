@@ -104,9 +104,9 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに越えた2
 
 | 軸 | 単純微分の結果 |
 |----|---------------|
-| roll | ✅ 保持 |
-| **pitch** | ❌ **発散（98m）** |
-| diagonal | ❌ 発散（21m） |
+| roll | 保持 |
+| **pitch** | **発散（98m）** |
+| diagonal | 発散（21m） |
 
 **コードは左右対称なのにピッチだけ発散。** 原因は単純微分（高域通過）の二重欠陥：①不規則なフロー周期で微分が ±30 m/s² に振れる、②高域通過は **持続加速度（DC 成分）を washout** し振動しか通さない。
 
@@ -232,7 +232,7 @@ POS_HOLD 成立後も残る2つの微小振動。**どちらもハードがボ�
 | `altitude.alt.kp` | 0.45 | 高度上下動 38% 緩和 ※2026-11-23: 既定は 0.85 に変更（併合なしの ToF と対。`detailed_design.md` §4） |
 | `eskf.accel_comp.*` | enable 1 / alpha 0.2 / beta 0.02 / max 5.0 | 運動加速度補償 |
 
-> ⚠️ **実機適用は WiFi で `param set` → `param save` が必須。** トリム学習器が着陸ごとに自動 save するため、再フラッシュ単独では旧値（NVS）で上書きされる。詳細は [`../README`](../) 系の param SSOT 規約参照。
+> 注意: **実機適用は WiFi で `param set` → `param save` が必須。** トリム学習器が着陸ごとに自動 save するため、再フラッシュ単独では旧値（NVS）で上書きされる。詳細は [`../README`](../) 系の param SSOT 規約参照。
 
 ---
 
@@ -379,4 +379,4 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | `altitude.alt.kp` | 0.45 | altitude bob damped 38% (2026-11-23: default changed to 0.85, the counterpart of the merge-off ToF; `detailed_design.md` §4) |
 | `eskf.accel_comp.*` | enable 1 / alpha 0.2 / beta 0.02 / max 5.0 | acceleration compensation |
 
-> ⚠️ **Applying to hardware requires `param set` → `param save` over WiFi.** The trim learner auto-saves on each landing, so re-flashing alone is overwritten by the old NVS values.
+> Note: **Applying to hardware requires `param set` → `param save` over WiFi.** The trim learner auto-saves on each landing, so re-flashing alone is overwritten by the old NVS values.

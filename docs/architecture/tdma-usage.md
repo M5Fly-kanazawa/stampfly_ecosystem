@@ -6,7 +6,7 @@
 
 このドキュメントは、**ESP-NOW通信モード**における複数コントローラの同時運用について説明します。
 
-> **⚠️ 重要:** TDMAはESP-NOWモード専用の機能です。UDPモードでは使用しません。
+> **重要:** TDMAはESP-NOWモード専用の機能です。UDPモードでは使用しません。
 >
 > | 通信モード | 複数機対応 | 同期方式 |
 > |-----------|-----------|----------|
@@ -174,8 +174,8 @@ static const float PLL_KI = 0.01;    // 積分ゲイン
 
 各コントローラのプログラムで以下を確認：
 
-- ✅ デバイスIDが重複していないか（親機は1台のみID=0）
-- ✅ すべてのデバイスで同じチャンネルを使用しているか
+- デバイスIDが重複していないか（親機は1台のみID=0）
+- すべてのデバイスで同じチャンネルを使用しているか
 
 ### ビルド
 
@@ -454,7 +454,7 @@ Kouhei Ito - kouhei.ito@itolab-ktc.com
 
 This document describes multi-controller simultaneous operation in **ESP-NOW communication mode**.
 
-> **⚠️ Important:** TDMA is an ESP-NOW mode exclusive feature. It is not used in UDP mode.
+> **Important:** TDMA is an ESP-NOW mode exclusive feature. It is not used in UDP mode.
 >
 > | Communication Mode | Multi-Vehicle Support | Synchronization |
 > |-------------------|----------------------|-----------------|

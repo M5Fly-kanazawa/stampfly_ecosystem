@@ -117,7 +117,7 @@ firmware/workshop/
 │   ├── ws_api.hpp           # ws::* API 宣言（vehicle からの依存ラッパー）
 │   └── ws_api.cpp           # ws::* 実装（sf::api::* と Topic に委譲）
 ├── lessons/                 # Lesson 教材（既存維持）
-└── components/              # ★ HAL コピーを削除
+└── components/              # HAL コピーを削除
                              # vehicle/components/sf_hal_* を直接参照する
 ```
 

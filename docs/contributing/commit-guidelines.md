@@ -89,7 +89,7 @@ Related files:
 
 **f) フェーズ進捗**
 ```
-Phase 3-3 Status: Complete ✅
+Phase 3-3 Status: Complete
 Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 ```
 
@@ -97,7 +97,7 @@ Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 
 現在は使用していないが、追加すべき要素：
 
-**a) Next steps（次回作業予定）** ⭐ **NEW**
+**a) Next steps（次回作業予定）**
 ```
 Next steps:
 - Flash firmware and test jump command on hardware
@@ -121,9 +121,9 @@ Related to #456
 **d) テスト結果サマリー**
 ```
 Tested:
-- ✅ Boot sequence: INIT → CALIBRATING → IDLE
-- ✅ Jump command: climb to 15cm, free fall, landing
-- ⚠️  Pending: consecutive command execution test
+- Done: Boot sequence: INIT → CALIBRATING → IDLE
+- Done: Jump command: climb to 15cm, free fall, landing
+- Pending: consecutive command execution test
 ```
 
 **e) パフォーマンス影響**
@@ -208,7 +208,7 @@ Behavior:
 - <新しい動作1>
 - <新しい動作2>
 
-Phase <X-Y> Status: Complete ✅
+Phase <X-Y> Status: Complete
 Next: Phase <X-Z> (<次のフェーズの説明>)
 
 Next steps:
@@ -233,7 +233,7 @@ Behavior:
 - Calibration state changes → FlightState transitions → LED callback
 - Reduced polling overhead and code duplication
 
-Phase 3-3 Status: Complete ✅
+Phase 3-3 Status: Complete
 Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 
 Next steps:
@@ -301,7 +301,7 @@ Next steps:
 - [ ] 修正後の動作を説明
 - [ ] 技術的詳細（パラメータ、コード位置）を記載
 - [ ] 設計判断の理由を記載
-- [ ] **Next stepsセクションを追加** ⭐ **NEW**
+- [ ] **Next stepsセクションを追加**
 
 ### オプション項目
 - [ ] フェーズ進捗を記載（該当する場合）
@@ -421,7 +421,7 @@ git diff --cached
 
 #### 3. Footer (Optional)
 
-**NEW: Next steps section** ⭐
+**NEW: Next steps section**
 ```
 Next steps:
 - Flash firmware and test on hardware
@@ -454,7 +454,7 @@ See Japanese section for detailed templates and examples.
 - [ ] Problem background explained
 - [ ] Solution behavior described
 - [ ] Technical details included
-- [ ] **Next steps section added** ⭐ **NEW**
+- [ ] **Next steps section added**
 
 ### Optional
 - [ ] Phase progress noted

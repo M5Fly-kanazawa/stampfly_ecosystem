@@ -45,7 +45,7 @@
 `batteryVoltage()=cfg_.v_batt=3.7`、電圧低下無し）ゆえ 12% の電圧低下マージンが**純粋な過剰推力 → 上昇**になる。
 M2 ノート §7 の「too high → climb」予測は**正しい**（+0.12g と定量化）。
 
-### ★ M2 ノート §7 の誤りを2点訂正
+### M2 ノート §7 の誤りを2点訂正
 
 1. **ALT_HOLD のスロットルは「絶対高度」でなく「上昇/下降レート」**。
    `altitude_controller.hpp:178` `altitude_setpoint += climb_rate_cmd*dt`。中央（raw 2048, ±0.1 deadzone）= 保持。

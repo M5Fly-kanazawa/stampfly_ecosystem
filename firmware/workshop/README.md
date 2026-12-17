@@ -16,8 +16,8 @@ firmware/workshop/
 ├── sdkconfig.defaults          # ESP32-S3 設定（vehicle から流用）
 ├── partitions.csv              # パーティションテーブル
 ├── main/
-│   ├── workshop_api.hpp        # ★ 学生向け簡易 API（これだけ読めばOK）
-│   ├── user_code.cpp           # ★ 学生が編集するファイル（sf lesson switch で差替え）
+│   ├── workshop_api.hpp        # 学生向け簡易 API（これだけ読めばOK）
+│   ├── user_code.cpp           # 学生が編集するファイル（sf lesson switch で差替え）
 │   ├── workshop_main.cpp       # タスク起動（触らない）
 │   ├── workshop_task.cpp       # 400Hz ループ実行（触らない）
 │   ├── workshop_api.cpp        # ws:: API 実装（触らない）

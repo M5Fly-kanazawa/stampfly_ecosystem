@@ -206,7 +206,7 @@ esp_err_t i2c_master_probe(i2c_master_bus_handle_t bus_handle, uint16_t address,
 
 ### 現在のコードの問題点
 
-#### 問題1: タイムアウト値の二重変換 ⚠️
+#### 問題1: タイムアウト値の二重変換
 
 **現在のコード（誤り）:**
 ```c
@@ -261,8 +261,8 @@ i2c_master_bus_config_t bus_config = {
     .sda_io_num = STAMPFLY_I2C_SDA_GPIO,
     .glitch_ignore_cnt = 7,
     .flags.enable_internal_pullup = true,
-    // ⚠️ intr_priorityが未設定（デフォルト0で自動選択）
-    // ⚠️ trans_queue_depthが未設定（デフォルト0でキューなし）
+    // 注意: intr_priorityが未設定（デフォルト0で自動選択）
+    // 注意: trans_queue_depthが未設定（デフォルト0でキューなし）
 };
 ```
 
@@ -270,7 +270,7 @@ i2c_master_bus_config_t bus_config = {
 
 ## デバッグ計画（優先度順）
 
-### Step 1: タイムアウト値の修正 ⭐最優先⭐
+### Step 1: タイムアウト値の修正（最優先）
 
 **理由**: 二重変換により、実質的なタイムアウトが1ms未満になっている可能性が高い。
 
@@ -406,7 +406,7 @@ static void i2c_scan(void)
     int devices_found = 0;
 
     for (uint8_t addr = 0x03; addr < 0x78; addr++) {
-        // ⭐重要⭐ タイムアウトはミリ秒単位の整数値で渡す
+        // 重要: タイムアウトはミリ秒単位の整数値で渡す
         // pdMS_TO_TICKS()は使わない！
         esp_err_t ret = i2c_master_probe(i2c_bus_handle, addr, 50);
 

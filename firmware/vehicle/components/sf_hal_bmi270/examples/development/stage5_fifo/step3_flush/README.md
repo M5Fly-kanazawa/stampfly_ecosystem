@@ -212,14 +212,14 @@ I (XXX) BMI270_STEP3: Statistics: Total=1545 Valid=1543 Skip=1 Config=1 Flush=1
 
 ## 検証ポイント
 
-### ✓ FIFOフラッシュが機能しているか
+### FIFOフラッシュが機能しているか
 
 ```
 W (XXX) BMI270_STEP3: FIFO flushed (count: 1)
 ```
 → Skip frame検出後、フラッシュが実行されればOK
 
-### ✓ フラッシュ後に正常動作に復帰しているか
+### フラッシュ後に正常動作に復帰しているか
 
 ```
 I (XXX) BMI270_STEP3: Loop #51, FIFO length: 130 bytes
@@ -227,7 +227,7 @@ I (XXX) BMI270_STEP3: Valid frames: 10/10
 ```
 → フラッシュ後、次のループで正常なフレームが取得できればOK
 
-### ✓ フラッシュ回数が適切か
+### フラッシュ回数が適切か
 
 ```
 Statistics: ... Flush=1

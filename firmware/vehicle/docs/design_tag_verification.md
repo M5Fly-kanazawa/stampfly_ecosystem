@@ -81,7 +81,7 @@ vehicle のソースには、各クラス・インターフェース・状態遷
 | 衝撃 | 3.0G × **連続2回** | `impact_accel_g = 4.0f`（単発） | 閾値+連続回数 |
 | 異常角速度 | 800 deg/s × **連続2回** | `gyro_anomaly_dps = 1000.0f`（単発） | 閾値+連続回数 |
 | LiPo 低電圧 | **≤3.4V** ブザー警告のみ | `low_battery_v = 3.3f` | 閾値 |
-| USB 給電 | ≤3.3V ARM 禁止 | `usb_v = 3.3f`（state_manager）✅ | 一致 |
+| USB 給電 | ≤3.3V ARM 禁止 | `usb_v = 3.3f`（state_manager） | 一致 |
 
 - 該当タグ: `failsafe.cpp:15`, `failsafe.hpp:21`, `power_task.cpp:26`（いずれも `requirements.md §9`）。
 - **判断**: コードを要件§9 の規定値（3.0G／800dps／3.4V＋連続2回）に合わせるか、要件§9 を実装値（4.0G／1000dps／3.3V）に合わせて改訂するか。**安全に直結するためユーザー判断とする。** 閾値変更は実機の挙動・誤発報率に影響するため、変更時は CLAUDE.md 原則に従い根拠を添える。

@@ -57,18 +57,18 @@ tello = Tello(host="192.168.1.42")   # 機体の LAN IP を渡す
 
 | カテゴリ | コマンド | 状態 |
 |---------|---------|------|
-| 制御 | `command` `takeoff` `land` `emergency` `stop` | ✅ |
-| 移動 | `up` `down` `left` `right` `forward` `back`（cm）| ✅ ブロック（到達まで）|
-| 回転 | `cw` `ccw`（度）| ✅ ブロック（到達まで）|
-| 絶対移動 | `go x y z speed` | ✅ |
-| 設定 | `speed x`（巡航速度 cm/s, set_speed）| ✅ verb 移動の既定速度に反映 |
-| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| ✅ POS_HOLD 速度指令へ橋渡し（送信停止で保持・スティックで即解除）|
-| 読み取り | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | ✅ |
-| 状態ストリーム | UDP:8890（`get_battery`/`get_height`/`get_distance_tof` 等が読む）| ✅ ~10Hz |
-| カメラ | `streamon` `streamoff` | ⚠️ ok を返すが映像は出ない（カメラ無し）|
-| 宙返り | `flip <l/r/f/b>` | ✅ ブロック（完了・回復まで）。ALT_HOLD/POS_HOLD・高度1.0m以上・水平定常・電池3.6V以上が必要（詳細は `docs/architecture/tello-api-reference.md`）|
-| 円弧 | `curve` | ❌ `error`（未実装）|
-| ミッションパッド | `mon` `moff` `mdirection` | ❌ `error`（EDU 専用機能）|
+| 制御 | `command` `takeoff` `land` `emergency` `stop` | 対応 |
+| 移動 | `up` `down` `left` `right` `forward` `back`（cm）| 対応。ブロック（到達まで）|
+| 回転 | `cw` `ccw`（度）| 対応。ブロック（到達まで）|
+| 絶対移動 | `go x y z speed` | 対応 |
+| 設定 | `speed x`（巡航速度 cm/s, set_speed）| 対応。verb 移動の既定速度に反映 |
+| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| 対応。POS_HOLD 速度指令へ橋渡し（送信停止で保持・スティックで即解除）|
+| 読み取り | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | 対応 |
+| 状態ストリーム | UDP:8890（`get_battery`/`get_height`/`get_distance_tof` 等が読む）| 対応。~10Hz |
+| カメラ | `streamon` `streamoff` | 注意: ok を返すが映像は出ない（カメラ無し）|
+| 宙返り | `flip <l/r/f/b>` | 対応。ブロック（完了・回復まで）。ALT_HOLD/POS_HOLD・高度1.0m以上・水平定常・電池3.6V以上が必要（詳細は `docs/architecture/tello-api-reference.md`）|
+| 円弧 | `curve` | 未対応: `error`（未実装）|
+| ミッションパッド | `mon` `moff` `mdirection` | 未対応: `error`（EDU 専用機能）|
 
 ## 4. 安全・注意
 
@@ -122,18 +122,18 @@ For STA mode: `Tello(host="<vehicle-LAN-ip>")`.
 
 | Category | Commands | Status |
 |----------|----------|--------|
-| Control | `command` `takeoff` `land` `emergency` `stop` | ✅ |
-| Move | `up` `down` `left` `right` `forward` `back` (cm) | ✅ blocks until reached |
-| Rotate | `cw` `ccw` (deg) | ✅ blocks until reached |
-| Absolute | `go x y z speed` | ✅ |
-| Set | `speed x` (cruise speed cm/s, set_speed) | ✅ applies to the verb moves' default speed |
-| Manual | `rc a b c d` (continuous = `send_rc_control`) | ✅ bridged to POS_HOLD velocity (holds when the stream stops; pilot stick cancels instantly) |
-| Read | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | ✅ |
-| State stream | UDP:8890 (read by `get_battery`/`get_height`/`get_distance_tof`...) | ✅ ~10 Hz |
-| Camera | `streamon` `streamoff` | ⚠️ returns ok, no video (no camera) |
-| Flip | `flip <l/r/f/b>` | ✅ blocks until complete/recovered. Requires ALT_HOLD/POS_HOLD, altitude >= 1.0 m, level/steady flight, battery >= 3.6 V (see `docs/architecture/tello-api-reference.md`) |
-| Curve | `curve` | ❌ `error` (not implemented) |
-| Mission pads | `mon` `moff` `mdirection` | ❌ `error` (EDU-only feature) |
+| Control | `command` `takeoff` `land` `emergency` `stop` | Yes |
+| Move | `up` `down` `left` `right` `forward` `back` (cm) | Yes. Blocks until reached |
+| Rotate | `cw` `ccw` (deg) | Yes. Blocks until reached |
+| Absolute | `go x y z speed` | Yes |
+| Set | `speed x` (cruise speed cm/s, set_speed) | Yes. Applies to the verb moves' default speed |
+| Manual | `rc a b c d` (continuous = `send_rc_control`) | Yes. Bridged to POS_HOLD velocity (holds when the stream stops; pilot stick cancels instantly) |
+| Read | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | Yes |
+| State stream | UDP:8890 (read by `get_battery`/`get_height`/`get_distance_tof`...) | Yes. ~10 Hz |
+| Camera | `streamon` `streamoff` | Note: returns ok, no video (no camera) |
+| Flip | `flip <l/r/f/b>` | Yes. Blocks until complete/recovered. Requires ALT_HOLD/POS_HOLD, altitude >= 1.0 m, level/steady flight, battery >= 3.6 V (see `docs/architecture/tello-api-reference.md`) |
+| Curve | `curve` | No: `error` (not implemented) |
+| Mission pads | `mon` `moff` `mdirection` | No: `error` (EDU-only feature) |
 
 ## 4. Safety & Notes
 

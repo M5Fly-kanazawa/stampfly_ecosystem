@@ -63,7 +63,7 @@ Next steps:
 - **技術的詳細**: パラメータ、制御則、コード位置など
 - **設計判断の理由**: なぜこのアプローチを選んだか
 - **影響範囲**: `Related files:` で変更ファイルとコード位置
-- **フェーズ進捗**: `Phase X-Y Status: Complete ✅`
+- **フェーズ進捗**: `Phase X-Y Status: Complete`
 
 #### Next steps（次の作業）- **必須**
 
@@ -170,7 +170,7 @@ Behavior:
 - <新しい動作1>
 - <新しい動作2>
 
-Phase <X-Y> Status: Complete ✅
+Phase <X-Y> Status: Complete
 Next: Phase <X-Z> (<次のフェーズの説明>)
 
 Next steps:

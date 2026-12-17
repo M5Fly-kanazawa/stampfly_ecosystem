@@ -34,13 +34,13 @@ vehicle の飛行を SILS（物理真値）で検証するシナリオスイー�
 
 | 層 | モード | シナリオ | 励振軸 | G1 | G2 | G3 | G4 |
 |----|--------|----------|--------|----|----|----|----|
-| **L1** | ACRO（レート） | `acro_flight` | roll±/pitch±/yaw+（1本に全軸ダブレット） | ✅ | att_rmse<3 | tilt_max<25 | （注1） |
-| **L2** | STABILIZE（姿勢） | `stab_flight` | roll±/pitch+（複合） | ✅ | att_rmse<3 | tilt_max<18 | duty<0.92 |
-| **L3** | ALT_HOLD（高度） | `alt_flight` | 鉛直のみ | ✅ | alt_rmse<0.08 | alt_band<0.35 | duty<0.92 |
-| **L4** | POS_HOLD（位置） | `pos_roll` | **ロール単独** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_pitch` | **ピッチ単独** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_flight` | **斜め複合（capstone）** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_yaw` | **ヨー回転後に保持** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L1** | ACRO（レート） | `acro_flight` | roll±/pitch±/yaw+（1本に全軸ダブレット） | ○ | att_rmse<3 | tilt_max<25 | （注1） |
+| **L2** | STABILIZE（姿勢） | `stab_flight` | roll±/pitch+（複合） | ○ | att_rmse<3 | tilt_max<18 | duty<0.92 |
+| **L3** | ALT_HOLD（高度） | `alt_flight` | 鉛直のみ | ○ | alt_rmse<0.08 | alt_band<0.35 | duty<0.92 |
+| **L4** | POS_HOLD（位置） | `pos_roll` | **ロール単独** | ○ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_pitch` | **ピッチ単独** | ○ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_flight` | **斜め複合（capstone）** | ○ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_yaw` | **ヨー回転後に保持** | ○ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
 
 **注1（ACRO の G4）:** ACRO のレートダブレットは設計上モータを瞬間飽和させる（広帯域励振、roadmap §3.1.3）ため、duty は意図的に判定対象外とする。
 
@@ -50,7 +50,7 @@ vehicle の飛行を SILS（物理真値）で検証するシナリオスイー�
 |----------|------|-----------|
 | `disturb` | P7 外乱回復（横風＋モータ故障） | vehicle |
 | `modeswitch` | P8 飛行中モード切替（ALT↔POS）で姿勢/高度有界 | vehicle |
-| `crash_refly` | P8 ★ロバスト再飛行（墜落→自動DISARM→物理ハンドリング→再校正→再飛行）。`--duration 33000000` 必須 | vehicle |
+| `crash_refly` | P8 ロバスト再飛行（墜落→自動DISARM→物理ハンドリング→再校正→再飛行）。`--duration 33000000` 必須 | vehicle |
 | `stab_ground_windup` | **STABILIZE 地上 ARM 中の積分巻き上がりの再確認試験**（実機ログ ground_spin_stab 由来）: 校正後に加速度バイアスを注入し床の上で低スロットル 25 s → 地上で姿勢/レート積分器を保持するので `duty_spread_max`<0.05・離床でも傾き<5°。保持が無いと duty 差 0.59、離床で転倒（傾き 180°）。`--duration 40000000` 必須 | vehicle |
 | `calib_side_lying` | **校正の水平チェック**（detailed_design §3 注10）: 墜落で横倒しになった機体を校正窓 1 回分（3.5 s）より長く置いても `Calibration window rejected: not level` で棄却し続け、横倒しのまま校正が完了して加速度バイアス約 ±9.8 m/s² が入らない。手が水平に置いた後は校正が完了して ARM が受理される。水平チェックの無いビルドでは失敗（ARM 全拒否）。`--duration 39000000` 必須 | vehicle |
 | `calib_supersede` | **校正の置き換え規則**（detailed_design §3 注10）: 起動校正が注入した加速度のずれ 0.2 m/s² を適用した後、注入を外して手が置き直すと、「ずれなし」の再校正が先の値を置き換える（`previous seed superseded`）。置き換え規則の無いビルドでは `estimator left untouched` となり 0.2 の値が残るので失敗。`--duration 22000000` 必須 | vehicle |
@@ -356,13 +356,13 @@ Per layer, isolate each axis first (`<layer>_<axis>.scn`), then a combined capst
 
 | Layer | Mode | Scenario | Excited axis | G1 | G2 | G3 | G4 |
 |-------|------|----------|--------------|----|----|----|----|
-| **L1** | ACRO (rate) | `acro_flight` | roll±/pitch±/yaw+ (all-axis doublets) | ✅ | att_rmse<3 | tilt_max<25 | (note 1) |
-| **L2** | STABILIZE (attitude) | `stab_flight` | roll±/pitch+ (combined) | ✅ | att_rmse<3 | tilt_max<18 | duty<0.92 |
-| **L3** | ALT_HOLD (altitude) | `alt_flight` | vertical only | ✅ | alt_rmse<0.08 | alt_band<0.35 | duty<0.92 |
-| **L4** | POS_HOLD (position) | `pos_roll` | **roll only** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_pitch` | **pitch only** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_flight` | **diagonal (capstone)** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
-| **L4** | POS_HOLD | `pos_yaw` | **hold at rotated heading** | ✅ | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L1** | ACRO (rate) | `acro_flight` | roll±/pitch±/yaw+ (all-axis doublets) | Yes | att_rmse<3 | tilt_max<25 | (note 1) |
+| **L2** | STABILIZE (attitude) | `stab_flight` | roll±/pitch+ (combined) | Yes | att_rmse<3 | tilt_max<18 | duty<0.92 |
+| **L3** | ALT_HOLD (altitude) | `alt_flight` | vertical only | Yes | alt_rmse<0.08 | alt_band<0.35 | duty<0.92 |
+| **L4** | POS_HOLD (position) | `pos_roll` | **roll only** | Yes | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_pitch` | **pitch only** | Yes | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_flight` | **diagonal (capstone)** | Yes | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
+| **L4** | POS_HOLD | `pos_yaw` | **hold at rotated heading** | Yes | att_rmse<5 | drift<3, tilt<18 | duty<0.90 |
 
 **Note 1 (ACRO G4):** ACRO rate doublets saturate the motors briefly BY DESIGN
 (broadband excitation, roadmap §3.1.3), so duty is intentionally not gated.

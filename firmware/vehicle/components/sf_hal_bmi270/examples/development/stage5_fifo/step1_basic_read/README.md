@@ -130,35 +130,35 @@ I (XXX) BMI270_STEP1: FIFO length after read: 13 bytes (consumed: 13 bytes)
 
 ## 検証ポイント
 
-### ✓ FIFO設定が正しいか
+### FIFO設定が正しいか
 
 ```
 FIFO_CONFIG_1 readback: 0xD0 (expected 0xD0)
 ```
 → 0xD0が読み取れればOK
 
-### ✓ ヘッダーが正しいか
+### ヘッダーが正しいか
 
 ```
 Frame header: 0x8C
 ```
 → 0x8C（ACC+GYRフレーム）が読み取れればOK
 
-### ✓ データ精度が正しいか
+### データ精度が正しいか
 
 - `acc_z` ≈ 1.0g（静止時の重力加速度）
 - `gyr` ≈ 0°/s（静止時の角速度）
 
 Stage 4の出力と比較して、同等の精度であることを確認
 
-### ✓ FIFOが正しく消費されているか
+### FIFOが正しく消費されているか
 
 ```
 FIFO length after read: 13 bytes (consumed: 13 bytes)
 ```
 → 読み取り前後でFIFO長さが13バイト減っていればOK
 
-### ✓ テスト正常終了
+### テスト正常終了
 
 ```
 W (XXX) BMI270_STEP1: Unexpected header! Expected 0x8C, got 0x40

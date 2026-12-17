@@ -39,17 +39,17 @@ lib/sfcli/
 │   ├── build.py             # sf build
 │   ├── flash.py             # sf flash
 │   ├── log.py               # sf log [capture|analyze|list]
-│   └── <your-command>.py    # ★ 新規追加
+│   └── <your-command>.py    # 新規追加
 │
 docs/commands/
 ├── README.md                # コマンド一覧
 ├── sf-build.md
 ├── sf-flash.md
-└── sf-<your-command>.md     # ★ 新規追加
+└── sf-<your-command>.md     # 新規追加
 │
 tests/commands/
 ├── test_build.py
-└── test_<your-command>.py   # ★ 新規追加
+└── test_<your-command>.py   # 新規追加
 ```
 
 ## 4. コマンド実装ルール
@@ -232,14 +232,14 @@ from . import build
 from . import flash
 from . import monitor
 from . import log
-from . import example  # ★ 追加
+from . import example  # 追加
 
 __all__ = [
     "build",
     "flash",
     "monitor",
     "log",
-    "example",  # ★ 追加
+    "example",  # 追加
 ]
 ```
 
@@ -300,7 +300,7 @@ sf <command> --verbose target
 | コマンド | 説明 |
 |---------|------|
 | `sf build` | ファームウェアビルド |
-| `sf <new>` | 新しいコマンドの説明 |  ★ 追加
+| `sf <new>` | 新しいコマンドの説明 | 追加
 ```
 
 ## 7. テスト作成

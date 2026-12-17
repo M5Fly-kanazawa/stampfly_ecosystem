@@ -73,7 +73,7 @@ int cmd_mycommand(int argc, char** argv)
 ```cpp
 const CliCommand kCommands[] = {
     // ... 既存のコマンド ...
-    {"mycommand", "mycommand [status|set <value>] — my custom command", &cmd_mycommand},  // ★ 追加
+    {"mycommand", "mycommand [status|set <value>] — my custom command", &cmd_mycommand},  // 追加
 };
 ```
 
@@ -215,7 +215,7 @@ Add one entry to the `kCommands[]` array in the same file. There is no separate 
 ```cpp
 const CliCommand kCommands[] = {
     // ... existing commands ...
-    {"mycommand", "mycommand [status|set <value>] — my custom command", &cmd_mycommand},  // ★ added
+    {"mycommand", "mycommand [status|set <value>] — my custom command", &cmd_mycommand},  // added
 };
 ```
 

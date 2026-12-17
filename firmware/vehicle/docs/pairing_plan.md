@@ -43,7 +43,7 @@ ESP-NOW を使うと、**混信**（他人の送信機のパケットで自分�
 | ペア状態 | 無し（FlightState に PAIRING 無し） | `sf_state/include/flight_state.hpp` |
 | 相手側の MAC の永続化 | 無し | — |
 
-### ★ 重要な発見：SSOT パケットは既に宛先 MAC を持っている
+### 重要な発見：SSOT パケットは既に宛先 MAC を持っている
 
 `protocol/spec/messages.yaml` の **ControlPacket(14B)** は **offset 0-2 = `drone_mac`（宛先
 ドローン MAC の下位3バイト）**。コントローラはここに「送りたい機体の MAC」を入れて送っている
@@ -125,7 +125,7 @@ ControlPacket(14B): [drone_mac(0-2)] [thr(3-4)][roll(5-6)][pitch(7-8)][yaw(9-10)
 > — 比較は `pairing-methods-plan.md` §3 を参照。per-drone channel 割当（本節の元々の主題）は
 > 今回のスコープ外のまま。
 
-#### ★既知の弱点（対応は P4 に保留）
+#### 既知の弱点（対応は P4 に保留）
 
 **ペア成立は両側とも「先着＝採用」**で、識別子は署名 `AA5516 88`（=「StampFly かどうか」のみ、
 「“あなたの”機体か」の区別なし）:
