@@ -102,7 +102,7 @@
 | # | 入口 | 書くもの | 動かし方 | 実機／SILS | 説明文書 | 備考 |
 |---|------|---------|---------|-----------|---------|------|
 | 1 | 例題 01〜08 | ESP-IDF/C++、HAL を直接操作 | 単独ビルド | 実機のみ | 各 `README.md` | Tier 表記なし。「ここを変えてみよう」節なし |
-| 2 | 例題 09 | `sf::api::*` 読取のみ | 単独ビルド（ベンチ） | 実機のみ、SILS 不可 | 同 | README 冒頭で設計文書との番号重複を自己申告 |
+| 2 | 例題 09 | `sf::api::*` 読取のみ | 単独ビルド（ベンチ） | 実機のみ、SILS 不可 | 同 | README 冒頭に、設計文書と番号が重なる旨の注記あり |
 | 3 | 例題 10 | `IController`（PidController 委譲＋1 点差替） | 合成入力ベンチ | 「実機を飛ばさない」と明記 | 同 | 実機化は `sf app` へ誘導 |
 | 4 | `sf app`（雛形 11・12） | `adjust()` 1 点、または追加タスク | `sf app new/edit/sils/build/flash` | 両対応（embedded 型のみ） | `docs/commands/sf-app.md`、`firmware/apps/README.md` | 書込系 Topic API 未実装（Phase 4） |
 | 5 | `docs/guides/custom_program.md` | `IController` をゼロから（ACRO PID 13 章） | `sf app` 一式 | SILS→実機 | 同記事 | 既定雛形の中身を「見せて丸ごと消す」迂回策を含む |
