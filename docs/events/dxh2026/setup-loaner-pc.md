@@ -144,7 +144,7 @@ sf lesson flash
 Lesson 1 ファームを書き込んだままにしないよう、講座当日の状態（操縦体験で使うリリース vehicle ファーム）に戻す。
 
 - [ ] ブラウザ（Edge/Chrome）で https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/ を開く
-- [ ] 「StampFly 本体」カードの「⚡ インストール」→ ポート選択 →「接続」→ INSTALL 実行（Erase device チェックは OFF）
+- [ ] 「StampFly 本体」カードの「インストール」→ ポート選択 →「接続」→ INSTALL 実行（Erase device チェックは OFF）
 - [ ] 完了後、機体が自動再起動し起動音が終わるまで水平静置することを確認
 - [ ] **この書き戻しにより機体は未ペア状態に戻る**（full イメージはNVSも上書きするため）。ペアリングは §2 の手順でセットごとに行う
 
