@@ -5,7 +5,7 @@
 % ==============================================================================
 
 % ------------------------------------------------------------------
-\begin{frame}{開発サイクルの全体図と現在位置（セッション1）}
+\begin{frame}{開発サイクルの地図と今の位置（セッション1）}
   \begin{columns}[c]
     \begin{column}{0.5\textwidth}
       \centering
@@ -63,9 +63,9 @@
       \hline
        & Crazyflie & Tello EDU\textsuperscript{*} & PX4 & StampFly Eco. \\
       \hline
-      制御ループアクセス & $\bigcirc$ & --- & $\bigcirc$ & $\bigcirc$ \\
-      教材・カリキュラム & $\triangle$ & $\triangle$ & $\triangle$ & $\bigcirc$ \\
-      シミュレータ統合   & $\bigcirc$ & --- & $\bigcirc$ & $\bigcirc$ \\
+      制御ループアクセス & \checkmark & --- & \checkmark & \checkmark \\
+      教材・カリキュラム & $\triangle$ & $\triangle$ & $\triangle$ & \checkmark \\
+      シミュレータ統合   & \checkmark & --- & \checkmark & \checkmark \\
       コスト             & 高 & 低 & 高 & 低 \\
       コード規模         & 中 & --- & 大 & 小 \\
       \hline
@@ -145,7 +145,7 @@
 \end{frame}
 
 % ------------------------------------------------------------------
-\begin{frame}{提供: エコシステムの全体構成}
+\begin{frame}{提供: エコシステムの地図}
   \centering
   \vspace{1mm}
   \resizebox{!}{0.78\textheight}{\input{../../_shared/tikz/ecosystem_layers}}

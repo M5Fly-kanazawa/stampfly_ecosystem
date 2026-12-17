@@ -32,7 +32,7 @@ sf upgrade [--yes] [--discard-local] [--no-flasher] [--skip-deps] [--migrate | -
 3. 取り込まれるコミットの一覧をプレビュー表示し、`Y/n` で確認
 4. ローカル変更を安全に取り込む（既定=stash→マージ→復元、`--discard-local`=確認の上で破棄）
 5. `sdkconfig.defaults` / `partitions.csv` が変わっていれば、既存 `sdkconfig` を `*.pre-upgrade-backup` へ退避
-6. **専用環境への移行提案**（まだ専用環境でなければ）: 対話実行では既定 `Y` で確認、`--migrate` なら確認なしで実行、非対話（CI等）では一度案内するだけでスキップする。承諾/`--migrate`時は `scripts/installer.py --dedicated --non-interactive --no-flasher` を実行し、成功すればそこで終了する（残りの依存同期・フラッシャ提案は専用環境が別途すべて備えているため省略）。「いいえ」の選択時は `.sf/config.toml` に `kind = "legacy"` を記録し、以後は確認を表示しない（`sf upgrade --migrate` でいつでも再提案可能）
+6. **専用環境への移行提案**（まだ専用環境でなければ）: 対話実行では既定 `Y` で確認、`--migrate` なら確認なしで実行、非対話（CI等）では一度案内するだけでスキップする。承諾/`--migrate`時は `scripts/installer.py --dedicated --non-interactive --no-flasher` を実行し、成功すればそこで終了する（残りの依存同期・フラッシャ提案は専用環境が別途すべて備えているため省略）。辞退時は `.sf/config.toml` に `kind = "legacy"` を記録し、以後は確認を表示しない（`sf upgrade --migrate` でいつでも再提案可能）
 7. Python依存関係を再同期（`pip install -e .`）※専用環境へ移行した場合はここへ到達しない
 8. ネイティブGUIフラッシャ: 導入済みなら更新を提案。**未導入なら、チェックアウトにつき一回だけ**インストールを提案（`--yes` または `--no-flasher` 指定時は確認を表示せずスキップ（1 回限りの確認は表示前のまま残る）。一度表示したら `.sf/flasher_install_offered` に記録し、以後は表示しない）
 9. サマリ表示（更新前後のコミットハッシュ・実施した処置・推奨次アクション）

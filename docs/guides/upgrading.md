@@ -48,12 +48,12 @@ sf upgrade
 | 3 | 更新内容のプレビュー | 取り込まれるコミットの一覧（最大15件）を表示し、`Y/n` で確認（`--yes` で省略可） | `git log --oneline HEAD..origin/main` |
 | 4 | ローカル変更の取り込み | 下記4.1参照 | 下記参照 |
 | 5 | sdkconfig陳腐化検出 | ファームウェアの既定設定（`sdkconfig.defaults` や `partitions.csv`）が変わっていたら、既存の `sdkconfig` を退避（詳細は下記） | `sf doctor --fix`（`sdkconfig.defaults` と食い違う `sdkconfig` を退避） |
-| 6 | 専用環境への移行提案 | まだ専用環境（自己完結した Python 3.12 + ESP-IDF v5.5.2 を SF_HOME 配下にまとめた環境）でなければ、移行するか尋ねる（対話時の既定は `Y`）。承諾した、または `--migrate` を指定した場合はここで移行を実行し、成功すればステップ7・8を飛ばして終了する。詳細は下記「5. インストール／アンインストールのライフサイクル」内の「専用環境への移行」を参照 | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
+| 6 | 専用環境への移行提案 | まだ専用環境（自己完結した Python 3.12 + ESP-IDF v5.5.2 を SF_HOME 配下にまとめた環境）でなければ、移行するかの確認を表示する（対話時の既定は `Y`）。承諾した、または `--migrate` を指定した場合はここで移行を実行し、成功すればステップ7・8を飛ばして終了する。詳細は下記「5. インストール／アンインストールのライフサイクル」内の「専用環境への移行」を参照 | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
 | 7 | 依存関係の再同期 | Python依存パッケージを常に再インストール（`--skip-deps` で省略可）。差分がなければ数秒で終わる。併せて、matplotlib（グラフ描画ライブラリ）のGUIバックエンド（ウィンドウ表示の仕組み）が使えるかも確認し、必要ならPyQt6（Qtバインディング）を自動導入する | `pip install -e .` |
 | 8 | GUIフラッシャの更新／インストール提案 | ネイティブGUIフラッシャ（デスクトップアプリ）が導入済みなら更新するか確認（`--no-flasher` でスキップ、`--yes` で自動承諾）。**未導入なら、チェックアウトにつき一回だけ**インストールするか確認（既定は入れない＝`n`）。`--yes` / `--no-flasher` 指定時は確認を表示せずにスキップし（1 回限りの確認は表示前のまま残る）、一度確認したら結果を `.sf/flasher_install_offered` に記録して以後は表示しない | `sf flasher install --yes` |
 | 9 | サマリ表示 | 更新前後のコミットハッシュ、実施した処置、次にやるべきこと（例: `sf build vehicle`）を表示 | — |
 
-> **補足（ステップ6・専用環境）:** 既に専用環境（`kind = "dedicated"`）のチェックアウトでは何もしない。旧来環境（`kind = "legacy"`）で `--migrate` を付けない場合は、対話端末なら `Y/n` で尋ね、非対話（スクリプト等）なら尋ねずに案内だけ表示してスキップする。`--no-migrate` を付けると今回は一切確認を表示しない。「いいえ」を選ぶと `.sf/config.toml` に `kind = "legacy"` が記録され、以後は `sf upgrade --migrate` を明示するまで確認が表示されなくなる。
+> **補足（ステップ6・専用環境）:** 既に専用環境（`kind = "dedicated"`）のチェックアウトでは何もしない。旧来環境（`kind = "legacy"`）で `--migrate` を付けない場合は、対話端末なら `Y/n` の確認を表示し、非対話（スクリプト等）なら確認を表示せずに案内だけ表示してスキップする。`--no-migrate` を付けると今回は一切確認を表示しない。辞退すると `.sf/config.toml` に `kind = "legacy"` が記録され、以後は `sf upgrade --migrate` を明示するまで確認が表示されなくなる。
 
 > **注（ステップ2→3の間・自己ブートストラップ）:** 取得した更新に `sf` 自身（`lib/sfcli`）への
 > 変更が含まれる場合、ステップ3のプレビューへ進む前に、取得したばかりの最新版の `upgrade`
@@ -168,8 +168,8 @@ git stash drop
 |------|---------|
 | 新しい PC に何も無い（初インストール） | `git clone` → `install.bat` / `./install.sh`（Step 1〜4 一括。書き込みアプリは Y/n） |
 | 機体に書き込みたいだけ（開発環境は不要） | リリースページから書き込みアプリをダウンロード（または Web フラッシャ）。本体のインストール不要 |
-| 開発環境はあるが書き込みアプリが未導入 | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ尋ねられる） |
-| 通常の更新 | `sf upgrade`（書き込みアプリが未導入なら初回のみ入れるか尋ねられる。既定は入れない＝`n`。`--yes`/`--no-flasher` は尋ねずスキップ） |
+| 開発環境はあるが書き込みアプリが未導入 | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ確認が表示される） |
+| 通常の更新 | `sf upgrade`（書き込みアプリが未導入なら初回のみ入れるかの確認が表示される。既定は入れない＝`n`。`--yes`/`--no-flasher` は確認を表示せずスキップ） |
 | 古いチェックアウト（2026-07-19 の更新前で `sf upgrade` が無い） | 初回のみ `git pull` → 以後 `sf upgrade` |
 | 自分の編集を残したまま更新 | そのまま `sf upgrade`（自動退避・復元。衝突時は §4 へ） |
 | ローカル変更を捨てて公式最新へ（貸出 PC 整備等） | `sf upgrade --discard-local`（対象一覧を確認してから破棄） |
@@ -180,7 +180,7 @@ git stash drop
 | `sf` を環境から外す | `install.bat --uninstall`（書き込みアプリも一緒に削除。残るものは下表参照） |
 | 完全撤去 | `--uninstall` 後、下表の「手動で消す場合」を実行 |
 | 壊れた環境のリセット | `install.bat --clean`（設定+`sf` を消して入れ直し） |
-| 旧来環境（システム Python + 自分の ESP-IDF）を専用環境に切り替えたい | `sf upgrade --migrate`（対話端末で普通に `sf upgrade` を実行しても尋ねられる） |
+| 旧来環境（システム Python + 自分の ESP-IDF）を専用環境に切り替えたい | `sf upgrade --migrate`（対話端末で普通に `sf upgrade` を実行しても確認が表示される） |
 
 ### 専用環境への移行
 
@@ -195,8 +195,8 @@ git stash drop
 |------|------|
 | 何が作られるか | `SF_HOME` の下に `python/`（専用 CPython 3.12）、`esp-idf/`（専用 ESP-IDF v5.5.2）、`espressif/`（ツールチェーン・仮想環境）、`downloads/`、`manifest.json` |
 | 容量 | 約 4〜6 GB。旧来環境がある PC ではその分と二重になる |
-| 移行方法 | `sf upgrade` を実行すると尋ねられる（対話端末の既定は `Y`）。確認なしで移行したい場合は `sf upgrade --migrate`。今回だけ移行を尋ねられたくない場合は `sf upgrade --no-migrate` |
-| 「いいえ」を選んだ場合 | `.sf/config.toml` に `kind = "legacy"` が記録され、以後の `sf upgrade` では確認が表示されなくなる（`sf upgrade --migrate` でいつでも再度移行可能） |
+| 移行方法 | `sf upgrade` を実行すると確認が表示される（対話端末の既定は `Y`）。確認なしで移行したい場合は `sf upgrade --migrate`。今回だけ移行の確認を表示させたくない場合は `sf upgrade --no-migrate` |
+| 辞退した場合 | `.sf/config.toml` に `kind = "legacy"` が記録され、以後の `sf upgrade` では確認が表示されなくなる（`sf upgrade --migrate` でいつでも再度移行可能） |
 | 移行中に何が起きるか | 内部で `scripts/installer.py --dedicated --non-interactive --no-flasher` が実行され、ダウンロード・展開の進捗がそのまま表示される。時間制限は無し（回線速度によっては数分かかる） |
 | 移行後にやること | ターミナルを一度閉じ、「StampFly Terminal」を開き直す（または `setup_env.bat` / `source setup_env.sh` を再実行する）。設定ファイルが新しくなったため、開いたままのターミナルには反映されない |
 | 移行に失敗したら | 現在の環境（旧来環境）はそのまま残る。エラー内容を確認し、`sf upgrade --migrate` で再挑戦する |
@@ -322,7 +322,7 @@ This guide targets **teachers and students who are not software-development spec
 | 8 | Native GUI Flasher update / install offer | If the desktop Flasher app is installed, offers to update it (skip with `--no-flasher`, auto-accept with `--yes`). If **not** installed, offers to install it **once per checkout** (default No). `--yes`/`--no-flasher` skip this without showing the prompt (the one-time prompt is still pending); once shown, the answer is recorded in `.sf/flasher_install_offered` and the prompt is never shown again | `sf flasher install --yes` |
 | 9 | Summary | Shows the before/after commit hash, actions taken, and the recommended next step (e.g. `sf build vehicle`) | — |
 
-> **Note (step 6, dedicated environment):** a checkout already in the dedicated environment (`kind = "dedicated"`) does nothing here. A legacy checkout (`kind = "legacy"`) without `--migrate` is asked `Y/n` at an interactive terminal, or, non-interactively (e.g. from a script), just shown guidance and skipped without asking. `--no-migrate` skips the offer entirely for this run. Answering No records `kind = "legacy"` in `.sf/config.toml`, so future runs no longer show the prompt unless you explicitly run `sf upgrade --migrate`.
+> **Note (step 6, dedicated environment):** a checkout already in the dedicated environment (`kind = "dedicated"`) does nothing here. A legacy checkout (`kind = "legacy"`) without `--migrate` is asked `Y/n` at an interactive terminal, or, non-interactively (e.g. from a script), just shown guidance and skipped without asking. `--no-migrate` skips the offer entirely for this run. Declining records `kind = "legacy"` in `.sf/config.toml`, so future runs no longer show the prompt unless you explicitly run `sf upgrade --migrate`.
 
 > **Note (between steps 2 and 3 — self-bootstrap):** if the fetched update includes changes
 > to `sf` itself (`lib/sfcli`), execution automatically hands off to the just-fetched, updated
@@ -463,7 +463,7 @@ before that (system Python + your own ESP-IDF checkout, the "legacy environment"
 | What gets created | Under `SF_HOME`: `python/` (a private CPython 3.12), `esp-idf/` (a dedicated ESP-IDF v5.5.2 checkout), `espressif/` (toolchain + virtual environment), `downloads/`, and `manifest.json` |
 | Disk space | About 4-6 GB. On a machine that also has a legacy environment, that space is duplicated |
 | How to migrate | Just run `sf upgrade` -- it asks (default `Y` at an interactive terminal). To migrate without being asked, use `sf upgrade --migrate`. To skip the question for this run only, use `sf upgrade --no-migrate` |
-| If you answer No | `.sf/config.toml` records `kind = "legacy"`, so future `sf upgrade` runs no longer show the prompt (run `sf upgrade --migrate` any time to migrate later) |
+| If you decline | `.sf/config.toml` records `kind = "legacy"`, so future `sf upgrade` runs no longer show the prompt (run `sf upgrade --migrate` any time to migrate later) |
 | What happens during migration | Internally runs `scripts/installer.py --dedicated --non-interactive --no-flasher` and streams its download/extraction progress directly. No time limit (a slow connection can take several minutes) |
 | After migrating | Close this terminal and reopen "StampFly Terminal" (or re-run `setup_env.bat` / `source setup_env.sh`). A terminal that is already open will not pick up the new config |
 | If migration fails | Your current (legacy) environment is left untouched. Check the error, then retry with `sf upgrade --migrate` |
