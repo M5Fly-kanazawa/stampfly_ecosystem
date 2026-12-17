@@ -335,7 +335,24 @@
 
 ## 8. 文体（AI生成文の癖の排除）
 
-学術論文・対外文書を書くときは、AI（コーディングエージェント）が生成した文章に特有の癖を推敲で取り除く。通常の開発文書・チャット報告では必須ではないが、意識して悪くはない。
+このリポジトリの文書（README・設計書・手順書・講習資料・計画書）とコードのコメントのすべてで、AI（コーディングエージェント）が生成した文章に特有の癖を推敲で取り除く。2026-12-17 のオーナー指示で、適用範囲を学術論文・対外文書から全文書とコメントへ広げた。装置・ソフトウェアの擬人化と現象の比喩は 4 章で扱う。
+
+### 絵文字・装飾記号を使わない（2026-12-17 追加）
+
+文書とコメントに絵文字を使わない。印が意味を持つ箇所（状態・比較・注意）は語か ○× で書き、飾りだけの絵文字は消す。
+
+| 使わないもの | 書き方 |
+|---|---|
+| 見出し・箇条書き・ボタン名の頭の飾り（📦 インストール、🚀、🎮 等） | 削除する |
+| 状態の印（✅ 完了、❌ 未対応、🔲 未実装） | 語で書く（完了・未対応・未実装） |
+| 比較表の印（✅・✓・❌・✗・✕） | ○・×。評価が 3 段階以上なら ◎・○・△・× |
+| 注意の印（⚠️ 重要、⚠️ 注意） | 「重要:」「注意:」と語で書く |
+| 強調の印（⭐、★、「⭐ NEW」「★ 追加」） | 削除する。重要なら「重要:」と書き、追加箇所なら「追加」と書く |
+| 良い例・悪い例の印（✅ / ❌） | 「良い例」「悪い例」と書く。コード例のコメントでは `// OK:`・`// NG:` |
+
+使ってよい記号: 矢印（→ ← ↑ ↓ ↔ ⇒）、◎ ○ △ ×、数学記号、画面の定型記号（メニューの ☰ など）。
+
+文書がプログラムの出力や画面の文言を引用している箇所（ログの例、ボタン名）は、引用元と一致させる。出力・画面の側から絵文字を除くときに、文書の引用も同じコミットで直す。
 
 ### 日本語
 
@@ -397,7 +414,7 @@
 3. **regression／SILS・HILS／モデルの表記統一**: 5章の規約と一致しているか（特に「再確認試験」「モデル」のカタカナ表記）
 4. **多義語チェック**: 段・帯・面・オブザーバ・ゲート・回帰/再確認試験が対象ごとに正しく呼び分けられているか（6章）
 5. **学術論文の採用表記**: 学会原稿・対外的な学術文書であれば7章の表記を確認したか（開発文書では不要）
-6. **AI生成文の癖のスキャン**: 対外文書・論文では8章のチェックリストを適用したか
+6. **AI生成文の癖のスキャン**: 8章の表とチェックリストを適用したか。絵文字・装飾記号が残っていないか（全文書とコメント。2026-12-17 から）
 7. **専門用語の初出解説**: ソフト用語に一文解説を添えたか。大学3年を超える数学概念を噛み砕いたか（2章）
 8. **カタカナ表記の長音ルール**: モータ・センサ・フィルタ・コントローラ等、3音以上の長音省略で統一されているか
 9. **指摘された語の記録**: 今回新たに指摘された語があれば、該当章に追記してから提出したか
@@ -431,6 +448,7 @@
 | 2026-11-22 | 処理時間の「予算」「予算超え」を使わない語に追加（→ 処理時間の上限・周期超過）。金額の比喩で、何が何を超えたかが伝わらない、とのオーナー指摘。文書とコードの日本語コメントを是正 |
 | 2026-11-22 | タスクの「起床」「起こす」（wake-up の直訳、擬人化）を 4 章に追加（→ 実行開始・実行を再開させる）。オーナー指摘。文書とコードの日本語コメント、ログ形式の定義の説明文を是正 |
 | 2026-11-25 | 同定の解析範囲を励振の前後に広げる時間（`--pad`）を「余白」と呼ぶのをやめる（→ 励振の前後に足す時間・解析に使う範囲）。何の比喩か分からない、とのオーナー指摘。`docs/commands/sf-sysid.md` を是正 |
+| 2026-12-17 | 8 章の適用範囲を学術論文・対外文書から全文書とコードのコメントへ広げ、「絵文字・装飾記号を使わない」を追加。オーナー指示（文書から AI らしさを除く。まず絵文字、続いて擬人化・比喩） |
 
 ---
 
@@ -474,7 +492,9 @@ Covers regression/re-verification-test, 段 (stage vs. speed level), 帯 (always
 
 ## 8. Style: Removing Signs of AI-Generated Prose
 
-For papers and external documents, remove habits typical of AI-drafted text (overuse of em-dashes, chains of hedging phrases, abstract verbs, boilerplate structure, excessive bold, "これにより" overuse, inflated adverbs), and the English-abstract equivalents (delve, crucial, dramatically, etc.). Not mandatory for everyday chat/dev notes, but good practice.
+In every document and code comment of this repository (extended from papers and external documents on 2026-12-17 at the owner's request), remove habits typical of AI-drafted text (overuse of em-dashes, chains of hedging phrases, abstract verbs, boilerplate structure, excessive bold, "これにより" overuse, inflated adverbs), and the English equivalents (delve, crucial, dramatically, etc.).
+
+No emoji in documents or comments (added 2026-12-17). Decorative emoji in headings, bullets and button labels are deleted. Marks that carry meaning are written out: status marks become words (Done, Not supported, Not implemented), comparison marks become ○/× (◎/○/△/× for three or more grades), warning marks become "Note:" or "Important:", and good/bad example marks become "Good"/"Bad" (`// OK:`/`// NG:` in code comments). Arrows, ◎○△×, math symbols and standard UI glyphs such as ☰ stay. Where a document quotes program output or an on-screen label, the quote follows its source and is changed in the same commit as the source.
 
 ## 9. Usage Notes
 
@@ -482,7 +502,7 @@ For papers and external documents, remove habits typical of AI-drafted text (ove
 
 ## 10. Pre-Submission Checklist
 
-Nine checks covering: banned-word/anthropomorphism scan, abbreviation expansion, regression/SILS/HILS/model notation consistency, polysemous-word disambiguation, academic phrasing (for papers only), AI-prose habits (for external documents), one-sentence glosses for software jargon, katakana long-vowel consistency, and recording any newly flagged word before sending.
+Nine checks covering: banned-word/anthropomorphism scan, abbreviation expansion, regression/SILS/HILS/model notation consistency, polysemous-word disambiguation, academic phrasing (for papers only), AI-prose habits including emoji (for all documents and comments since 2026-12-17), one-sentence glosses for software jargon, katakana long-vowel consistency, and recording any newly flagged word before sending.
 
 ## 11. Revision Process and History
 
