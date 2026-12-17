@@ -62,7 +62,7 @@ tello = Tello(host="192.168.1.42")   # 機体の LAN IP を渡す
 | 回転 | `cw` `ccw`（度）| 対応。ブロック（到達まで）|
 | 絶対移動 | `go x y z speed` | 対応 |
 | 設定 | `speed x`（巡航速度 cm/s, set_speed）| 対応。verb 移動の既定速度に反映 |
-| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| 対応。POS_HOLD 速度指令へ橋渡し（送信停止で保持・スティックで即解除）|
+| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| 対応。POS_HOLD 速度指令へ変換して渡す（送信停止で保持・スティックで即解除）|
 | 読み取り | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | 対応 |
 | 状態ストリーム | UDP:8890（`get_battery`/`get_height`/`get_distance_tof` 等が読む）| 対応。~10Hz |
 | カメラ | `streamon` `streamoff` | 注意: ok を返すが映像は出ない（カメラ無し）|
@@ -127,7 +127,7 @@ For STA mode: `Tello(host="<vehicle-LAN-ip>")`.
 | Rotate | `cw` `ccw` (deg) | Yes. Blocks until reached |
 | Absolute | `go x y z speed` | Yes |
 | Set | `speed x` (cruise speed cm/s, set_speed) | Yes. Applies to the verb moves' default speed |
-| Manual | `rc a b c d` (continuous = `send_rc_control`) | Yes. Bridged to POS_HOLD velocity (holds when the stream stops; pilot stick cancels instantly) |
+| Manual | `rc a b c d` (continuous = `send_rc_control`) | Yes. Passed to POS_HOLD as a velocity command (holds when the stream stops; pilot stick cancels instantly) |
 | Read | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | Yes |
 | State stream | UDP:8890 (read by `get_battery`/`get_height`/`get_distance_tof`...) | Yes. ~10 Hz |
 | Camera | `streamon` `streamoff` | Note: returns ok, no video (no camera) |
