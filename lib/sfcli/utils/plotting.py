@@ -320,7 +320,7 @@ def ensure_gui_backend(pip_install: Callable[[List[str]], bool], log: Any) -> Ba
     確実にGUIバックエンドが動くようにする。動かなければQtのフォールバックを
     「この」Pythonに導入し、再プローブする。これがインストール時/アップ
     グレード時の根本対処であり、select_backend()のPNGフォールバック
-    （モジュールdocstring参照）はこれが省略・拒否・失敗した場合の
+    （モジュールdocstring参照）はこれが省略・辞退・失敗した場合の
     実行時の代替手段に過ぎない。
 
     log: info/success/warning/print メソッドを持つオブジェクト（sfの

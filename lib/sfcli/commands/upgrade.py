@@ -92,7 +92,7 @@ UPGRADING_DOC_PATH = "docs/guides/upgrading.md"
 # .sf/ state (scripts/installer.py:670), which is already gitignored.
 # 「フラッシャを入れますか？」という一回限りの提案（Step 7、ネイティブ
 # アプリが未導入の場合）を、このチェックアウトで既に表示済み
-# （承諾・拒否いずれか）であることを記録するマーカーファイル。インストーラの
+# （承諾/辞退いずれか）であることを記録するマーカーファイル。インストーラの
 # 他の .sf/ 状態と同じリポジトリローカル設定ディレクトリに置く
 # （scripts/installer.py:670、既にgitignore済み）。
 FLASHER_OFFER_MARKER_FILENAME = "flasher_install_offered"
@@ -621,9 +621,9 @@ def _write_legacy_kind(config_path: Path) -> None:
     v2 config with no recognized `kind`), the two lines are inserted
     right after that header instead of appending a duplicate section.
 
-    ユーザーが専用環境への移行提案を断った後、`.sf/config.toml` に
+    ユーザーが専用環境への移行提案を辞退した後、`.sf/config.toml` に
     `[env] kind = "legacy"` を記録し、以後の `sf upgrade` 実行のたびに
-    確認を表示しないようにする(仕様: 「断った場合は kind=legacy」)。
+    確認を表示しないようにする(仕様: 「辞退時は kind=legacy」)。
 
     `config_path` がまだ存在しない場合は何もしない -- 設定が一切無い
     チェックアウトは install.sh/install.bat 経由で導入されたことがない
@@ -701,7 +701,7 @@ def _offer_dedicated_migration(root: Path, args: argparse.Namespace) -> Optional
     向けの)手順(依存関係再同期・フラッシャ提案)は省略する。それ以外は
     Noneを返し、呼び出し元は影響を受けずそれらの残り手順へそのまま進む
     -- 該当: `--no-migrate`、既に専用環境、`--migrate`無しの旧来環境、
-    非対話スキップ、利用者が断った場合、移行試行の失敗(この最後のケースでは現在の
+    非対話スキップ、辞退、移行試行の失敗(この最後のケースでは現在の
     環境はそのまま残るため、通常フローを続けるべき)。
     """
     if args.no_migrate:
@@ -791,8 +791,8 @@ def _offer_flasher_update(
       - 未導入: このチェックアウトで一回だけインストールするかの確認を表示する。
         --yes（無人実行の`sf upgrade`が新しいデスクトップアプリを勝手に
         入れるべきではないため）または --no-flasher では確認を絶対に表示しない。
-        マーカーファイルに回答（承諾・拒否）を記録し、以後の`sf upgrade`
-        では二度と提案しない -- 断った場合は後で使える
+        マーカーファイルに回答（承諾/辞退）を記録し、以後の`sf upgrade`
+        では二度と提案しない -- 辞退した場合は後で使える
         `sf flasher install` への案内だけを表示する。
     """
     if args.no_flasher:
@@ -833,7 +833,7 @@ def _offer_flasher_update(
     marker_path = paths.config_dir() / FLASHER_OFFER_MARKER_FILENAME
     if marker_path.exists():
         # Already offered once (accepted or declined) -- print nothing.
-        # 既に一度提案済み（承諾・拒否いずれか）-- 何も表示しない。
+        # 既に一度提案済み（承諾/辞退いずれか）-- 何も表示しない。
         return
 
     console.print()
@@ -845,7 +845,7 @@ def _offer_flasher_update(
     # Write the marker regardless of the answer -- this is a ONE-TIME
     # offer, so "declined" must suppress future prompts just as much as
     # "accepted" does.
-    # 回答に関わらずマーカーを書き込む -- 一回限りの提案なので、「拒否」も
+    # 回答に関わらずマーカーを書き込む -- 一回限りの提案なので、「辞退」も
     # 「承諾」と同様に以後のプロンプトを抑止しなければならない。
     marker_path.parent.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now().isoformat(timespec="seconds")
