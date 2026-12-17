@@ -46,8 +46,8 @@
 
 **Inverse Product ID**:
 - **正しい値**: 0xB6
-- Bitcraze実装: 0xB6を期待（正しい）
-- StampFly実装: 0xB8を期待（誤り）
+- Bitcraze実装: 0xB6を前提としている（正しい）
+- StampFly実装: 0xB8を前提としている（誤り）
 - **結論**: 0xB6を使用する。StampFlyの実装は間違っている。
 
 ## 初期化シーケンスの比較

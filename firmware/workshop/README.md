@@ -181,7 +181,7 @@ Workshop は vehicle の `StateTask`・`ImuTask`・`Failsafe`（ToF の出力が
 
 | 場面 | Workshop での挙動 |
 |------|------------------|
-| 地上（ARM 前） | **ARM を拒否する**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF が 1 s 生存）まで拒否が続くので、復帰後も約 1 s 待つ |
+| 地上（ARM 前） | **ARM を拒否する**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF の有効な測定値が 1 s 続く）まで拒否が続くので、復帰後も約 1 s 待つ |
 | ARM 中・地上（ARMED_GROUND） | 自動で DISARM（モータ停止） |
 | 飛行中・ACRO / STABILIZE（既定） | **強制着陸しない**。LED と音で警告するだけで、学習者のコード（`loop_400Hz()`）はそのまま動き続ける |
 | 飛行中・ALT_HOLD / POS_HOLD（送信機のモードスイッチ） | LANDING に入り、**モータを止める**（下記） |
@@ -270,7 +270,7 @@ Workshop reuses vehicle's `StateTask`, `ImuTask` and `Failsafe` (the judgement t
 
 | Situation | Behaviour in Workshop |
 |-----------|-----------------------|
-| On the ground (before ARM) | **ARM is refused** (every mode, ACRO included; `ws::is_armed()` stays false). The refusal lasts until the estimator has re-acquired the ToF (10 consecutive samples adopted and the ToF alive for 1 s), so wait about 1 s after it returns |
+| On the ground (before ARM) | **ARM is refused** (every mode, ACRO included; `ws::is_armed()` stays false). The refusal lasts until the estimator has re-acquired the ToF (10 consecutive samples adopted and valid ToF readings for 1 s), so wait about 1 s after it returns |
 | Armed on the ground (ARMED_GROUND) | Automatic DISARM (motors stop) |
 | In flight, ACRO / STABILIZE (default) | **No forced landing.** Only a LED and tone warning; the learner code (`loop_400Hz()`) keeps running |
 | In flight, ALT_HOLD / POS_HOLD (transmitter mode switch) | LANDING is entered and the **motors are stopped** (below) |

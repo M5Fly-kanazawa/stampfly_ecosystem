@@ -94,17 +94,17 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 
 ## 4. 後から追加されたもの（実機・設計議論が駆動）
 
-設計文書に無かったが、実機ベンチ・飛行・設計レビューが必要性を炙り出した追加。**いずれも設計文書に反映済み**（要件・詳細設計の該当箇所を更新）。
+設計文書に無かったが、実機ベンチ・飛行・設計レビューが必要性を示した追加。**いずれも設計文書に反映済み**（要件・詳細設計の該当箇所を更新）。
 
 | 追加 | きっかけ | commit（2026-06） |
 |------|---------|------------------|
-| **静止判定付き起動校正**（動き検出で蓄積破棄・やり直し＋窓内分散チェック） | 実機で「起動直後/墜落後に突然反転」— 運搬中の動きが校正を汚染していた（旧 vehicle の Phase 2 安定判定の移植漏れ） | 8cc1932 |
+| **静止判定付き起動校正**（動き検出で蓄積破棄・やり直し＋窓内分散チェック） | 実機で「起動直後/墜落後に突然反転」— 運搬中の動きが校正値に混入していた（旧 vehicle の Phase 2 安定判定の移植漏れ） | 8cc1932 |
 | **旧実績 PID ゲイン移植＋D-on-M 化** | 制御則の新旧比較で微分対象の差（誤差微分→測定値微分）と出力リミット差を発見・整合。実績ゲイン 1:1 移植 | 3985cf0 |
 | **ジャイロバイアス偏差クランプ**（ノミナル±0.03 rad/s） | 設計議論:「無関係なセンサの異常がクロス共分散経由でレートループ用バイアスを汚す」→ PX4 流の被害有界化 | 942a1c9 |
 | **地上モード変更＋ALT/POS 自動離陸**（仕様変更） | 「設置時のモード変更が最も安全なのにできないのは不自然」。制御器に鉛直フェーズ（Grounded=推力ゼロ/TakeoffClimb/Airborne）導入 | 4220de1 |
 | **2チャネル LED UI**（本体=モード色、StampS3=システム状態） | 「3つの LED の使い分けができていない」— disarm 中のモード視認の要望 | b5bba36 |
 | **地磁気校正の配線**（magcal＋起動時磁気参照捕捉＋未校正は融合から自動除外） | 「校正機能がない」— 移植済みだが未配線の MagCalibrator を発見し配線 | 9598dd7 |
-| **INIT 停止根治**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask 飢餓。SILS では CPU 飽和が見えない教訓 | b4f4800 |
+| **INIT 停止根治**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask に処理が回ってこない。SILS では CPU 飽和が見えない教訓 | b4f4800 |
 | ARM の press-toggle 化 | 実機でボタン押下中のみ ARM される誤実装が発覚（コントローラの ARM はモーメンタリ） | — |
 | 設計保留事項の確定（A1〜A6） | レビューで設計保留 → ユーザー決定: 自動着陸 verb / WiFi 両対応 / 相補フィルタ ToF / ReloadParams / 衝撃検出 400Hz | 5コミット |
 | 運用安全の小品 | `param save` の armed 拒否（フラッシュ停止対策）／`reboot` の armed 拒否（モータ停止対策）／起動音の2秒遅延（esptool 窓回避）／ControlTask 通知ウォッチドッグ／`param reset` | — |
@@ -193,7 +193,7 @@ All retrofitted into the design documents.
 | Ground mode change + ALT/POS auto-takeoff (spec change) | "Changing modes while parked is the safest time"; controller vertical phases (Grounded = zero thrust / TakeoffClimb / Airborne) | 4220de1 |
 | Dual LED channels (body = mode colour, StampS3 = system state) | Bench UX feedback | b5bba36 |
 | Magnetometer calibration wiring (magcal + boot mag-ref capture + uncalibrated keep-out) | "No mag calibration" — found the ported-but-unwired MagCalibrator | 9598dd7 |
-| INIT-stuck root fix (-O2 + sparse ESKF + StateTask on core 0) | Core-1 saturation starved StateTask on hardware; SILS cannot see CPU saturation | b4f4800 |
+| INIT-stuck root fix (-O2 + sparse ESKF + StateTask on core 0) | Core-1 saturation left StateTask without CPU time on hardware; SILS cannot see CPU saturation | b4f4800 |
 | ARM press-toggle, A1–A6 decisions, param-save armed refusal, deferred boot chime, ControlTask watchdog, `param reset`, Data Stream delivery fixes (flow full-rate, DRDY-in-burst, capacity-drop accounting) | Various hardware findings | — |
 
 ## 5. In vehicle_old but Not in vehicle

@@ -32,7 +32,7 @@
 | `emu_main_generic.cpp` `on_advance(now_us)` / `emu_main.cpp` | スケジューラの**クロック前進イベント毎**に `sils_board_step_plant(now_us-last)` を1回呼ぶ＝ Plant を 0.0025s 1回進める。 |
 | `scheduler.cpp` `Scheduler::run` | 決定論的協調スケジューラ。Ready タスクが無いとき仮想時計 `now_us_` を「次の実行再開／タイマ作動」へ**不規則にジャンプ**させ、その都度 `on_advance_` を呼ぶ。 |
 
-**不整合の核心**: 物理は「`on_advance` 呼び出し回数 × 0.0025s」しか進まない。一方スケジューラ
+**不整合の要点**: 物理は「`on_advance` 呼び出し回数 × 0.0025s」しか進まない。一方スケジューラ
 仮想時間は実際の実行再開の間隔で進む。**14個のタスクが各々の周期（1ms, 2.5ms, …）で実行を開始するため、
 2.5ms あたりの distinct なクロックイベント数は 400Hz の約3倍**。よって:
 
@@ -104,7 +104,7 @@
      「dt ぶん進む」よう正される。固定 dt=0.0025 で呼ぶ smoke は substep 10回＝同じ総時間・10倍精細。
 
 **検証結果（実測, 2026-06-03）**:
-- **runaway 解消**: hover_alt peak alt **900m → 0.677m**（穏やかな離陸）。
+- **発散の解消**: hover_alt peak alt **900m → 0.677m**（穏やかな離陸）。
 - **離陸ハンドオフ修正**: ESKF の `ALT capture: alt=0.62m`（修正前は **-0.00m** で発散）。
 - **climb 真値化**: phase C(t=14→16) の加速度 ≈ **0.22 m/s²**（予測 0.196 と一致, 修正前 1.75）。
 - **ALT_HOLD 保持**: sp=0.62m, alt が 0.62m に整定, vz≈0, thrust 0.406N≈hover 0.407N。
@@ -122,7 +122,7 @@
 
 ```bash
 sf sils scenario simulator/sils/scenarios/hover_alt.scn --duration 38000000
-# console.out: peak alt ~0.68 m（runaway しない）
+# console.out: peak alt ~0.68 m（発散しない）
 # console.log: "ALT capture: alt=0.62m"、ALT_HOLD で alt が 0.62m 平坦、vz≈0
 # 再確認試験: sf sils scenario .../hover_espnow.scn （既定25s）= 14/14、console_cli.scn = 8/8
 ./simulator/sils/build/plant_smoke   # 全PASS（hover 維持）

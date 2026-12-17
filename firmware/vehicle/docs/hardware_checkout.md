@@ -68,7 +68,7 @@ PC 側の端末（飛行の段階。全て同じ PC、機体の WiFi につな�
 | ALT_HOLD（高度保持） | 左ボタンを押して高度モードを OFF → ALT HOLD にする | 本体 LED がオレンジの常灯 |
 | POS_HOLD（位置保持） | 左ボタンをもう 1 回押す（OFF → ALT → POS → OFF の順） | 本体 LED がマゼンタの常灯 |
 
-優先順位は POS_HOLD > ALT_HOLD > ACRO > STABILIZE（`operation_manual.md` 151-156 行）。地上でも ARM 中でもモードは変えられる（同 71 行）。**`sf takeoff` は、機体を自分で ARM し、POS_HOLD に切り替えて離陸する**（`api_task.cpp` 543-551 行、`state_task.cpp` 910 行）。API の飛行では送信機の ARM 操作もモード操作もしない（送信機は電源を入れて、スティックを中立にして持つ）。API が切り替えたモードと送信機のモード指定が食い違ったときの優先は**未確認**なので、API の飛行の間は送信機のボタンに触れない。
+優先順位は POS_HOLD > ALT_HOLD > ACRO > STABILIZE（`operation_manual.md` 151-156 行）。地上でも ARM 中でもモードは変えられる（同 71 行）。**`sf takeoff` は、機体を ARM し、POS_HOLD に切り替えて離陸する**（`api_task.cpp` 543-551 行、`state_task.cpp` 910 行）。API の飛行では送信機の ARM 操作もモード操作もしない（送信機は電源を入れて、スティックを中立にして持つ）。API が切り替えたモードと送信機のモード指定が食い違ったときの優先は**未確認**なので、API の飛行の間は送信機のボタンに触れない。
 
 ### 最初に知っておく用語
 
@@ -84,7 +84,7 @@ PC 側の端末（飛行の段階。全て同じ PC、機体の WiFi につな�
 | `late`、`period max`、`busy max`、`over budget` | `late` = 前の周期の実行開始から 1.5 周期（3.75 ms）を超えて実行を開始した回数。`period max` = 連続する周期の実行開始の間隔の最大。`busy max` = 1 周期の処理時間の最大。`over budget` = 処理が 2.5 ms を超えた回数。`status` は ms、一式の診断値は µs で表示する（10 ms = 10000 µs、2.5 ms = 2500 µs） |
 | finite / `nonfinite` | 制御計算の値が NaN（非数）・無限大でないこと。`status` の `finite` 行と一式の `nonfinite` が、ARM 中の周期のうち有限でない値があった数を数える |
 | ログシンク | ログの文字を一旦リングバッファ（円環状に使い回す記憶領域）に入れ、別のタスクだけがコンソールや WiFi へ書き出す仕組み。400 Hz のタスクが出力で待たされないようにする |
-| CLI | 文字で命令を入力する窓口。USB（`sf monitor`）と WiFi（TCP ポート 23）の 2 経路 |
+| CLI | 文字で命令を入力する手段。USB（`sf monitor`）と WiFi（TCP ポート 23）の 2 経路 |
 | API | 機体が UDP 8889 で受ける文字命令（Tello 風）。`sf takeoff` などが送る |
 | Mcps、sigma | ToF の診断値。`signal`・`ambient` の単位 Mcps は 1 秒あたり百万カウント（受光量）、`sigma` は距離のばらつき [mm] |
 | SILS | Software-In-the-Loop Simulation。制御ソフトを、実機の代わりに計算機上の機体モデルへつないで動かす試験 |
@@ -184,7 +184,7 @@ Claude Code を進行役にして進めるときは、リポジトリで Claude 
 | C12 | 飛行中に通信が途絶えたら着陸する | 送信機が切れたとき機体が飛び続ける | 1g・2-7・2-8 |
 | C13 | `sf cw`・`sf ccw` が、指令した向きに指令した角度だけ回る（1〜360 度）。回頭中に高度が下がらず、水平位置がずれない。回頭の途中の `sf stop` で向きを保つ | 大きい角度で逆回りする、回らずに応答する、回頭中に高度や位置が崩れる | 2-9・2-10 |
 | C14 | 気圧計から求めた床基準の高さ（観測専用）が、床の上で 0 付近・有効・オフセット未学習で、ホバーでオフセットを学習し、ToF の高さと比べてどれだけずれるか。**制御は気圧高度を使わない** | 観測値の大きさを知らないまま、将来の利用を判断してしまう | 1c・2-3 |
-| C15 | 下向き ToF の再初期化（地上で標本を出さなくなったときだけ働く）が、正常な運用中は 1 度も働かない。自然に止まったときは、その経過を記録する | 健全なセンサが無用にリセットされる。止まったまま戻らない・ARM できてしまう | 1i、段階 2・3 の各飛行後 |
+| C15 | 下向き ToF の再初期化（地上で標本を出さなくなったときだけ働く）が、正常な運用中は 1 度も働かない。自然に止まったときは、その経過を記録する | 健全なセンサが無用にリセットされる。止まったまま戻らない・ARM できる状態になる | 1i、段階 2・3 の各飛行後 |
 | C16 | 総合飛行: 離陸、高度と ToF の確認、1 回転、着陸を 1 回の飛行で通し、取得した一式に警告・異常が残らない | 部品ごとには合格しても、通すと現れる問題 | 3 |
 
 拘束した機体や手持ちの機体で、スロットルを上げて低空の制御を確かめる段階は設けない（そのための既存の手順が無い。`development_roadmap.md` 3.0.2 の拘束試験は推力測定であり、`operation_manual.md` の `motor` コマンドはモータ単体の確認である）。代わりに、段階 1 の手持ち（1g。スロットルは最低のまま）と、段階 2 の最低高度の飛行で確かめる。
@@ -471,7 +471,7 @@ CLITask（CLI を担当するタスク）が出す警告は、ログシンクを
 | 前 | T1 で `sf log wifi -d <秒> -o logs/checkout/s2_<手順>_<内容>_<回>.sflog.zip`（秒は 3 章の表）。2 人目がいるときは、T3 に `sf emergency` を打っておく |
 | 後 | 着陸・DISARM の後、取得の終了を待つ。3 章の「飛行後の共通の確認」を行い、`sf log info <一式> --text --grep Transition` で状態遷移を読む。`--grep "E ("` と `--grep "W ("` でエラー・警告の行を読む（ESP-IDF の行の先頭が `E (`・`W (`。実機の形は未確認） |
 
-`sf` で飛ばす手順（2-3・2-6・2-9・2-10・3）は、次のコマンドで操作する（`--ip` で機体の IP を変えられる。既定は 192.168.10.1）。**`sf takeoff` は機体を自分で ARM し、POS_HOLD で離陸する**（送信機の ARM 操作は不要。1 章の「操作の対応」）:
+`sf` で飛ばす手順（2-3・2-6・2-9・2-10・3）は、次のコマンドで操作する（`--ip` で機体の IP を変えられる。既定は 192.168.10.1）。**`sf takeoff` は機体を ARM し、POS_HOLD で離陸する**（送信機の ARM 操作は不要。1 章の「操作の対応」）:
 
 ```bash
 sf takeoff     # 自動離陸（ARM から）。固定の 0.5 m まで上昇し、FLYING になるまで待って応答を表示（高度の引数は無い。待つ時間は既定で 15 秒）
@@ -535,7 +535,7 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 
 ### 2-5 低いホバーからの着陸と ToF のばらつき（C11）
 
-実機で、離陸の開始から約 1 秒以内に LANDING が始まる状況（上昇中の着陸）を安全に起こす手段は無い。TAKEOFF から LANDING に入る道は、通信途絶・電池の緊急（床を離れた証拠あり）・ToF の規則・解けない床の証拠の 4 つだけである（`detailed_design.md` §3.1）。送信機の DISARM は即停止、`sf land` は TAKEOFF の間は保留、通信途絶の猶予は 3 秒、解けない床の証拠は 5 秒を要する。電池の緊急は 1h-3（机上）で行う。そこで、実機では低いホバーからの着陸で代える。
+実機で、離陸の開始から約 1 秒以内に LANDING が始まる状況（上昇中の着陸）を安全に起こす手段は無い。TAKEOFF から LANDING に入る経路は、通信途絶・電池の緊急（床を離れた証拠あり）・ToF の規則・解けない床の証拠の 4 つだけである（`detailed_design.md` §3.1）。送信機の DISARM は即停止、`sf land` は TAKEOFF の間は保留、通信途絶の猶予は 3 秒、解けない床の証拠は 5 秒を要する。電池の緊急は 1h-3（机上）で行う。そこで、実機では低いホバーからの着陸で代える。
 
 | 項目 | 内容 |
 |------|------|
@@ -729,7 +729,7 @@ sf height      # 推定の高度 [cm]（sf tof は下向き ToF [cm]、sf baro �
 | 状態遷移・DISARM・通信途絶 | `Transition: A → B`、`DISARM accepted (...)`、`Comm lost → hover 3000 ms then LANDING`、`Comm lost → LANDING (hover grace elapsed)`、`Takeoff complete → FLYING/...` | `components/sf_state/state_manager.cpp` 331・367・750・1054・1167 行 |
 | 接地判定 | `Landing detected (...)` | `components/sf_takeoff_landing/takeoff_landing.cpp` 327・331 行 |
 | ToF の再初期化 | `VL53L3CX bottom re-init: attempt %u (no sample for %u ms)`、`... succeeded ...`、`... failed ...: <エラー名>`。定数 2 s・10 s・1 s・6 | `tasks/tof_task.cpp` 330-347 行、`components/sf_state/include/tof_silence_policy.hpp` 309 行、`components/sf_core/include/flight_limits.hpp` 196-199 行 |
-| ARM の操作・モード | ARM はスティックの押し込みのトグル、`sf takeoff` は自分で ARM して POS_HOLD | `tasks/state_task.cpp` 791-803・910 行、`tasks/api_task.cpp` 543-551 行、`docs/guides/controller.md` 9 章 |
+| ARM の操作・モード | ARM はスティックの押し込みのトグル、`sf takeoff` は ARM して POS_HOLD | `tasks/state_task.cpp` 791-803・910 行、`tasks/api_task.cpp` 543-551 行、`docs/guides/controller.md` 9 章 |
 | DISARM の効き方・LED・音 | 段 1〜3 の中止の段、LED と音の表 | `docs/operation_manual.md` 53-103・136-140・210 行 |
 | モータ単体試験 | `motor test <1-4> <0-100> [秒]`、M1 = FR、M2 = RR、M3 = RL、M4 = FL | `docs/operation_manual.md` 322 行 |
 | 閾値 | `kTakeoffGroundBandM` 0.05 m、`kTakeoffAirborneBandM` 0.15 m、`kEstimatorReleaseHeightM` 0.08 m、`kAltitudeCeilingM` 1.2 m、`kAutoTakeoffTargetAltitudeM` 0.5 m、`kLandingRestBandM` 0.02 m、`kLandingRestHoldMs` 1000 ms、`kAutoTakeoffNoLiftAbortUs` 5 s、通信途絶の猶予 3 s、`critical_battery_v` 3.0 V、`low_battery_v` 3.4 V、`TAKEOFF_THROTTLE_THRESH` 0.5 | `flight_limits.hpp` 55・72・291-296・326-377 行、`state_manager.cpp` 49 行、`failsafe.hpp` 38-39 行、`main/config.hpp` 278 行 |

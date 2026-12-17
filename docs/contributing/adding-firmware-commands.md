@@ -136,7 +136,7 @@ if (all || std::strcmp(which, "power") == 0) {
 - **改行は `\n`。** USB Serial/JTAG REPL・TCP CLI とも通常の行末で十分です（旧ファームの Telnet 互換 `\r\n` は不要）
 - **引数を検証してから処理する。** 不正な引数はエラーメッセージを表示し、`0` 以外の終了コードを返す
 - **他タスクの内部に直接アクセスしない。** architecture.md の横断ルール **R5**（コンポーネント間は Pub-Sub Topic 経由で通信し、直接依存しない）に従い、状態の読み取りは Topic の `.latest()`、状態の変更は Topic への `.publish()` のみで行う。パラメータの読み書きは `sf::params::get_*`/`set_*` を使う（`cmd_param` を参照）
-- **長時間処理は `vTaskDelay()` で他タスクを飢餓させない。** ブロッキング処理を書く場合も CLITask 以外のタスク（飛行制御系）を止めない
+- **長時間処理は `vTaskDelay()` で待ち、他タスクの処理が回ってこない状態（スタベーション）にしない。** ブロッキング処理を書く場合も CLITask 以外のタスク（飛行制御系）を止めない
 - **全ハンドラにバイリンガルコメント（英語→日本語）を付ける。** 既存ハンドラ（`cmd_pair`、`cmd_motor` など）のスタイルに倣う
 
 ---
@@ -278,5 +278,5 @@ if (all || std::strcmp(which, "power") == 0) {
 - **Use `\n` for line endings.** Plain newlines are fine for both the USB Serial/JTAG REPL and the TCP CLI (the legacy firmware's Telnet-compatible `\r\n` is not needed)
 - **Validate arguments before processing.** Print an error message and return non-zero on invalid input
 - **Never reach into another task's internals.** Follow architecture.md's cross-cutting rule **R5** (components communicate only via Pub-Sub Topics, no direct dependencies): read state via a Topic's `.latest()`, change state via `.publish()`. Read/write parameters via `sf::params::get_*`/`set_*` (see `cmd_param`)
-- **Don't starve other tasks with long blocking operations.** Use `vTaskDelay()` if a command must wait, so the flight-control tasks are not starved
+- **Don't leave other tasks without CPU time during long blocking operations.** Use `vTaskDelay()` if a command must wait, so the flight-control tasks keep getting CPU time
 - **Add bilingual comments (English then Japanese) to every handler**, following the style of existing handlers (`cmd_pair`, `cmd_motor`, etc.)

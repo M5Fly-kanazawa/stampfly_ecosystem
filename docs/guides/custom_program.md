@@ -17,7 +17,7 @@
 
 最終的に3軸（ロール・ピッチ・ヨー）すべてにフィードバック制御がかかり、実際に機体を飛ばせる完成形まで、1章ずつ機能を足しながら進む。
 
-この記事は、将来的に vehicle ファームウェア全体を自分ひとりの手で書けるようになるための、最初の一歩でもある。ACROモードのPID制御はこのファームが持つ制御則の中でもっとも単純なものであり、ここで Pub/Sub・トピック・`IController` という仕組みに一度手を動かして慣れておくと、この先どんな制御則（姿勢制御、あるいは13章で触れるもっと違う考え方の制御則）を自作するときも同じ土台の上で進められる。
+この記事は、将来的に vehicle ファームウェア全体を自分ひとりの手で書けるようになるための、最初の一歩でもある。ACROモードのPID制御はこのファームが持つ制御則の中でもっとも単純なものであり、ここで Pub/Sub・トピック・`IController` という仕組みに一度手を動かして慣れておくと、この先どんな制御則（姿勢制御、あるいは13章で触れるもっと違う考え方の制御則）を自作するときも同じ仕組みをもとに進められる。
 
 ### 対象読者
 
@@ -80,7 +80,7 @@ sf_actuator が自動でミキシング（4本のモータへのduty配分に変
       4つのモータ
 ```
 
-**ミキシング**（mixing。全体のトルク・推力の指令を、4つあるモータそれぞれの回転数指令に配分する計算）は `sf_actuator` というコンポーネントが自動でやってくれる。モータが何本あって、どの位置に付いていて、どちら向きに回るか——そういったハードウェア寄りの計算は、この記事では一切考えなくてよい。自分が書くのは「機体全体としてどれだけの推力とトルクが欲しいか」までである。
+**ミキシング**（mixing。全体のトルク・推力の指令を、4つあるモータそれぞれの回転数指令に配分する計算）は `sf_actuator` というコンポーネントが自動で行う。モータが何本あって、どの位置に付いていて、どちら向きに回るか——そういったハードウェア寄りの計算は、この記事では一切考えなくてよい。自分が書くのは「機体全体としてどれだけの推力とトルクが欲しいか」までである。
 
 図の `ControlOutput` から下の部分こそが、2章で説明したPub/Subの実例である。自分の `compute()` が返した `ControlOutput` を、`ControlTask` が `control_output` というトピック（掲示板）に `publish()` する。`sf_actuator` はその `control_output` を購読（subscribe）しており、貼り出されるたびにミキシングして4つのモータのduty（PWMの通電比率）に変換する。自分のコード（`IController`）と `sf_actuator` は、互いの存在についての情報を持たないまま `control_output` という1枚の掲示板だけでつながっている。
 
@@ -118,7 +118,7 @@ firmware/apps/my_acro/
 | ファイル | 役割 |
 |---------|------|
 | `app.yaml` | プロジェクトの種別（`type: embedded`＝vehicle本体に組み込まれる形式）を記す設定 |
-| `app.cpp` | `sf::app::controller()` 等、この記事の主役になるクラスをファームウェアに登録する“つなぎ目” |
+| `app.cpp` | `sf::app::controller()` 等、この記事で編集するクラスをファームウェアに登録する部分 |
 | `app_controller.hpp` / `app_controller.cpp` | 自分の `IController` 実装を書くファイル。**この記事でずっと編集するのはここ** |
 | `README.md` | 複製元テンプレートの説明（そのままでよい） |
 
@@ -323,17 +323,17 @@ void AppController::reloadParams()
 }  // namespace sf::app
 ```
 
-これで全体像がつかめる。`app.cpp`の`controller()`は`AppController`を1つだけ作り（関数内static）、そのまま返す——これがControlTaskが毎周期呼ぶ`compute()`の持ち主になる。`estimator()`は自分では何も実装せず、`stock::estimator()`——vehicle標準の推定器（ESKFまたは相補フィルタ、`estimator.type`パラメータで選択）をそのまま返している。`start()`は空——このテンプレートには追加タスクがない。
+これで全体像がつかめる。`app.cpp`の`controller()`は`AppController`を1つだけ作り（関数内static）、そのまま返す——これがControlTaskが毎周期呼ぶ`compute()`を持つオブジェクトになる。`estimator()`自体は何も実装せず、`stock::estimator()`——vehicle標準の推定器（ESKFまたは相補フィルタ、`estimator.type`パラメータで選択）をそのまま返している。`start()`は空——このテンプレートには追加タスクがない。
 
 `AppController`は内部に`sf::PidController pid_`（本物のカスケードPID制御器）を1つ持ち、`IController`の12メソッドのうち`compute()`以外——`reset()`、`onModeChange()`、`onLanding()`……すべて`pid_.reset()`のように**そのまま`pid_`へ転送するだけ**である。唯一`compute()`だけが特別で、`pid_.compute(...)`の結果をそのまま返さず、いったん`adjust()`という自分専用の関数を経由させている。`adjust()`の中身は既定では`output.torque[1] *= kPitchTorqueScale;`（`kPitchTorqueScale = 1.0f`なので実質何もしない恒等変換）——ここを書き換えれば、PidControllerが計算し終えた出力に**後から**手を加えられる、というのがこのテンプレートの設計である。
 
 **この記事ではこの構造を使わない。** ここまで見てきた「`PidController`へ委譲し、`adjust()`で後から調整する」という仕組みは、既に動いている制御則の一部だけを改造したい人向けの構成であり、今回の「ゼロから組み立てる」という目的とは方向が逆である。次の5章からは、`app_controller.hpp`/`.cpp`の中身を、ここで見た委譲構造ではなく、これから示す最小限の内容へ**丸ごと置き換えていく**。`sf app edit my_acro`で開いたら、まず中身を全部消してよい。
 
-`type: embedded`（組み込み型）というのは、このプロジェクトのソースがvehicle本体のビルドに直接コンパイルされ、実機でもSILSでも同じソースがそのまま動く、という意味である。新しいコンポーネントを作ったり、ビルド設定に何かを追記したりする作業は一切不要——`sf app` コマンドが面倒を見てくれる。
+`type: embedded`（組み込み型）というのは、このプロジェクトのソースがvehicle本体のビルドに直接コンパイルされ、実機でもSILSでも同じソースがそのまま動く、という意味である。新しいコンポーネントを作ったり、ビルド設定に何かを追記したりする作業は一切不要——`sf app` コマンドが処理する。
 
 `app_controller.cpp` の中に `compute()` という関数があり、これが **400Hz（1秒間に400回、2.5ミリ秒に1回）** で呼ばれる。この記事のほぼすべての作業は、この `compute()` の中身を書き換えることである。呼び出す側（`ControlTask`）は、こちらがARM（モータ始動許可）されているかどうかに関わらず、機体が動いている間ずっとこの関数を呼び続ける——モータへの安全策は別の場所（ARM状態の管理）が担当するので、`compute()` 自体は常に呼ばれる前提で書く。
 
-2.5ミリ秒という持ち時間は短い。`compute()` の中では次のことを守る。
+2.5ミリ秒という処理時間の上限は短い。`compute()` の中では次のことを守る。
 
 - `new`/`malloc` のような**動的メモリ確保**（実行中にその都度メモリを確保する処理）をしない——確保にかかる時間が読めず、周期を超過する原因になる
 - `printf` のような重いログ出力をそのまま毎回呼ばない——5章で間引き方を説明する
@@ -353,7 +353,7 @@ void AppController::reloadParams()
 
 2章で紹介した `sf::api::estimate_latest()` は、状態推定（センサの値を組み合わせて推定した「今の機体の状態」）の最新値を1つ返す関数——「掲示板を覗く」関数である。戻り値の `StateEstimate` 構造体の `angular_rate[3]` フィールドが、機体座標系（FRD: X軸=前方かつロール軸、Y軸=右方かつピッチ軸、Z軸=下方かつヨー軸）での角速度（単位 rad/s）である。添字は `[0]=ロール` `[1]=ピッチ` `[2]=ヨー` の順に格納されている。
 
-ただし `compute()` の中では、この関数を自分で呼ぶ必要はない。`compute()` の第1引数 `state` そのものが `sf::api::estimate_latest()` と全く同じ値だからである——`ControlTask` が毎周期あなたの代わりに「センサ値」の掲示板を覗き（`estimate_state.latest()`）、その結果をそのまま `compute()` の引数として手渡してくれている。だから `compute()` の中では `state.angular_rate` を直接使えばよい。`sf::api::estimate_latest()` が活躍するのは `compute()` の外——`IController`/`IEstimator` を介さず、Topicの値を自分で覗きに行く追加タスクを書くような場面である（この記事では扱わない）。
+ただし `compute()` の中では、この関数を自分で呼ぶ必要はない。`compute()` の第1引数 `state` そのものが `sf::api::estimate_latest()` と全く同じ値だからである——`ControlTask` が毎周期あなたの代わりに「センサ値」の掲示板を覗き（`estimate_state.latest()`）、その結果をそのまま `compute()` の引数として渡している。だから `compute()` の中では `state.angular_rate` を直接使えばよい。`sf::api::estimate_latest()` を使うのは `compute()` の外——`IController`/`IEstimator` を介さず、Topicの値を自分で覗きに行く追加タスクを書くような場面である（この記事では扱わない）。
 
 ```cpp
 // app_controller.hpp
@@ -435,7 +435,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 
 `compute()`・`reset()`・`onModeChange()` の3つは `IController` の中で「純粋仮想関数」（pure virtual function。実装しないとコンパイルが通らない、必ず埋めるべき欄）に指定されている。中身が空でも構わないので、まずは全部書いてしまう。
 
-`ESP_LOGI` を毎回（400Hzで）呼ぶと、ログ出力の待ち時間だけで2.5ミリ秒の持ち時間を圧迫してしまう。`cycle_count_` で間引いて約1Hzに落としているのはそのためである——このカウンタによる間引きは、以降の章でも作法として引き継ぐ。
+`ESP_LOGI` を毎回（400Hzで）呼ぶと、ログ出力の待ち時間だけで2.5ミリ秒の処理時間の上限を圧迫する。`cycle_count_` で間引いて約1Hzに落としているのはそのためである——このカウンタによる間引きは、以降の章でも作法として引き継ぐ。
 
 ### 動かしてみる
 
@@ -629,11 +629,11 @@ void AppController::reset()
 
 積分値をリセットし忘れると、前回の飛行で溜まった値が次回のARM直後にいきなり出力され、機体が予期せず傾く。`reset()` はARM時に必ず呼ばれるので、積分器を持つ変数は必ずここで初期化する。
 
-### ワインドアップという落とし穴
+### ワインドアップへの注意
 
 素朴に積分を足し続けるだけだと、出力がすでに上限（クランプ）で頭打ちになっている間も積分値だけはどんどん大きくなり続けてしまう——これを**ワインドアップ**（積分の「巻き上がり」）と呼ぶ。誤差の符号が反転しても、巻き上がった積分値がゆっくりとしか戻らないため、出力が反対側に大きく振れて**オーバーシュート**（行き過ぎ）する。
 
-上のコードでは「積分値そのものを出力上限にクランプする」という素朴な方法で対策している。これは完全な対策ではない（出力が上限に張り付いている間も、積分値の上限までは巻き上がってしまう）が、まず動かして効果を体感するには十分である。
+上のコードでは「積分値そのものを出力上限にクランプする」という単純な方法で対策している。これは完全な対策ではない（出力が上限に達したままの間も、積分値の上限までは巻き上がってしまう）が、まず動かして効果を体感するには十分である。
 
 **もっと踏み込みたい人へ**: このプロジェクトの実機用コントローラ（`firmware/vehicle/components/sf_controller_pid/include/pid.hpp`）は「条件付き積分」という、出力が飽和方向に押されている間だけ積分の更新を止める、より正確な方式を使っている。素朴な方法との違いを読み比べてみるとよい。
 
@@ -645,7 +645,7 @@ PI制御（比例＋積分）は定常偏差を消せるが、目標値が急に
 
 ここでも実機確認はプロペラを外すか固定した状態、かつSILSで先に確認してから、という7章の注意事項を守る。微分項はセンサのノイズを増幅しやすく、ゲインの選び方によっては高周波の振動が急に出ることがある。
 
-### 微分キックという落とし穴
+### 微分キックへの注意
 
 そのまま「誤差の微分」を使うと、目標値（スティック値）が階段状に変化するたびに、誤差も一瞬で大きく変化し、微分が急増してしまう——これを**微分キック**と呼ぶ。ACROのレート目標はスティックの12bit値からそのまま作られるため、目標値は常に細かく階段状に変化しており、誤差の微分をそのまま使うと常にノイズだらけの指令になってしまう。
 
@@ -892,7 +892,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 
 送信機との通信が途切れたらどうなるか。ファームウェアには、通信途絶を検知してから**3秒間は最後の指令のままホバーを試み、それでも復帰しなければ自動的に「着陸」状態へ遷移する**フェイルセーフが既に組み込まれている（電池電圧が危険域まで下がった場合も同様に着陸へ移行する）。この着陸状態に入ると、ファームウェアは自作コントローラの `onLanding()` を1回呼び出す。
 
-**もしこれを実装しないままにすると**、コントローラは「最後に受け取ったスティック値」をいつまでも目標として使い続けてしまう。通信が切れた瞬間のスティックが例えば「前進しながら回転」だった場合、機体はその指令のまま飛び続け、止まる手段がなくなる。`onLanding()` の実装は、この記事のコントローラで省略してはならない安全機構である。
+**もしこれを実装しないままにすると**、コントローラは「最後に受け取ったスティック値」をいつまでも目標として使い続ける。通信が切れた瞬間のスティックが例えば「前進しながら回転」だった場合、機体はその指令のまま飛び続け、止まる手段がなくなる。`onLanding()` の実装は、この記事のコントローラで省略してはならない安全機構である。
 
 ### 実装方針（実態に合った単純化）
 
@@ -914,7 +914,7 @@ void AppController::onLanding()
 
 `landing_active_` は次の `reset()`（次回ARM）で解除される——`IController::onLanding()` の設計上の約束事であり、上の `reset()` の実装で `landing_active_ = false` としているのはこのためである。
 
-この単純な実装には限界がある。着陸開始時にすでに大きく傾いていた場合、傾いたまま降下することになる。より踏み込んだ実装（例えば加速度センサから簡易的な傾き推定を足す等)は、この記事の範囲を超えるため扱わない——まずは「何もしないよりずっとまし」な、正直で単純な安全策を必ず入れる、ということを覚えてほしい。
+この単純な実装には限界がある。着陸開始時にすでに大きく傾いていた場合、傾いたまま降下することになる。より踏み込んだ実装（例えば加速度センサから簡易的な傾き推定を足す等)は、この記事の範囲を超えるため扱わない——まずは「何もしないよりずっとまし」な、機能を限った単純な安全策を必ず入れる、ということを覚えてほしい。
 
 この着陸則も、いきなり実機の自由飛行中に送信機の電源を切って試したりしない。まずSILSの通信途絶シナリオで `onLanding()` が呼ばれ、推力が意図通りに下がっていくことをログで確認する。実機で確かめる場合も、プロペラを外すか機体を固定した状態で、`onLanding()` が呼ばれた瞬間の挙動（回転が止まり推力が落ちていくこと）を確認するところから始める。
 
@@ -957,15 +957,15 @@ void AppController::onLanding()
    sf log analyze
    ```
 
-   `sf log analyze` はジャイロ統計・入力と応答の相関・振動の周波数解析などを表示してくれる。グラフで見たい場合は `sf log viz` を使う。
+   `sf log analyze` はジャイロ統計・入力と応答の相関・振動の周波数解析などを表示する。グラフで見たい場合は `sf log viz` を使う。
 
 ## 13. ゲインを自分で調整するには・次のステップ
 
 この記事の `kRollKp` 等の定数をソースコードに埋め込んだままでは、ゲインを変えるたびに再ビルド・再書き込みが必要になる。ファームウェアには **NVS**（Non-Volatile Storage。電源を切っても値が消えない保存領域）を使ったパラメータの仕組みがすでにあり、`param set` コマンドで飛行中にゲインを変えながら試すこと（ライブチューニング）ができる。自分のゲインをこの仕組みに乗せる場合は、`firmware/vehicle/components/sf_core/params.cpp` の `rate.roll.*` 等の登録パターンと、`firmware/vehicle/components/sf_controller_pid/pid_controller.cpp` の `loadParams()`/`reloadParams()` を読み、同じパターンで自分の定数をパラメータ化するとよい。
 
-### この先の道筋
+### この先の計画
 
-ACROモード（角速度制御）は、vehicle ファームが持つ制御則の中でもっとも単純なものである。この先には、機体の傾き（姿勢）を推定する**姿勢推定**、その推定値をもとに傾きそのものを目標へ追従させる**姿勢制御**、そしてPIDのような古典的な手法とは考え方の異なる**LQR/LQI**（線形二次レギュレータ／線形二次積分型制御）のような制御則が続く見通しである。これらはまだ記事になっていないが、いずれ本記事の続編として整備される予定である。全体の学習の道筋は `firmware/vehicle/docs/coding_and_education.md` の教育ロードマップにまとまっている。
+ACROモード（角速度制御）は、vehicle ファームが持つ制御則の中でもっとも単純なものである。この先には、機体の傾き（姿勢）を推定する**姿勢推定**、その推定値をもとに傾きそのものを目標へ追従させる**姿勢制御**、そしてPIDのような古典的な手法とは考え方の異なる**LQR/LQI**（線形二次レギュレータ／線形二次積分型制御）のような制御則が続く見通しである。これらはまだ記事になっていないが、いずれ本記事の続編として整備される予定である。全体の学習の順序は `firmware/vehicle/docs/coding_and_education.md` の教育ロードマップにまとまっている。
 
 さらに深掘りしたい場合は、以下を参照してほしい。
 
@@ -994,7 +994,7 @@ Concretely, by the end you will have written code that does the following:
 
 You will build this up one chapter at a time, ending with feedback control closed on all three axes (roll, pitch, yaw) — a controller that can genuinely fly the craft.
 
-This guide is also a first step toward eventually being able to write the entire vehicle firmware yourself. ACRO-mode PID control is the simplest control law this firmware has; getting comfortable here with Pub/Sub, Topics, and `IController` gives you the same foundation for whatever control law you write next — attitude control, or a different family of control law entirely (see the LQR/LQI mentioned in section 13).
+This guide is also a first step toward eventually being able to write the entire vehicle firmware yourself. ACRO-mode PID control is the simplest control law this firmware has; getting comfortable here with Pub/Sub, Topics, and `IController` gives you the same mechanism to build on for whatever control law you write next — attitude control, or a different family of control law entirely (see the LQR/LQI mentioned in section 13).
 
 ### Who This Guide Is For
 
@@ -1412,7 +1412,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 
 `compute()`, `reset()`, and `onModeChange()` are all declared as "pure virtual functions" inside `IController` (functions with no default body — you must implement them or the code will not compile). It's fine for the bodies to be empty for now; just write all three.
 
-Calling `ESP_LOGI` unconditionally at 400 Hz would eat into the 2.5 ms budget through logging latency alone. That's why `cycle_count_` throttles it down to roughly 1 Hz — this throttling pattern carries forward into every later chapter.
+Calling `ESP_LOGI` unconditionally at 400 Hz would consume part of the 2.5 ms time limit through logging latency alone. That's why `cycle_count_` throttles it down to roughly 1 Hz — this throttling pattern carries forward into every later chapter.
 
 ### Try It
 
@@ -1871,9 +1871,9 @@ What happens if the link to the transmitter drops? The firmware already has a bu
 
 **If you leave this unimplemented**, the controller keeps chasing "the last stick value it ever received" forever. If the stick happened to be commanding, say, "move forward while rotating" at the exact moment the link dropped, the craft keeps flying that command with no way to stop it. Implementing `onLanding()` is a safety mechanism this guide's controller must not skip.
 
-### Implementation Approach (An Honest Simplification)
+### Implementation Approach (A Deliberately Simple Design)
 
-This controller only handles ACRO — angular rate — and **has no mechanism to detect or correct attitude (tilt)**. So "returning the craft to level" is simply not possible in principle; all it can do is "stop rotating any further" and "ease off thrust and come down gently." This guide takes the following simple, honest approach:
+This controller only handles ACRO — angular rate — and **has no mechanism to detect or correct attitude (tilt)**. So "returning the craft to level" is simply not possible in principle; all it can do is "stop rotating any further" and "ease off thrust and come down gently." This guide takes the following simple approach that limits itself to what an angular-rate controller can do:
 
 - Set the target angular rate to zero on all three axes (ignore the sticks and stop any further rotation; if the craft was already close to level, it descends while staying roughly level as a side effect)
 - Starting from the thrust that was commanded the instant `onLanding()` is called, linearly ramp thrust down to zero over a fixed duration (3 seconds in this guide, `kLandingDescentS`)
@@ -1891,7 +1891,7 @@ void AppController::onLanding()
 
 `landing_active_` is cleared by the next `reset()` (the next ARM) — that's part of `IController::onLanding()`'s design contract, which is why `reset()` above sets `landing_active_ = false`.
 
-This simple implementation has a real limitation: if the craft was already tilted significantly when landing began, it comes down still tilted. A more sophisticated implementation (adding, say, a simple tilt estimate from the accelerometer) is beyond this guide's scope — the point to take away is simply that an honest, simple safety measure is always far better than nothing.
+This simple implementation has a real limitation: if the craft was already tilted significantly when landing began, it comes down still tilted. A more sophisticated implementation (adding, say, a simple tilt estimate from the accelerometer) is beyond this guide's scope — the point to take away is simply that a simple safety measure that does only what it can is always far better than nothing.
 
 Don't test this landing law by cutting the transmitter's power mid-flight during real free flight, either. First confirm in a SILS comm-loss scenario that `onLanding()` fires and thrust ramps down as intended, from the log. When you check on real hardware, start with the props off or the craft restrained, and confirm the behavior right at the moment `onLanding()` fires (rotation stops, thrust falls).
 
@@ -1942,7 +1942,7 @@ Leaving constants like `kRollKp` baked into the source means every gain change r
 
 ### Where This Goes From Here
 
-ACRO mode (rate control) is the simplest control law the vehicle firmware has. What comes next is **attitude estimation** (estimating the craft's tilt), **attitude control** (tracking a target tilt using that estimate), and eventually control laws built on a different foundation than classical PID entirely, such as **LQR/LQI** (Linear-Quadratic Regulator / Linear-Quadratic-Integral control). None of that exists as a guide yet, but it is expected to arrive as a sequel to this one. The overall learning roadmap is laid out in the educational roadmap section of `firmware/vehicle/docs/coding_and_education.md`.
+ACRO mode (rate control) is the simplest control law the vehicle firmware has. What comes next is **attitude estimation** (estimating the craft's tilt), **attitude control** (tracking a target tilt using that estimate), and eventually control laws built on an approach entirely different from classical PID, such as **LQR/LQI** (Linear-Quadratic Regulator / Linear-Quadratic-Integral control). None of that exists as a guide yet, but it is expected to arrive as a sequel to this one. The overall learning roadmap is laid out in the educational roadmap section of `firmware/vehicle/docs/coding_and_education.md`.
 
 For further reading:
 

@@ -77,7 +77,7 @@ sf upgrade --yes
 # 依存関係の再同期・GUIフラッシャの更新提案をスキップ
 sf upgrade --skip-deps --no-flasher
 
-# ローカル変更を諦めて公式の最新版だけを取り込む
+# ローカル変更を破棄して公式の最新版だけを取り込む
 sf upgrade --discard-local
 
 # 専用環境への移行を確認なしで実行する

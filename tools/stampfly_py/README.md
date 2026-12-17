@@ -62,7 +62,7 @@ tello = Tello(host="192.168.1.42")   # 機体の LAN IP を渡す
 | 回転 | `cw` `ccw`（度）| ✅ ブロック（到達まで）|
 | 絶対移動 | `go x y z speed` | ✅ |
 | 設定 | `speed x`（巡航速度 cm/s, set_speed）| ✅ verb 移動の既定速度に反映 |
-| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| ✅ POS_HOLD 速度指令へ橋渡し（送信停止で保持・スティックで即解除）|
+| マニュアル | `rc a b c d`（連続操作 = `send_rc_control`）| ✅ POS_HOLD 速度指令へ変換して渡す（送信停止で保持・スティックで即解除）|
 | 読み取り | `battery?` `height?` `attitude?` `speed?` `time?` `tof?` `temp?` `baro?` `acceleration?` `sdk?` `sn?` `wifi?` | ✅ |
 | 状態ストリーム | UDP:8890（`get_battery`/`get_height`/`get_distance_tof` 等が読む）| ✅ ~10Hz |
 | カメラ | `streamon` `streamoff` | ⚠️ ok を返すが映像は出ない（カメラ無し）|

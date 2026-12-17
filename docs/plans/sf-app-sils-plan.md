@@ -136,7 +136,7 @@ sf app sils my_ctrl
 | 同一ソース | `sf app build` と `sf app sils` が `firmware/apps/my_ctrl/*.cpp` を vehicle 本体の main コンポーネントに組み込む |
 | 既定挙動の維持 | app 無しの vehicle（既定実装）は現行と同じバイナリ挙動。SILS 再確認試験（vehicle / vehicle_old / workshop）に既存動作の破壊が無い |
 | 合格基準 | 既定テンプレート（PID と同等の `IController`）で既存シナリオ `alt_flight`・`acro_flight` が PASS する |
-| 分離 | app ごとに実機・SILS のビルド成果物が分かれ、app の切替でキャッシュ汚染が起きない |
+| 分離 | app ごとに実機・SILS のビルド成果物が分かれ、app の切替でキャッシュに別 app の内容が混入しない |
 | 3 OS | Windows（CMD）/ macOS / Ubuntu で同じコマンドが通る（パスに空白を含む場合を含む） |
 
 ## 4. 実装計画

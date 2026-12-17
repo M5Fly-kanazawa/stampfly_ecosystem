@@ -94,7 +94,7 @@ Model Fidelity（物理モデルが現実とどれだけ合っているか）を
 
 ### 段階的同定（Layer-by-Layer Identification）
 
-ACRO で土台を確定してから、上位層を1段ずつ積み上げる。各層の完成は次層の前提となる。
+ACRO のレート制御を確定してから、上位層を1段ずつ追加する。各層の完成は次層の前提となる。
 
 ```
 Layer 1: ACRO（レート制御）           ← プラント + レートPID + ジャイロ を確定
@@ -218,7 +218,7 @@ Layer 4: POSITION_HOLD                 ← + Flow + 位置PID
 
 ### Phase 4: 上位層の段階追加
 
-Phase 3 で土台が確定したら、Layer 2→3→4 の順に、各層をまず SILS の判定で検証してから実機検証する:
+Phase 3 で ACRO の同定が確定したら、Layer 2→3→4 の順に、各層をまず SILS の判定で検証してから実機検証する:
 
 | Phase | モード | 追加要素 | SILS 判定 |
 |-------|--------|---------|-----------|
@@ -412,7 +412,7 @@ Overall order: **① build the SILS → ② resume vehicle development → ③ f
 
 - **Phase 0**: Clean slate (achieved) — design docs + skeleton + ESKF/PID done; results of the old SILS (L1–L4, 2.27°/44 mm) are not part of the current results.
 - **Phase 1**: Rebuild the physics-based SILS (highest priority) — per RESET_PLAN P1–P4: integrate MuJoCo, rebuild the ESP-IDF shim, run the real loop on the host, finish the firmware last mile (mixer, motor output, estimator/controller factory, `@design` → `[OK]`). Gate: current ESKF+PID hovers in SILS + a complementary filter swaps in with no bench change.
-- **Phase 2**: HAL connection (hardware comes alive)
+- **Phase 2**: HAL connection (hardware starts operating)
 - **Phase 3**: First real flight — ACRO identification (key milestone)
 - **Phase 4**: Stack higher layers (STABILIZE → ALT_HOLD → POS_HOLD), each SILS-gated then hardware
 - **Phase 5**: Continuous model-fidelity calibration loop (post-flight). The concrete retrofit backlog (dead time, motor ODE, coefficient recalibration, flow-quality model, input replay) and the acceptance criterion (model-identity gate) are governed by `docs/architecture/simulation-policy.md` §6.

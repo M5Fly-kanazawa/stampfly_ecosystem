@@ -223,7 +223,7 @@ bool is_armed() {
 
 ### 論点 5: NVS namespace 分離
 
-**問題**: 現行 Workshop の `ws::set_channel()` は `nvs_set_u8(handle, "wifi_ch")` で共有 NVS namespace を汚染する。Workshop と vehicle のデュアルビルド環境で値が迷走する。
+**問題**: 現行 Workshop の `ws::set_channel()` は `nvs_set_u8(handle, "wifi_ch")` で共有 NVS namespace の値を上書きする。Workshop と vehicle のデュアルビルド環境で値が意図せず変わる。
 
 **解決策**:
 - vehicle は **`nvs_open("vehicle", ...)` namespace** を使う

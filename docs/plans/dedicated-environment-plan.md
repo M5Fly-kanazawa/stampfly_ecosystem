@@ -23,7 +23,7 @@
 |------|------|
 | 方針 | ecosystem 専用の **Python・ESP-IDF・ツール置き場・仮想環境を 1 つのフォルダに自己完結**させ、参加者の PC にある Python や ESP-IDF に一切依存しない。`setup_env` は設定ファイルに記録したパスを無条件に使う（探索をしない） |
 | 専用 Python | python-build-standalone（以下 PBS。管理者権限なしで展開できる CPython 配布物）の `install_only` 版 3.12.14（リリース 20260901）を固定。tkinter・venv・pip・SSL を同梱。Windows 版は VC ランタイム DLL も同梱（本計画作成時に配布物の中身と macOS 版の実動作を確認済み） |
-| 専用フォルダ | Windows `C:\StampFly`（ESP-IDF は非 ASCII・空白入りパスを嫌うため `%LOCALAPPDATA%` は使わない）、macOS/Linux `~/.stampfly`。環境変数 `SF_HOME` で上書き可 |
+| 専用フォルダ | Windows `C:\StampFly`（ESP-IDF は非 ASCII・空白入りパスで不具合が出やすいため `%LOCALAPPDATA%` は使わない）、macOS/Linux `~/.stampfly`。環境変数 `SF_HOME` で上書き可 |
 | 既存環境 | 触らない。`sf upgrade` が移行を提案し、承諾すれば専用環境を横に作って切り替える。旧環境の削除は手動（手順を文書化） |
 | 容量 | 約 5 GB（Phase F 実測、macOS・`--minimal`: Python 72 MB、ESP-IDF 647 MB、ツール置き場 4.1 GB = ESP32-S3 用ツールチェーン約 3 GB + 仮想環境）。sim 一式を含む通常インストールでは仮想環境が 1〜2 GB 増える。公式 ESP-IDF がある PC ではその分が二重になる |
 | 成果 | Python の版に起因する不具合が構造的に消える。tkinter が常にあるため matplotlib のウィンドウ表示は Tk で成立し、PyQt6 自動導入（209dd05f）は保険として残るだけになる。アンインストールはフォルダ 1 つの削除で完結 |

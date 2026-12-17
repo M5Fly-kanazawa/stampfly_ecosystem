@@ -45,7 +45,7 @@ frame 2=4(一過性)→**frame 3 以降ずっと 0**（14フレームで安定�
 - 実証: raw bin 5 のピーク → output bin 1 → phase 3072 → range (3072−22528)×0.094 = **−1828mm**（probe と完全一致）。
 - **修正**: RAW buffer には `output_bin + AMBIENT_BIN_STRIP(4)` に置く。
 
-### 修正3: result__stream_count を進める ★status 0 昇格の鍵
+### 修正3: result__stream_count を進める ★status 0 に昇格する条件
 - 旧モデルは `g_vl.ptr == 0x0086` 完全一致で stream++。だが driver の measurement 再開
   （`init_and_start_range`）は **MODE_START(0x0087) を末尾に含むブロック書き込み**（StartMeasurement=0x0001..0x0088,
   ClearInterruptAndStartMeasurement=0x0044..0x0088）。先頭ポインタは下位アドレスなので**完全一致では捕捉できず
@@ -94,7 +94,7 @@ cmake --build simulator/sils/build --target vl53_probe -j
 
 ---
 
-## 5. 確定済みの土台（再導出不要・実コードで裏取り済み）
+## 5. 確定済みの前提（再導出不要・実コードで裏取り済み）
 
 - **距離は peak phase の完全線形**: `range_mm = 0.093994 × (median_phase − zero_distance_phase)`
   （`vl53lx_core_support.c:403 VL53LX_range_maths`、runtime 定数 fast_osc=0xBCCC, gain_factor=1987,

@@ -10,7 +10,7 @@ vehicle の **POSITION_HOLD（位置保持）** が SILS で「飛び去る／�
 
 ### 一文で言うと
 
-> **加速度センサは「重力」と「機体の運動による加速度」を区別できない。水平に加速している間は、姿勢推定が本当の重力でなく『見かけの重力』の方を向いてしまい、制御が嘘の姿勢で動いて飛び去る。** これを、オプティカルフローから運動加速度を推定して差し引くことで解決した。
+> **加速度センサは「重力」と「機体の運動による加速度」を区別できない。水平に加速している間は、姿勢推定が本当の重力でなく『見かけの重力』の方を向き、制御が実際と異なる姿勢で動いて飛び去る。** これを、オプティカルフローから運動加速度を推定して差し引くことで解決した。
 
 ### 対象読者
 
@@ -43,11 +43,11 @@ POSITION_HOLD は位置を保つために機体を傾けて押し戻す。傾け
    重力を指す                       指す → 姿勢推定が θ だけ誤る
 ```
 
-定常的に `a_drift` で横にドリフトしていると、姿勢推定は重力でなく**見かけの重力の角度** `θ = atan(a_drift / g)` に張り付く。実測でドリフト加速度 ≈ 1.1 m/s² のとき `atan(1.1/9.81) ≈ 6.4°` で、推定 roll/pitch が ±6.5° に固まる現象として現れた。
+定常的に `a_drift` で横にドリフトしていると、姿勢推定は重力でなく**見かけの重力の角度** `θ = atan(a_drift / g)` で固定される。実測でドリフト加速度 ≈ 1.1 m/s² のとき `atan(1.1/9.81) ≈ 6.4°` で、推定 roll/pitch が ±6.5° に固まる現象として現れた。
 
-### 2.3 嘘の姿勢で制御が動く → 正のフィードバックで飛び去る
+### 2.3 実際と異なる姿勢で制御が動く → 正のフィードバックで飛び去る
 
-ジャイロ積分は本当の傾き（−48° などに増えていく真値）を追えるのに、accel-attitude 更新が「お前は水平（±6.5°）だ」と毎周期引き戻すため、**推定が真値に追従せず張り付く**。位置カスケードはその嘘の姿勢を信じて傾き指令を出すので、
+ジャイロ積分は本当の傾き（−48° などに増えていく真値）を追えるのに、accel-attitude 更新が毎周期、推定を水平（±6.5°）へ引き戻すため、**推定が真値に追従せず固定される**。位置カスケードはその実際と異なる姿勢に基づいて傾き指令を出すので、
 
 ```
 推定が「ほぼ水平」と誤認 → 制御は「もっと傾けないと」と判断
@@ -55,7 +55,7 @@ POSITION_HOLD は位置を保つために機体を傾けて押し戻す。傾け
       → 推定はますます水平と誤認 …（正のフィードバックで発散）
 ```
 
-これが POSITION_HOLD の飛び去り／タンブルの正体だった。旧 vehicle（87飛行）も同じ限界を持ち「かろうじて保持」止まりだった。
+これが POSITION_HOLD の飛び去り／タンブルの原因だった。旧 vehicle（87飛行）も同じ限界を持ち「かろうじて保持」止まりだった。
 
 ## 3. 試行錯誤の記録
 
@@ -68,15 +68,15 @@ pos_flight シナリオ（ロール単軸のステップ擾乱→保持）で 3 
 | 仮説 | 内容 | 判定 |
 |------|------|------|
 | **H1** | accel_bias_y が定常傾斜を吸収して est_roll をバイアス | **棄却**（定常で ba_y ≈ 0.008 m/s²、含意 roll 0.05°。16° のバイアスを全く説明しない） |
-| **H2** | 加速度計の測定値（推力方向＝見かけの重力）による姿勢汚染 | **確定**（est_roll が ±6.5° に張り付き、真値が発散） |
+| **H2** | 加速度計の測定値（推力方向＝見かけの重力）による姿勢への誤差混入 | **確定**（est_roll が ±6.5° に固定され、真値が発散） |
 
-### 3.2 効かなかった案（減重・凍結系は全滅）
+### 3.2 効かなかった案（減重・凍結系はすべて失敗）
 
 | 案 | 考え方 | 結果 | なぜダメか |
 |----|--------|------|-----------|
-| **A. 推力補償（適応R減重）** | 推力モデルで「加速中」を検知し accel を弱める | 全 k で悪化 | **鶏卵問題**：減重量を「汚染された推定姿勢」から計算 → 推定は水平と思い込む → 減重が効かず accel が水平へ引く悪循環 |
+| **A. 推力補償（適応R減重）** | 推力モデルで「加速中」を検知し accel を弱める | 全 k で悪化 | **鶏卵問題**：減重量を「誤差が混入した推定姿勢」から計算 → 推定は水平に近い値になる → 減重が効かず accel が水平へ引く悪循環 |
 | **B. accel-bias フリーズ** | 飛行中に accel バイアス推定を凍結 | 悪化 | H1 棄却どおりバイアスは無関係。自由度を奪うと更に不安定 |
-| **D. 速度しきい値減重** | フロー速度が大きい時 accel を弱める | 全滅（90〜260m） | accel の**アンカーを外す**とジャイロ積分のドリフトが勝って全軸が流れる |
+| **D. 速度しきい値減重** | フロー速度が大きい時 accel を弱める | すべて失敗（90〜260m） | accel による重力方向の拘束を外すとジャイロ積分のドリフトが勝って全軸で推定がずれる |
 
 **共通の教訓：accel の重みを下げる（アンカーを外す）方向は全て失敗する。** ジャイロ単独では姿勢を保てないため、accel は必要。問題は accel が**間違った方向**を指すことなので、弱めるのでなく**正しく直す**必要がある。
 
@@ -92,7 +92,7 @@ accel を弱めるのでなく、**運動加速度 `a_kin` を独立な情報源
 
 `a_kin` は **オプティカルフロー速度の微分**から得る。フロー速度は加速度センサと独立なので、循環（自身で自身を補正する）にならない。ホバー中は `a_kin ≈ 0` で素の更新に一致し、加速中だけ補正が働く。
 
-### 3.4 網羅テストが「軸非対称バグ」を炙り出した（重要）
+### 3.4 網羅テストが「軸非対称バグ」を検出した（重要）
 
 ここで決定的な発見があった。それまでの pos_flight は**ロール単軸**しか試していなかった。**個別軸のシナリオ（pos_roll / pos_pitch / pos_diag / pos_yaw）と数値判定**を新設して全軸で検証したところ：
 
@@ -137,7 +137,7 @@ accel を弱めるのでなく、**運動加速度 `a_kin` を独立な情報源
 
 | 構成 | 位置速度ゲイン vel.kp | 斜め複合の挙動 |
 |------|----------------------|----------------|
-| 旧（汚染推定） | 0.3 が限界（0.5 で発散） | marginal hold（~5m 大振動、原点に収束せず残留3m） |
+| 旧（誤差混入の推定） | 0.3 が限界（0.5 で発散） | marginal hold（~5m 大振動、原点に収束せず残留3m） |
 | **新（推定修正後）** | **0.8**（安定基盤 0.7〜0.9） | **タイト収束（~1m 塊、残留 ±0.1m）** |
 
 「制御調整は限界、ボトルネックは推定」という以前の結論どおり、**推定を直すことが制御を解放した**。
@@ -176,7 +176,7 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 
 ## 5. テスト方法（網羅テストの作り方）
 
-今回の鍵は「ロール単軸だけ試して満足しない」こと。**個別軸 → 複合**の構成と**物理真値の数値判定**を導入した。詳細は `simulator/sils/scenarios/TEST_MATRIX.md`。
+今回重要だったのは「ロール単軸だけ試して満足しない」こと。**個別軸 → 複合**の構成と**物理真値の数値判定**を導入した。詳細は `simulator/sils/scenarios/TEST_MATRIX.md`。
 
 - **個別軸 → 複合**：`pos_roll`（ロール単独）→ `pos_pitch`（ピッチ単独）→ `pos_flight`（斜め複合 capstone）→ `pos_yaw`（機首を回して保持）
 - **数値判定**：`.expect` に `metric <name> <op> <value> in <t0> <t1>` を追加し、`trajectory.csv` の真値＋推定から G2（推定追従）/G3（有界・タイト）/G4（非飽和）を機械判定。従来はログ文字列（≈G1）だけだった
@@ -194,13 +194,13 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 
 ### 残課題の優先度
 
-1 と 3 は短く、2 と 4 は別フェーズ。今回の修正は**根本原因（姿勢推定の汚染による飛び去り）の解消**であり、入口過渡の整定をさらに詰めるのは制御チューニングの上積み（独立した課題）である。
+1 と 3 は短く、2 と 4 は別フェーズ。今回の修正は**根本原因（姿勢推定への誤差混入による飛び去り）の解消**であり、入口過渡の整定をさらに詰めるのは制御チューニングの上積み（独立した課題）である。
 
 ### 更新 — 初の実機 POS_HOLD 飛行（2026-06-22, log 20260622T161055）
 
-残課題#4（実機未検証）に着手。狭い部屋・手放しで POS_HOLD 飛行 → SILS のような即タンブルではなく、**周期約9.4秒・振幅 ±0.37→0.62m と成長する緩い水平振動（不安定リミットサイクル）**で壁に激突。同時刻の ALT_HOLD は単調ドリフトのみ（振動なし）で、振動が**閉じた位置ループ固有**であることを切り分けた。フローは健全（SQUAL 79–184）、姿勢の張り付きも無し（α-β 補償は実機でも有効）。
+残課題#4（実機未検証）に着手。狭い部屋・手放しで POS_HOLD 飛行 → SILS のような即タンブルではなく、**周期約9.4秒・振幅 ±0.37→0.62m と成長する緩い水平振動（不安定リミットサイクル）**で壁に激突。同時刻の ALT_HOLD は単調ドリフトのみ（振動なし）で、振動が**閉じた位置ループ固有**であることを切り分けた。フローは健全（SQUAL 79–184）、姿勢推定の固定も無し（α-β 補償は実機でも有効）。
 
-**真因**: 同定（`analysis/scripts/poshold_loop_design.py`）で、実機の「指令傾き→実測水平速度」の実効ゲインが**約 0.4 g しかない**（傾き未達＋フロー速度の過小読み）。これが内側(速度)ループ帯域を外側(位置)ループより下げ、カスケードの時間スケール分離を壊して発散。**SILS は理想フロー（K=g, ノイズ無し）ゆえ安定 = 残課題#1「入口過渡」の実機での正体はこのゲイン不足による不安定**だった。
+**真因**: 同定（`analysis/scripts/poshold_loop_design.py`）で、実機の「指令傾き→実測水平速度」の実効ゲインが**約 0.4 g しかない**（傾き未達＋フロー速度の過小読み）。これが内側(速度)ループ帯域を外側(位置)ループより下げ、カスケードの時間スケール分離を壊して発散。**SILS は理想フロー（K=g, ノイズ無し）ゆえ安定 = 残課題#1「入口過渡」の実機での原因はこのゲイン不足による不安定**だった。
 
 **暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントへの band-aid**。真の tight hold には**ゲイン不足の根治**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
 
@@ -245,8 +245,8 @@ roll/pitch stuck near ±6.5°.
 ### 2.3 The controller flies on a wrong attitude → positive-feedback fly-away
 
 The gyro integration tracks the true (growing) tilt, but the accel-attitude update keeps
-pulling the estimate back to "level", so the estimate STICKS instead of tracking truth.
-The position cascade trusts that wrong attitude and commands more tilt → more acceleration
+pulling the estimate back to "level", so the estimate stays fixed instead of tracking truth.
+The position cascade acts on that wrong attitude and commands more tilt → more acceleration
 → more deviation → diverges. The proven old vehicle (87 flights) had the same limit
 ("marginally holds").
 
@@ -256,7 +256,7 @@ The position cascade trusts that wrong attitude and commands more tilt → more 
 
 - **H1** (accel_bias_y absorbs the steady tilt): **rejected** — ba_y ≈ 0.008 m/s² explains
   none of the 16° bias.
-- **H2** (specific-force / apparent-gravity contamination): **confirmed** — est sticks at
+- **H2** (specific-force / apparent-gravity contamination): **confirmed** — est stays fixed at
   ±6.5° while truth diverges.
 
 ### 3.2 What did NOT work (all the down-weight / freeze ideas)
@@ -281,7 +281,7 @@ the TRUE attitude error. At hover `a_kin ≈ 0` and it reduces to the plain upda
 
 The old pos_flight tested ROLL ONLY. Adding per-axis scenarios (pos_roll/pitch/diag/yaw)
 with numerical gates showed Exp C held roll/yaw but **diverged on pitch (98 m) and the
-diagonal** — symmetric code, asymmetric result. The cause was the **naive flow-velocity
+diagonal** — symmetric code, asymmetric result. The cause was the **plain flow-velocity
 derivative**: (1) it spiked to ±30 m/s² on jittery flow timing, and (2) being a high-pass,
 it **washed out the SUSTAINED (DC) acceleration** and passed only oscillation. Each axis
 held alone, but the diagonal (both axes at once) diverged, with no robust parameter point.

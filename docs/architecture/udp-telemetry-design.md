@@ -85,7 +85,7 @@ WiFi CLI タスクのスタック 4096B に対して SendItem (342B) + ws_batch_
 | パケットロス | 19% | 5% | **0%** |
 | ESP-NOW操縦 | 不可 | 困難 | **正常** |
 
-### 核心的知見
+### 要点
 
 **ESP32 の lwIP sendto() は1回あたり ~2.5ms の固定オーバヘッドを持つ。**
 ペイロードサイズ（117B〜950B）による差はない。
@@ -100,7 +100,7 @@ ESP-NOW との共存品質を決めるのはデータ量ではなく **sendto() 
 | 0x4F ステータス（v4） | v3（電池・状態・レート PID ゲイン・電流、57 バイト）の後ろに、ToF の診断値（下向き・前方: range status・信号レート・環境光レート・σ）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・統合パケットのエントリ棄却・テキストログの断った行数）を追記 | 1 Hz、224 バイト。PC は全長で版を選ぶ: 17・53・57・224 |
 | 0x51 テキストログ | `ESP_LOG` の行を、機体時刻・切り詰めのフラグ・直前に失われた行数つきで、順序どおりに。[Header 4B][レコード（8B ヘッダ＋本文）…][Checksum 1B]。ヘッダの `sample_count` はレコード数、`sequence` はテキストパケット専用の通し番号 | 待つ行があるときだけ、最大 100 ms ごと（毎秒 10 個まで）、最大 1029 バイト |
 
-**sendto の回数の見積り（§3 の核心的知見に従う）:** 電波の費用は `sendto()` の呼び出し回数で決まる（約 2.5 ms/回）ので、テキストパケットは 50 Hz の周期 5 回に 1 回までに間引く。統合パケットの毎秒 50 回（電波の 12.5 %）に対し、最悪でも毎秒 10 回の追加（2.5 %）で、行が無い間は 0 回。1 パケットのレコードは 1024 バイトまで（最長のレコード 392 バイトが 2 つ入る）。ログの嵐でもテキスト側の負担は 10.3 KB/s で、取得の数値ストリーム（約 48〜66 KB/s）を圧迫しない。
+**sendto の回数の見積り（§3 の要点に従う）:** 電波の費用は `sendto()` の呼び出し回数で決まる（約 2.5 ms/回）ので、テキストパケットは 50 Hz の周期 5 回に 1 回までに間引く。統合パケットの毎秒 50 回（電波の 12.5 %）に対し、最悪でも毎秒 10 回の追加（2.5 %）で、行が無い間は 0 回。1 パケットのレコードは 1024 バイトまで（最長のレコード 392 バイトが 2 つ入る）。ログが大量に出る場合でもテキスト側の負担は 10.3 KB/s で、取得の数値ストリーム（約 48〜66 KB/s）を圧迫しない。
 
 **欠落を見えるようにする:** ① 行を断った数は、次に入る行の `dropped_before`（255 で飽和）として欠落の位置で伝え、正確な合計はステータス v4 の `text_dropped_lines`。② テキストパケットが途中で失われたことは通し番号の飛びから PC が数え、バンドルの `meta.json` の `capture.text_packets_lost` に書く。③ 1 行が上限（384 バイト）を超えて切られたことはレコードのフラグで伝える。④ 取得が無い間はリングへ書かず、欠落とも数えない（取得は「今」から始まる）。数値ストリームの欠落は従来どおり統合パケットの通し番号の飛びで見る。
 
@@ -138,7 +138,7 @@ Bandwidth calculations showed feasibility, but missed the key fact:
 **sendto() block time is independent of packet size** (~2.5ms/call
 whether 117B or 840B).
 
-265 calls/sec × 2.5ms = 66% radio occupancy → ESP-NOW starved.
+265 calls/sec × 2.5ms = 66% radio occupancy → ESP-NOW gets no radio time.
 
 **Lesson: sendto() overhead is per-call, not per-byte.**
 
@@ -192,7 +192,7 @@ The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of m
 | 0x4F status (v4) | After v3 (battery, state, rate-PID gains, current; 57 bytes) it appends the ToF diagnostics (downward and front: range status, signal rate, ambient rate, sigma), the loop-timing counters of both 400Hz tasks, the non-finite counters and the loss counters of the log paths (`log_stream` overflow, `sendto` failures, entries refused by the unified packet, lines refused by the text-log ring) | 1 Hz, 224 bytes. The PC picks the version by the total length: 17, 53, 57, 224 |
 | 0x51 text log | The `ESP_LOG` lines, in order, with the vehicle time, a truncation flag and the number of lines lost just before. [Header 4B][record (8B header + text) ...][Checksum 1B]. `sample_count` of the header is the number of records, `sequence` is a counter of its own for text packets | Only while lines wait, at most every 100 ms (up to 10 per second), at most 1029 bytes |
 
-**Estimate of sendto calls (following the key insight of section 3):** the radio cost is set by the number of `sendto()` calls (about 2.5 ms each), so a text packet is sent at most on every 5th 50 Hz cycle. Against the 50 calls/s of the unified packet (12.5 % of the radio), the worst case adds 10 calls/s (2.5 %), and none while no line waits. The records of one packet are at most 1024 bytes (two longest records of 392 bytes fit). Even in a log storm the text exit costs 10.3 KB/s and does not squeeze the numeric stream of the capture (about 48 to 66 KB/s).
+**Estimate of sendto calls (following the key insight of section 3):** the radio cost is set by the number of `sendto()` calls (about 2.5 ms each), so a text packet is sent at most on every 5th 50 Hz cycle. Against the 50 calls/s of the unified packet (12.5 % of the radio), the worst case adds 10 calls/s (2.5 %), and none while no line waits. The records of one packet are at most 1024 bytes (two longest records of 392 bytes fit). Even when a very large number of log lines is produced, the text exit costs 10.3 KB/s and does not squeeze the numeric stream of the capture (about 48 to 66 KB/s).
 
 **Making loss visible:** (1) The number of refused lines travels with the next line that enters as its `dropped_before` (saturating at 255), at the place of the loss; the exact total is the status v4 field `text_dropped_lines`. (2) The PC counts text packets lost on the way from jumps of the sequence and writes `capture.text_packets_lost` into `meta.json` of the bundle. (3) A line cut at the limit (384 bytes) is flagged in the record. (4) While no capture is active nothing is written to the ring and nothing is counted as lost (a capture starts from "now"). Loss of the numeric streams is still seen as jumps of the unified-packet sequence.
 

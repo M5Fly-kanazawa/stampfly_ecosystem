@@ -164,7 +164,7 @@ custom change. This is the smallest first step toward what
 `docs/architecture.md` §2.5 calls "implement `IController` and swap it in for
 the existing one".
 
-## 2. How Far This Example Goes (an honest scope statement)
+## 2. How Far This Example Goes (scope statement)
 
 **This example does not fly real hardware.** `IController` has no runtime
 factory — the real firmware picks its controller at COMPILE TIME with **one

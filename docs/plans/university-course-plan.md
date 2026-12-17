@@ -67,9 +67,9 @@
   （`SimulatedStampFly`）へ切り替える。学生が実機を持っていない状況でも全回の大半が
   自己完結して進められることが、15 回カリキュラムの前提になっていた。次に作るときも
   この「実機無しでも進める」性質は維持する。
-- **Tello 互換 API を土台にしていた事実**: `stampfly_edu` の SDK は Tello ドローン用
+- **Tello 互換 API をもとにしていた事実**: `stampfly_edu` の SDK は Tello ドローン用
   Python ライブラリ（`djitellopy`）と同じ命令名（`takeoff()`・`move_forward()`・
-  `send_rc_control()` 等）を土台にしていた。既存の Tello 学習資料・書籍がそのまま
+  `send_rc_control()` 等）をもとにしていた。既存の Tello 学習資料・書籍がそのまま
   流用できる利点があった。
 
 ## 5. 次に作るときの条件

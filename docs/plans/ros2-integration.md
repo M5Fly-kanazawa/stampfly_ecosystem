@@ -4,7 +4,7 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-> **2026-09-13 更新:** 旧ブリッジ実装 `ros/stampfly_bridge`（`stampfly_msgs` を含む。WebSocket:80 でのテレメトリ受信＋UDP:8888 での独自バイナリ制御パケット送信、対象は `firmware/vehicle_old` 専用）と、その配線調査メモ `docs/architecture/ros2-udp-debug.md` は、`vehicle_old` の削除に伴い 2026-09-13 に削除した（タグ `archive/2026-09-13`。原文は `git show archive/2026-09-13:ros/README.md` 等で参照できる）。旧ブリッジは削除前の時点で、対象としていた `vehicle_old` の最終版とも、現行 `firmware/vehicle` とも、いずれとも通信できない状態だった（詳細は §1「現状」）。本書はこれを踏まえ、現行 vehicle の外部 API を土台にした**再設計の計画**として全面的に書き直したものである。
+> **2026-09-13 更新:** 旧ブリッジ実装 `ros/stampfly_bridge`（`stampfly_msgs` を含む。WebSocket:80 でのテレメトリ受信＋UDP:8888 での独自バイナリ制御パケット送信、対象は `firmware/vehicle_old` 専用）と、その配線調査メモ `docs/architecture/ros2-udp-debug.md` は、`vehicle_old` の削除に伴い 2026-09-13 に削除した（タグ `archive/2026-09-13`。原文は `git show archive/2026-09-13:ros/README.md` 等で参照できる）。旧ブリッジは削除前の時点で、対象としていた `vehicle_old` の最終版とも、現行 `firmware/vehicle` とも、いずれとも通信できない状態だった（詳細は §1「現状」）。本書はこれを踏まえ、現行 vehicle の外部 API をもとにした**再設計の計画**として全面的に書き直したものである。
 
 ## 1. 概要
 
@@ -21,7 +21,7 @@ ROS2 連携は方針として維持する（プロジェクトオーナー決定
 
 ### 現行 vehicle の外部 API 一覧
 
-再設計の土台となる、現行 `firmware/vehicle` が実際に話す通信（2026-09-13 時点。詳細は `docs/architecture/tello-api-reference.md`）:
+再設計のもとになる、現行 `firmware/vehicle` が実際に話す通信（2026-09-13 時点。詳細は `docs/architecture/tello-api-reference.md`）:
 
 | ポート/経路 | 方向 | 内容 | 定義ファイル |
 |---|---|---|---|

@@ -55,7 +55,7 @@ idf.py flash monitor
 - **ヘッダー**: `include/vl53lx_platform.h`
 - **実装**: `src/vl53lx_platform.c`
 
-プラットフォーム層は、VL53LXドライバとESP-IDF I2C master APIの橋渡しを行います：
+プラットフォーム層は、VL53LXドライバとESP-IDF I2C master APIの間で、レジスタの読み書きを変換します：
 
 - `VL53LX_PlatformInit()` - I2Cデバイスの登録
 - `VL53LX_ReadByte()` - 8ビットレジスタ読み出し
