@@ -190,7 +190,7 @@ Python プログラムからは `tools/stampfly_py/` に2つの入口がある�
 
 ### About This Document
 
-The main `firmware/vehicle` firmware speaks DJI Tello SDK-compatible text commands over UDP. This document is the current specification extracted from the implementation (`firmware/vehicle/tasks/api_task.cpp`, `firmware/vehicle/components/sf_telemetry/`), and is the primary reference for running Tello Python programs such as `djitellopy` against StampFly. See `firmware/vehicle/docs/operation_manual.md` for real-vehicle operating procedures.
+The main `firmware/vehicle` firmware accepts DJI Tello SDK-compatible text commands over UDP. This document is the current specification extracted from the implementation (`firmware/vehicle/tasks/api_task.cpp`, `firmware/vehicle/components/sf_telemetry/`), and is the primary reference for running Tello Python programs such as `djitellopy` against StampFly. See `firmware/vehicle/docs/operation_manual.md` for real-vehicle operating procedures.
 
 ### Connection
 

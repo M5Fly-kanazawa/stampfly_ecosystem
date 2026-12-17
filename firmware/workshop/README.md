@@ -181,7 +181,7 @@ Workshop は vehicle の `StateTask`・`ImuTask`・`Failsafe`（ToF の出力が
 
 | 場面 | Workshop での挙動 |
 |------|------------------|
-| 地上（ARM 前） | **ARM を拒否する**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF のサンプルが 1 s 途切れずに届く）まで拒否が続くので、復帰後も約 1 s 待つ |
+| 地上（ARM 前） | **ARM を受け付けない**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF のサンプルが 1 s 途切れずに届く）まで ARM を受け付けない状態が続くので、復帰後も約 1 s 待つ |
 | ARM 中・地上（ARMED_GROUND） | 自動で DISARM（モータ停止） |
 | 飛行中・ACRO / STABILIZE（既定） | **強制着陸しない**。LED と音で警告するだけで、学習者のコード（`loop_400Hz()`）はそのまま動き続ける |
 | 飛行中・ALT_HOLD / POS_HOLD（送信機のモードスイッチ） | LANDING に入り、**モータを止める**（下記） |
@@ -259,10 +259,10 @@ sf competition hover-time / score
 |---------|-----|
 | Build error | Clean build with `sf lesson build -c` |
 | Port not found | Check the USB cable, diagnose with `sf doctor` |
-| Motors do not spin | Check the ARM state (`ws::is_armed()`); also see chapter 7 (a silent ToF refuses ARM) |
+| Motors do not spin | Check the ARM state (`ws::is_armed()`); also see chapter 7 (ARM is refused while the ToF output has stopped) |
 | No telemetry | Check that you are connected to the WiFi AP |
 
-## 7. Behaviour when the downward ToF goes silent
+## 7. Behaviour when the downward ToF output stops
 
 ### What applies
 

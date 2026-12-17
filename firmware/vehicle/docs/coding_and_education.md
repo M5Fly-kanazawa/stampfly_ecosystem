@@ -325,14 +325,14 @@ Workshop 向けの **Lesson 形式 Example** は別系統で、L0 Tier の `ws::
 | Lesson 9 (Estimation) | L0 | `XX_complementary_filter`, `14_attitude_estimation`（L1 で再学習）|
 | Lesson 10 (API) | L0 | `20_pubsub_basics`（L1 で再学習）|
 
-**学習導線の意図**: Workshop で L0 を経験 → 興味のある層で L1〜L2 の Example を読み返して深める → L1 で自分の差し替え（21〜23）を作る、という階段。詳細は [`workshop_migration.md`](workshop_migration.md) を参照。
+**学習導線の意図**: Workshop で L0 を経験 → 興味のある層で L1〜L2 の Example を読み返して深める → L1 で自分の差し替え（21〜23）を作る、という順序。詳細は [`workshop_migration.md`](workshop_migration.md) を参照。
 
 ## 4. チュートリアル計画
 
 ### チュートリアル構成
 
 各階層（L0 Workshop 〜 L3 BSP）の道具・雛形・資料・講習の整備状況は
-`PROJECT_PLAN.md` §16「整備状況の地図」で追う。かつてここにあった一本道の
+`PROJECT_PLAN.md` §16「整備状況の地図」で追う。かつてここにあった固定順の
 章立て（Ch.1〜10）は、`sf app`・`sf lesson` の全階層対応という方針に
 合わないため廃した。新しいチュートリアルを追加する際は §16 の表を更新する。
 
@@ -341,7 +341,7 @@ Workshop 向けの **Lesson 形式 Example** は別系統で、L0 Tier の `ws::
 | 配慮 | 具体策 |
 |------|--------|
 | 環境構築の簡略化 | `sf doctor` で環境チェック、問題を自動診断 |
-| つまずきポイントの先回り | READMEに「よくあるエラーと対処」セクション |
+| 受講者が失敗しやすい箇所の事前の対処 | READMEに「よくあるエラーと対処」セクション |
 | 段階的な成功体験 | LEDが光る → センサ値が見える → モーターが回る → 飛ぶ |
 | コピペで動く | 各Exampleはコピペして即ビルド可能 |
 | 改造の余地を示す | 「ここを変えてみよう」セクション |
@@ -418,7 +418,7 @@ Each Example must be:
 ## 4. Tutorial Plan
 
 The tool/template/reference/lesson coverage for each layer (L0 Workshop through L3 BSP) is
-tracked in `PROJECT_PLAN.md` §16 ("Coverage Map"). The single-track chapter list (Ch.1-10)
+tracked in `PROJECT_PLAN.md` §16 ("Coverage Map"). The fixed-order chapter list (Ch.1-10)
 once here was dropped because it does not match the all-layer `sf app`/`sf lesson` policy.
 
 ## 5. Implementation Priority

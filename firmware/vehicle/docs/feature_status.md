@@ -104,7 +104,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | **地上モード変更＋ALT/POS 自動離陸**（仕様変更） | 「設置時のモード変更が最も安全なのにできないのは不自然」。制御器に鉛直フェーズ（Grounded=推力ゼロ/TakeoffClimb/Airborne）導入 | 4220de1 |
 | **2チャネル LED UI**（本体=モード色、StampS3=システム状態） | 「3つの LED の使い分けができていない」— disarm 中のモード視認の要望 | b5bba36 |
 | **地磁気校正の配線**（magcal＋起動時磁気参照捕捉＋未校正は融合から自動除外） | 「校正機能がない」— 移植済みだが未配線の MagCalibrator を発見し配線 | 9598dd7 |
-| **INIT 停止根治**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask に処理が回ってこない。SILS では CPU 飽和が見えない教訓 | b4f4800 |
+| **INIT 停止の原因除去**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask に処理が回ってこない。SILS では CPU 飽和が見えない教訓 | b4f4800 |
 | ARM の press-toggle 化 | 実機でボタン押下中のみ ARM される誤実装が発覚（コントローラの ARM はモーメンタリ） | — |
 | 設計保留事項の確定（A1〜A6） | レビューで設計保留 → ユーザー決定: 自動着陸 verb / WiFi 両対応 / 相補フィルタ ToF / ReloadParams / 衝撃検出 400Hz | 5コミット |
 | 運用安全の小品 | `param save` の armed 拒否（フラッシュ停止対策）／`reboot` の armed 拒否（モータ停止対策）／起動音の2秒遅延（esptool 窓回避）／ControlTask 通知ウォッチドッグ／`param reset` | — |

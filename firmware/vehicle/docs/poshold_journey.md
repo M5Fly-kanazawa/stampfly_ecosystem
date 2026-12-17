@@ -16,7 +16,7 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 ### 一文で言うと
 
-> **POS_HOLD は「位置→速度→姿勢→レート」の4段カスケードを全部成立させる到達点であり、その途中で (1) 加速度センサが水平加速中に「見かけの重力」を指す原理的問題と、(2) 理想化された SILS では再現できない実機モータの権限不足、という2つの課題があった。前者は運動加速度補償（α-β トラッカ）で根治し、後者は実機同定でプラントを作り直して設計し直すことで、定点保持 ±6〜7cm を達成した。**
+> **POS_HOLD は「位置→速度→姿勢→レート」の4段カスケードを全部成立させる到達点であり、その途中で (1) 加速度センサが水平加速中に「見かけの重力」を指す原理的問題と、(2) 理想化された SILS では再現できない実機モータの権限不足、という2つの課題があった。前者は運動加速度補償（α-β トラッカ）で原因を除き、後者は実機同定でプラントを作り直して設計し直すことで、定点保持 ±6〜7cm を達成した。**
 
 ## 2. そもそも POS_HOLD はなぜ難しいのか
 
@@ -31,13 +31,13 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 外側ほど遅く、内側ほど速い ── この **時間スケール分離** がカスケードの大原則であり、これが崩れると発散する。POS_HOLD が成立するということは、**この4段すべてが安定し、かつ正しい帯域配分で整合している**ことの証明になる。
 
-### この機体固有のハンデ
+### この機体固有の制約
 
-| ハンデ | 内容 |
+| 制約 | 内容 |
 |--------|------|
 | **絶対位置センサが無い** | GPS 無し・屋内。位置は **オプティカルフロー（床を見るカメラ）速度の積分** と ToF 高度のみ。原理的にドリフトしやすい |
 | **加速度センサの原理的限界** | 水平加速中に「重力の向き」を判別できなくなる（§3 で詳述） |
-| **モータが非力** | 実機モータの **トルク効きが理論値の 0.4〜0.7 倍**。制御権限そのものが足りない（§4 で詳述） |
+| **モータの出力が小さい** | 実機モータの **トルク効きが理論値の 0.4〜0.7 倍**。制御権限そのものが足りない（§4 で詳述） |
 | **37g の軽量機** | 外乱に弱く、リミットサイクル（自励振動）を起こしやすい |
 
 ## 3. 第一の課題 — 加速度センサが実際と異なる重力方向を指す
@@ -72,9 +72,9 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 最悪なのは、これが **正のフィードバックループ** を作ること。
 
 ```
-推定が「ほぼ水平」と誤認 → 制御は「もっと傾けないと」と判断
+推定姿勢が実際より水平に近い値になる → 制御が傾き指令を増やす
    → 実機はさらに傾く → さらに加速 → さらに見かけの重力がズレる
-      → 推定はますます水平と誤認 …（発散）
+      → 推定姿勢はさらに水平に近い値になる …（発散）
 ```
 
 ジャイロ積分は本当の傾き（真値）を追えているのに、加速度更新が毎周期、推定を水平に近づける向きに引き戻すため、推定が真値に追従できず固定される。**旧 vehicle（87飛行の実績機）も同じ限界で「かろうじて保持」止まり**だった。
@@ -83,11 +83,11 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 | 案 | 考え方 | なぜダメか |
 |----|--------|-----------|
-| 推力補償（適応R減重） | 推力モデルで加速を検知し accel を弱める | **鶏卵問題**：減重量を誤差が混入した推定姿勢から計算 → 推定は水平に近い値になる → 減重が効かない |
+| 推力補償（適応R減重） | 推力モデルで加速を検知し accel を弱める | **循環依存**（減重量が推定姿勢に依存し、推定姿勢が減重の効きに依存する）：減重量を誤差が混入した推定姿勢から計算 → 推定は水平に近い値になる → 減重が効かない |
 | accel バイアス凍結 | 飛行中バイアス推定を止める | バイアスは無関係。自由度を奪うと更に不安定 |
-| 速度しきい値による減重 | フロー速度が大きい時 accel を弱める | **アンカーを外す** とジャイロ単独ではドリフトが勝ち全軸が流れる（90〜260m 飛び去り） |
+| 速度しきい値による減重 | フロー速度が大きい時 accel を弱める | **加速度計による重力方向の補正を外す** とジャイロ単独ではドリフトが支配的になり全軸の位置がずれ続ける（90〜260m 逸脱） |
 
-**教訓：accel の重みを下げる方向は全部失敗する。** ジャイロ単独では姿勢を保てないので加速度アンカーは必須。問題は accel が **間違った方向** を指すことなので、弱めるのではなく **正しく直す** 必要がある。
+**教訓：accel の重みを下げる方向は全部失敗する。** ジャイロ単独では姿勢を保てないので加速度計による重力方向の補正は必須。問題は accel が **間違った方向** を指すことなので、弱めるのではなく **正しく直す** 必要がある。
 
 ### 3.4 効いた解 — α-β トラッカで運動加速度を差し引く
 
@@ -125,13 +125,13 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 ### 3.5 SILS で検出した問題から得た方法論の教訓
 
-この軸非対称バグは **単軸テストでは隠れていた**（当初は roll 単軸しか試していなかった）。**個別軸（pos_roll / pos_pitch / pos_diag / pos_yaw）→ 複合（pos_flight）** の網羅テスト構成と、物理真値の **数値判定**（`.expect` に `metric <name> <op> <value> in <t0> <t1>`）を導入して初めて、ピッチ軸の発散という重大バグが見えた。
+この軸非対称バグは **単軸テストでは検出できなかった**（当初は roll 単軸しか試していなかった）。**個別軸（pos_roll / pos_pitch / pos_diag / pos_yaw）→ 複合（pos_flight）** の網羅テスト構成と、物理真値の **数値判定**（`.expect` に `metric <name> <op> <value> in <t0> <t1>`）を導入して初めて、ピッチ軸の発散という重大バグを検出できた。
 
-> **教訓：単軸テストは軸非対称のバグを隠す。** 各軸を1軸ずつ試し、最後に複合で試す構成にして初めてバグが見える。
+> **教訓：単軸テストでは軸非対称のバグを検出できない。** 各軸を1軸ずつ試し、最後に複合で試す構成にして初めてバグを検出できる。
 
 ## 4. 第二の課題 — SILS では飛ぶのに実機では発散する
 
-### 4.1 Code Identity の哲学
+### 4.1 Code Identity の方針
 
 この開発の特徴は、**SILS（Software-in-the-Loop, 本体C++コードをそのままコンパイルして物理シミュレータ上で動かす試験環境）** が、テスト用に書き直した別コードではなく **実機と同一のソース** を動かすこと（Code Identity）。これにより SILS で見つけたバグは実機のバグと等価になる ── はずだった。
 
@@ -149,7 +149,7 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 3手法（開ループ fit・振幅関係・較正）が一致して、**指令傾き→実測水平速度の実効ゲイン K ≈ 0.4g**（理想は g）と同定。内訳：
 
-- **姿勢ループの傾き未達**（指令傾きに対し実傾きが ≈0.58 しか出ない）← 主犯
+- **姿勢ループの傾き未達**（指令傾きに対し実傾きが ≈0.58 しか出ない）← 主な原因
 - フロー速度の過小読み（≈0.66g）
 
 そしてその姿勢未達の根は、**実機モータのトルク効き 0.4〜0.7 倍**（ACRO 発振解決時から判明していたハード事実）。レートゲインが約 1/4 に減衰し、姿勢ループの権限が頭打ちになる。
@@ -161,7 +161,7 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
                               →  カスケード時間スケール分離が崩壊  →  不安定化（発散）
 ```
 
-**K = g（理想）なら現ゲインは安定（σ −0.124）= SILS 合格・実機墜落の原因**。SILS は理想フロー（plant.cpp で SQUAL=100固定・ノイズ無し・トルク効き1.0）ゆえ、この **ハード由来の権限不足を再現できなかった**。「Code Identity でも実機で動かない」盲点の実例である。
+**K = g（理想）なら現ゲインは安定（σ −0.124）= SILS 合格・実機墜落の原因**。SILS は理想フロー（plant.cpp で SQUAL=100固定・ノイズ無し・トルク効き1.0）ゆえ、この **ハード由来の権限不足を再現できなかった**。「Code Identity でも実機で動かない」原因（見落としていた条件）の実例である。
 
 ### 4.4 対策と「ハード限界」という結論
 
@@ -181,7 +181,7 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | 定常ドリフト | 31 → 16mm に締まり（vel.kp 強化で改善） |
 | 有界性 | 前半 RMS 0.028m ≈ 後半 0.031m（非成長＝有界） |
 
-ただし重要な結論として、**att.kp を上げると 1.2Hz 共振が出るだけ、att.ti を下げても僅か** ── 姿勢ループのチューニングに伸びしろは無い。**±6〜7cm がこの37g機のトルク効きでの実用限界** で、これ以上のタイトホールドはハード（高効率モータ/プロペラ）の話。SILS は理想トルク効きゆえこの限界を再現できず「直せない」。
+ただし重要な結論として、**att.kp を上げると 1.2Hz 共振が出るだけ、att.ti を下げても僅か** ── 姿勢ループのチューニングで改善できる余地は残っていない。**±6〜7cm がこの37g機のトルク効きでの実用限界** で、これ以上のタイトホールドはハード（高効率モータ/プロペラ）の話。SILS は理想トルク効きゆえこの限界を再現できず「直せない」。
 
 ## 5. 仕上げ — スティックで動かせる POS モード
 
@@ -197,9 +197,9 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 
 | # | 達成 | なぜすごいか |
 |---|------|------------|
-| 1 | **絶対位置センサ無しで定点ホバリング** | GPS/モーキャップ無し、床カメラ＋ToF＋IMU だけで ±6〜7cm。GPS 依存の商用機とは別次元の難しさ |
-| 2 | **加速度センサの測定値の問題を正面から根治** | 姿勢推定の最も深い原理的問題を、減重などの対症療法でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
-| 3 | **4段カスケードの完全成立** | 位置→速度→姿勢→レートの時間スケール分離を、非力なモータという制約下で両立させた |
+| 1 | **絶対位置センサ無しで定点ホバリング** | GPS/モーキャップ無し、床カメラ＋ToF＋IMU だけで ±6〜7cm。GPS を使う商用機と違い絶対位置の情報が無い |
+| 2 | **加速度センサの測定値の問題の原因を除いた** | 姿勢推定の最も深い原理的問題を、減重などの症状だけを抑える対策でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
+| 3 | **4段カスケードの完全成立** | 位置→速度→姿勢→レートの時間スケール分離を、出力の小さいモータという制約下で両立させた |
 | 4 | **全発見が数値裏付き** | 「Ti を縮めれば直る」式の定性推測ゼロ。軸非対称バグも実効ゲイン 0.4g もフラフラ 0.43° も、すべて数値同定とログ解析で定量特定してから対策 |
 
 ## 7. 何が大変だったのか — 本質的な困難
@@ -207,14 +207,14 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | 困難 | 中身 |
 |------|------|
 | **物理的な問題が制御に直接影響** | 加速度センサの測定値という原理が、位置制御の傾き動作と本質的に干渉する。制御だけ・推定だけでは解けず、両者をまたいで理解する必要があった |
-| **対症療法がすべて逆効果** | 「accel を弱める」直感は鶏卵問題ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
-| **対称コードの非対称バグ** | ピッチだけ発散。単軸テストでは隠れ、軸別→複合の網羅テスト＋数値判定を作って初めて見えた |
+| **症状だけを抑える対策がすべて逆効果** | 「accel を弱める」直感は循環依存ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
+| **対称コードの非対称バグ** | ピッチだけ発散。単軸テストでは検出できず、軸別→複合の網羅テスト＋数値判定を作って初めて検出できた |
 | **SILS と実機の乖離** | SILS 完璧→実機発散。理想フロー・理想トルクの SILS は **ハード由来の権限不足を再現しない**。実機同定でプラントを作り直して設計し直す必要があった |
-| **チューニングでは解決できない限界** | 最後はモータのトルク効き 0.4〜0.7 倍というハード限界に達する。ソフトの伸びしろが尽きる地点を見極めること自体が難しい |
+| **チューニングでは解決できない限界** | 最後はモータのトルク効き 0.4〜0.7 倍というハード限界に達する。ソフトの調整で改善できなくなる地点を見極めること自体が難しい |
 
 ## 8. 残っている課題 — 既知・ハードがボトルネック
 
-POS_HOLD 成立後も残る2つの微小振動。**どちらもハードがボトルネックで、ループ調整は底**：
+POS_HOLD 成立後も残る2つの微小振動。**どちらもハードがボトルネックで、ループ調整では改善できない**：
 
 | # | 症状 | 真因 | 対策の方向 |
 |---|------|------|-----------|
@@ -250,7 +250,7 @@ It walks through the two big problems solved on the way to vehicle **POS_HOLD** 
 
 ### In one sentence
 
-> **POS_HOLD is the milestone of getting an entire position→velocity→attitude→rate cascade to hold together. Along the way there were two problems: (1) the accelerometer pointing at "apparent gravity" while accelerating horizontally, and (2) the real motor authority shortfall that an idealised SILS cannot reproduce. The first was cured with kinematic-acceleration compensation (an α-β tracker); the second was solved by re-identifying the plant from real flight and redesigning the loop — yielding ±6–7 cm fixed-point hold.**
+> **POS_HOLD is the milestone of getting an entire position→velocity→attitude→rate cascade to hold together. Along the way there were two problems: (1) the accelerometer pointing at "apparent gravity" while accelerating horizontally, and (2) the real motor authority shortfall that an idealised SILS cannot reproduce. The first was resolved at its cause with kinematic-acceleration compensation (an α-β tracker); the second was solved by re-identifying the plant from real flight and redesigning the loop — yielding ±6–7 cm fixed-point hold.**
 
 ## 2. Why POS_HOLD is hard
 
@@ -265,13 +265,13 @@ position error → [pos loop] → velocity cmd → [vel loop] → tilt cmd (atti
 
 Outer loops slow, inner loops fast — break this **time-scale separation** and it diverges. POS_HOLD working is proof that all four stages are stable and meshed at the right bandwidths.
 
-### Handicaps specific to this craft
+### Constraints specific to this craft
 
-| Handicap | Content |
+| Constraint | Content |
 |----------|---------|
 | **No absolute position sensor** | No GPS, indoor. Position comes only from integrating optical-flow velocity plus ToF height — inherently drift-prone |
 | **Accelerometer's fundamental limit** | Loses the gravity direction while accelerating horizontally (§3) |
-| **Weak motors** | Real torque effectiveness is 0.4–0.7× the modelled value — the control authority itself is short (§4) |
+| **Low-output motors** | Real torque effectiveness is 0.4–0.7× the modelled value — the control authority itself is short (§4) |
 | **37 g lightweight** | Susceptible to disturbance and limit cycles |
 
 ## 3. Problem #1 — the accelerometer points at "apparent gravity"
@@ -288,11 +288,11 @@ The gyro tracks the true (growing) tilt, but the accel update keeps pulling the 
 
 | Attempt | Idea | Why it failed |
 |---------|------|---------------|
-| Thrust-model down-weight | detect "accelerating", trust accel less | chicken-and-egg: down-weight computed from the contaminated estimate → est thinks it is level → no down-weight |
+| Thrust-model down-weight | detect "accelerating", trust accel less | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): down-weight computed from the contaminated estimate → the estimate is closer to level than the true attitude → no down-weight |
 | Accel-bias freeze | freeze the bias estimate | the bias was never the source; removing a DOF destabilises further |
-| Velocity-gated down-weight | trust accel less when flow speed is high | removing the anchor lets gyro drift dominate (90–260 m fly-away) |
+| Velocity-gated down-weight | trust accel less when flow speed is high | removing the accelerometer's gravity-direction correction lets gyro drift dominate (90–260 m fly-away) |
 
-**Lesson: weakening the accel always fails.** The gyro alone cannot hold attitude, so the anchor is needed; it points the WRONG WAY, so it must be CORRECTED, not weakened.
+**Lesson: weakening the accel always fails.** The gyro alone cannot hold attitude, so the accelerometer correction is needed; it uses the WRONG direction, so it must be CORRECTED, not weakened.
 
 ### 3.4 What worked — an α-β tracker
 
@@ -300,19 +300,19 @@ Estimate the kinematic acceleration `a_kin` from an INDEPENDENT source (optical-
 
 A plain flow-velocity derivative exposed an **axis-asymmetric bug**: it held roll/yaw but diverged on pitch (98 m) and the diagonal — symmetric code, asymmetric result — because the derivative spiked on jittery timing and, being a high-pass, washed out the SUSTAINED (DC) acceleration. The fix is an **α-β filter** (a velocity+acceleration two-state tracker) on the RAW flow velocity (the fused `vel_` re-injects the accel and makes pitch self-reinforce). It integrates the residual into the acceleration state, capturing the sustained drift acceleration. Result: all four axes hold tight in clean SILS (drift ≤ 1.1 m, att_rmse ≤ 3.1°).
 
-### 3.5 Methodology lesson the SILS forced out
+### 3.5 Methodology lesson learned from the SILS results
 
-The asymmetric bug was hidden by single-axis testing. Only the **per-axis → combined** scenario structure (`pos_roll/pitch/diag/flight`) plus **numerical truth gates** (`metric <name> <op> <value> in <t0> <t1>` in `.expect`) revealed the pitch divergence. **A single-axis test hides axis-asymmetric bugs.**
+The asymmetric bug was not detected by single-axis testing. Only the **per-axis → combined** scenario structure (`pos_roll/pitch/diag/flight`) plus **numerical truth gates** (`metric <name> <op> <value> in <t0> <t1>` in `.expect`) detected the pitch divergence. **A single-axis test cannot detect axis-asymmetric bugs.**
 
 ## 4. Problem #2 — flies in SILS, diverges on hardware
 
-### 4.1 The Code Identity philosophy
+### 4.1 The Code Identity policy
 
 The SILS compiles the actual firmware C++ and runs it on a physics simulator — the same source as the real craft (Code Identity) — so a SILS bug should equal a hardware bug. Yet POS_HOLD held perfectly in SILS but **diverged on the first real flight**. That is the core lesson here.
 
 ### 4.2 The hardware symptom — a growing unstable limit cycle
 
-Hands-off in a small room: not an instant tumble like SILS, but a **slow horizontal oscillation of period ≈ 9.4 s, amplitude ±0.37→0.50→0.62 m growing** (ω ≈ 0.68 rad/s, σ ≈ +0.057/s) until it hit a wall. The simultaneous ALT_HOLD only drifted monotonically (no oscillation), isolating the oscillation as **intrinsic to the closed position loop**. Flow was healthy (SQUAL 79–184) and the attitude was not stuck — so Wall #1's α-β compensation works on hardware too.
+Hands-off in a small room: not an instant tumble like SILS, but a **slow horizontal oscillation of period ≈ 9.4 s, amplitude ±0.37→0.50→0.62 m growing** (ω ≈ 0.68 rad/s, σ ≈ +0.057/s) until it hit a wall. The simultaneous ALT_HOLD only drifted monotonically (no oscillation), isolating the oscillation as **intrinsic to the closed position loop**. Flow was healthy (SQUAL 79–184) and the attitude was not stuck — so Problem #1's α-β compensation works on hardware too.
 
 ### 4.3 Root cause — the effective "tilt→velocity" gain is only 0.4 g
 
@@ -336,7 +336,7 @@ Redesign the closed loop on the hardware-identified plant (`analysis/scripts/pos
 | `position.vel.kp` | 0.8 → **3.0** | restore velocity-loop authority (compensate the K shortfall) |
 | `position.pos.kp` | 1.0 → **0.4** | slow the outer loop, restore time-scale separation |
 
-Robustly stable over K∈[2.8,7], τ∈[50,300 ms]. On hardware: divergence gone, hold ±6–7 cm / 16 mm RMS, steady drift tightened 31 → 16 mm, bounded (first-half RMS 0.028 m ≈ second-half 0.031 m). Crucially, **raising att.kp only excites a 1.2 Hz resonance and lowering att.ti barely helps** — the attitude loop has no tuning headroom left. **±6–7 cm is the practical limit for this 37 g craft's torque effectiveness**; tighter hold is a hardware question (more efficient motors/props). SILS's ideal torque cannot reproduce this limit, so it cannot "fix" it.
+Robustly stable over K∈[2.8,7], τ∈[50,300 ms]. On hardware: divergence gone, hold ±6–7 cm / 16 mm RMS, steady drift tightened 31 → 16 mm, bounded (first-half RMS 0.028 m ≈ second-half 0.031 m). Crucially, **raising att.kp only excites a 1.2 Hz resonance and lowering att.ti barely helps** — the attitude loop has no room left for improvement by tuning. **±6–7 cm is the practical limit for this 37 g craft's torque effectiveness**; tighter hold is a hardware question (more efficient motors/props). SILS's ideal torque cannot reproduce this limit, so it cannot "fix" it.
 
 ## 5. The finishing touch — a stick-movable POS mode
 
@@ -346,8 +346,8 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 
 | # | Achievement | Why it's impressive |
 |---|-------------|---------------------|
-| 1 | **Fixed-point hover without an absolute position sensor** | ±6–7 cm from floor-camera + ToF + IMU only — a different class of difficulty from GPS-based commercial drones |
-| 2 | **Resolved the specific-force problem at its source** | Solved the deepest attitude-estimation problem with an independent-source kinematic-acceleration compensation (α-β tracker), not a band-aid down-weight; beat the old craft's "marginal hold" |
+| 1 | **Fixed-point hover without an absolute position sensor** | ±6–7 cm from floor-camera + ToF + IMU only — harder than GPS-based commercial drones, which have an absolute position |
+| 2 | **Resolved the specific-force problem at its source** | Solved the deepest attitude-estimation problem with an independent-source kinematic-acceleration compensation (α-β tracker), not a down-weight that only masks the symptom; beat the old craft's "marginal hold" |
 | 3 | **A complete four-stage cascade** | Meshed position→velocity→attitude→rate time-scale separation under weak-motor constraints |
 | 4 | **Every finding is numerically backed** | No "shorten Ti and it'll fix" guessing — the axis-asymmetric bug, the 0.4 g effective gain, the 0.43° wobble were all quantitatively identified before any change |
 
@@ -356,10 +356,10 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | Difficulty | Content |
 |------------|---------|
 | **A physical problem directly affects control** | The accelerometer's specific force intrinsically interferes with the position-loop's tilting action — unsolvable from control alone or estimation alone |
-| **Every band-aid backfired** | The intuitive "weaken the accel" all failed (chicken-and-egg); the only way was to CORRECT it, requiring the independent-source (flow) reframing |
-| **Asymmetric bug in symmetric code** | Pitch alone diverged; hidden by single-axis tests, only the per-axis→combined matrix with numerical gates exposed it |
+| **Every symptom-only workaround backfired** | The intuitive "weaken the accel" all failed (circular dependency); the only way was to CORRECT it, requiring the independent-source (flow) reframing |
+| **Asymmetric bug in symmetric code** | Pitch alone diverged; not detected by single-axis tests, only the per-axis→combined matrix with numerical gates exposed it |
 | **SILS-vs-hardware gap** | Perfect in SILS, diverged on hardware; ideal flow/torque SILS does not reproduce the hardware authority shortfall — required re-identifying the plant and redesigning |
-| **A limit tuning cannot overcome** | It ends at the hardware limit of 0.4–0.7× torque effectiveness; recognising where software headroom runs out is itself hard |
+| **A limit tuning cannot overcome** | It ends at the hardware limit of 0.4–0.7× torque effectiveness; recognising where software tuning stops improving things is itself hard |
 
 ## 8. Remaining issues — known, hardware-limited
 

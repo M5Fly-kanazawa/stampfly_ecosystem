@@ -594,7 +594,7 @@ sf build vehicle && sf flash vehicle -m
 
 ### WiFi Telemetry
 
-The vehicle speaks only UDP over WiFi (there is no WebSocket or HTTP server). See the
+The vehicle communicates only by UDP over WiFi (there is no WebSocket or HTTP server). See the
 [Tello-compatible API reference](architecture/tello-api-reference.md) for how to connect and for every port.
 
 | Purpose | Port | Entry on the PC |

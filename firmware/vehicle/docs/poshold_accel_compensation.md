@@ -50,9 +50,9 @@ POSITION_HOLD は位置を保つために機体を傾けて押し戻す。傾け
 ジャイロ積分は本当の傾き（−48° などに増えていく真値）を追えるのに、accel-attitude 更新が毎周期、推定を水平（±6.5°）へ引き戻すため、**推定が真値に追従せず固定される**。位置カスケードはその実際と異なる姿勢に基づいて傾き指令を出すので、
 
 ```
-推定が「ほぼ水平」と誤認 → 制御は「もっと傾けないと」と判断
+推定姿勢が実際より水平に近い値になる → 制御が傾き指令を増やす
    → 実機はさらに傾く → さらに加速 → さらに見かけの重力がズレる
-      → 推定はますます水平と誤認 …（正のフィードバックで発散）
+      → 推定姿勢はさらに水平に近い値になる …（正のフィードバックで発散）
 ```
 
 これが POSITION_HOLD の飛び去り／タンブルの原因だった。旧 vehicle（87飛行）も同じ限界を持ち「かろうじて保持」止まりだった。
@@ -74,11 +74,11 @@ pos_flight シナリオ（ロール単軸のステップ擾乱→保持）で 3 
 
 | 案 | 考え方 | 結果 | なぜダメか |
 |----|--------|------|-----------|
-| **A. 推力補償（適応R減重）** | 推力モデルで「加速中」を検知し accel を弱める | 全 k で悪化 | **鶏卵問題**：減重量を「誤差が混入した推定姿勢」から計算 → 推定は水平に近い値になる → 減重が効かず accel が水平へ引く悪循環 |
+| **A. 推力補償（適応R減重）** | 推力モデルで「加速中」を検知し accel を弱める | 全 k で悪化 | **循環依存**（減重量が推定姿勢に依存し、推定姿勢が減重の効きに依存する）：減重量を「誤差が混入した推定姿勢」から計算 → 推定は水平に近い値になる → 減重が効かず accel が水平へ引く悪循環 |
 | **B. accel-bias フリーズ** | 飛行中に accel バイアス推定を凍結 | 悪化 | H1 棄却どおりバイアスは無関係。自由度を奪うと更に不安定 |
 | **D. 速度しきい値減重** | フロー速度が大きい時 accel を弱める | すべて失敗（90〜260m） | accel による重力方向の拘束を外すとジャイロ積分のドリフトが勝って全軸で推定がずれる |
 
-**共通の教訓：accel の重みを下げる（アンカーを外す）方向は全て失敗する。** ジャイロ単独では姿勢を保てないため、accel は必要。問題は accel が**間違った方向**を指すことなので、弱めるのでなく**正しく直す**必要がある。
+**共通の教訓：accel の重みを下げる（加速度計による重力方向の補正を外す）方向は全て失敗する。** ジャイロ単独では姿勢を保てないため、accel は必要。問題は accel が**間違った方向**を指すことなので、弱めるのでなく**正しく直す**必要がある。
 
 ### 3.3 効いた案 — Exp C: 運動加速度補償
 
@@ -202,7 +202,7 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 
 **真因**: 同定（`analysis/scripts/poshold_loop_design.py`）で、実機の「指令傾き→実測水平速度」の実効ゲインが**約 0.4 g しかない**（傾き未達＋フロー速度の過小読み）。これが内側(速度)ループ帯域を外側(位置)ループより下げ、カスケードの時間スケール分離を壊して発散。**SILS は理想フロー（K=g, ノイズ無し）ゆえ安定 = 残課題#1「入口過渡」の実機での原因はこのゲイン不足による不安定**だった。
 
-**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントへの band-aid**。真の tight hold には**ゲイン不足の根治**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
+**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントに対する、症状だけを抑える対策**。真の tight hold には**ゲイン不足の原因を除くこと**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
 
 | # | 課題 | 方向性 |
 |---|------|--------|
@@ -263,12 +263,12 @@ The position cascade acts on that wrong attitude and commands more tilt → more
 
 | Attempt | Idea | Result | Why it failed |
 |---------|------|--------|---------------|
-| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, trust accel less | worse at all gains | chicken-and-egg: the down-weight is computed from the CONTAMINATED estimate → est thinks it is level → no down-weight → accel keeps pulling to level |
+| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, trust accel less | worse at all gains | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): the down-weight is computed from the CONTAMINATED estimate → the estimate is closer to level than the true attitude → no down-weight → accel keeps pulling to level |
 | **B. accel-bias freeze** | freeze the accel-bias estimate in flight | worse | the bias was never the source (H1); removing a DOF destabilises further |
 | **D. velocity-gated down-weight** | trust accel less when flow speed is high | diverges (90–260 m) | removing the accel ANCHOR lets the gyro drift dominate |
 
 **Lesson: every "weaken the accel" approach fails.** The gyro alone cannot hold attitude,
-so the accel anchor is needed; the problem is that it points the WRONG WAY, so it must be
+so the accelerometer's gravity-direction correction is needed; the problem is that it points the WRONG WAY, so it must be
 CORRECTED, not weakened.
 
 ### 3.3 What worked — Exp C: acceleration compensation

@@ -1595,7 +1595,7 @@ The barometer (BMP280) gives an **absolute** pressure altitude (real logs: -50 m
 | Hold | While the ToF is not usable the offset is held; `offset_age` reports how long | the error during a silence is the change of the wash term and the drift |
 | New-sample detection | A conversion is new when the pressure value differs from the previous one (the BMP280 converts at about 13 Hz and BaroTask publishes at 50 Hz, so a value arrives 3-4 times; the driver reports no conversion time and the 20-bit result changes with almost every conversion). A new conversion with the same value counts as a repeat (one sample lost) | 12.0-13.8 Hz of distinct values in the real logs |
 
-Error after the ToF goes silent (barometric height - real ToF height; 17 real logs, a start time every 0.5 s of airborne time, the same C++ class compiled on the host; `analysis/scripts/baro_offset_study.py eval`):
+Error after the ToF output stops (barometric height - real ToF height; 17 real logs, a start time every 0.5 s of airborne time, the same C++ class compiled on the host; `analysis/scripts/baro_offset_study.py eval`):
 
 | Setting | 2 s window rms / 95 % / max [m] | 5 s window | 10 s window |
 |---------|------|------|------|

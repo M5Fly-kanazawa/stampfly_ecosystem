@@ -50,7 +50,7 @@ frame 2=4(一過性)→**frame 3 以降ずっと 0**（14フレームで安定�
   （`init_and_start_range`）は **MODE_START(0x0087) を末尾に含むブロック書き込み**（StartMeasurement=0x0001..0x0088,
   ClearInterruptAndStartMeasurement=0x0044..0x0088）。先頭ポインタは下位アドレスなので**完全一致では捕捉できず
   stream が 0 固定**だった。
-- stream=0 固定 → driver は毎フレームを「最初のフレーム」と誤認（multi_bins_rec を毎回リセット, api_core.c:2642）→
+- stream=0 固定 → driver は毎フレームを「最初のフレーム」として扱う（multi_bins_rec を毎回リセット, api_core.c:2642）→
   rolling 再結合・`VL53LX_hist_phase_consistency_check`（core.c:1729, prev フレームが ranging 状態でないと早期 return）が
   破綻 → status が 6,6,4,7 と振動し**永遠に 0 にならない**。
 - **修正**: 書き込みが MODE_START(0x0087) を含めば stream++（init=0xFF で frame 0 が 0）。これで stream が

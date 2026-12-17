@@ -144,7 +144,7 @@ ROS2 integration remains a firm goal (project-owner decision). Interoperability 
 
 ### Current Vehicle's External API
 
-The foundation for the redesign — what the current `firmware/vehicle` actually speaks as of 2026-09-13 (see `docs/architecture/tello-api-reference.md` for detail):
+The foundation for the redesign — which commands the current `firmware/vehicle` actually implements as of 2026-09-13 (see `docs/architecture/tello-api-reference.md` for detail):
 
 | Port/Path | Direction | Content | Definition |
 |---|---|---|---|

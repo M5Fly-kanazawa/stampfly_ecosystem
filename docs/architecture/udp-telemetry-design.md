@@ -40,7 +40,7 @@ sendto() の 2.5ms ブロックが 2.5ms のIMUセマフォ周期を超過した
 ### data_ready フラグ競合
 
 imu_task と telemetry_task が同じ `volatile bool` フラグを消費。
-先に読んだタスクがフラグを false にし、後のタスクはデータを見逃す。
+先に読んだタスクがフラグを false にし、後のタスクはデータを取得できない。
 ToF 0Hz、Flow 56Hz の原因だった。
 
 **教訓: volatile フラグは複数のコンシューマ間で共有できない。**
@@ -93,16 +93,16 @@ ESP-NOW との共存品質を決めるのはデータ量ではなく **sendto() 
 
 ## 4. テキストログとステータス v4（統合パケットの外に足したもの）
 
-統合パケット（0x50）は数値の 400Hz ストリームで、最悪でも 1377 バイト（上限 1400 バイトまで 23 バイト）しか余裕が無い（2026-11-23 に 50 Hz の `ctrl_ref` を 30 → 51 バイトにして目標 5 欄と推力励振の状態を載せたため、1334 バイトから +21 バイト）。フローの標本（100 Hz、1 件 11 バイト）は遅れが無ければ 1 パケットに 2 件だが、遅れた TelemetryTask はリング（8 件）に最大 8 件を見つける。全件を 1 度に載せると、7 件以上で最後の磁気などが落ちる（実測の表は `test_main.cpp` の `wire_unified_packet_size_by_flow_samples`）。そこで **1 パケットに載せるフローは最大 4 件**（`kMaxFlowEntriesPerPacket`、`data_stream_wire.hpp`）とし、超過分はリングに残して次のパケットへ回す（古い順なので時刻の順は保たれる）。4 件の根拠: 全種類のエントリが載る最悪のパケットが 1377 バイトで上限に収まること（`static_assert` で検査。エントリを大きくして超えるとビルドが止まる）、かつ排出が 4 件／20 ms で到着の 2 件／20 ms（100 Hz）を上回ること。リングが満杯のとき最古の標本を捨てる動き（`TopicRing`）は変わらず、捨てが起きる条件は「TelemetryTask が約 80 ms を超えて遅れる」ままで（制御の記録のリング 32 標本 = 約 80 ms と同じ）、溜まりが一度 8 件に達した後は 1 パケットごとに 2 件ずつ減るので、回復の途中で再び遅れたときの余裕は従来より少ない。フローのリングの捨ては `entry_drops` には数えない。機体の `ESP_LOG` の行（状態遷移・着陸判定・フェイルセーフ・拒否の理由）と診断値は、統合パケットを大きくせずに、同じソケット・同じ TelemetryTask から別のパケットで届ける。
+統合パケット（0x50）は数値の 400Hz ストリームで、最悪でも 1377 バイト（上限 1400 バイトまで 23 バイト）しか余裕が無い（2026-11-23 に 50 Hz の `ctrl_ref` を 30 → 51 バイトにして目標 5 欄と推力励振の状態を載せたため、1334 バイトから +21 バイト）。フローの標本（100 Hz、1 件 11 バイト）は遅れが無ければ 1 パケットに 2 件だが、遅れた TelemetryTask がリング（8 件）を読むと最大 8 件が溜まっている。全件を 1 度に載せると、7 件以上で最後の磁気などが落ちる（実測の表は `test_main.cpp` の `wire_unified_packet_size_by_flow_samples`）。そこで **1 パケットに載せるフローは最大 4 件**（`kMaxFlowEntriesPerPacket`、`data_stream_wire.hpp`）とし、超過分はリングに残して次のパケットへ回す（古い順なので時刻の順は保たれる）。4 件の根拠: 全種類のエントリが載る最悪のパケットが 1377 バイトで上限に収まること（`static_assert` で検査。エントリを大きくして超えるとビルドが止まる）、かつ排出が 4 件／20 ms で到着の 2 件／20 ms（100 Hz）を上回ること。リングが満杯のとき最古の標本を捨てる動き（`TopicRing`）は変わらず、捨てが起きる条件は「TelemetryTask が約 80 ms を超えて遅れる」ままで（制御の記録のリング 32 標本 = 約 80 ms と同じ）、溜まりが一度 8 件に達した後は 1 パケットごとに 2 件ずつ減るので、回復の途中で再び遅れたときの余裕は従来より少ない。フローのリングの捨ては `entry_drops` には数えない。機体の `ESP_LOG` の行（状態遷移・着陸判定・フェイルセーフ・拒否の理由）と診断値は、統合パケットを大きくせずに、同じソケット・同じ TelemetryTask から別のパケットで届ける。
 
 | パケット | 内容 | 送る頻度・大きさ |
 |---------|------|----------------|
-| 0x4F ステータス（v4） | v3（電池・状態・レート PID ゲイン・電流、57 バイト）の後ろに、ToF の診断値（下向き・前方: range status・信号レート・環境光レート・σ）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・統合パケットのエントリ棄却・テキストログの断った行数）を追記 | 1 Hz、224 バイト。PC は全長で版を選ぶ: 17・53・57・224 |
+| 0x4F ステータス（v4） | v3（電池・状態・レート PID ゲイン・電流、57 バイト）の後ろに、ToF の診断値（下向き・前方: range status・信号レート・環境光レート・σ）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・統合パケットのエントリ棄却・テキストログの棄却した行数）を追記 | 1 Hz、224 バイト。PC は全長で版を選ぶ: 17・53・57・224 |
 | 0x51 テキストログ | `ESP_LOG` の行を、機体時刻・切り詰めのフラグ・直前に失われた行数つきで、順序どおりに。[Header 4B][レコード（8B ヘッダ＋本文）…][Checksum 1B]。ヘッダの `sample_count` はレコード数、`sequence` はテキストパケット専用の通し番号 | 待つ行があるときだけ、最大 100 ms ごと（毎秒 10 個まで）、最大 1029 バイト |
 
 **sendto の回数の見積り（§3 の要点に従う）:** 電波の費用は `sendto()` の呼び出し回数で決まる（約 2.5 ms/回）ので、テキストパケットは 50 Hz の周期 5 回に 1 回までに間引く。統合パケットの毎秒 50 回（電波の 12.5 %）に対し、最悪でも毎秒 10 回の追加（2.5 %）で、行が無い間は 0 回。1 パケットのレコードは 1024 バイトまで（最長のレコード 392 バイトが 2 つ入る）。ログが大量に出る場合でもテキスト側の負担は 10.3 KB/s で、取得の数値ストリーム（約 48〜66 KB/s）を圧迫しない。
 
-**欠落を見えるようにする:** ① 行を断った数は、次に入る行の `dropped_before`（255 で飽和）として欠落の位置で伝え、正確な合計はステータス v4 の `text_dropped_lines`。② テキストパケットが途中で失われたことは通し番号の飛びから PC が数え、バンドルの `meta.json` の `capture.text_packets_lost` に書く。③ 1 行が上限（384 バイト）を超えて切られたことはレコードのフラグで伝える。④ 取得が無い間はリングへ書かず、欠落とも数えない（取得は「今」から始まる）。数値ストリームの欠落は従来どおり統合パケットの通し番号の飛びで見る。
+**欠落を見えるようにする:** ① 棄却した行数は、次に入る行の `dropped_before`（255 で飽和）として欠落の位置で伝え、正確な合計はステータス v4 の `text_dropped_lines`。② テキストパケットが途中で失われたことは通し番号の飛びから PC が数え、バンドルの `meta.json` の `capture.text_packets_lost` に書く。③ 1 行が上限（384 バイト）を超えて切られたことはレコードのフラグで伝える。④ 取得が無い間はリングへ書かず、欠落とも数えない（取得は「今」から始まる）。数値ストリームの欠落は従来どおり統合パケットの通し番号の飛びで見る。
 
 **PC 側:** `udp_capture.py` が 0x51 とステータス v4 をデコードし、`sf log wifi` がバンドル（`.sflog.zip`）の `text_log`・`tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` ストリームとして保存する（列は `protocol/spec/flight_log.yaml`）。テキストは `sf log info --text` で読む。順序の入れ替わりと重複には、テキストパケットの通し番号（16 ビット、最大値を基準に展開）で対応する。電文のバイトの並びは `data_stream_wire.hpp` と `udp_capture.py` が定義し、ホスト試験（`firmware/vehicle/test`）と `tools/log_analyzer/test_udp_capture_text_log.py` が、両者の共有ファイル（`firmware/vehicle/test/golden/`）とバイト単位で突き合わせる。
 
@@ -152,7 +152,7 @@ Calling sendto() in the 400Hz IMU loop halved the rate to 200Hz.
 ### Shared data_ready flags
 
 imu_task and telemetry_task consumed the same volatile bool.
-First reader wins, second misses data.
+The first reader gets the data; the second gets none.
 
 **Lesson: Volatile flags cannot be shared between consumers.**
 → Fixed with timestamp-change detection.
@@ -185,7 +185,7 @@ Minimizing call count determines ESP-NOW coexistence quality.
 
 ## 4. Text Log and Status v4 (added outside the unified packet)
 
-The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of margin under its 1400-byte cap in the worst case (1377 bytes; since 2026-11-23 the 50 Hz `ctrl_ref` is 51 bytes instead of 30 so that it carries the 5 targets and the thrust-excitation state, +21 bytes over 1334). The flow samples (100 Hz, 11 bytes each) are 2 per packet when nothing is late, but a late TelemetryTask finds up to 8 in the ring (8 deep). Putting them all in one packet drops the last entries (mag, ...) from 7 samples on (the measured table is `wire_unified_packet_size_by_flow_samples` in `test_main.cpp`). So **one packet carries at most 4 flow samples** (`kMaxFlowEntriesPerPacket` in `data_stream_wire.hpp`); the surplus stays in the ring for the next packet (oldest first, so the time order holds). Why 4: the worst packet, with every kind of entry present, is 1377 bytes and fits the cap (checked by a `static_assert`, so enlarging an entry past the cap stops the build), and the drain of 4 per 20 ms outpaces the arrival of 2 per 20 ms (100 Hz). The ring still drops its oldest sample when full (`TopicRing`) and the condition for that is unchanged, a TelemetryTask more than about 80 ms late (the same as the 32-sample control ring, about 80 ms); but once the backlog has reached 8 it shrinks by only 2 per packet, so a second delay during the recovery has less room than before. Drops of the flow ring are not counted in `entry_drops`. The ESP_LOG lines of the vehicle (state transitions, landing decisions, failsafe, reasons for refusals) and the diagnostics reach the PC without growing it, as separate packets from the same socket and the same TelemetryTask.
+The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of margin under its 1400-byte cap in the worst case (1377 bytes; since 2026-11-23 the 50 Hz `ctrl_ref` is 51 bytes instead of 30 so that it carries the 5 targets and the thrust-excitation state, +21 bytes over 1334). The flow samples (100 Hz, 11 bytes each) are 2 per packet when nothing is late, but when a TelemetryTask is late, up to 8 samples have accumulated in the ring (8 deep). Putting them all in one packet drops the last entries (mag, ...) from 7 samples on (the measured table is `wire_unified_packet_size_by_flow_samples` in `test_main.cpp`). So **one packet carries at most 4 flow samples** (`kMaxFlowEntriesPerPacket` in `data_stream_wire.hpp`); the surplus stays in the ring for the next packet (oldest first, so the time order holds). Why 4: the worst packet, with every kind of entry present, is 1377 bytes and fits the cap (checked by a `static_assert`, so enlarging an entry past the cap stops the build), and the drain of 4 per 20 ms outpaces the arrival of 2 per 20 ms (100 Hz). The ring still drops its oldest sample when full (`TopicRing`) and the condition for that is unchanged, a TelemetryTask more than about 80 ms late (the same as the 32-sample control ring, about 80 ms); but once the backlog has reached 8 it shrinks by only 2 per packet, so a second delay during the recovery has less room than before. Drops of the flow ring are not counted in `entry_drops`. The ESP_LOG lines of the vehicle (state transitions, landing decisions, failsafe, reasons for refusals) and the diagnostics reach the PC without growing it, as separate packets from the same socket and the same TelemetryTask.
 
 | Packet | Content | Rate and size |
 |--------|---------|---------------|
