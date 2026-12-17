@@ -222,7 +222,7 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `descent_thrust_ratio` | float | - | ToF なし降下の指令推力 ÷ 支持推力（ControllerStatus.blind_thrust_ratio）。0 は ToF なし降下をしていない。上限は 0.95（機体を支える推力より小さく、上昇できない）。 |
 | `tof_silent` | int | 0/1 | 下向き ToF の出力停止のエピソード中（FailsafeStatus.tof_silent）。新サンプルが 0.3 s 来ない、飛行中に無効サンプルだけが続く、または推定器がまだ ToF を取り込み直していない間 1。 |
 | `tof_reason` | int | enum | 出力停止の理由（ToFSilenceReason、FailsafeStatus.tof_reason）。0=None, 1=NoSample（新サンプルが来ない）, 2=InvalidStuck（飛行中に無効サンプルだけ）, 3=Reacquiring（サンプルは戻ったが推定器が取り込み直していない）, 4=StatusStale（failsafe_status 自体が更新されない。読む側が付ける）。tof_silent=0 のときは 0。 |
-| `tof_altitude_reliable` | int | 0/1 | ToF の高度を信用できる（ToFHealth.altitude_reliable）: 推定器が小さなイノベーションでサンプルを連続して採用し、ToF が一定時間生存している。 |
+| `tof_altitude_reliable` | int | 0/1 | ToF の高度を使える（ToFHealth.altitude_reliable）: 推定器が小さなイノベーションでサンプルを連続して採用し、ToF のサンプルが一定時間途切れずに届いている。 |
 | `tof_invalid_stuck` | int | 0/1 | 飛行中に無効サンプルだけが続いている（ToFHealth.invalid_stuck）。地上の無効は正常なので 0。 |
 | `tof_status_stale` | int | 0/1 | failsafe_status 自体が更新されていない（表示用の判定。1 のとき読む側は ToF を出力停止と扱う）。 |
 | `mode_block` | int | enum | 直近のフライトモード変更要求が拒否された理由（ModeBlock、SystemMode.mode_block）。0=None（拒否中の要求なし）, 1=TofSilent（地上で ALT_HOLD/POS_HOLD を拒否。要求は持続し、エピソードが終わると自動で適用される）, 2=TofSwitchConsumed（飛行中のエピソードで ALT_HOLD/POS_HOLD を拒否。スイッチのエッジは消費され、パイロットが入れ直す必要がある）。 |
@@ -729,7 +729,7 @@ Source: ToFSilence (0x4E) / Nominal rate: 50 Hz / Required: no
 | `descent_thrust_ratio` | float | - | Commanded thrust / support thrust of the descent without a ToF (ControllerStatus.blind_thrust_ratio). 0 = no such descent. The ceiling is 0.95 (below the thrust that holds the craft, so it cannot climb). |
 | `tof_silent` | int | 0/1 | A downward-ToF silence episode is in progress (FailsafeStatus.tof_silent): no new sample for 0.3 s, only invalid samples while flying, or the estimator has not re-acquired the ToF yet. |
 | `tof_reason` | int | enum | Why the ToF is silent (ToFSilenceReason, FailsafeStatus.tof_reason). 0=None, 1=NoSample, 2=InvalidStuck (only invalid samples while flying), 3=Reacquiring (samples are back, the estimator has not re-acquired the ToF), 4=StatusStale (failsafe_status itself is not refreshed; set by the reader). 0 while tof_silent=0. |
-| `tof_altitude_reliable` | int | 0/1 | The ToF altitude can be trusted (ToFHealth.altitude_reliable): the estimator adopted samples in a row with a small innovation and the ToF has been alive for a set time. |
+| `tof_altitude_reliable` | int | 0/1 | The ToF altitude can be used (ToFHealth.altitude_reliable): the estimator adopted samples in a row with a small innovation and ToF samples have arrived without a break for a set time. |
 | `tof_invalid_stuck` | int | 0/1 | Flying, and only invalid samples for a set time (ToFHealth.invalid_stuck). 0 on the ground, where invalid is normal. |
 | `tof_status_stale` | int | 0/1 | failsafe_status itself is no longer refreshed (a display test; a reader treats the ToF as silent while it is 1). |
 | `mode_block` | int | enum | Why the latest flight-mode change request was refused (ModeBlock, SystemMode.mode_block). 0=None (no refused request pending), 1=TofSilent (ALT_HOLD/POS_HOLD refused on the ground; the request persists and applies by itself when the episode ends), 2=TofSwitchConsumed (refused in flight during an episode; the switch edge is consumed and the pilot must flip the switch again). |
