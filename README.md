@@ -29,7 +29,7 @@
 
 ---
 
-## 📦 インストール
+## インストール
 
 **コマンドライン（CLI）で導入してください。** GUI 版インストーラ「StampFly Setup」もありますが、
 まだ動作の安定性を確認できていないため、以下の CLI 手順で進めてください。
@@ -154,7 +154,7 @@ sudo usermod -a -G dialout $USER
 
 ---
 
-## 🎮 まずはシミュレータで飛ばしてみよう！
+## まずはシミュレータで飛ばしてみよう！
 
 **実機がなくても大丈夫。** 送信機（M5Stack AtomS3 + Atom JoyStick）と PC があれば、PC 上の 3D シミュレータでドローン操縦を体験できます。
 シミュレータでは送信機を USB ゲームパッドとして使うので、先にファームウェアを書き込み、通信モードを USB HID に切り替えます。
@@ -187,7 +187,7 @@ sf sim run vpython
 
 ---
 
-## 🛸 実際に飛ばしてみよう
+## 実際に飛ばしてみよう
 
 シミュレータで操縦に慣れたら、実機を飛ばします。機体（StampFly）へのファームウェア書き込み、送信機を実機操縦用の通信モードに戻す設定、機体と送信機のペアリングまでを行います。
 
@@ -222,7 +222,7 @@ sf flash vehicle
 
 ---
 
-## 🎓 ワークショップで本格的に学ぶ
+## ワークショップで本格的に学ぶ
 
 実機で飛ばせたら、目的に合った講習資料で制御の中身に進みましょう。これまでに実施した 3 つの講習のスライドと手順書を公開しています。
 
@@ -362,7 +362,7 @@ stampfly_ecosystem/
 
 ---
 
-## 🔗 リソースとドキュメント
+## リソースとドキュメント
 
 | リソース | 説明 |
 |---------|------|
@@ -371,14 +371,14 @@ stampfly_ecosystem/
 | [🧪 独自プログラム開発入門](docs/guides/custom_program.md) | 自分の制御則・推定器を書き、SILS で確認して実機で飛ばすまで |
 | [🧩 ブロックプログラミングガイド](docs/guides/block_programming.md) | ブラウザの Blockly でブロックを並べて飛ばす（`sf blocks`） |
 | [⌨️ sf コマンドリファレンス](docs/commands/README.md) | ビルド・書き込み・ログ取得など全コマンドの説明 |
-| [🛠️ セットアップガイド](docs/setup/README.md) | OS 別の導入手順の詳細とトラブル対応 |
-| [🌐 プロジェクト紹介](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) | 実機3Dモデル付きランディングページ |
-| [📚 ドキュメントサイト](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/) | 全ドキュメントを検索・閲覧 |
-| [🗂️ ドキュメント目録](docs/DOCUMENT_INDEX.md) | リポジトリ内の全ドキュメントの目録 |
-| [🔌 Web書き込み](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ビルド不要、ブラウザから実機に書き込み |
-| [🖥️ StampFly Flasher](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest) | デスクトップ書き込みアプリ（Windows/macOS・Python不要） |
-| [📦 ビルド済みファームウェア](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases) | GitHub Releases（vehicle / controller） |
-| [📐 物理パラメータリファレンス](docs/architecture/stampfly-parameters.md) | 機体の物理パラメータ（質量・慣性・モータ特性等）の確定値 |
+| [セットアップガイド](docs/setup/README.md) | OS 別の導入手順の詳細とトラブル対応 |
+| [プロジェクト紹介](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) | 実機3Dモデル付きランディングページ |
+| [ドキュメントサイト](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/) | 全ドキュメントを検索・閲覧 |
+| [ドキュメント目録](docs/DOCUMENT_INDEX.md) | リポジトリ内の全ドキュメントの目録 |
+| [Web書き込み](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ビルド不要、ブラウザから実機に書き込み |
+| [StampFly Flasher](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest) | デスクトップ書き込みアプリ（Windows/macOS・Python不要） |
+| [ビルド済みファームウェア](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases) | GitHub Releases（vehicle / controller） |
+| [物理パラメータリファレンス](docs/architecture/stampfly-parameters.md) | 機体の物理パラメータ（質量・慣性・モータ特性等）の確定値 |
 | [stampfly_physical.yaml](control/models/stampfly_physical.yaml) | 物理パラメータの機械可読 SSOT（Single Source of Truth: 基準となる定義） |
 
 ---
@@ -422,7 +422,7 @@ This ecosystem exists for you.
 
 ---
 
-## 📦 Installation
+## Installation
 
 **Install from the command line (CLI).** A GUI installer, "StampFly Setup", also exists,
 but its stability is not yet confirmed, so please follow the CLI steps below.
@@ -547,7 +547,7 @@ To update later, run `sf upgrade` (**→ [Upgrading Guide](docs/guides/upgrading
 
 ---
 
-## 🎮 Try the Simulator First!
+## Try the Simulator First!
 
 **No real drone needed.** With the transmitter (M5Stack AtomS3 + Atom JoyStick) and a PC, you can fly a 3D simulator on your PC.
 The simulator uses the transmitter as a USB gamepad, so first flash its firmware and switch its communication mode to USB HID.
@@ -580,7 +580,7 @@ For the stick assignment, world options, and troubleshooting, see the simulator 
 
 ---
 
-## 🛸 Fly the Real Drone
+## Fly the Real Drone
 
 Once you are comfortable in the simulator, fly the real drone. This covers flashing the vehicle firmware, switching the transmitter back to the mode for real flight, and pairing the vehicle with the transmitter.
 
@@ -615,7 +615,7 @@ For the pre-flight checklist and stick operation (arm, take-off, landing, flight
 
 ---
 
-## 🎓 Learn Through the Workshops
+## Learn Through the Workshops
 
 Once you can fly the real drone, pick the course material that matches your goal. Slides and hands-on guides from three courses we have run are published here.
 
@@ -755,7 +755,7 @@ The intent and responsibility of each directory is defined in [PROJECT_PLAN.md](
 
 ---
 
-## 🔗 Resources and Documentation
+## Resources and Documentation
 
 | Resource | Description |
 |----------|-------------|
@@ -764,14 +764,14 @@ The intent and responsibility of each directory is defined in [PROJECT_PLAN.md](
 | [🧪 Custom Program Guide](docs/guides/custom_program.md) | Write your own controller or estimator, verify it in SILS, fly it on the real drone |
 | [🧩 Block Programming Guide](docs/guides/block_programming.md) | Arrange blocks in the browser with Blockly and fly (`sf blocks`) |
 | [⌨️ sf Command Reference](docs/commands/README.md) | Every command: build, flash, log capture, and more |
-| [🛠️ Setup Guide](docs/setup/README.md) | Detailed per-OS installation and troubleshooting |
-| [🌐 Project Landing Page](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) | Landing page with a 3D model of the real drone |
-| [📚 Documentation Site](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/) | Browse and search all documentation |
-| [🗂️ Document Index](docs/DOCUMENT_INDEX.md) | Index of every document in the repository |
-| [🔌 Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Flash the drone from your browser, no build needed |
-| [🖥️ StampFly Flasher](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest) | Desktop flashing app (Windows/macOS, no Python required) |
-| [📦 Pre-built Firmware](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases) | GitHub Releases (vehicle / controller) |
-| [📐 Physical Parameters Reference](docs/architecture/stampfly-parameters.md) | Confirmed values of the vehicle's physical parameters (mass, inertia, motor characteristics, etc.) |
+| [Setup Guide](docs/setup/README.md) | Detailed per-OS installation and troubleshooting |
+| [Project Landing Page](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) | Landing page with a 3D model of the real drone |
+| [Documentation Site](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/) | Browse and search all documentation |
+| [Document Index](docs/DOCUMENT_INDEX.md) | Index of every document in the repository |
+| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Flash the drone from your browser, no build needed |
+| [StampFly Flasher](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest) | Desktop flashing app (Windows/macOS, no Python required) |
+| [Pre-built Firmware](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases) | GitHub Releases (vehicle / controller) |
+| [Physical Parameters Reference](docs/architecture/stampfly-parameters.md) | Confirmed values of the vehicle's physical parameters (mass, inertia, motor characteristics, etc.) |
 | [stampfly_physical.yaml](control/models/stampfly_physical.yaml) | Machine-readable SSOT (Single Source of Truth) for the physical parameters |
 
 ---

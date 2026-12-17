@@ -46,8 +46,8 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 |-----|-----|
 | 実装 | `xSemaphoreTake` / `xSemaphoreGive` による mutex 保護 |
 | 容量 | 常に最新 1 個のみ（古い値は上書き） |
-| ISR 安全性 | ❌ NG（mutex は ISR 禁止） |
-| 複数 subscriber | ✅ OK（latest() がコピーを返す） |
+| ISR 安全性 | × NG（mutex は ISR 禁止） |
+| 複数 subscriber | ○ OK（latest() がコピーを返す） |
 | 用途 | 状態推定値、制御出力、コマンド設定値、システムモード |
 | 損失 | 損失許容（古い値は失われる） |
 
@@ -57,8 +57,8 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 |-----|-----|
 | 実装 | `std::atomic<uint32_t>` による head / tail、`memory_order_acquire/release` |
 | 容量 | テンプレート指定（**2 のべき乗必須**、ビットマスクで高速化） |
-| ISR 安全性 | ✅ OK（ロックフリー atomic） |
-| 複数 subscriber | ❌ **SPSC（Single Producer / Single Consumer）専用** |
+| ISR 安全性 | ○ OK（ロックフリー atomic） |
+| 複数 subscriber | × **SPSC（Single Producer / Single Consumer）専用** |
 | 用途 | 高レート連続データ（IMU 400Hz） |
 | 損失 | 満杯時は最古を上書き（FIFO） |
 
@@ -68,9 +68,9 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 |-----|-----|
 | 実装 | `xQueueSend` / `xQueueReceive` |
 | 容量 | テンプレート指定 |
-| ISR 安全性 | ✅ OK（`xQueueSendFromISR` 利用可） |
-| 複数 subscriber | ❌ NG（read で消費される） |
-| タイムアウト | ✅ `read(out, ticks)` で待機可 |
+| ISR 安全性 | ○ OK（`xQueueSendFromISR` 利用可） |
+| 複数 subscriber | × NG（read で消費される） |
+| タイムアウト | ○ `read(out, ticks)` で待機可 |
 | 用途 | 低レートセンサ（ToF / Flow / Mag / Baro）、システムアラート |
 | 損失 | 満杯時は publish ドロップ（**サイレント**） |
 
@@ -260,9 +260,9 @@ if (now - cmd.timestamp > 500'000) {  // 500ms 以上古い
 
 | 方式 | 複数 subscriber | 注意点 |
 |-----|--------------|------|
-| Latest | ✅ OK | 各 subscriber が独立コピーを取得（mutex で保護） |
-| RingBuffer | ❌ NG | SPSC 専用。複数 reader は **動作未定義**。必要なら Latest 並置か、別 Topic で再 publish |
-| Queue | ❌ NG | `read` が値を消費するため、複数 reader 不可 |
+| Latest | ○ OK | 各 subscriber が独立コピーを取得（mutex で保護） |
+| RingBuffer | × NG | SPSC 専用。複数 reader は **動作未定義**。必要なら Latest 並置か、別 Topic で再 publish |
+| Queue | × NG | `read` が値を消費するため、複数 reader 不可 |
 
 **実例**: `estimate_state` は ControlTask と TelemetryTask の両方が `latest()` で読んでいる。`sensor_imu` は ImuTask 内 estimator のみが `read()` する（他から触らない）。
 
@@ -270,9 +270,9 @@ if (now - cmd.timestamp > 500'000) {  // 500ms 以上古い
 
 | 方式 | ISR 安全 | 備考 |
 |-----|--------|----|
-| Latest | ❌ | mutex を ISR 内で取れない |
-| RingBuffer | ✅ | atomic のみ、追加コードなしで OK |
-| Queue | ✅ | ただし `xQueueSendFromISR` を呼ぶ必要あり |
+| Latest | × | mutex を ISR 内で取れない |
+| RingBuffer | ○ | atomic のみ、追加コードなしで OK |
+| Queue | ○ | ただし `xQueueSendFromISR` を呼ぶ必要あり |
 
 **実装例**: ボタン GPIO 割り込みハンドラから `button_event` Topic（Queue）に publish するなど。
 

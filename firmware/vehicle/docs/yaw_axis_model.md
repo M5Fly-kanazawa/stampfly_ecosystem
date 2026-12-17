@@ -131,7 +131,7 @@ $$ \tau_{yaw}(0^+) = +\,K\,\tau_z/\tau_m > K = \tau_{yaw}(\infty) $$
 
 ### 5.2 帯域への影響（制限しない）
 
-LHPリード零点は位相を**進める**ため帯域を制限しない（交差 2.9 Hz で +20〜30° のリード＝タダの位相余裕）。
+LHPリード零点は位相を**進める**ため帯域を制限しない（交差 2.9 Hz で +20〜30° のリード＝追加のコストなしで得られる位相余裕）。
 ただし零点と極の**個別値**は現行の飛行励振帯域では同定不能（冒頭注記）。設計は積分器＋遅れで保守的に行う。
 
 ### 5.3 「ヨーは制御しやすい」と両立
@@ -147,7 +147,7 @@ LHPリード零点は位相を**進める**ため帯域を制限しない（交�
 - 零点の位相を **むだ時間 $L$ に押し込む**（$L$ が膨らむ）、または
 - **$T \to 0$ に崩す**
 
-→ 残差が悪化（実機 0.15〜0.21、ロール/ピッチの約5倍）。**tau が下限に張り付く**のはこの退化。
+→ 残差が悪化（実機 0.15〜0.21、ロール/ピッチの約5倍）。**tau が下限に固定される**のはこの退化。
 
 ### 6.2 4パラメータ同定（採用）
 
@@ -216,13 +216,13 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 | param | 期待 | 旧（退化時） |
 |---|---|---|
 | `autotune.yaw.resid` | 0.03〜0.06 | 0.15〜0.21 |
-| `autotune.yaw.tauz` | (0, 30) ms 内・**境界に張り付かない** | （無）|
+| `autotune.yaw.tauz` | (0, 30) ms 内・**境界に固定されない** | （無）|
 | `autotune.yaw.tau`（$T$）| 20〜34 ms・**ロール/ピッチと一致** | 退化 |
 | `autotune.yaw.gm` | ≥ 6 dB（適用条件・期待 ~7-8 dB） | 0.92 |
 
 適用に成功すれば**緑LED＋ゲイン変化**（着陸後 `param save`）、棄却なら赤。零点モデル化＋GM下限6dB＋$\omega_c$上限で、**健全な設計は適用されるようになった**（従来は8dB下限が~7-8dBの設計を弾いていた）。
 
-**最重要**：ヨーの $T$ がロール/ピッチの $T$ と数 ms 以内で一致すれば「$L=5$ ms固定が正しい・$\tau_z$ が本物の零点」の確証。大きくズレたら $L_0$ が誤り。$\tau_z$ が境界に張り付いていたら励振不足/モデル不足のサイン。
+**最重要**：ヨーの $T$ がロール/ピッチの $T$ と数 ms 以内で一致すれば「$L=5$ ms固定が正しい・$\tau_z$ が本物の零点」の確証。大きくズレたら $L_0$ が誤り。$\tau_z$ が境界に固定されていたら励振不足/モデル不足のサイン。
 
 ### 9.3 実機での 200 Hz の不安定（2026-11-22、事実の記録）
 
@@ -326,13 +326,13 @@ Hardware acceptance (`autotune yaw`, default $\omega_c=18$, then `param save`):
 | param | expect | was |
 |---|---|---|
 | `autotune.yaw.resid` | 0.03–0.06 | 0.15–0.21 |
-| `autotune.yaw.tauz` | inside (0, 30) ms, NOT pinned | — |
+| `autotune.yaw.tauz` | inside (0, 30) ms, NOT fixed at a bound | — |
 | `autotune.yaw.tau` ($T$) | 20–34 ms, matching roll/pitch | degenerate |
 | `autotune.yaw.gm` | ≥ 6 dB (apply floor; expect ~7-8 dB) | 0.92 |
 
 The yaw GM floor was lowered 8→6 dB: the old 8 dB compensated for the unmodelled zero (unreliable margin); with the zero now modelled + the wc cap, a sound yaw design (~7-8 dB GM) applies instead of being blocked.
 
-**Key check:** yaw $T$ matching roll/pitch $T$ (within a few ms) confirms $L_0=5$ ms is the right common delay and $\tau_z$ is a real zero; a large mismatch means $L_0$ is wrong; $\tau_z$ pinned at a bound signals weak excitation / model gaps.
+**Key check:** yaw $T$ matching roll/pitch $T$ (within a few ms) confirms $L_0=5$ ms is the right common delay and $\tau_z$ is a real zero; a large mismatch means $L_0$ is wrong; $\tau_z$ fixed at a bound signals weak excitation / model gaps.
 
 ### 9.3 The 200 Hz instability on hardware (2026-11-22, a record of facts)
 

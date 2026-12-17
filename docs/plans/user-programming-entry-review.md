@@ -55,7 +55,7 @@
 | `firmware/vehicle/docs/requirements.md` | 人物像の規定なし。「プログラミング教材」「IoT 教材（全センサにアクセス可能）」という文脈語のみ | :12, :150 |
 | `firmware/vehicle/docs/architecture.md` §2.5 | 層ごとに規定。L0: Workshop 受講者・初心者／L1: 推定・制御・ガイダンス学習者／L2: HW 学習者／L3: ファーム実装者 | :153-158 |
 | `firmware/vehicle/docs/development_roadmap.md` §1 | 「vehicle の実装に関わる開発者（人間＋AI）」「既存実装をベースに研究・教育を行う学生・研究者」 | :21-22 |
-| `docs/plans/education-outreach-strategy.md` | 最も広い「梯子」: 小中（ブラウザ完結）→中高（Python/Tello）→高専・学部（C++/4 階層、**橋頭堡**）→院・研究者（ESKF・sysid・SILS） | :26, :153 |
+| `docs/plans/education-outreach-strategy.md` | 最も広い「階層の連続」: 小中（ブラウザ完結）→中高（Python/Tello）→高専・学部（C++/4 階層、**最初の重点層**）→院・研究者（ESKF・sysid・SILS） | :26, :153 |
 | `docs/plans/sf-app-sils-plan.md` | 人物像の規定なし。契機のコミットは「研究利用の入口」と性格づけ | `7be26a10` |
 | `docs/guides/custom_program.md` §1 | 「C++ の基本文法は分かる／Pub/Sub・名前空間・組み込みは分からない／制御工学は聞いたことがある程度」 | :22-26 |
 | `docs/guides/block_programming.md` §1 | 「プログラミング入門者・初めてドローンに触れる生徒・授業で使う教員」 | :13-17 |
@@ -154,7 +154,7 @@
 
 | # | 問い | 過去の答え | 現状 |
 |---|------|-----------|------|
-| Q1 | **誰のための入口か。** 一人の利用者像を置くのか、複数の利用者像を段階（梯子）として置くのか | 6 通りの利用者像が別々に定義（第 2 章）。`education-outreach-strategy.md` だけが「梯子」として統合し、橋頭堡＝高専・学部 | 講習会の実参加者は「研究者・教育者」「高校教員」「大学生・院生」。`custom_program.md` は「C++ 既知・Pub/Sub 未経験」 |
+| Q1 | **誰のための入口か。** 一人の利用者像を置くのか、複数の利用者像を段階（階層の連続）として置くのか | 6 通りの利用者像が別々に定義（第 2 章）。`education-outreach-strategy.md` だけが「階層の連続」として統合し、最初の重点層＝高専・学部 | 講習会の実参加者は「研究者・教育者」「高校教員」「大学生・院生」。`custom_program.md` は「C++ 既知・Pub/Sub 未経験」 |
 | Q2 | **「独自のコード」とは何を書くことか。** ブロック／Python 逐次コマンド／`setup()`+`loop()`／`IController` 差替／Pub-Sub を直接読み書き／HAL／ファーム全体、のどこからどこまでを「独自」と呼ぶか | 4 階層は「層ごとに書くものが違う」と答えた。L1 の既定は「PidController の出力を 1 点いじる」 | ゼロから `IController` を書く記事はできたが、雛形・道具はそれを前提にしていない。L3 には入口がない |
 | Q3 | **入口はいくつ必要か。** 1 本の階段として並べるのか、並列の門として置くのか | 「並列に共存する 4 階層」＋外側 2（Blockly・Python）＋別系統 1（大学） | 8 系統以上が並立し、相互関係を説明する文書がない |
 | Q4 | **到達点はどこか。** 「飛ばせるところまで一人で行ける」ことを入口の条件にするか。「将来 vehicle ファーム全体を一人で書ける」までの道筋を入口の設計に含めるか | `custom_program.md` は 3 軸 PID で飛ばすまで。`coding_and_education.md` Ch.10「自分だけのコントローラ」は未実装 | 例題 01〜10 は飛ばさない。`sf app` 既定は既存制御で飛ぶ。ゼロから飛ばすのは記事のみ |
@@ -173,7 +173,7 @@
 - `lib/stampfly/`（`tools/stampfly_py/` とは別の Python SDK）が現行 vehicle と整合するか。
 - 大学シラバス系（`examples/education/`、15 ノートブック）の完成度と実施記録。
 - `sf app sils`・`sf lesson sils` は定義と文書の確認のみで、本調査では実行していない（`custom_program.md` 執筆時には `sf app sils` を実行し PASS を確認済み）。
-- 教育普及戦略の「梯子」と `architecture.md` の 4 階層の、どちらが先でどちらに影響したか。
+- 教育普及戦略の「階層の連続」と `architecture.md` の 4 階層の、どちらが先でどちらに影響したか。
 
 ## 8. 一次資料
 
