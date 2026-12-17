@@ -109,7 +109,7 @@ sf app new my_acro
 ```
 firmware/apps/my_acro/
 ├── app.yaml               … プロジェクトの種別・設定
-├── app.cpp                … クラスをファームウェアへ登録する“つなぎ目”
+├── app.cpp                … クラスをファームウェアへ登録する部分
 ├── app_controller.hpp     … IController実装（宣言）
 ├── app_controller.cpp     … IController実装（本体）— この記事でずっと編集する
 └── README.md              … 複製元テンプレートの説明
@@ -347,7 +347,7 @@ void AppController::reloadParams()
 
 ### なぜこの一歩が必要か
 
-いきなりモータを回す制御を書く前に、まず「センサの値が自分のコードから見えている」ことを確認したい。ここではモータへの出力は一切せず（`ControlOutput` はすべてゼロを返す）、ジャイロが測った角速度をログに出すだけのプログラムを作る。
+いきなりモータを回す制御を書く前に、まず「センサの値が自分のコードで読み取れている」ことを確認したい。ここではモータへの出力は一切せず（`ControlOutput` はすべてゼロを返す）、ジャイロが測った角速度をログに出すだけのプログラムを作る。
 
 ### 実装
 
@@ -577,7 +577,7 @@ sf app build my_acro
 sf app flash my_acro -m
 ```
 
-ロールスティックを倒すと、ロールのトルク出力（`sf log wifi` 等で確認できる）がスティックに応じて動くはずである。ただし、目標角速度ぴったりまでは到達せず、わずかな **定常偏差**（steady-state error。十分時間が経っても残り続ける誤差）が残ることに気づくはずである。これは、モータの回転反力や配線・個体差による小さな外乱が常に存在し、P制御だけではその外乱をちょうど打ち消すところで釣り合ってしまうためである（外乱トルクを `d`、比例ゲインを `kp` とすると、定常状態では `kp × 誤差 ≈ d` となる関係で釣り合う——`kp` を大きくすれば誤差は小さくなるが、上げすぎると振動する)。この定常偏差を消すのが、次章の積分項の役目である。
+ロールスティックを倒すと、ロールのトルク出力（`sf log wifi` 等で確認できる）がスティックに応じて動くはずである。ただし、目標角速度ぴったりまでは到達せず、わずかな **定常偏差**（steady-state error。十分時間が経っても残り続ける誤差）が残ることに気づくはずである。これは、モータの回転反力や配線・個体差による小さな外乱が常に存在し、P制御だけではその外乱をちょうど打ち消すところで釣り合うためである（外乱トルクを `d`、比例ゲインを `kp` とすると、定常状態では `kp × 誤差 ≈ d` となる関係で釣り合う——`kp` を大きくすれば誤差は小さくなるが、上げすぎると振動する)。この定常偏差を消すのが、次章の積分項の役目である。
 
 ## 8. 積分項(I)を足す
 
@@ -631,7 +631,7 @@ void AppController::reset()
 
 ### ワインドアップへの注意
 
-素朴に積分を足し続けるだけだと、出力がすでに上限（クランプ）で頭打ちになっている間も積分値だけはどんどん大きくなり続けてしまう——これを**ワインドアップ**（積分の「巻き上がり」）と呼ぶ。誤差の符号が反転しても、巻き上がった積分値がゆっくりとしか戻らないため、出力が反対側に大きく振れて**オーバーシュート**（行き過ぎ）する。
+素朴に積分を足し続けるだけだと、出力がすでに上限（クランプ）で頭打ちになっている間も積分値だけはどんどん大きくなり続ける——これを**ワインドアップ**（積分の「巻き上がり」）と呼ぶ。誤差の符号が反転しても、巻き上がった積分値がゆっくりとしか戻らないため、出力が反対側に大きく振れて**オーバーシュート**（行き過ぎ）する。
 
 上のコードでは「積分値そのものを出力上限にクランプする」という単純な方法で対策している。これは完全な対策ではない（出力が上限に達したままの間も、積分値の上限までは巻き上がってしまう）が、まず動かして効果を体感するには十分である。
 
@@ -647,7 +647,7 @@ PI制御（比例＋積分）は定常偏差を消せるが、目標値が急に
 
 ### 微分キックへの注意
 
-そのまま「誤差の微分」を使うと、目標値（スティック値）が階段状に変化するたびに、誤差も一瞬で大きく変化し、微分が急増してしまう——これを**微分キック**と呼ぶ。ACROのレート目標はスティックの12bit値からそのまま作られるため、目標値は常に細かく階段状に変化しており、誤差の微分をそのまま使うと常にノイズだらけの指令になってしまう。
+そのまま「誤差の微分」を使うと、目標値（スティック値）が階段状に変化するたびに、誤差も一瞬で大きく変化し、微分が急増する——これを**微分キック**と呼ぶ。ACROのレート目標はスティックの12bit値からそのまま作られるため、目標値は常に細かく階段状に変化しており、誤差の微分をそのまま使うと常にノイズだらけの指令になる。
 
 対策は単純で、**「誤差」ではなく「測定値」を微分する**（D-on-Measurement）。目標値がどれだけ変化したかではなく、機体の回転が実際にどれだけの速さで変化しているかだけを見る。目標値のステップはこの経路を素通りしないので、微分キックが起きない。
 
@@ -682,9 +682,9 @@ if (torque_roll >  kMaxRollPitchTorqueNm) torque_roll =  kMaxRollPitchTorqueNm;
 if (torque_roll < -kMaxRollPitchTorqueNm) torque_roll = -kMaxRollPitchTorqueNm;
 ```
 
-`reset()` では `prev_measured_roll_` と `roll_first_sample_` も初期化する。`roll_first_sample_` のガードが無いと、リセット直後は「前回の測定値」が古い（あるいは無意味な初期値の）ままなので、リセット直後の1回だけ不自然な微分キックが出てしまう。
+`reset()` では `prev_measured_roll_` と `roll_first_sample_` も初期化する。`roll_first_sample_` のガードが無いと、リセット直後は「前回の測定値」が古い（あるいは無意味な初期値の）ままなので、リセット直後の1回だけ不自然な微分キックが出る。
 
-これでP・I・Dの3項がそろった。**もっと踏み込みたい人へ**: 微分項は測定ノイズ（ジャイロの細かい揺らぎ）をそのまま増幅してしまう弱点がある。`pid.hpp` の実装は微分にローパスフィルタ（`eta` という係数で高周波を削る「不完全微分」）を追加しており、実機のノイズ環境ではこちらの方が滑らかに効く。
+これでP・I・Dの3項がそろった。**もっと踏み込みたい人へ**: 微分項は測定ノイズ（ジャイロの細かい揺らぎ）をそのまま増幅する弱点がある。`pid.hpp` の実装は微分にローパスフィルタ（`eta` という係数で高周波を削る「不完全微分」）を追加しており、実機のノイズ環境ではこちらの方が滑らかに効く。
 
 ## 10. 3軸そろえて本物のACROコントローラにする
 
@@ -901,7 +901,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 - 目標角速度をロール・ピッチ・ヨーすべてゼロにする（スティック入力を無視し、それ以上の回転を止める。すでにほぼ水平だった場合は、結果的に水平に近い状態を保ったまま降下できる）
 - `onLanding()` が呼ばれた瞬間の推力を基準に、一定時間（この記事では3秒、`kLandingDescentS`）かけて推力を線形にゼロまで下げる
 
-`onLanding()` は着陸開始の合図をもらうだけの関数で、状態（今の推力）を直接は受け取れない。そこで、`compute()` の最後に「直前に指令した推力」を毎回 `last_thrust_` に保存しておき、`onLanding()` はその値を降下の初期値として使う。
+`onLanding()` は着陸開始の通知を受けるだけの関数で、状態（今の推力）を直接は受け取れない。そこで、`compute()` の最後に「直前に指令した推力」を毎回 `last_thrust_` に保存しておき、`onLanding()` はその値を降下の初期値として使う。
 
 ```cpp
 void AppController::onLanding()
@@ -990,7 +990,7 @@ Concretely, by the end you will have written code that does the following:
 - Deflecting the roll stick makes the craft keep rotating on the roll axis by a matching amount (full deflection reaches the maximum angular rate; releasing the stick stops the rotation)
 - Pitch and yaw work the same way
 - The throttle stick directly commands thrust (how hard the craft lifts)
-- If the link to the transmitter is lost, the craft lands slowly and safely instead of running away
+- If the link to the transmitter is lost, the craft lands slowly and safely instead of holding the last command
 
 You will build this up one chapter at a time, ending with feedback control closed on all three axes (roll, pitch, yaw) — a controller that can genuinely fly the craft.
 
@@ -1059,7 +1059,7 @@ sf_actuator automatically mixes it (converts it into duty for the 4 motors)
 
 **Mixing** (the calculation that turns the overall thrust/torque command into per-motor spin commands for the 4 motors) is handled automatically by a component called `sf_actuator`. How many motors there are, where each one sits, which way it spins — none of that hardware-level detail is something you need to think about here. What you write stops at "how much total thrust and torque the craft should produce."
 
-Everything below `ControlOutput` in the diagram is the Pub/Sub example from section 2 in action. `ControlTask` takes the `ControlOutput` your `compute()` returns and `publish()`es it to a Topic named `control_output`. `sf_actuator` subscribes to `control_output`; every time a new value is posted, it mixes it into duty (PWM on-time ratio) for the 4 motors. Your code (the `IController`) and `sf_actuator` never know about each other directly — they are connected only through the single `control_output` board.
+Everything below `ControlOutput` in the diagram is the Pub/Sub example from section 2 in action. `ControlTask` takes the `ControlOutput` your `compute()` returns and `publish()`es it to a Topic named `control_output`. `sf_actuator` subscribes to `control_output`; every time a new value is posted, it mixes it into duty (PWM on-time ratio) for the 4 motors. Your code (the `IController`) and `sf_actuator` hold no reference to each other directly — they are connected only through the single `control_output` board.
 
 ### Why Not Call `publish()` Yourself?
 
@@ -1086,7 +1086,7 @@ This creates the following files under `firmware/apps/my_acro/`. That's the whol
 ```
 firmware/apps/my_acro/
 ├── app.yaml               … project type / metadata
-├── app.cpp                … the "seam" that registers your class with the firmware
+├── app.cpp                … the part that registers your class with the firmware
 ├── app_controller.hpp     … IController implementation (declaration)
 ├── app_controller.cpp     … IController implementation (body) — the file you keep editing
 └── README.md              … the source template's own explanation
@@ -1095,7 +1095,7 @@ firmware/apps/my_acro/
 | File | Role |
 |------|------|
 | `app.yaml` | Project metadata, including the type (`type: embedded` — compiled directly into the vehicle firmware) |
-| `app.cpp` | The "seam" that registers the class you'll write (via `sf::app::controller()`, etc.) with the firmware |
+| `app.cpp` | The part that registers the class you'll write (via `sf::app::controller()`, etc.) with the firmware |
 | `app_controller.hpp` / `app_controller.cpp` | Where your `IController` implementation lives. **This is the file you keep editing throughout this guide** |
 | `README.md` | The source template's own explanation (leave as-is) |
 
@@ -1312,7 +1312,7 @@ Inside `app_controller.cpp` there is a function called `compute()`, called at **
 
 2.5 milliseconds is not much time. Inside `compute()`, follow these rules:
 
-- No **dynamic memory allocation** (`new`/`malloc`, i.e. allocating memory during execution) — allocation time is unpredictable and can blow the period
+- No **dynamic memory allocation** (`new`/`malloc`, i.e. allocating memory during execution) — allocation time is unpredictable and can exceed the period
 - Do not call heavy logging (like `printf`) unconditionally every cycle — section 5 shows how to throttle it
 - No **blocking calls** that stall waiting for a response
 
@@ -1330,7 +1330,7 @@ Before writing any control law that spins motors, first confirm that "the sensor
 
 `sf::api::estimate_latest()`, introduced in section 2, returns the latest value of the state estimate (the "current state of the craft," inferred by combining sensor readings) — a "peek at the board" function. Its return type, `StateEstimate`, has an `angular_rate[3]` field: the angular rate (in rad/s) in the body frame (FRD: X axis = forward and the roll axis, Y axis = right and the pitch axis, Z axis = down and the yaw axis). The indices are stored in order `[0] = roll`, `[1] = pitch`, `[2] = yaw`.
 
-Inside `compute()`, though, you never need to call this function yourself. The first parameter, `state`, is already exactly the same value as `sf::api::estimate_latest()` — `ControlTask` peeks at the "sensor value" board on your behalf every cycle (`estimate_state.latest()`) and hands you the result as a function argument. So inside `compute()`, just use `state.angular_rate` directly. `sf::api::estimate_latest()` earns its keep outside `compute()` — for example, in an additional task that peeks at Topics on its own, without going through `IController`/`IEstimator` (not covered in this guide).
+Inside `compute()`, though, you never need to call this function yourself. The first parameter, `state`, is already exactly the same value as `sf::api::estimate_latest()` — `ControlTask` peeks at the "sensor value" board on your behalf every cycle (`estimate_state.latest()`) and hands you the result as a function argument. So inside `compute()`, just use `state.angular_rate` directly. `sf::api::estimate_latest()` is needed outside `compute()` — for example, in an additional task that peeks at Topics on its own, without going through `IController`/`IEstimator` (not covered in this guide).
 
 ```cpp
 // app_controller.hpp
@@ -1606,7 +1606,7 @@ void AppController::reset()
 
 If you forget to reset the integral, whatever value built up during the previous flight fires the instant the craft ARMs again, tilting it unexpectedly. `reset()` is always called on ARM, so any variable holding integrator state must be zeroed there.
 
-### The Windup Trap
+### The Windup Problem
 
 If you naively keep accumulating the integral, it keeps growing even while the output is already pinned at its clamp — this is called **windup** (the integral "winding up"). When the error's sign flips, the wound-up integral only unwinds slowly, so the output swings hard the other way and **overshoots**.
 
@@ -1622,7 +1622,7 @@ PI control (proportional + integral) removes the steady-state error, but it does
 
 Here too, verify on real hardware only with the props off or the craft restrained, and only after confirming in SILS first, per chapter 7's notice. The derivative term tends to amplify sensor noise, and depending on the gain you pick, high-frequency oscillation can show up abruptly.
 
-### The Derivative-Kick Trap
+### The Derivative-Kick Problem
 
 If you naively differentiate "the error," every time the target (the stick value) steps to a new value, the error also jumps instantaneously, and the derivative spikes — this is called a **derivative kick**. ACRO's rate target is built directly from a 12-bit stick reading, so it is constantly stepping in tiny increments; differentiating the error directly would turn the derivative term into a constant source of noisy commands.
 
@@ -1869,7 +1869,7 @@ With all three axes closed, this controller now genuinely has enough authority t
 
 What happens if the link to the transmitter drops? The firmware already has a built-in failsafe: after detecting a comm loss, it **tries to keep hovering on the last command for 3 seconds, and if the link has not come back by then, automatically transitions into a "landing" state** (a critically low battery voltage triggers the same transition). The instant it enters that landing state, the firmware calls your controller's `onLanding()` exactly once.
 
-**If you leave this unimplemented**, the controller keeps chasing "the last stick value it ever received" forever. If the stick happened to be commanding, say, "move forward while rotating" at the exact moment the link dropped, the craft keeps flying that command with no way to stop it. Implementing `onLanding()` is a safety mechanism this guide's controller must not skip.
+**If you leave this unimplemented**, the controller keeps using "the last stick value it ever received" forever. If the stick happened to be commanding, say, "move forward while rotating" at the exact moment the link dropped, the craft keeps flying that command with no way to stop it. Implementing `onLanding()` is a safety mechanism this guide's controller must not skip.
 
 ### Implementation Approach (A Deliberately Simple Design)
 

@@ -33,7 +33,7 @@ The vehicle firmware itself is distributed under the MIT License (see project ro
 - **コンポーネント**: `components/sf_hal_vl53l3cx/src/vl53lx/` および同 `include/vl53lx/`
 - **出所**: STMicroelectronics VL53L3CX BareDriver (公式)
 - **ライセンス**: **GPL-2.0+ OR BSD-3-Clause（dual license）**
-- **本プロジェクトでの選択**: **BSD-3-Clause を選択**（GPL の伝染を回避するため）
+- **本プロジェクトでの選択**: **BSD-3-Clause を選択**（GPL のライセンス条件が本プロジェクトへ波及することを避けるため）
 - C++ wrapper（`vl53l3cx_wrapper.cpp/hpp`）は MIT License
 
 ST 公式の dual license 条項により、利用者は GPL-2.0+ または BSD-3-Clause のいずれかを選択できる。本プロジェクトは **BSD-3-Clause** を選択する。これにより：

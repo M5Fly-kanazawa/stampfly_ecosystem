@@ -21,7 +21,7 @@
 | 観点 | 内容 |
 |------|------|
 | 現状 | `sf app` プロジェクトは例題 09 / 10 の複製で、vehicle 本体とは別の独立した ESP-IDF プロジェクト。例題は vehicle のタスクを起動せず、10 番は合成信号でコントローラだけを回す**ベンチ**。実機で飛ばすには vehicle 本体の `control_task.cpp` を手で 1 行書き換える必要があり、`sf app` も SILS もそれを自動化していない |
-| 何が無いか | (1) vehicle 本体に「ユーザーのコントローラ／推定器／タスク」を差し込む正式な口、(2) 実機ビルドと SILS ビルドの両方に外部ディレクトリ（`firmware/apps/<name>`）を取り込む CMake の口、(3) それを呼ぶ `sf app` / `sf sils` の配線 |
+| 何が無いか | (1) vehicle 本体に「ユーザーのコントローラ／推定器／タスク」を差し込む正式な差し込み点、(2) 実機ビルドと SILS ビルドの両方に外部ディレクトリ（`firmware/apps/<name>`）を取り込む CMake の設定、(3) それを呼ぶ `sf app` / `sf sils` の配線 |
 | 方針 | vehicle 本体に **アプリフック**（`sf::app::start()`、`sf::app::controller()`、`sf::app::estimator()`）を 1 組定義し、`firmware/apps/<name>` をその実装として **vehicle の main コンポーネントに直接コンパイルする**。実機ビルドも SILS の `emu_vehicle` も同じ変数 `SF_APP_DIR` でそのディレクトリを取り込む。L0（workshop）とは並列に共存する層であり、置き換えない |
 | 成果 | `sf app new my_ctrl` → `sf app build my_ctrl`（実機）／ `sf app sils my_ctrl`（SILS）が**同一ソース**を vehicle 本体に組み込んで動かす。Code Identity（実機と SILS で同じコードが動く）を自作プログラムに拡張する |
 | 見積り | Phase 0〜3 で 5〜7 日。Phase 4（書き込み系 API の拡張）は別途設計 |
@@ -52,7 +52,7 @@
 | 09_topic_api_hello | vehicle のタスクを起動せず、`internal_sensor_feed.cpp` が自前で BMI270 を読み相補フィルタで `estimate_state` を publish する独立プロジェクト（README で「L2 相当の準備用コード」と明記） | `firmware/vehicle/examples/09_topic_api_hello/main/main.cpp:75-131` |
 | 10_custom_controller | `LearnerController` は `IController` を実装しているが、`main.cpp` は合成サイン波に対して単体で回すベンチ。README §8 が「実機で飛ばすレシピ」として、新コンポーネント化 → `main/CMakeLists.txt` の `REQUIRES` 追加 → `control_task.cpp` に include 追加 → 63 行目を `static sf::LearnerController controller;` に書き換え → `sf build vehicle` と SILS 再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、を**手作業**で示す | `firmware/vehicle/examples/10_custom_controller/README.md`（§2、§8） |
 | 設計原則との関係 | 例題集は「単独でビルド・実行可能（vehicle 全体のビルド不要）」を設計原則としており、計画中の L1 例題（`11_pid_single_axis` 〜 `20_pubsub_basics`）も同じ単独ベンチ路線の見積りになっている。vehicle 組み込みを前提とした例題計画は無い | `firmware/vehicle/docs/coding_and_education.md:218-227, 254-284` |
-| 廃止された先行例 | `firmware/my_drone`（2026-03 最終更新）は vehicle のタスクを共有するユーザーファームを試みた形跡があるが、参照するコンポーネント名が現行と異なり、現状はビルドできない可能性が高い（推測） | `firmware/my_drone/main/CMakeLists.txt` |
+| 廃止された先行例 | `firmware/my_drone`（2026-03 最終更新）は vehicle のタスクを共有するユーザーファームを構成している形跡があるが、参照するコンポーネント名が現行と異なり、現状はビルドできない可能性が高い（推測） | `firmware/my_drone/main/CMakeLists.txt` |
 
 ### SILS・sf CLI 層
 
@@ -78,7 +78,7 @@ Phase 0 で確定）。
 | `void sf::app::start()` | 何もしない | トピックを読んで記録・判定・通知するタスクを起動する（`sf::api::*_latest()` を使う） |
 
 - `control_task.cpp:63` と `imu_task.cpp` の `createEstimator()` は、このフックを呼ぶ形に置き換える。
-  現行の手作業レシピ（README §8）を正式な口にするだけで、制御則そのものは変えない。
+  現行の手作業レシピ（README §8）を正式な手順にするだけで、制御則そのものは変えない。
 - `main.cpp` の起動フェーズ末尾で `sf::app::start()` を呼ぶ。
 - 既定実装は `firmware/vehicle/main/app_default.cpp` に置く。
 
@@ -204,7 +204,7 @@ sf app sils my_ctrl
 | `firmware/vehicle/docs/architecture.md` §2.5 | 4 階層アクセス（L0〜L3）の定義。本計画は L1 の入口を定める |
 | `firmware/vehicle/docs/coding_and_education.md` | 例題の設計原則と Level / Tier の分類 |
 | `firmware/vehicle/docs/topic_reference.md` | Topic 一覧と追加手順 |
-| `firmware/vehicle/examples/10_custom_controller/README.md` §8 | 現行の手作業による実機統合手順。本計画で正式な口に置き換える |
+| `firmware/vehicle/examples/10_custom_controller/README.md` §8 | 現行の手作業による実機統合手順。本計画で正式なインタフェースに置き換える |
 | `docs/architecture/simulation-policy.md` | SILS の位置づけと忠実度目標 |
 | `firmware/vehicle/docs/development_roadmap.md` | Code / Param / Model Identity の 3 原則 |
 | `docs/guides/custom_program.md` | 独自プログラム開発入門（利用者向け。本計画の Phase 3 で新方式に更新） |

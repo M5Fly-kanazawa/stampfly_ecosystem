@@ -100,7 +100,7 @@ public:
     // 遷移リクエスト
     //
     // These methods validate preconditions before executing transitions.
-    // Invalid requests are silently ignored (logged at debug level).
+    // Invalid requests are ignored without a warning (logged at debug level).
     //
     // 遷移前に前提条件を検証する。
     // 無効なリクエストは無視される（デバッグレベルでログ出力）。
@@ -196,8 +196,8 @@ public:
     void notifyTakeoff();
 
     /// Tell the manager that a bench motor test has run and its estimator re-level is
-    /// still owed (set by StateTask). While set, or while a motor test is active, ARM is
-    /// rejected so the craft never flies on an estimate shaken off by the test.
+    /// still pending (set by StateTask). While set, or while a motor test is active, ARM is
+    /// rejected so the craft never flies on an estimate disturbed by the test.
     /// ベンチ用モータテストが実行され、推定器の再水平化が未実施であることを通知する
     /// （StateTask が設定）。設定中、またはモータテスト実行中は ARM を拒否し、テストで
     /// 外れた推定のまま飛ばないようにする。
@@ -513,7 +513,7 @@ private:
     // ペアリング状態（FlightState と並行）。ここが所有し comm が反映する。
     PairingState pairing_state_ = PairingState::NotPaired;
 
-    // A bench motor test has run and its estimator re-level is still owed
+    // A bench motor test has run and its estimator re-level is still pending
     // (see setBenchRelevelPending). Read by the pre-arm gate in requestArm().
     // ベンチ用モータテストが実行され、推定器の再水平化が未実施（setBenchRelevelPending 参照）。
     // requestArm() の ARM 前判定が読む。
@@ -565,10 +565,10 @@ private:
     uint8_t tof_warn_count_ = 0;
 
     // LANDING timer: how long the state has been LANDING, from the moment it entered LANDING (no ToF → no touchdown
-    // detection by height, so a landing that meets a silent ToF is ended by time, see
+    // detection by height, so a landing during ToF silence is ended by time, see
     // sf::limits::kBlindLandingTimeoutUs). Runs while LANDING, whether the ToF is in use or silent.
     // LANDING のタイマ: 状態が LANDING に入った時刻からの経過時間（ToF が無いと高さで接地を検出できないため、
-    // 出力停止した ToF に出会った着陸は時間で終える。sf::limits::kBlindLandingTimeoutUs 参照）。
+    // ToF の出力停止中の着陸は時間で終える。sf::limits::kBlindLandingTimeoutUs 参照）。
     // ToF を使っていても出力停止でも、LANDING の間は計時する。
     LandingClock landing_clock_;   // time since the state entered LANDING (tof_silence_policy.hpp) / 状態が LANDING に入ってからの時間
     LandingEnd last_landing_end_     = LandingEnd::None;

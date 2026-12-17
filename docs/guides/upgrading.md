@@ -73,7 +73,7 @@ sf upgrade
   - 3.で衝突（コンフリクト）が起きた場合は [4. 衝突の解決](#conflicts) へ
 - **変更あり（`--discard-local` 指定時）** → 変更ファイル一覧を表示した上で明示確認（**`--yes` を付けていても、この確認だけは省略されません** — 元に戻せない破壊的操作のため）。承諾すると `git checkout -- <files>` で変更を破棄してからマージ
 
-**早送り（fast-forward）できない場合:** 自分のブランチにだけ存在するコミットがあり、公式の履歴と枝分かれしてしまっている状態です。`sf upgrade` は **rebase や reset を自動では行いません**（作業を失わないため）。この場合はエラーメッセージと共に終了するので、Gitに詳しい人に相談するか、このガイドの内容を参考に手動で解決してください。
+**早送り（fast-forward）できない場合:** 自分のブランチにだけ存在するコミットがあり、公式の履歴と枝分かれしている状態です。`sf upgrade` は **rebase や reset を自動では行いません**（作業を失わないため）。この場合はエラーメッセージと共に終了するので、Gitに詳しい人に相談するか、このガイドの内容を参考に手動で解決してください。
 
 <a id="conflicts"></a>
 
@@ -304,7 +304,7 @@ This guide targets **teachers and students who are not software-development spec
 | branch | A line of development. Normal users stay on `main`, the "trunk" branch |
 | commit | A named snapshot of a set of changes |
 
-**Reassurance:** exercise files you edit in workshop lessons (e.g. `user_code.cpp`) are typically protected by `.gitignore` (Git's "do not track" list) and are therefore not "tracked files" that `sf upgrade` could touch. Even if you have edited a tracked file yourself, it is automatically stashed rather than silently discarded, as described below.
+**Reassurance:** exercise files you edit in workshop lessons (e.g. `user_code.cpp`) are typically protected by `.gitignore` (Git's "do not track" list) and are therefore not "tracked files" that `sf upgrade` could touch. Even if you have edited a tracked file yourself, it is automatically stashed rather than discarded without notice, as described below.
 
 ## 3. What `sf upgrade` Does Internally
 

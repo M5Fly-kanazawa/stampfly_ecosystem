@@ -147,7 +147,7 @@ def analyze(name, path, flight_lo, flight_hi, thr_jump=0.02, exclude_edges=8.0):
     for t_e, jump, delay, corr in delays:
         print(f"      t={t_e:9.3f}s  d(thrust)={jump:+.3f}N  xcorr_delay={delay*1000:6.1f}ms  peak_corr={corr:.3f}")
     if len(delays_arr):
-        # only trust events with reasonable peak correlation
+        # only use events with reasonable peak correlation
         good = corrs_arr > 0.3
         print(f"  [{name}] ALL events: median={np.median(delays_arr)*1000:.1f}ms "
               f"mean={np.mean(delays_arr)*1000:.1f}ms std={np.std(delays_arr)*1000:.1f}ms")

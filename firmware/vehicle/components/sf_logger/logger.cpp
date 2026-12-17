@@ -303,10 +303,10 @@ void Logger::writeBlackbox()
     rec.motor_duty[2] = motor.duty[2]; rec.motor_duty[3] = motor.duty[3];
 
     if (std::fwrite(&rec, sizeof(rec), 1, g_log_fp) != 1) {
-        // Recoverable, but NOT silent: when SPIFFS fills, every write fails at the
-        // logging rate and the blackbox quietly stops recording. Count and warn
+        // Recoverable, but NOT unreported: when SPIFFS fills, every write fails at the
+        // logging rate and the blackbox stops recording without a warning. Count and warn
         // (rate-limited to ~once per 5 s at 100 Hz).
-        // Recoverable だが「無言」にしない: SPIFFS 満杯時はロギングレートで書き込みが
+        // Recoverable だが「警告なし」にしない: SPIFFS 満杯時はロギングレートで書き込みが
         // 失敗し続け、ブラックボックスが警告なく記録を止める。カウントして警告する
         // （100Hz で約5秒に1回へレート制限）。
         ++write_fail_count_;

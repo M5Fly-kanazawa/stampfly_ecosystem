@@ -83,14 +83,14 @@ WHAT IS NOT COMPARED, AND WHY / 比較しない項目とその理由
     in firmware/vehicle/.../telemetry.hpp and
     firmware/common/protocol/include/udp_protocol.hpp, and TDMABeacon has
     no C++ byte-layout definition anywhere in the tree. These messages are
-    reported as "skipped" (not a mismatch) rather than silently ignored.
+    reported as "skipped" (not a mismatch) rather than ignored without a warning.
   * TelemetryPacket・TDMABeacon: `espnow_protocol.hpp`
     に一切実装が無い（struct も対応する定数も無いことを確認済み）。ヘッダ
     自身の docstring からもこのファイルの対象外である --
     TelemetryPacket は firmware/vehicle/.../telemetry.hpp や
     firmware/common/protocol/include/udp_protocol.hpp に、共有されない
     個別の定義を持つ。TDMABeacon はツリー中どこにも C++ のバイトレイアウト
-    定義が無い。これらは（無言で無視するのではなく）「スキップ」として
+    定義が無い。これらは（警告なしに無視するのではなく）「スキップ」として
     明示的に報告する。
   * `description` / `transport` / `rate_hz` / `unit` / `frame` / `range`
     / `enum` (TelemetryPacket's `state` field): documentation-only or

@@ -242,7 +242,7 @@ void TakeoffLandingMgr::detectLanding(float vertical_velocity, bool in_landing_d
 //
 // While the ground flag is false the injected vertical velocity is the estimator's own, so it is the evidence. While the flag is true the vertical state is either HELD at zero by ImuTask (below the estimator release height,
 // applyVerticalGroundHandoff) or a just-released estimate that is still pulled in (between that height and airborne_tof_m), and the flag stays true up to kTakeoffAirborneBandM (0.15 m) after a craft has been below kTakeoffGroundBandM: a craft that climbs or descends at 0.2-0.4 m/s
-// between 0.05 and 0.15 m then reports 0 m/s or a young estimate, neither is a measurement of rest. There the evidence is the ToF itself (trackRest()): the readings of the present run stay within rest_band_m.
+// between 0.05 and 0.15 m then reports 0 m/s or a just-released estimate, neither is a measurement of rest. There the evidence is the ToF itself (trackRest()): the readings of the present run stay within rest_band_m.
 // 接地フラグが false の間、注入される鉛直速度は推定器自身のものなので、それが証拠になる。フラグが true の間、鉛直状態は ImuTask が 0 に「固定」している（推定器の解除の高さより下。applyVerticalGroundHandoff）か、解除したばかりで取り込み中の推定（その高さと airborne_tof_m の間）であり、
 // フラグは一度 kTakeoffGroundBandM を下回った機体では kTakeoffAirborneBandM（0.15 m）まで true のままなので、0.05〜0.15 m で 0.2〜0.4 m/s で上昇または降下する機体も 0 m/s か解除直後の推定を報告する。
 // どちらも静止の測定ではない。そこでの証拠は ToF そのもの（trackRest()）: 今の区間の読みが rest_band_m の中に収まっている。
@@ -260,7 +260,7 @@ bool TakeoffLandingMgr::atRest(float vertical_velocity) const
 
 // -----------------------------------------------------------------------------
 // holdFor — the hold time of a touchdown path, longer while the stillness is judged from the ToF readings alone in the band where the ground flag is only a memory
-// 保持時間 — 接地の経路の保持時間。接地フラグが記憶にすぎない帯で、ToF の読みだけから静止を判定している間は長くなる
+// 保持時間 — 接地の経路の保持時間。接地フラグが保持値にすぎない帯で、ToF の読みだけから静止を判定している間は長くなる
 //
 // The readings of the run lie at or above kTakeoffGroundBandM (the flag cannot be the evidence there) and the estimate is held, so a craft that turns round (the top of a climb, the start of a descent) can read
 // a narrow spread for a while (SILS: the ToF flattens the turn). A craft that stands still keeps its readings in the band for as long as it is asked to, a craft that moves does not, so a longer hold costs
@@ -311,15 +311,15 @@ void TakeoffLandingMgr::trackRest(const TofData& tof)
 
 // -----------------------------------------------------------------------------
 // deadZoneTouchdown — path (3) of detectLanding(): the touchdown seen as the sensor's dead zone
-// 不感帯での接地 — detectLanding() の経路 (3): センサの不感帯として見える接地
+// 不感帯での接地 — detectLanding() の経路 (3): センサの不感帯として現れる接地
 //
 // A landing descent is commanded AND a valid reading inside dead_zone_band_m was followed by ONLY invalid samples for
 // dead_zone_hold_ms. The sensor reads "no target" below about 0.031 m, so a craft that reaches the floor leaves the
 // valid range; this is the touchdown of a soft contact (under 3 G) that the firm-ground path (1) and the stalled-descent
-// path (2) cannot see. No velocity condition: the craft's own velocity estimate is not reliable there.
+// path (2) cannot detect. No velocity condition: the craft's own velocity estimate is not reliable there.
 // 着陸降下が指令されている ∧ dead_zone_band_m 以内の有効な読みの後に、無効サンプルだけが dead_zone_hold_ms 続く。
 // センサは約 0.031 m より近いと「目標なし」を返すので、床に着いた機体は有効範囲を出る。確実な接地の経路 (1) と降下停滞
-// の経路 (2) では見えない柔らかい接触（3 G 未満）の接地。速度の条件は無い: そこでは機体自身の速度推定を信用できない。
+// の経路 (2) では検出できない柔らかい接触（3 G 未満）の接地。速度の条件は無い: そこでは機体自身の速度推定を採用できない。
 //
 // @design detailed_design.md §3 注7 — dead-zone touchdown, the third path of the landing detector [OK]
 // -----------------------------------------------------------------------------
@@ -348,9 +348,9 @@ void TakeoffLandingMgr::logLandingDetected(bool firm, bool stalled, uint32_t now
 // 不感帯での接地の証拠 — ToF サンプル 1 つから
 //
 // A valid reading inside the band (re)starts the count; an invalid sample keeps it; a valid reading ABOVE the band
-// (the craft is not at the floor, or the sensor sees something else) cancels it. Only the landing descent arms it.
+// (the craft is not at the floor, or the sensor detects something else) cancels it. Only the landing descent arms it.
 // 帯の中の有効な読みは数え直しを始める。無効サンプルは保持する。帯より「上」の有効な読み（機体は床にいない、または
-// センサが別のものを見ている）は取り消す。着陸降下の間だけ始める。
+// センサが別のものを検出している）は取り消す。着陸降下の間だけ始める。
 // -----------------------------------------------------------------------------
 void TakeoffLandingMgr::trackDeadZone(const TofData& tof, bool in_landing_descent, uint32_t now_ms)
 {
@@ -383,7 +383,7 @@ void TakeoffLandingMgr::markAirborne()
     estimator_released_ = true;   // armed + ToF silent = not on the ground: the estimator must not be pinned either / ARM 中の ToF 出力停止 = 接地でない: 推定器も固定してはならない
     ground_streak_ = 0;       // the air->ground debounce restarts from zero / 空中→接地のデバウンスはゼロから
     near_ground_   = false;   // the near-ground band is also unknown / 接地近傍帯も不明
-    landing_start_ms_ = 0;    // a firm-ground landing timer must not survive the evidence it stood on / 接地着陸のタイマーは、拠り所の証拠とともに破棄する
+    landing_start_ms_ = 0;    // a firm-ground landing timer must not outlast the evidence it stood on / 接地着陸のタイマーは、拠り所の証拠とともに破棄する
     stall_start_ms_   = 0;    // the descent-stall timer likewise / 降下停滞のタイマーも同様
     dead_zone_armed_  = false;   // the dead-zone evidence is also a ToF fact / 不感帯の証拠も ToF の事実
     rest_run_active_  = false;   // the stillness of the ToF readings is a ToF fact as well / ToF の読みの静止も ToF の事実

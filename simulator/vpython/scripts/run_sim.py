@@ -65,7 +65,7 @@ from interfaces.joystick import Joystick
 # Single source of truth: the PLANT's own motor model (core/motors.py). The
 # inverse model below (thrust -> voltage) must use the exact same parameters
 # as the plant it is inverting, or the hover equilibrium drifts — a hand-
-# copied parameter set here silently diverged after the 2026-07-15 sysid
+# copied parameter set here diverged without a warning after the 2026-07-15 sysid
 # update (plant kept old Ct/electrical package, this copy got new Ct) and
 # the sim climbed continuously at neutral stick. Deriving from the plant
 # instance makes controller∘plant self-consistent BY CONSTRUCTION: future

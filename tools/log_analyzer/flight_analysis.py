@@ -60,7 +60,7 @@ DUTY_COLUMNS = ['duty_FR', 'duty_RR', 'duty_RL', 'duty_FL']
 HOVER_DUTY_SUM = 2.0        # duty sum indicating powered flight (~4 x 0.5)
 HOVER_SKIP_START_S = 1.5    # skip the climb transient after hover onset
 HOVER_SKIP_END_S = 1.0      # skip the descent before hover ends
-MIN_HOVER_SAMPLES = 50      # minimum over-threshold samples to trust the window
+MIN_HOVER_SAMPLES = 50      # minimum over-threshold samples to use the window
 MIN_HOVER_S = 10.0          # minimum window duration to report stationary stats
 
 # Welch PSD / peak search (oscillation analysis).

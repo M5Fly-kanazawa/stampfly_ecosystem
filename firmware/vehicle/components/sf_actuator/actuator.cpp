@@ -123,11 +123,11 @@ static constexpr float MOTOR_CT = 1.00e-8f;
 // under/over-drive the motors as the pack deviates from nominal) and matched in SILS
 // by the plant's battery sag model (Model Identity). The floor guards the boot
 // window (no PowerData yet → voltage 0) and any implausible reading so thrustToDuty
-// never divides by ~0 and blows up the duty.
+// never divides by ~0 and produces an abnormally large duty.
 // モータ曲線の電圧 → PWM duty 変換（duty = V/Vbat）に使う電源電圧。sensor_power の実電圧を
 // 使い、負荷で垂下する 1S LiPo に thrust→duty 段を追従させる。実機で必須（固定だとパックが
 // 公称からずれると過/不足駆動）。SILS ではプラントの電池電圧低下モデルで一致（Model Identity）。
-// 下限ガードは起動窓（PowerData 未発行→電圧0）と異常値を弾き、~0 除算で duty を暴発させない。
+// 下限ガードは起動窓（PowerData 未発行→電圧0）と異常値を弾き、~0 除算で duty を異常な値にしない。
 static constexpr float V_BATT_NOMINAL = 3.7f;   // 1S LiPo nominal fallback [V]
 static constexpr float V_BATT_MIN     = 2.5f;   // below this → treat as invalid [V]
 
@@ -259,10 +259,10 @@ static void mixerCompute(const ControlOutput& u, float vbat, float duties[4])
 // -----------------------------------------------------------------------------
 // batteryVoltage — live 1S LiPo voltage from sensor_power, with a safe fallback.
 // At boot (no PowerData yet → voltage 0) or on an implausible reading (< V_BATT_MIN)
-// fall back to the nominal so thrustToDuty never divides by ~0 and blows up the duty.
+// fall back to the nominal so thrustToDuty never divides by ~0 and produces an abnormally large duty.
 // batteryVoltage — sensor_power からの実 1S LiPo 電圧（安全フォールバック付き）。起動時
 // (PowerData 未発行→電圧0) や異常値(< V_BATT_MIN)では公称に戻し、thrustToDuty が ~0 で
-// 割って duty を暴発させないようにする。
+// 割って duty が異常な値にならないようにする。
 // -----------------------------------------------------------------------------
 static float batteryVoltage()
 {

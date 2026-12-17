@@ -156,7 +156,7 @@ int main()
     // Expected cadence: ImuTask every 2.5 ms (true 400Hz via esp_timer) over 0.5 s
     // ⇒ ~200 runs. Control must match ImuTask EXACTLY (strict lock-step): each IMU
     // cycle notifies Control once and Control takes it. Requiring equality (not
-    // ≥-1) makes a silently dropped/collapsed notification fail the gate.
+    // ≥-1) makes a notification dropped/collapsed without a warning fail the gate.
     // 想定する周期: ImuTask は 0.5 s で 2.5 ms ごと（esp_timer による真の 400Hz）⇒
     // 約200回。Control は ImuTask と厳密に一致（ロックステップ）すること: 各 IMU
     // サイクルが Control を1回通知し Control が受ける。≥-1 でなく等号を要求することで、

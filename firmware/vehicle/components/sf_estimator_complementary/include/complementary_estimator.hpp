@@ -17,7 +17,7 @@
  * stabilized hover and altitude-hold need: attitude (gyro integration corrected
  * toward the accelerometer's gravity direction), the body angular rate
  * (bias-corrected gyro), and the vertical channel (altitude + vertical velocity
- * from the accelerometer integral, anchored by the ToF — same sensor set as the
+ * from the accelerometer integral, referenced to the ToF — same sensor set as the
  * ESKF for a fair comparison; the barometer blends in only when present).
  * Horizontal position/velocity are NOT estimated; those StateEstimate fields
  * stay zero. ~120 lines of actual math.
@@ -48,7 +48,7 @@ public:
     void init();
 
     void predict(const ImuData& imu, float dt) override;
-    void updateTof(const TofData& tof) override;            // vertical anchor / 鉛直アンカー
+    void updateTof(const TofData& tof) override;            // vertical reference / 鉛直の基準
     void updateFlow(const FlowData& /*flow*/) override {}   // not used / 未使用
     void updateMag(const MagData& /*mag*/) override {}      // not used / 未使用
     void updateBaro(const BaroData& baro) override;         // altitude (if fitted) / 高度（搭載時のみ）

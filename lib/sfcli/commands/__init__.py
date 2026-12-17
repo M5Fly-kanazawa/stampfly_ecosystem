@@ -17,7 +17,7 @@ loader can be taken down by one broken command module.
 try/except で import する。以前は1つのサードパーティ依存欠落
 （例: sysidのPyYAML、trimのNumPy）がこのパッケージの __init__ 実行中に
 例外を出し、本当にその依存が必要なコマンドだけでなく `sf` 全体を
-道連れにしていた（V3で実測）。cli.py がコマンドをロードする際の防御
+巻き込んで停止させていた（V3で実測）。cli.py がコマンドをロードする際の防御
 （cli.pyのdocstring参照）と同じ方式をここでも適用することで、他所からの
 `import sfcli.commands` も cli.py 自身のローダーも、1つの壊れた
 コマンドモジュールに巻き込まれないようにする。

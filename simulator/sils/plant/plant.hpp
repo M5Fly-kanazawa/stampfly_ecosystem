@@ -23,7 +23,7 @@
  *
  * Design philosophy (RESET_PLAN §6): the motor/sensor models are SELF-WRITTEN;
  * MuJoCo's built-in <accelerometer>/<gyro> are used as the synthesis basis and as
- * a trusted answer-check. Coordinate transforms happen ONLY in frames.hpp.
+ * a reference answer-check. Coordinate transforms happen ONLY in frames.hpp.
  *
  * 設計方針（RESET_PLAN §6）: モータ/センサモデルは自作。MuJoCo 内蔵の
  * <accelerometer>/<gyro> を合成のもとにし、かつ信頼できる照合基準に使う。座標変換は
@@ -195,10 +195,10 @@ public:
         // frequency). See substep()'s longer comment for the redistribution formula.
         // DEFAULT 1.0 (OFF). The 2026-10-02 flip-log fit (0.60, SSOT set
         // plant_fit_flip_2026_10) was identified against the old V0 motor model, double-counts
-        // with the R_out drive and was retired on 2026-10-31 (docs/architecture/
+        // with the R_out drive and was discontinued on 2026-10-31 (docs/architecture/
         // simulation-policy.md §5). Per-run override: SILS_EMU_TORQUE_AUTHORITY (--torque-authority).
         // 既定 1.0（OFF）。2026-10-02 の宙返りログのフィット値（0.60、SSOT plant_fit_flip_2026_10）は
-        // 旧 V0 モータモデルに対して同定したもので R_out 駆動と二重に効くため、2026-10-31 に退役
+        // 旧 V0 モータモデルに対して同定したもので R_out 駆動と二重に効くため、2026-10-31 に廃止
         // （simulation-policy.md §5）。実行毎の上書き: SILS_EMU_TORQUE_AUTHORITY（--torque-authority）。
         // ロール/ピッチ差動トルク効き — Model fidelity（hikoki64 §3.3 SILS注入実験、
         // 2026-08-02）。上の thrust_efficiency とは意図的に別ノブ: substep() が4モータ推力を
@@ -219,14 +219,14 @@ public:
         // (yaw) (simulation-policy.md backlog #1). As of 2026-07-26 (backlog #2) this
         // Plant's lag source is the motor+propeller ODE's own electromechanical time
         // constant (τ_eff ≈ 16.3 ms at hover, see Config's ODE comment above) rather
-        // than a separate first-order duty-smoothing stage (the retired motor_tau) —
+        // than a separate first-order duty-smoothing stage (the discontinued motor_tau) —
         // there is STILL no explicit dead time, so this knob remains meaningful. This
         // models L as a pure delay inserted BEFORE the ODE integration in the
         // duty→thrust path (substep()), NOT after: battery current, ground effect and
         // yaw reaction torque all consume the SAME substep's thrust, so delaying
         // thrust itself (rather than the duty command feeding the ODE) would break
         // that same-substep consistency.
-        // DEFAULT 0 (OFF). The retired 2026-10-02 flip-log fit (6 ms) showed the duty->gyro delay
+        // DEFAULT 0 (OFF). The discontinued 2026-10-02 flip-log fit (6 ms) showed the duty->gyro delay
         // exceeds the ODE lag alone by ~9-10 ms in the large-signal saturated regime, while the
         // 2026-07-26 small-signal hover sysid found no extra delay needed. Per-scenario override:
         // SILS_EMU_MOTOR_DELAY (--motor-delay).
@@ -242,7 +242,7 @@ public:
         // **手前**に純遅延として挿入する（**後段の推力は不可** — 電池電流・地面効果・
         // ヨー反トルクは同じ substep の推力を使うため、推力自体を遅らせると整合が崩れる）。
         // 既定 0（OFF）でクリーン経路はバイト一致、既存シナリオ（遅延無しで調整済み）へ影響しない。
-        // 退役した 2026-10-02 の宙返りログのフィット（6 ms）: トルク飽和の大信号域で duty→ジャイロ
+        // 廃止した 2026-10-02 の宙返りログのフィット（6 ms）: トルク飽和の大信号域で duty→ジャイロ
         // の遅れが ODE の遅れだけより 9〜10 ms 大きい。2026-07-26 のホバー小信号同定では追加遅れ
         // 不要。SILS_EMU_MOTOR_DELAY（--motor-delay）でシナリオ毎に上書き。
         // NOTE (2026-10-30): the default STAYS 0 with the R_out drive. An extra ~4 ms
@@ -264,14 +264,14 @@ public:
         // (motor_delay_ms, capped at the stability limit) and the rest is this slew limit,
         // which acts only when duty swings by ~1 within tens of ms. Applied after the
         // transport delay, before the motor ODE. DEFAULT 0 = OFF (the 2026-10-02 fit, 18 duty/s,
-        // was retired 2026-10-31). Override via SILS_EMU_MOTOR_SLEW (--motor-slew). The physical
+        // was discontinued 2026-10-31). Override via SILS_EMU_MOTOR_SLEW (--motor-slew). The physical
         // cause (ESC / driver / battery current limit) is not identified; this is an effective value.
         // 実機宙返りログでは duty→ジャイロの遅れが、トルク飽和の大信号域で約 33〜37 ms、
         // ホバーの小信号で約 14〜18 ms。宙返りに足りる量を純遅れで入れると SILS のホバー姿勢
         // ループが 6 Hz のリミットサイクルに入る（バックログ #15）ため、遅れ（motor_delay_ms、
         // 安定限界で頭打ち）と、duty が数十 ms で ~1 振れるときだけ効く本スルーレート制限に
         // 分担させる。輸送遅れの後段、モータ ODE の手前に適用。既定 0 = OFF（2026-10-02 の
-        // フィット値 18 duty/s は 2026-10-31 に退役）。SILS_EMU_MOTOR_SLEW（--motor-slew）で上書き。
+        // フィット値 18 duty/s は 2026-10-31 に廃止）。SILS_EMU_MOTOR_SLEW（--motor-slew）で上書き。
         // 物理的原因（ESC・ドライバ・電池の電流制限）は未同定で、実効値である。
         float motor_slew_per_s = 0.0f;  ///< duty slew limit [duty/s] (0 = OFF)
 

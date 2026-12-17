@@ -114,7 +114,7 @@ ESP-NOW との共存品質を決めるのはデータ量ではなく **sendto() 
 |---------|------|
 | `firmware/vehicle/components/sf_telemetry/include/data_stream_wire.hpp` | パケット構造体定義（`WireHeader`/`WireImuEskf`/`WirePosVel` 等、統合パケット 0x50） |
 | `firmware/vehicle/components/sf_telemetry/data_stream.cpp` | `sf::DataStream` 実装（UDPログサーバ相当。ステータス v4・テキストパケットの送信を含む） |
-| `firmware/vehicle/components/sf_core/log_sink.cpp` | ログシンク（`ESP_LOG` の入口 1 つ、コンソールと WiFi の出口 2 つ） |
+| `firmware/vehicle/components/sf_core/log_sink.cpp` | ログシンク（`ESP_LOG` の入力 1 つ、コンソールと WiFi の出力 2 つ） |
 | `firmware/vehicle/tasks/telemetry_task.cpp` | 統合パケット構築・送信（`TelemetryTask` が `sf::DataStream` を所有） |
 | `tools/log_analyzer/udp_capture.py` | Python UDP 受信・統計・バンドル保存（0x51・ステータス v4 のデコードを含む） |
 | `protocol/spec/flight_log.yaml` | バンドルのストリーム・列の基準（`text_log` ほか 4 ストリーム） |
@@ -189,12 +189,12 @@ The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of m
 
 | Packet | Content | Rate and size |
 |--------|---------|---------------|
-| 0x4F status (v4) | After v3 (battery, state, rate-PID gains, current; 57 bytes) it appends the ToF diagnostics (downward and front: range status, signal rate, ambient rate, sigma), the loop-timing counters of both 400Hz tasks, the non-finite counters and the loss counters of the log paths (`log_stream` overflow, `sendto` failures, entries refused by the unified packet, lines refused by the text-log ring) | 1 Hz, 224 bytes. The PC picks the version by the total length: 17, 53, 57, 224 |
+| 0x4F status (v4) | After v3 (battery, state, rate-PID gains, current; 57 bytes) it appends the ToF diagnostics (downward and front: range status, signal rate, ambient rate, sigma), the loop-timing counters of both 400Hz tasks, the non-finite counters and the loss counters of the log paths (`log_stream` overflow, `sendto` failures, entries dropped by the unified packet, lines dropped by the text-log ring) | 1 Hz, 224 bytes. The PC picks the version by the total length: 17, 53, 57, 224 |
 | 0x51 text log | The `ESP_LOG` lines, in order, with the vehicle time, a truncation flag and the number of lines lost just before. [Header 4B][record (8B header + text) ...][Checksum 1B]. `sample_count` of the header is the number of records, `sequence` is a counter of its own for text packets | Only while lines wait, at most every 100 ms (up to 10 per second), at most 1029 bytes |
 
-**Estimate of sendto calls (following the key insight of section 3):** the radio cost is set by the number of `sendto()` calls (about 2.5 ms each), so a text packet is sent at most on every 5th 50 Hz cycle. Against the 50 calls/s of the unified packet (12.5 % of the radio), the worst case adds 10 calls/s (2.5 %), and none while no line waits. The records of one packet are at most 1024 bytes (two longest records of 392 bytes fit). Even when a very large number of log lines is produced, the text exit costs 10.3 KB/s and does not squeeze the numeric stream of the capture (about 48 to 66 KB/s).
+**Estimate of sendto calls (following the key insight of section 3):** the radio cost is set by the number of `sendto()` calls (about 2.5 ms each), so a text packet is sent at most on every 5th 50 Hz cycle. Against the 50 calls/s of the unified packet (12.5 % of the radio), the worst case adds 10 calls/s (2.5 %), and none while no line waits. The records of one packet are at most 1024 bytes (two longest records of 392 bytes fit). Even when a very large number of log lines is produced, the text output uses 10.3 KB/s and does not reduce the bandwidth of the numeric stream of the capture (about 48 to 66 KB/s).
 
-**Making loss visible:** (1) The number of refused lines travels with the next line that enters as its `dropped_before` (saturating at 255), at the place of the loss; the exact total is the status v4 field `text_dropped_lines`. (2) The PC counts text packets lost on the way from jumps of the sequence and writes `capture.text_packets_lost` into `meta.json` of the bundle. (3) A line cut at the limit (384 bytes) is flagged in the record. (4) While no capture is active nothing is written to the ring and nothing is counted as lost (a capture starts from "now"). Loss of the numeric streams is still seen as jumps of the unified-packet sequence.
+**Making loss visible:** (1) The number of dropped lines is carried by the next line that enters as its `dropped_before` (saturating at 255), at the place of the loss; the exact total is the status v4 field `text_dropped_lines`. (2) The PC counts text packets lost on the way from jumps of the sequence and writes `capture.text_packets_lost` into `meta.json` of the bundle. (3) A line cut at the limit (384 bytes) is flagged in the record. (4) While no capture is active nothing is written to the ring and nothing is counted as lost (a capture starts from "now"). Loss of the numeric streams is still seen as jumps of the unified-packet sequence.
 
 **PC side:** `udp_capture.py` decodes 0x51 and the status v4, and `sf log wifi` stores them as the `text_log`, `tof_diagnostics`, `loop_timing`, `nonfinite` and `link_health` streams of the bundle (`.sflog.zip`; columns in `protocol/spec/flight_log.yaml`). The text is read with `sf log info --text`. Reordered and duplicated packets are handled by the text-packet sequence (16 bits, unwrapped relative to the highest value seen). The byte layout is defined by `data_stream_wire.hpp` and `udp_capture.py`; the host tests (`firmware/vehicle/test`) and `tools/log_analyzer/test_udp_capture_text_log.py` compare both byte for byte with the files they share (`firmware/vehicle/test/golden/`).
 
@@ -204,6 +204,6 @@ The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of m
 |------|------|
 | `firmware/vehicle/components/sf_telemetry/include/data_stream_wire.hpp` | Wire structs and builders (unified 0x50, status v4, text log 0x51) |
 | `firmware/vehicle/components/sf_telemetry/data_stream.cpp` | `sf::DataStream` (sends the status v4 and the text packets) |
-| `firmware/vehicle/components/sf_core/log_sink.cpp` | The log sink (one `ESP_LOG` entry, two exits: console and WiFi) |
+| `firmware/vehicle/components/sf_core/log_sink.cpp` | The log sink (one `ESP_LOG` input, two outputs: console and WiFi) |
 | `tools/log_analyzer/udp_capture.py` | Python receiver (decodes 0x51 and status v4), statistics, bundle writer |
 | `protocol/spec/flight_log.yaml` | Streams and columns of the bundle (`text_log` and four more) |

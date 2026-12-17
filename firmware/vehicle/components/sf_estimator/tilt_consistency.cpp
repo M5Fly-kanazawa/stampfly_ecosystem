@@ -86,8 +86,8 @@ void TiltConsistencyMonitor::update(float dt_s, const float accel[3],
     }
 
     // Cumulative mean for the first lpf_s seconds, then a first-order low-pass: the filter
-    // seeds from the first sample (alpha = 1) without a single noisy sample dominating it.
-    // 最初の lpf_s 秒は累積平均、以後は1次ローパス: 初回サンプルで再シード（alpha=1）しつつ、
+    // initializes from the first sample (alpha = 1) without a single noisy sample dominating it.
+    // 最初の lpf_s 秒は累積平均、以後は1次ローパス: 初回サンプルで再初期化（alpha=1）しつつ、
     // 1サンプルのノイズがフィルタを支配しない。
     filter_age_s_ += dt_s;
     const float window_s = (filter_age_s_ < config_.lpf_s) ? filter_age_s_ : config_.lpf_s;

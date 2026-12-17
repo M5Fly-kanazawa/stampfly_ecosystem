@@ -143,7 +143,7 @@ WiFi access point (and therefore disconnected from the general internet).
 
 ## 3. Preparing the Vehicle
 
-`sf blocks` talks to StampFly's Tello-compatible API (UDP:8889/8890), so the vehicle
+`sf blocks` uses StampFly's Tello-compatible API (UDP:8889/8890), so the vehicle
 must be in SoftAP mode (the vehicle itself becomes a WiFi access point).
 
 ```bash

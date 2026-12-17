@@ -56,7 +56,7 @@ sf app <subcommand> [args]
 
 - **組み込み型**: `idf.py -B firmware/apps/<name>/build -D SF_APP_DIR=<abs path> build`
   を `cwd=firmware/vehicle` で実行する（vehicle 本体のビルド。app ごとにビルド
-  ディレクトリが分かれるため、app を切り替えてもキャッシュを汚さない）。生成物は
+  ディレクトリが分かれるため、app を切り替えてもキャッシュが混在しない）。生成物は
   `stampfly_vehicle.bin`。
 - **ベンチ型**: 従来通り `sf build apps/<name>` / `sf flash apps/<name>`（独立した
   ESP-IDF プロジェクトとしてのビルド）に委譲する。

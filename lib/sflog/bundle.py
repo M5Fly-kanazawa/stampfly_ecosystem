@@ -49,7 +49,7 @@ def _tool_git_hash() -> Optional[str]:
 
     Returns None (never raises) when git is unavailable, the file tree is
     not a git checkout, or the command fails for any reason -- meta.json's
-    `tool.git_hash` is informational, not load-bearing.
+    `tool.git_hash` is informational and affects no behavior.
     このパッケージが属すリポジトリの短い git ハッシュを返す（取れなければ
     None、例外は投げない）。meta.json の `tool.git_hash` は参考情報であり、
     取得できなくても動作に支障はない。
@@ -130,7 +130,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     also looks in the caller's extra search directories (typically the
     project's `logs/`, see `paths.logs()`), so e.g. `sf log viz
     flight_20260912T093015` works from any directory. Candidates are tried
-    in this order; the FIRST one `is_bundle()` accepts wins:
+    in this order; the FIRST one `is_bundle()` accepts is used:
 
       1. `arg` as given (a `.sflog.zip` file, or an extracted directory);
       2. `<arg>.sflog.zip`;
@@ -146,7 +146,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     directory bundle shadowing an identically-stemmed zip), step 1's match
     still wins, but `notify` -- if given -- receives one message noting
     both exist, so a caller with a console can tell the user rather than
-    resolve the ambiguity silently.
+    resolve the ambiguity without notice.
 
     Args:
         arg: the bundle argument as typed by the user (bare name, relative
@@ -175,7 +175,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     呼び出し側の追加検索ディレクトリ（通常はプロジェクトの `logs/`、
     `paths.logs()` 参照）も探すため、例えば `sf log viz
     flight_20260912T093015` がどのディレクトリからでも動く。候補は次の順に
-    試し、`is_bundle()` が最初に真を返したものが勝つ:
+    試し、`is_bundle()` が最初に真を返したものが採用される:
 
       1. `arg` そのまま（`.sflog.zip` ファイルまたは展開済みフォルダ）;
       2. `<arg>.sflog.zip`;
@@ -188,7 +188,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     あいまい一致はしない -- これらの厳密な名前だけを試す。
 
     ステップ1が解決し、かつ `<arg>.sflog.zip` も一式であるとき（例:
-    同じ幹の zip を覆い隠すフォルダ一式）、ステップ1の一致を採用しつつ、
+    同じ幹の zip より先に選ばれるフォルダ一式）、ステップ1の一致を採用しつつ、
     `notify`（指定時）へ両方存在する旨のメッセージを1件渡す -- 解決を
     通知なしに行わず、コンソールを持つ呼び出し側が利用者に知らせられるように
     するため。
@@ -246,11 +246,11 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
             f"No flight-log bundle found for '{arg_str}'. Tried:\n{listing}"
         )
 
-    # The "both exist" notice only applies when the WINNING candidate is
-    # the bare one (step 1 of whichever root won) -- that is the only case
-    # where a same-stemmed .sflog.zip could be silently shadowed instead
+    # The "both exist" notice only applies when the SELECTED candidate is
+    # the bare one (step 1 of whichever root was selected) -- that is the only case
+    # where a same-stemmed .sflog.zip could be shadowed without notice instead
     # of simply being step 2's own match.
-    # 「両方存在」通知は、勝った候補がどのルートのステップ1（そのまま）で
+    # 「両方存在」通知は、選ばれた候補がどのルートのステップ1（そのまま）で
     # あるときにだけ当てはまる -- 同じ幹の .sflog.zip が通知なしに隠れうるのは
     # その場合だけで、そうでなければそれは単にステップ2自身の一致である。
     if notify is not None and match == match_root:

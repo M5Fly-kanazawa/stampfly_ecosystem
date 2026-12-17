@@ -83,8 +83,8 @@
   - 機体が一斉送信するペアリング用パケット（11 バイト：チャンネル、MAC、`AA 55 16 88`）は、両者でバイト単位まで同じ。
   - 旧
     - 機体が起動のたびに 2.5 秒間このパケットを送る。
-    - 最初に届いたパケットの送信元を通信相手として記憶する。
-    - 記憶した相手局は保存しない。
+    - 最初に届いたパケットの送信元を通信相手として保持する。
+    - その相手局は保存しない。
     - チャンネルは 3 に固定。
   - vehicle
     - 相手局が未登録なら自動でペアリング状態に入り、500 ms ごとにパケットを送る。
@@ -176,7 +176,7 @@ vehicle の動作は操作説明書（`operation_manual.md:134`）に書かれ�
   - Arduino／PlatformIO から ESP-IDF 5.5.2 ＋ `sf` コマンドに変わる。
   - インストーラは macOS／Linux／Windows で、CI による導入試験がある。
   - Arduino IDE で開いて少し書き換える、という使い方はできなくなる。
-  - コード量が一桁以上増えるので、改造の入口は高くなる（文書と例題は多い）。
+  - コード量が一桁以上増えるので、改造の難度は高くなる（文書と例題は多い）。
 - **フリップ**：旧はコントローラのボタンで使えるが、vehicle では既定で無効。
 - **コントローラへのテレメトリ**：ESP-NOW では送られなくなる（A1）。旧コントローラがこれを表示に使っているかは未確認。
 - **操作と表示**
@@ -334,8 +334,8 @@ The control packets of the two have completely different formats.
   - The pairing packet that the vehicle broadcasts (11 bytes: channel, MAC, `AA 55 16 88`) is identical byte for byte in both.
   - Old
     - The vehicle sends this packet for 2.5 seconds at every startup.
-    - It remembers the sender of the first packet that arrives as its communication partner.
-    - The remembered partner is not saved.
+    - It keeps the sender of the first packet that arrives as its communication partner.
+    - That partner is not saved.
     - The channel is fixed at 3.
   - vehicle
     - If no partner is registered, it enters the pairing state automatically and sends the packet every 500 ms.
@@ -427,7 +427,7 @@ The behavior of vehicle is written in the operation manual (`operation_manual.md
   - It changes from Arduino / PlatformIO to ESP-IDF 5.5.2 plus the `sf` command.
   - The installer covers macOS / Linux / Windows, and installation is tested in CI.
   - The use of opening the code in the Arduino IDE and rewriting it a little is no longer possible.
-  - The amount of code grows by more than an order of magnitude, so the entry barrier to modification becomes higher (there are many documents and examples).
+  - The amount of code grows by more than an order of magnitude, so modification becomes more difficult (there are many documents and examples).
 - **Flip**: Usable by a controller button in the old firmware, but disabled by default in vehicle.
 - **Telemetry to the controller**: No longer sent over ESP-NOW (A1). Whether the old controller uses it for display is not verified.
 - **Operation and indication**

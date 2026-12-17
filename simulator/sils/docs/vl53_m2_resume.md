@@ -25,7 +25,7 @@ frame 2=4(一過性)→**frame 3 以降ずっと 0**（14フレームで安定�
 
 **resume ノート §2/§4/§5 の前提は誤りだった。** 実際は「ピーク未検出（NumberOfObjectsFound=0）」ではなく、
 **ピークは検出されていた（=1）が 3 つの別問題でレンジが無効だった**。オフライン probe（§3 Option B、実装済み）が
-即座に暴いた。真の原因と修正（実コード裏取り済み）:
+即座に示した。真の原因と修正（実コード裏取り済み）:
 
 ### 修正1: zero_distance_phase = 22528（zdp≠0）（最重要）
 - §5 は「phasecal_result__reference_phase=0 → zdp=0」と仮定していたが**誤り**。
@@ -90,7 +90,7 @@ cmake -S simulator/sils -B simulator/sils/build -DSILS_BUILD_VL53_PROBE=ON
 cmake --build simulator/sils/build --target vl53_probe -j
 ./simulator/sils/build/vl53_probe 700 6   # target_mm frames
 ```
-これが「合成 histogram → gen4 の生の判定」を 1 ビルドで何十距離も見せ、上記3原因を即座に暴いた。
+これが「合成 histogram → gen4 の生の判定」を 1 ビルドで何十距離も見せ、上記3原因を即座に明らかにした。
 
 ---
 
@@ -102,13 +102,13 @@ cmake --build simulator/sils/build --target vl53_probe -j
 - **対称ピーク**（左右肩が等しい）→ 重心位相 = `b0×2048 + 1024`（bin 中心）。任意位相は肩を skew:
   `phase ≈ b0×2048 + 1024 + 1024×(右肩−左肩)/(peak−ambient)`。skew は上流フィルタ `f_022`（半幅2窓+ambient減算）
   を通るので**近似**→ harness で実測較正（1-2回）。
-- **init を通す条件は 3 つだけ**（他は ACK or ゼロ返しで driver 自己修復）:
+- **init を通す条件は 3 つだけ**（他は ACK or ゼロ返しで、driver が既定値で補う）:
   - `0x00E5` FIRMWARE__SYSTEM_STATUS → bit0=1（boot 完了）
   - `0x0031` GPIO__TIO_HV_STATUS → **ACTIVE_LOW**（bit0=0 が ready）。preset が
     `gpio_hv_mux__ctrl=ACTIVE_LOW(0x10)`（api_preset_modes.c:752 で確認）。
   - `0x00DE` RESULT__OSC_CALIBRATE_VAL → **非ゼロ必須**（0 だと `set_inter_measurement_period_ms` が
     −15 DIVISION_BY_ZERO; api_core.c:967）。現在 0x0600 を返している。
-- **fast_osc 自己修復**: NVM の osc<0x1000 を返すと driver が 0xBCCC に強制（api_core.c:711）→ 距離スケールが固定。
+- **fast_osc の自動補正**: NVM の osc<0x1000 を返すと driver が 0xBCCC に置き換える（api_core.c:711）→ 距離スケールが固定。
 - **16bit BE レジスタポインタ**（INA3221/BMP280 の 8bit とは違う）。write_buf[0]=MSB, [1]=LSB。
 - **histogram 読み出し = 1 回の ReadMulti(0x0088, 83 バイト)**。バイト配置（`VL53LX_get_histogram_bin_data`,
   api_core.c:2526 で照合済み）:

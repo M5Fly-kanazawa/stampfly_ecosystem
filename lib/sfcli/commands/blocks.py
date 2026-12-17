@@ -198,9 +198,9 @@ class RealLink:
         #
         # Deliberately NO SO_REUSEADDR here: UDP:8890 is contended on the PC
         # side (djitellopy scripts, another `sf blocks` session, etc. all
-        # want it). With SO_REUSEADDR a second binder would silently steal
-        # or split the 10Hz state stream — undefined which process receives
-        # each packet — instead of failing loudly. We want the OSError.
+        # use it). With SO_REUSEADDR a second binder would take over
+        # or split the 10Hz state stream without a warning — undefined which process receives
+        # each packet — instead of raising an error. We want the OSError.
         # 状態ソケット: ファームの TelloStateTask は自前のエフェメラル送信
         # ソケットから <client-ip>:8890 へユニキャスト送信する（送信側の bind は
         # 不要）— よってこちら側は :8890 を bind して受信する必要がある
@@ -208,8 +208,8 @@ class RealLink:
         #
         # あえて SO_REUSEADDR は付けない: UDP:8890 は PC 側で競合しやすい
         # （djitellopy スクリプト・別の `sf blocks` セッション等が同じポートを
-        # 欲しがる）。SO_REUSEADDR を付けると、2つ目の bind が 10Hz 状態
-        # ストリームを警告なしに奪う／分け合う（どちらが受信するか不定）
+        # 使う）。SO_REUSEADDR を付けると、2つ目の bind が 10Hz 状態
+        # ストリームを警告なしに横取りする／分け合う（どちらが受信するか不定）
         # — 警告なしに誤動作するより、OSError で明確に失敗させたい。
         self._state_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
@@ -654,7 +654,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         A cross-origin "simple request" (e.g. fetch() with a text/plain
         body, no custom headers) is NOT preflighted by the browser — any
-        webpage the user happens to have open could silently POST
+        webpage the user happens to have open could POST without any warning to the user
         /api/cmd (takeoff!) to this localhost control channel. JSON
         fetches with Content-Type: application/json WOULD be preflighted
         and blocked by CORS, but we can't rely on every caller using that

@@ -71,10 +71,10 @@ void Telemetry::init()
 {
     // Block until sf_comm has WiFi up — we don't own WiFi. In ESP-NOW-only
     // operation (STA mode without credentials) the network never comes up:
-    // remember that and keep update() from sending instead of failing a broadcast
+    // record that and keep update() from sending instead of failing a broadcast
     // sendto 50 times a second (EHOSTUNREACH log spam).
     // sf_comm が WiFi を起動するまでブロックする（WiFi所有はsf_comm）。ESP-NOW のみ
-    // の運用（資格情報なしの STA モード）ではネットワークは上がらない: それを記憶し、
+    // の運用（資格情報なしの STA モード）ではネットワークは上がらない: それを記録し、
     // 毎秒50回ブロードキャスト sendto を失敗させる（EHOSTUNREACH ログ氾濫）代わりに
     // update() に送信させない。
     network_up_ = waitForWifi();

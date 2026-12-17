@@ -477,7 +477,7 @@ calibration_sets:
   # 2026-07-26 (backlog #2, motor ODE) simulator/sils/plant/plant.hpp sources
   # Ct/Cq/Jmp/Dm/Qf/Rm/Km/kappa directly from this set via
   # generated_params.hpp (sils_params::adopted::*) -- the legacy_motor_curve
-  # set below (Am/Bm/Cm static V-omega curve) is retired from plant.hpp
+  # set below (Am/Bm/Cm static V-omega curve) is discontinued in plant.hpp
   # entirely, replaced by the electromechanical ODE.
   # firmware/vehicle/components/sf_actuator/actuator.cpp's MOTOR_CT now
   # matches this set's adopted (provisional) Ct value -- numerically
@@ -767,8 +767,8 @@ calibration_sets:
   # curve in firmware/vehicle/components/sf_actuator/actuator.cpp and a
   # runtime NVS parameter hover.thrust_corr in params.cpp. This set folds
   # that combination into a single curve so hover.thrust_corr can revert to
-  # its intended meaning (per-unit trim, nominal 1.0) instead of silently
-  # carrying a systematic motor-curve correction on every vehicle.
+  # its intended meaning (per-unit trim, nominal 1.0) instead of
+  # carrying a systematic motor-curve correction on every vehicle without a warning.
   # Derivation: holding duty identical while corr goes 1.12 -> 1.0 requires,
   # at every thrust T, omega_new = sqrt(T/1.0/Ct) = omega_legacy / sqrt(1.12).
   # Substituting into V = Am*omega^2 + Bm*omega + Cm shows that
@@ -792,7 +792,7 @@ calibration_sets:
   # UNDECIDED (backlog #3). This fold does NOT assert new physics and does
   # NOT resolve that gap -- it only consolidates the single flight-validated
   # (legacy curve + corr 1.12) mapping into one place so it stops being split
-  # across two constants that could silently drift apart.
+  # across two constants that could drift apart without a warning.
   #
   # フライト実証済みモータ曲線（2026-08-22）—— legacy_motor_curve の
   # Am/Bm/Cm と、実飛行で検証済みの補正 hover.thrust_corr=1.12 を機械的に
@@ -903,23 +903,23 @@ calibration_sets:
   # are effective plant-level correction factors identified so that the SILS
   # plant reproduces the hardware duty -> roll-rate dynamics of the failed flip
   # (logs/flip_test1.sflog.zip). They are consumed ONLY by the SILS plant
-  # (formerly via the opt-in profile flip_fit_2026_10; retired 2026-10-31); the
+  # (formerly via the opt-in profile flip_fit_2026_10; discontinued 2026-10-31); the
   # firmware does not use them. Evidence and residuals: docs/architecture/simulation-policy.md §5
   # ("2026-10-02 追記") and docs/plans/flip-maneuver-plan.md §5.6.
   # 最初の実機宙返りログ（2026-10-02）からの SILS プラント忠実度フィット。
   # 単一の物理量のベンチ実測ではなく、SILS プラントが失敗した宙返りの実機の
   # duty→ロールレート動特性を再現するよう同定した、プラント全体の実効補正係数
   # （3 値）。SILS プラント専用（旧オプトインのプロファイル flip_fit_2026_10 経由、
-  # 2026-10-31 に退役）。ファームは使わない。
+  # 2026-10-31 に廃止）。ファームは使わない。
   # ----------------------------------------------------------------------------
-  # UPDATE (2026-10-31): SUPERSEDED and RETIRED (values untouched). These factors
+  # UPDATE (2026-10-31): SUPERSEDED and DISCONTINUED (values untouched). These factors
   # were identified against the OLD V0 motor model (D*V electrical ODE); they
   # double-count with the R_out drive of bench_2026_10_15 (which already
   # reproduces the lower duty->roll-acceleration gain). The opt-in plant profile
   # flip_fit_2026_10, the sils_params::plant_fit::* generator output and the
   # *_fit scenarios were removed on 2026-10-31; this set is kept as a record only.
   # The as-flown failure is reproduced instead by the scenario flip_test2_repro.
-  # 2026-10-31 更新: 置き換え済み、かつ退役（値は変更しない）。これらの係数は旧 V0
+  # 2026-10-31 更新: 置き換え済み、かつ廃止（値は変更しない）。これらの係数は旧 V0
   # モータモデル（D×V 電気 ODE）に対して同定したもので、bench_2026_10_15 の R_out
   # 駆動（duty→ロール角加速度ゲインの低さを既に再現する）と二重に効く。
   # オプトインのプラントプロファイル flip_fit_2026_10・生成物 sils_params::plant_fit::*・

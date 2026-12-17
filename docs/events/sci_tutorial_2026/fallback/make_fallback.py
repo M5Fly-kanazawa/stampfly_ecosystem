@@ -136,7 +136,7 @@ def _find_cjk_font() -> str | None:
     """Return the name of an installed Japanese-capable font, checked in a
     preference order covering common macOS/Windows/Linux fonts, or None if
     none is installed. Used to decide whether in-plot text may use Japanese
-    labels; without a CJK font matplotlib silently draws missing glyphs as
+    labels; without a CJK font matplotlib draws missing glyphs as
     empty tofu boxes instead of raising an error, so this check must run
     before any Japanese text is placed on a figure.
     インストール済みの日本語対応フォント名を返す（無ければ None）。macOS /
@@ -306,7 +306,7 @@ def load_traj(bundle: Path) -> pd.DataFrame:
     """Load a SILS run's flight-log v1 bundle (`sils_*.sflog.zip` under
     `bundle`) and rebuild the legacy trajectory-table columns this script's
     plotting code expects (t, px/py/pz, qw/qx/qy/qz in the MuJoCo/ENU frame,
-    alt/roll/pitch [deg], yawrate [rad/s], yawcmd (always 0.0 -- retired, plan
+    alt/roll/pitch [deg], yawrate [rad/s], yawcmd (always 0.0 -- discontinued, plan
     section 3.3), alt_est/roll_est/pitch_est, m0..m3), derived from the
     bundle's `truth`/`posvel`/`attitude`/`motor` streams -- see
     docs/plans/flight-log-format-plan.md section 3.3.

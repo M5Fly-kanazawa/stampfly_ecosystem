@@ -415,7 +415,7 @@ bool isArmedState(sf::FlightState state)
            state == sf::FlightState::FLIP;
 }
 
-// The flight state seen by the previous watchDisarmEdge() call / 前回の watchDisarmEdge() が見た飛行状態。
+// The flight state observed by the previous watchDisarmEdge() call / 前回の watchDisarmEdge() が参照した飛行状態。
 sf::FlightState g_watched_state = sf::FlightState::INIT;
 
 // The one place that drops the parked lines when the craft goes from armed back to the ground, whatever caused it (a
@@ -469,7 +469,7 @@ bool waitUntil(uint32_t timeout_ms, Pred pred, bool ends_with_flight = false)
     g_wait_interrupt = WaitInterrupt::None;
     const uint32_t start = static_cast<uint32_t>(esp_timer_get_time() / 1000);
     while (static_cast<uint32_t>(esp_timer_get_time() / 1000) - start < timeout_ms) {
-        watchDisarmEdge();   // before pred(): see the edge first / pred() より前: エッジを先に見る
+        watchDisarmEdge();   // before pred(): check the edge first / pred() より前: エッジを先に検出する
         if (pred()) {
             return true;
         }
@@ -528,7 +528,7 @@ float estimateYaw(const sf::StateEstimate& est)
     return atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
 }
 
-// Seed the guidance target at the altitude `down_m` (NED down [m], negative above the origin) and the
+// Initialize the guidance target at the altitude `down_m` (NED down [m], negative above the origin) and the
 // CURRENT heading, and publish it. The horizontal part is the point `hold_ned` (north, east [m]) when
 // one is given, else the CURRENT position. Shared by cmdTakeoff (the auto-takeoff target altitude, the
 // controller's hold point) and cmdStop (the altitude the craft is at, where it is).
@@ -546,7 +546,7 @@ void seedGuidance(float down_m, const float* hold_ned = nullptr)
     publishGuidance(g_default_speed);
 }
 
-// Seed the guidance target where the craft is, altitude included, so it holds there.
+// Initialize the guidance target where the craft is, altitude included, so it holds there.
 // 誘導目標を、高度も含めて機体のいる場所に初期化し、その場に保持させる。
 void seedGuidanceAtCurrentPose()
 {
@@ -573,12 +573,12 @@ const char* armBlockRefusalText(sf::ArmBlock block)
 // Reason text when a takeoff must be refused before the verb is published, else nullptr. The pre-arm
 // reason is the one StateManager publishes (single source, StateManager::evaluateArmBlock): a takeoff
 // that its ARM would refuse is answered at once instead of waiting for the takeoff timeout, and leaves
-// nothing behind. The ToF silence applies on the ground in any state (nobody can see the climb); the
+// nothing behind. The ToF silence applies on the ground in any state (the climb cannot be monitored); the
 // other reasons only in IDLE_GROUND, the state in which ARM is evaluated (a craft already in ARMED_GROUND is armed).
 // takeoff を verb の publish 前に拒否すべきときの理由文字列。なければ nullptr。ARM 前判定の理由は
 // StateManager が発行したもの（単一の情報源、StateManager::evaluateArmBlock）: ARM が拒否する takeoff を、
 // 離陸のタイムアウトまで待たずにすぐ応答し、何も残さない。ToF の出力停止は地上のどの状態でも適用
-// （上昇を誰も見られない）、他の理由は ARM を判定する状態 IDLE_GROUND でだけ適用（ARMED_GROUND は ARM 済み）。
+// （上昇を監視できない）、他の理由は ARM を判定する状態 IDLE_GROUND でだけ適用（ARMED_GROUND は ARM 済み）。
 const char* takeoffRefusalText()
 {
     const sf::FlightState st = currentState();
@@ -619,7 +619,7 @@ bool waitTakeoffChain()
     });
 }
 
-// Seed the guidance target after an auto-takeoff: the auto-takeoff target altitude (NED down =
+// Initialize the guidance target after an auto-takeoff: the auto-takeoff target altitude (NED down =
 // -altitude) and the controller's horizontal hold point, read from controller_status. The hold point
 // is the one the controller captured at the takeoff (the point where the estimator released its
 // ground pin); the climb's drift is not taken into the target. A controller that publishes no hold
@@ -664,7 +664,7 @@ void cmdTakeoff()
 
     // FLYING ends the auto-takeoff, which holds its target altitude from here on (the same as
     // after a transmitter ARM), also when its time limit ended the climb below the target.
-    // Seed the guidance target at the auto-takeoff target altitude and the current heading, so the
+    // Initialize the guidance target at the auto-takeoff target altitude and the current heading, so the
     // craft keeps climbing to it, and at the controller's horizontal hold point, NOT at the
     // estimate of this moment: the drift of the climb stays corrected, as after a transmitter ARM.
     // Composing subsequent moves from the TARGET starts here.
@@ -894,10 +894,10 @@ void cmdRotate(float delta_yaw_rad, float speed_unused)
 bool cmdStop()
 {
     // Require an active API target, like move/rotate: once the pilot cancels
-    // guidance (or a mode change does), the API must NOT silently re-grab control
+    // guidance (or a mode change does), the API must NOT retake control without a notice
     // with a stop/hover — the operator re-engages explicitly via takeoff/go (M-3).
     // move/rotate と同様に有効な API 目標を要求する: パイロットが誘導を解除（またはモード
-    // 変更で解除）した後、API が stop/hover で通知なしに制御を奪い返してはならない — 操縦者が
+    // 変更で解除）した後、API が stop/hover で通知なしに制御を取り戻してはならない — 操縦者が
     // takeoff/go で明示的に再係合する (M-3)。
     if (currentState() != sf::FlightState::FLYING || !g_target_valid) {
         reply("error not flying or guidance released - takeoff/go to re-engage");
@@ -976,7 +976,7 @@ void cancelDeferredLines(const char* reason_text)
 }
 
 // True for a Tello `rc a b c d` line (continuous manual control, fire-and-forget).
-// Tello `rc a b c d` の行（連続マニュアル操作、撃ちっぱなし）なら true。
+// Tello `rc a b c d` の行（連続マニュアル操作、応答を待たない）なら true。
 bool isRcLine(const char* line)
 {
     return std::strncmp(line, "rc ", 3) == 0;
@@ -1042,7 +1042,7 @@ bool dispatchDuringWait(char* line, const sockaddr_in* from)
         return false;
     }
     if (isRcLine(line)) {
-        return false;   // dropped: fire-and-forget, no reply / 破棄: 撃ちっぱなしで応答なし
+        return false;   // dropped: fire-and-forget, no reply / 破棄: 応答を待たない方式で応答なし
     }
     const ReplyTarget target(from);
     if (std::strcmp(line, "emergency") == 0) {
@@ -1245,13 +1245,13 @@ void cmdFlip(const char* direction_token)
 // -----------------------------------------------------------------------------
 // cmdRc — Tello `rc a b c d` continuous manual control (a=roll/right+, b=pitch/
 // forward+, c=throttle/up+, d=yaw/cw+, each -100..100). FIRE-AND-FORGET: no reply,
-// no blocking (djitellopy blasts rc at high rate and never reads a response). It
+// no blocking (djitellopy sends rc at a high rate and never reads a response). It
 // publishes a VELOCITY guidance target (mode 2) that rides POS_HOLD's stick-velocity
 // reposition path; moving the pilot's RC stick still cancels it instantly (INV-2).
 // Ignored unless FLYING with an active API session (re-engage via takeoff/go after
 // a pilot override — M-3). A stopped stream auto-releases to hold (R16, controller).
 // cmdRc — Tello `rc a b c d` 連続マニュアル操作（a=右ロール+, b=前ピッチ+, c=上スロットル+,
-// d=cwヨー+、各 -100..100）。撃ちっぱなし: 応答なし・ブロックなし（djitellopy は高レートで
+// d=cwヨー+、各 -100..100）。応答を待たない: 応答なし・ブロックなし（djitellopy は高レートで
 // 送り続け応答を読まない）。速度誘導目標（mode 2）を publish し POS_HOLD のスティック速度
 // 再配置経路に乗る。パイロットの RC スティック操作で即解除（INV-2）。FLYING かつ API セッション
 // 有効時のみ有効（パイロット介入後は takeoff/go で再係合 — M-3）。送信停止時は保持へ自動復帰（R16）。
@@ -1291,7 +1291,7 @@ void cmdRc(float a, float b, float c, float d)
     }
     t.timestamp = static_cast<uint32_t>(esp_timer_get_time());
     sf::command_target.publish(t);
-    // No reply — Tello rc is fire-and-forget. / 応答なし（rc は撃ちっぱなし）。
+    // No reply — Tello rc is fire-and-forget. / 応答なし（rc は応答を待たない）。
 }
 
 // -----------------------------------------------------------------------------
@@ -1371,10 +1371,10 @@ void cmdQuery(const char* what)
 // gatherTelloState — snapshot the firmware topics into the Tello state fields.
 // All physical-unit conversions live here (rad→deg, NED m/s→body cm/s, m→cm,
 // accel→milli-g) so the builder (tello_state.hpp) stays pure formatting. Reads
-// only Latest/RingBuffer topics (no Queue) so it never steals sensor samples.
+// only Latest/RingBuffer topics (no Queue) so it never consumes sensor samples.
 // gatherTelloState — ファームのトピックを Tello 状態フィールドへスナップショット。物理単位
 // 変換（rad→deg, NED m/s→機体系 cm/s, m→cm, 加速度→ミリ g）はここに集約し、ビルダ
-// （tello_state.hpp）は純粋整形に保つ。Latest/RingBuffer のみ読み（Queue 不可）でサンプルを奪わない。
+// （tello_state.hpp）は純粋整形に保つ。Latest/RingBuffer のみ読み（Queue 不可）でサンプルを消費しない。
 sf::tello::TelloStateInputs gatherTelloState()
 {
     sf::tello::TelloStateInputs in{};
@@ -1470,12 +1470,12 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         ~EndCue() { if (!ok) autotuneCue(sf::NotifyEvent::AutotuneFail); }
     } end_cue{tune_ok};
     static const char* kAxisName[3] = {"roll", "pitch", "yaw"};
-    // X-quad spec inertia Ixx/Iyy/Izz [kg·m²] — used ONLY as the Nelder-Mead seed
+    // X-quad spec inertia Ixx/Iyy/Izz [kg·m²] — used ONLY as the Nelder-Mead initial value
     // (1/J) for fitPlant; the final plant is fit to measured data, so this is a
     // starting guess, not a flight parameter. The flight rate gains are
     // flight-measured (params.cpp), not inertia-derived, so there is no inertia
     // SSOT to alias here (code_review L-13).
-    // X-quad 仕様慣性 Ixx/Iyy/Izz [kg·m²] — fitPlant の Nelder-Mead 初期種(1/J)としてのみ
+    // X-quad 仕様慣性 Ixx/Iyy/Izz [kg·m²] — fitPlant の Nelder-Mead 初期値(1/J)としてのみ
     // 使用。最終プラントは実測データにフィットするため、これは初期推定であり飛行パラメータ
     // ではない。飛行レートゲインは実測移植値(params.cpp)で慣性導出ではないため、ここで別名に
     // すべき慣性 SSOT は存在しない (L-13)。
@@ -1488,7 +1488,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
                                      14.0f, 20.0f, 27.0f, 35.0f};
     constexpr int kNumFreqs = sizeof(kFreqsHz) / sizeof(kFreqsHz[0]);
     constexpr float kAmpRadps = 0.35f;   // ~20 dps per point / 点あたり約20dps
-    // A lock-in response below this amplitude [rad/s] is an absent/untrusted tone (coh=0).
+    // A lock-in response below this amplitude [rad/s] is an absent/rejected tone (coh=0).
     // この振幅未満のロックイン応答は無応答の周波数点とみなす（coh=0）。約0.57 dps。
     constexpr float kMinOnAmp = 0.01f;
 
@@ -1535,23 +1535,23 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         // coh→1 = clean, coh→0 = disturbance-dominated. The coherence-weighted fit uses
         // this per-point weight to ignore tones a disturbance corrupts (e.g. low-freq yaw).
         // An ABSENT tone (excitation never reached the loop / saturation / disarm-edge) is the
-        // LEAST trustworthy case ⇒ coh=0 (NOT 1, else it would inflate the fit's sufficiency
+        // LOWEST-weight case ⇒ coh=0 (NOT 1, else it would inflate the fit's sufficiency
         // guard). Floor on the absolute lock-in AMPLITUDE (N-independent), clamp, NaN→0.
-        // コヒーレンス/SNR代理: オン周波数点電力/(オン周波数点+オフ周波数点雑音床)。無応答の周波数点は最も信頼度を低く扱う→coh=0。
+        // コヒーレンス/SNR代理: オン周波数点電力/(オン周波数点+オフ周波数点雑音床)。無応答の周波数点は最も小さい重みを与える→coh=0。
         const float on_pow = res.yr * res.yr + res.yi * res.yi;
         const float on_amp = (res.samples > 0)
                            ? 2.0f * sqrtf(on_pow) / static_cast<float>(res.samples) : 0.0f;
         float coh = (on_pow + res.off_power > 1e-20f)
                   ? on_pow / (on_pow + res.off_power) : 0.0f;
-        if (on_amp < kMinOnAmp) coh = 0.0f;   // weak/absent tone ⇒ untrusted regardless of ratio
+        if (on_amp < kMinOnAmp) coh = 0.0f;   // weak/absent tone ⇒ zero weight regardless of ratio
         if (!(coh >= 0.0f))     coh = 0.0f;   // NaN ⇒ 0
         if (coh > 1.0f)         coh = 1.0f;
         points[collected].coh = coh;
         collected++;
         // Diagnostic: log the RAW measured open-loop point G(jw)=Y/U (|G| in dB + phase).
-        // The fitted model can hide a structural mismatch; the raw Bode is the ground
+        // The fitted model can mask a structural mismatch; the raw Bode is the ground
         // truth. Visible over wired `sf monitor`. |G|=|Y|/|U|, arg G = argY − argU.
-        // 診断: 実測の開ループ点 G(jw)=Y/U（|G| dB＋位相）をログ。フィットは構造不一致を隠すが
+        // 診断: 実測の開ループ点 G(jw)=Y/U（|G| dB＋位相）をログ。フィットは構造不一致を見えなくするが
         // 生 Bode は真値。有線 sf monitor で見える。
         {
             const float um = sqrtf(res.ur * res.ur + res.ui * res.ui);
@@ -1571,7 +1571,7 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
         // every point would keep the buzzer audible; but each cue plays a ~0.9 s BLOCKING
         // warble in NotifyTask, and the high-freq points (~0.8 s) would out-pace it, FILLING
         // the depth-8 notify_command queue (which drops on overflow) — so the final
-        // AutotuneOk/Fail cue would be silently dropped and yaw would show white-then-nothing.
+        // AutotuneOk/Fail cue would be dropped without a warning and yaw would show white-then-nothing.
         // The white LED already persists for the whole sweep via its 30 s safety
         // timeout, so the end cue (green/red) just needs the queue clear here.
         // ここで再合図しない。各点で AutotuneStart を再発行すると、各合図は NotifyTask で
@@ -1585,10 +1585,10 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
     // フィット＋設計（純数学, sf_autotune — ホストテスト済み）。
     // Uniform 3-param fit for ALL axes. The fit is coherence-WEIGHTED (each point carries
     // a coh weight set in the sweep loop above), so a structured disturbance on one axis
-    // (e.g. yaw) is down-weighted rather than corrupting the fit — the onboard mirror of
+    // (e.g. yaw) is down-weighted rather than disturbing the fit — the onboard mirror of
     // the offline coherence-weighted ETFE. (A yaw reaction-torque RHP zero was tried and
     // refuted on hardware: tau_z≈0; see yaw_axis_model.md.)
-    // 全軸共通の3パラ同定（コヒーレンス重み付き）。構造的外乱は軽視され、フィットを汚さない。
+    // 全軸共通の3パラ同定（コヒーレンス重み付き）。構造的外乱は軽視され、フィットを乱さない。
     sf::autotune::Plant plant{};
     const bool fit_ok =
         sf::autotune::fitPlant(points, collected, 1.0f / kSpecInertia[axis], plant);
@@ -1706,9 +1706,9 @@ void cmdAutotune(uint8_t axis, float wc, float pm_deg)
     // sweep → GM effectively infinite → SAFE, so do not reject that (L-15).
     // ALL axes use 6 dB. (Yaw needs no larger floor for a hypothesised reaction-torque RHP
     // zero — refuted on hardware, tau_z≈0; the yaw plant is the same uniform 3-param model
-    // and its GM is trustworthy.)
+    // and its GM can be used.)
     // 全軸 6dB。（yaw に反トルク RHP 零点を見込んだ大きめの下限（8dB 等）は不要: 実機で反証済み(tau_z≈0)。
-    // yaw も同じ3パラモデルで GM は信頼できる。）
+    // yaw も同じ3パラモデルで GM は採用できる。）
     static const float kMinGmDb[3] = {6.0f, 6.0f, 6.0f};   // roll, pitch, yaw [dB]
     if (tune.gm_valid && tune.gm_db < kMinGmDb[axis]) {
         sf::params::set_float(rk_rej, 7.0f);
@@ -1812,7 +1812,7 @@ bool handleSpeedLine(const char* line)
 
 // `rc a b c d` — continuous manual control (fire-and-forget). Parsed early since it arrives
 // at a high rate. Returns true when the line was an `rc` line.
-// `rc a b c d` — 連続マニュアル操作（撃ちっぱなし）。高レートで来るため先に解析。
+// `rc a b c d` — 連続マニュアル操作（応答を待たない）。高レートで来るため先に解析。
 // `rc` の行だったとき true。
 bool handleRcLine(const char* line)
 {
@@ -1973,7 +1973,7 @@ bool publishAndAcknowledgeThrustExcitation(sf::ThrustExcitationCommand command)
         return sf::controller_status.latest().thrust_excitation_ack >= sequence;
     }, true);
     if (!acknowledged) {
-        cancelThrustExcitation();   // a request that was not seen must not start later / 見られなかった要求が後から始まってはならない
+        cancelThrustExcitation();   // a request that was not received must not start later / 受理されなかった要求が後から始まってはならない
         reply(waitFailureText("error excitation timeout"));
     }
     return acknowledged;
@@ -2140,7 +2140,7 @@ bool handleFixedVerbLine(const char* line)
 {
     // Camera commands — StampFly has no camera, but reply "ok" so video-aware Tello
     // programs that merely toggle the stream (without reading frames) keep running.
-    // The 11111 video port is never opened; get_frame_read() would just see nothing.
+    // The 11111 video port is never opened; get_frame_read() would just receive no frame.
     // カメラ系 — StampFly にカメラは無いが、ストリームを切り替えるだけ（フレームを読まない）の
     // Tello プログラムが止まらないよう "ok" を返す。映像ポート 11111 は開かない。
     if (std::strcmp(line, "streamon") == 0 || std::strcmp(line, "streamoff") == 0) {
@@ -2282,7 +2282,7 @@ void ApiTask(void* /*pvParameters*/)
         // 0. Guidance-cancel sync (M-3): the controller self-cancels guidance on
         // pilot stick movement or a mode change. Release our API target on the
         // FALLING edge so a subsequent move/stop/rotate is rejected until the
-        // operator re-engages with takeoff/go — keeps "the pilot always wins".
+        // operator re-engages with takeoff/go — keeps "the pilot has priority".
         // 0. 誘導解除の同期 (M-3): 制御器はスティック動作やモード変更で誘導を自発解除する。
         // 立下りエッジで API 目標を解放し、operator が takeoff/go で再係合するまで後続の
         // move/stop/rotate を拒否する —「パイロット優先」を保つ。
@@ -2333,7 +2333,7 @@ void ApiTask(void* /*pvParameters*/)
         }
 
         // 1a. Commands parked while a blocking command ran, oldest first, unless the craft was
-        // disarmed meanwhile (watchDisarmEdge drops them: DISARM wins over every parked line).
+        // disarmed meanwhile (watchDisarmEdge drops them: DISARM takes priority over every parked line).
         // 1a. 待機コマンドの実行中に後回しにした行を古いものから。ただしその間に機体が DISARM
         // されていたら捨てる（watchDisarmEdge。DISARM は後回しのどの行よりも優先）。
         watchDisarmEdge();

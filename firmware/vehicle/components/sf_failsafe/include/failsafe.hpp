@@ -36,7 +36,7 @@ namespace sf {
 struct FailsafeConfig {
     float impact_accel_g     = 3.0f;     // Impact threshold [G] (§9)     / 衝撃閾値
     float low_battery_v      = 3.4f;     // LiPo low-voltage warning [V] (§9) / 低電圧警告
-    float critical_battery_v = 3.0f;     // Critical battery [V] — emergency land (extra safety net below §9 warning) / 危険電圧（§9警告の下の追加安全網）
+    float critical_battery_v = 3.0f;     // Critical battery [V] — emergency land (extra protection below §9 warning) / 危険電圧（§9警告の下の追加の保護）
     uint32_t comm_timeout_ms = 500;      // Comm timeout [ms] (§9)        / 通信タイムアウト
     float gyro_anomaly_dps   = 800.0f;   // Gyro anomaly [deg/s] (§9)     / ジャイロ異常閾値
     uint8_t consecutive_count = 2;       // §9 "× 連続2回" debounce for impact/gyro / 連続検出回数
@@ -56,8 +56,8 @@ static constexpr float kCriticalBelowLowMarginV = BatteryAlertPolicy::kRecoveryH
 
 /// Build a FailsafeConfig from the safety.* parameters (params SSOT). Used by
 /// PowerTask (Failsafe) and ImuTask (ImuAnomalyDetector) at init so the
-/// thresholds actually come from the parameter system instead of silently
-/// using the struct defaults.
+/// thresholds actually come from the parameter system instead of the struct defaults being used
+/// without a warning.
 /// safety.* パラメータ（params SSOT）から FailsafeConfig を構築する。PowerTask
 /// （Failsafe）と ImuTask（ImuAnomalyDetector）が init 時に使い、閾値が struct
 /// 既定値の暗黙使用でなく実際にパラメータシステム由来になるようにする。

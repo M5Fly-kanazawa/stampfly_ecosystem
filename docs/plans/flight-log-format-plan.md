@@ -175,7 +175,7 @@ Stream の電文定義も `protocol/spec/` には無く、
 | `flight_phase.csv` | FlightPhase400 (0x4C) | 400 Hz | `seq`, `flight_state`, `flip_phase`, `flip_result`, `flip_phi`（2026-10-02 追加。任意ストリームの追加なので版は v1 のまま。旧ファームの一式には無い） |
 | `pilot.csv` | Control (0x42) | 50 Hz | `throttle`, `roll`, `pitch`, `yaw` |
 | `flight_flags.csv` | FlightFlags (0x4D) | 50 Hz | `pilot_arm`, `pilot_flip`, `flip_ready`, `flip_block_reason`, `arm_block`, `attitude_mismatch`, `attitude_verified`（2026-10-02 追加。上と同じ扱い） |
-| `tof_silence.csv` | ToFSilence (0x4E) | 50 Hz | `vertical_velocity_up`, `vertical_rise_m`, `descent_thrust_ratio`, `tof_silent`, `tof_reason`, `tof_altitude_reliable`, `tof_invalid_stuck`, `tof_status_stale`, `mode_block`（2026-11-09 追加。上と同じ扱い。下向き ToF の出力停止の保護が見たこと・したことを残す） |
+| `tof_silence.csv` | ToFSilence (0x4E) | 50 Hz | `vertical_velocity_up`, `vertical_rise_m`, `descent_thrust_ratio`, `tof_silent`, `tof_reason`, `tof_altitude_reliable`, `tof_invalid_stuck`, `tof_status_stale`, `mode_block`（2026-11-09 追加。上と同じ扱い。下向き ToF の出力停止の保護が検出した事象と実行した処置を残す） |
 | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | `flight_mode`, `angle_ref_roll/pitch`, `total_thrust`, `duty_FR/RR/RL/FL`, `alt_setpoint`, `alt_vel_target`, `climb_rate_cmd`, `pos_setpoint_x/y` |
 | `baro.csv` | Baro (0x45) | 50 Hz | `altitude`, `pressure` |
 | `tof_bottom.csv` / `tof_front.csv` | ToF (0x44 / 0x47) | 30 Hz | `distance`, `status` |
@@ -271,8 +271,8 @@ Stream の電文定義も `protocol/spec/` には無く、
 
 エミュレータ内の事実（2026-09-11 調査）: 機体側の Data Stream 送信部
 （`sf_telemetry/data_stream.cpp`）はエミュレータにコンパイルされ実行もされるが、ソケット層
-は不活性な代替実装（`simulator/sils/esp_idf_host/lwip/sockets.h`）で、`sendto` は捨てて
-成功を装い、受信は常に空を返す。Data Stream は UDP で開始コマンドを受けて初めて送り
+は不活性な代替実装（`simulator/sils/esp_idf_host/lwip/sockets.h`）で、`sendto` は送信内容を破棄して
+成功を返し、受信は常に空を返す。Data Stream は UDP で開始コマンドを受けて初めて送り
 始めるため、電文は一切生成されない。一方、エミュレータ側の計装
 （`emu_rate_stream.cpp`、`emu_vehicle_glue.cpp`）は既に、ファーム無改変のまま発行済み
 トピック（`sf::sensor_imu`、`sf::estimate_state`、`sf::control_output`）を `latest()` で

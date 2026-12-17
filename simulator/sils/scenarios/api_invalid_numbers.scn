@@ -8,7 +8,7 @@
 # in which `emergency` could not be served.
 #
 # 機体がホバー（API 離陸）している間に、NaN・+-inf（`1e39` は float ではあふれる）・Tello の範囲外・長すぎる数を含む行を送る。
-# どれにも直ちに "error out of range" を返し（撃ちっぱなしの `rc` は応答なしで無視）、機体は動かず、API は生きたままで
+# どれにも直ちに "error out of range" を返し（応答を待たない `rc` は応答なしで無視）、機体は動かず、API は応答し続けて
 # いなければならない: 続く `forward 50` は普通の移動になる。`cw 9999999999` は、刻みが 2*pi より大きい float から 2*pi を引き続けても
 # 終わらない場合で、`sysid roll chirp 25 600` は 10 分間 `emergency` に応えられなくなる待機になる場合。
 #

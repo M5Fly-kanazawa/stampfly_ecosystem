@@ -21,7 +21,7 @@
  *     barometer interface, the magnitude limit.
  *  3. BlindDescent (PI under a thrust ceiling below the weight) on a 1-D vertical plant with a motor lag: the thrust never
  *     exceeds the ceiling whatever the velocity estimate says, landing for a support-thrust error up to the margin,
- *     the constant ceiling after the trust time, an old estimate, a support thrust above the margin ending by the late fall,
+ *     the constant ceiling after the time for using the estimate, an old estimate, a support thrust above the margin ending by the late fall,
  *     the thrust limits and the anti-windup, the late-fall time over one landing, the thrust ratio the touchdown detector reads.
  *  4. BlindTouchdownDetector: impact alone, stillness alone, steady descent, impact then stillness,
  *     each of the three stillness conditions, the bounce, reset, in-flight vibration, and the second path (the floor holding
@@ -38,7 +38,7 @@
  *     固定されたまま）、ESKF の引き継ぎ（整定時間だけ自由になるまで従わず、その後従い、B を学習）、ToF の出力停止で積分に
  *     戻ること、使えない読み、気圧計のインタフェース、大きさの制限。
  *  3. BlindDescent（重さ未満の推力の上限の下での PI）をモータの遅れ付きの 1 次元鉛直プラントで: 速度推定が何でも推力が
- *     上限を超えないこと、余裕までの支持推力の誤差での着地、信用時間を過ぎた後の一定の上限、古い推定、余裕を超えた
+ *     上限を超えないこと、余裕までの支持推力の誤差での着地、推定を使う時間を過ぎた後の一定の上限、古い推定、余裕を超えた
  *     支持推力が後半の低下で終わること、推力の制限とアンチワインドアップ、後半の低下の時間が 1 回の LANDING で通算
  *     されること、接地検出器が読む推力比。
  *  4. BlindTouchdownDetector: 衝撃だけ、静止だけ、定常の降下、衝撃のあとの静止、静止の 3 条件それぞれ、
@@ -516,7 +516,7 @@ TEST(loop_after_the_trust_time_the_thrust_is_the_constant_ceiling)
     sf::BlindDescent loop;
     loop.start(kStart, kStart, sf::BlindDescentGains{});
     const float ceiling = lim::kNoTofThrustCapRatio * kStart;
-    for (int i = 0; i < 100; ++i) loop.update(0.0f, 0.5f, kDt);   // trusted: the PI pulls the thrust down from a hover / 信用: PI が推力を下げる
+    for (int i = 0; i < 100; ++i) loop.update(0.0f, 0.5f, kDt);   // used: the PI pulls the thrust down from a hover / 採用: PI が推力を下げる
     ASSERT_TRUE(loop.thrustRatio() < 0.9f * lim::kNoTofThrustCapRatio);
     const float integral = loop.integral();
     for (float v : {-3.0f, 0.0f, 0.4f, 3.0f}) {
@@ -524,7 +524,7 @@ TEST(loop_after_the_trust_time_the_thrust_is_the_constant_ceiling)
         ASSERT_NEAR(thrust, ceiling, 1e-6f);
     }
     ASSERT_NEAR(loop.integral(), integral, 1e-9f);
-    // Right at the limit it is still trusted. ちょうど境界ではまだ信用する。
+    // Right at the limit it is still used. ちょうど境界ではまだ採用する。
     loop.start(kStart, kStart, sf::BlindDescentGains{});
     ASSERT_TRUE(loop.update(0.0f, lim::kVerticalVelocityTrustS, kDt) < ceiling - 1e-4f);
 }

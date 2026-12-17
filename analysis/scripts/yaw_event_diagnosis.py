@@ -38,7 +38,7 @@ def analyze(LOG):
     if py: print(f"yaw PID kp/ti/td = {py[0]:.3e}/{py[1]:.2f}/{py[2]:.3f}")
     # Telemetry-loss / control-stall check. Bursty large gaps (>100ms) are UDP packet
     # loss (degrades analysis, not flight); periodic ~37ms gaps are SPIFFS blackbox stalls
-    # (a real control freeze — set log.blackbox.enable=0). High loss → trust only the
+    # (a real control freeze — set log.blackbox.enable=0). High loss → use only the
     # flight-AVERAGED trim and instantaneous peaks, not the cumulative yaw angle.
     dt = np.diff(ti) * 1000.0
     gw = dt[dt > 20]

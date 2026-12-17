@@ -29,7 +29,7 @@
  * with conditional-integration anti-windup, adapted from pid.hpp's algorithm
  * (pid.hpp:96-125) but with a simple Euler/low-pass derivative instead of
  * pid.hpp's exact bilinear (Tustin) derivative filter -- close enough for a
- * teaching widget, and noted here rather than silently glossed over.
+ * teaching widget, and noted here rather than glossed over without a mention.
  * 制御器: 工学形式PID、u = Kp*(e + (1/Ti)*∫e + Td*de/dt)。微分項は時定数
  * eta*Td の一次遅れフィルタを通す（「PID 工学形式パラメータ」フレーム、
  * eta=0.1〜0.2）。出力は±1に制限（pid.hpp:53 の output_limit 既定値、および

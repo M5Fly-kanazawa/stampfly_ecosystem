@@ -23,8 +23,8 @@
  * push/pop in a short critical section). A line is stored as an eight-byte prefix (a two-byte
  * length, a one-byte count of the lines dropped just before it, a one-byte flag byte, a
  * four-byte time stamp) followed by its text, so a line is at most kMaxLineBytes long. The time
- * stamp and the truncation flag are what the WiFi exit of the sink sends with the line; the
- * console exit ignores them.
+ * stamp and the truncation flag are what the WiFi output of the sink sends with the line; the
+ * console output ignores them.
  *
  * 理由: ESP_LOG は USB コンソールへ書き、コンソールは呼び出し側を待たせうる（送信バッファは小さく、
  * USB のホストがデータを取り出さなくなると待ちは 50 ms に達する）。ARM の瞬間に 1 行ログを出す 400 Hz タスクは、そのため 2.5 ms の
@@ -35,7 +35,7 @@
  * （test_log_ring.cpp）で動く。排他は呼び出し側の責務（log_task.cpp が push/pop を短い
  * クリティカルセクションで包む）。1 行は「接頭辞 8 バイト（長さ 2 バイト・直前に落とした行数 1 バイト・
  * フラグ 1 バイト・時刻 4 バイト）＋本文」で格納するので、1 行は最大 kMaxLineBytes 文字。時刻と切り詰めの
- * フラグは、シンクの WiFi 側の出口が行と一緒に送るもの。コンソール側の出口は使わない。
+ * フラグは、シンクの WiFi 側の出力先が行と一緒に送るもの。コンソール側の出力先は使わない。
  *
  * @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console  [OK]
  */
@@ -174,9 +174,9 @@ public:
         return dropped;
     }
 
-    /// Lines refused since the last clear(), in total (never reduced by takeDropped() or by the
+    /// Lines rejected since the last clear(), in total (never reduced by takeDropped() or by the
     /// drop counts attached to stored lines). The status packet carries it as the text-log loss.
-    /// 前回の clear() 以降に断った行数の合計（takeDropped() や、格納した行に付けた落とし数では減らない）。
+    /// 前回の clear() 以降に受け付けなかった行数の合計（takeDropped() や、格納した行に付けた落とし数では減らない）。
     /// ステータスパケットがテキストログの欠落として運ぶ。
     uint32_t totalDropped() const { return dropped_total_; }
 
@@ -236,8 +236,8 @@ private:
     size_t   head_    = 0;   // next write index / 次に書く位置
     size_t   tail_    = 0;   // next read index  / 次に読む位置
     size_t   used_    = 0;   // bytes in use     / 使用中のバイト数
-    uint32_t dropped_ = 0;   // lines refused since the last takeDropped() / 前回以降に断った行数
-    uint32_t dropped_total_ = 0;   // lines refused since the last clear() / 前回の clear() 以降に断った行数の合計
+    uint32_t dropped_ = 0;   // lines rejected since the last takeDropped() / 前回以降に受け付けなかった行数
+    uint32_t dropped_total_ = 0;   // lines rejected since the last clear() / 前回の clear() 以降に受け付けなかった行数の合計
 };
 
 }  // namespace sf

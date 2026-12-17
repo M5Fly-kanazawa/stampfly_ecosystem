@@ -12,10 +12,10 @@
  *        TAKEOFF がどう始まりどう終わるか、その間に通信が途絶えたらどうなるか（純粋な判断関数）
  *
  * Principle: the ABSENCE of evidence is never treated as evidence that the craft is on the floor. The accelerometer alone cannot tell a craft that
- * lifts slowly from one that the floor still holds, so no safety decision here is gated on "the craft has left the floor" as seen by the accelerometer. The
+ * lifts slowly from one that the floor still holds, so no safety decision here is gated on "the craft has left the floor" as detected by the accelerometer. The
  * only evidence of being on the floor that this header acts on is POSITIVE and comes from a healthy ToF: a valid reading near the ground that does not rise
  * (TakeoffFloorWatch). 方針: 証拠が「無い」ことを、床にいる証拠として扱わない。加速度計だけでは、ゆっくり浮く機体と床がまだ支えている機体を区別
- * できないので、ここでの安全判断は、加速度計が見た「床を離れた」を判定条件にしない。ここで使う「床にいる」証拠は、健全な ToF が示す「積極的な」もの
+ * できないので、ここでの安全判断は、加速度計が検出した「床を離れた」を判定条件にしない。ここで使う「床にいる」証拠は、健全な ToF が示す「積極的な」もの
  * （地面の近くの有効な読みで、増えていない: TakeoffFloorWatch）だけ。
  *
  * Six decisions, all pure functions of their facts so that every cell of the normative table (detailed_design.md §3.1, INV-4) can be checked on the host

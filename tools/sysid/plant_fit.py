@@ -35,7 +35,7 @@ Algorithm:
           allocation (thrust [N] / torque [Nm]) followed by a NONLINEAR
           motor curve (duty = f(sqrt(T/Ct)) / Vbat). Required for logs from
           `sf app` (firmware/vehicle-based custom controllers) -- the
-          "legacy" inversion silently fits the WRONG signal on those (looked
+          "legacy" inversion fits the WRONG signal without a warning on those (looked
           like a fit failure / physically-impossible K,tau_m in practice).
           See _duty_differential_vehicle().
       The CSV column layout is IDENTICAL either way (same LogStreamSample
@@ -46,7 +46,7 @@ Algorithm:
           target(t) = rate_ref_<axis>(t)          <- already rad/s
       The bundle format has only this one schema -- the pre-migration
       "legacy" analysis-CSV schema this mode used to also auto-detect
-      (normalized stick * rate_max, via the retired _detect_csv_format())
+      (normalized stick * rate_max, via the discontinued _detect_csv_format())
       no longer exists anywhere in the repo and has been removed along with
       the two independent CSV-format detectors that used to guard this
       function (see tools/sysid/loader.py's module docstring).
@@ -137,7 +137,7 @@ from ._generated_params import EXPECTED_ARM, EXPECTED_FW_KAPPA, EXPECTED_FW_CT, 
 # from the generated (SSOT-tracked) physical constants, the same way commit
 # 7cb91277 (2026-09-07, "lesson 6 yaw plant gain K_yaw 19 -> 8.0 to match the
 # current kappa") derived it for lesson_06/07's README -- but that commit did
-# NOT touch this file, so REFERENCE_PLANT_GAINS['yaw'] silently kept the OLD
+# NOT touch this file, so REFERENCE_PLANT_GAINS['yaw'] kept, without a warning, the OLD
 # value (19.0, from the pre-2026-07-17 kappa=9.71e-3) for 3 days, showing
 # students the WRONG theoretical reference to compare their yaw fit against
 # (found 2026-09-10 testing a real lesson_07 flight -- the 'ref' column read
@@ -164,7 +164,7 @@ from ._generated_params import EXPECTED_ARM, EXPECTED_FW_KAPPA, EXPECTED_FW_CT, 
 # STL meshes and measured masses (Ixx/Iyy/Izz 9.16/13.3/20.4e-6 -> 11.5/15.3/22.6e-6).
 # The hand gains K = 102 / 70 were fitted with the OLD (2-point suspension) inertia held
 # fixed, so the torque constant below stays tied to that old Ixx and the yaw reference
-# keeps the old Izz: changing them here would silently change the reference gains.
+# keeps the old Izz: changing them here would change the reference gains.
 # 2026-11-23 に機体慣性を部品の STL と実測質量からの試算値へ替えた
 # （9.16/13.3/20.4e-6 -> 11.5/15.3/22.6e-6）。手書きの K = 102 / 70 は旧（2点吊り法の）
 # 慣性を固定して当てはめた値なので、下のトルク定数は旧 Ixx に、ヨーの参照ゲインは
@@ -219,7 +219,7 @@ _AXIS_NAMES: Tuple[str, str, str] = ('roll', 'pitch', 'yaw')
 
 # Bundle column name per axis for the estimator-input gyro (aligned
 # DataFrame's `imu` stream, bare names -- see
-# tools/sysid/loader.py's load_aligned() docstring). Replaces the retired
+# tools/sysid/loader.py's load_aligned() docstring). Replaces the discontinued
 # _STREAM_GYRO_COL/_LEGACY_GYRO_COL pair: the bundle format has only ONE
 # schema now, so there is no "legacy" gyro_corrected_x/y/z fallback to
 # choose between -- imu.csv's gyro_x/y/z IS already the corrected value
@@ -235,7 +235,7 @@ _GYRO_COL: Dict[str, str] = {'roll': 'gyro_x', 'pitch': 'gyro_y', 'yaw': 'gyro_z
 # Bundle column name per axis for the inner-loop rate reference (aligned
 # DataFrame's `rate_ref` stream, bare names) -- already rad/s (see
 # protocol/spec/flight_log.yaml's rate_ref_roll/pitch/yaw description).
-# Replaces the retired _STREAM_TARGET_COL/_LEGACY_CTRL_COL pair: the
+# Replaces the discontinued _STREAM_TARGET_COL/_LEGACY_CTRL_COL pair: the
 # "legacy" normalized-stick*rate_max schema no longer exists.
 # 整列済み DataFrame（`rate_ref` ストリーム、素の列名）における、内側ループ
 # （レート制御）角速度目標の軸ごとの列名 -- 既に rad/s
@@ -247,7 +247,7 @@ _TARGET_COL: Dict[str, str] = {
 }
 
 # Aligned-DataFrame column names for the 4 motor duties -- bare names
-# (no "motor_" prefix, unlike the retired flat-CSV format's
+# (no "motor_" prefix, unlike the discontinued flat-CSV format's
 # motor_duty_FR/RR/RL/FL) because they come straight from the bundle's
 # `motor`/`ctrl_ref` streams (see tools/sysid/loader.py's load_aligned()
 # docstring for when each stream supplies them, and how to tell genuine
@@ -352,7 +352,7 @@ def _duty_differential_legacy_linear(
 # generated from control/models/stampfly_physical.yaml by `sf params
 # generate`) -- the SAME values `sf params check` verifies against
 # actuator.cpp's ARM_D/KAPPA (tools/params_audit/params_manifest.py "arm"/
-# "kappa" groups), so this cannot silently drift from firmware the way a
+# "kappa" groups), so this cannot drift from firmware without a warning the way a
 # hand-typed literal could.
 # B^-1 配分幾何（actuator.cpp mixerCompute()、ARM_D/KAPPA）。ARM_D/KAPPA は
 # tools/sysid/_generated_params.py から import する（`sf params generate` が
@@ -494,7 +494,7 @@ def _duty_differential_vehicle(
 
 # Aligned-DataFrame column carrying the battery voltage (bundle's `status`
 # stream, held/forward-filled onto every row -- see
-# tools/sysid/loader.py's load_aligned() docstring). Replaces the retired
+# tools/sysid/loader.py's load_aligned() docstring). Replaces the discontinued
 # flat-CSV format's `vbat` column (same physical quantity, renamed to match
 # protocol/spec/flight_log.yaml's status.csv). ONLY needed for --mixer
 # vehicle's _thrust_from_duty(); --mixer legacy never reads it.
@@ -506,7 +506,7 @@ def _duty_differential_vehicle(
 # 読まない。
 _VOLTAGE_COL = 'voltage'
 
-# NOTE: the retired flat-CSV format's `duty_rate_hz` and
+# NOTE: the discontinued flat-CSV format's `duty_rate_hz` and
 # `ctrl_output_rate_hz` columns (and the CTRL_OUTPUT_TORQUE_COL name-per-axis
 # dict) are gone -- see _load_axis_data() for how their job is done now:
 # duty_rate_hz's role (tell genuine 400Hz duty apart from a 50Hz-held
@@ -608,7 +608,7 @@ def _classify_duty_source(
     """
     Classify whether the duty_FR/RR/RL/FL series is genuine 400Hz motor
     duty (safe input for the 'duty' fit mode) or a 50Hz-forward-filled
-    staircase (would silently identify off a stale/quantized signal -- must
+    staircase (would identify off a stale/quantized signal without a warning -- must
     NOT be auto-selected).
     duty_FR/RR/RL/FL の系列が本物の400Hz モータduty（'duty'入力モードで
     安全）か、50Hz前方補完の階段状データ（警告なしに使うと古い/粗い信号で
@@ -714,7 +714,7 @@ class PlantFitResult:
                                   # closed-loop P-control data (u = Kp*(target
                                   # - y) is then dominated by -Kp*y), which is
                                   # a classic closed-loop identifiability
-                                  # pitfall, not a plant-sign bug -- fly with
+                                  # problem, not a plant-sign bug -- fly with
                                   # larger/more frequent stick motion instead.
     kp_source: Optional[str] = None  # 'user' (--kp given), 'fir_auto'
                                   # (_estimate_kp_fir() estimated it from
@@ -914,7 +914,7 @@ def _fit_segment(
     # (REFERENCE_PLANT_GAINS_VEHICLE ~1e5, bounds (1, 1e9)) -- L-BFGS-B's
     # finite-difference gradient step is sized for O(1)-scale variables, so
     # an UNTRANSFORMED K at that magnitude gets a numerically negligible
-    # gradient and the optimizer silently fails to move away from K_init at
+    # gradient and the optimizer fails, without a warning, to move away from K_init at
     # all (discovered 2026-09-10: a synthetic fit with K_init deliberately
     # != K_true converged to EXACTLY K_init, not the true optimum -- a
     # previous 'vehicle'-mode selftest could not catch this because it
@@ -928,7 +928,7 @@ def _fit_segment(
     # 最適化器が K_init から全く動かず警告なしに失敗する（2026-09-10発見: K_init
     # を意図的に K_true と違えた合成データのフィットが、真の最適値ではなく
     # K_init そのものに収束した —— 従来の 'vehicle' モードのselftestは
-    # たまたま K_init == K_true で種付けしていたためこれを検出できなかった）。
+    # たまたま K_init == K_true で初期化していたためこれを検出できなかった）。
     # K を対数変換すれば、物理的な桁に関わらず log(tau_m) と同様 O(1) 相当の
     # 足場に乗る。
     def objective(params):
@@ -1136,7 +1136,7 @@ def _fit_segment_indirect(
     return K_opt, tau_m_opt, r_squared, rmse
 
 
-# Minimum fit quality for _estimate_kp_fir()'s result to be trusted as a
+# Minimum fit quality for _estimate_kp_fir()'s result to be used as a
 # stand-in for a manually-typed --kp. Calibrated against real lesson_07
 # flights (2026-09-10): well-excited logs scored R^2 0.84-0.99; a log with
 # no real proportional relationship between e and u (wrong axis, constant
@@ -1276,7 +1276,7 @@ def _load_axis_data(
     `df` is the output of tools/sysid/loader.py's load_aligned() (base=
     "imu") -- see that function's docstring for the full column contract
     and docs/plans/flight-log-format-plan.md section 2.2 for the bundle
-    format itself. This replaces the retired dual CSV-format machinery
+    format itself. This replaces the discontinued dual CSV-format machinery
     (_detect_csv_format(), a self-contained csv.DictReader-based reader):
     the bundle format has only ONE schema, so there is nothing left to
     auto-detect here -- every column this function reads is either present
@@ -1302,13 +1302,13 @@ def _load_axis_data(
             (from the bundle's `status` stream), and 'torque_roll'/
             'torque_pitch'/'torque_yaw' (from the bundle's `ctrl_output`
             stream -- ALWAYS native-rate when present, a lockstep stream
-            merged on `seq`, never forward-filled, unlike the retired
+            merged on `seq`, never forward-filled, unlike the discontinued
             flat-CSV format's ctrl_output_rate_hz column, so there is no
             separate rate check to do here any more).
         axis: 'roll', 'pitch', or 'yaw'.
         fs: nominal sample rate [Hz], refined from `df['timestamp_us']`'s
             own median sample spacing when that looks sane (same
-            robustness check the retired CSV reader had).
+            robustness check the discontinued CSV reader had).
         time_range: optional (start, end) in seconds to restrict analysis.
         mixer: 'legacy' (default) or 'vehicle' -- selects which duty
             inversion produces duty_diff (see the module docstring's
@@ -1319,7 +1319,7 @@ def _load_axis_data(
         duty_reason, actual_torque_diag, ctrl_output_torque,
         ctrl_output_available, crash_truncated_at)
 
-        target is `rate_ref_<axis>` -- ALREADY rad/s. Unlike the retired
+        target is `rate_ref_<axis>` -- ALREADY rad/s. Unlike the discontinued
         "stream"/"legacy" CSV split, there is only one schema now, so
         there is no rate_max scaling decision left for the caller to make
         here (fit_plant() still accepts a `rate_max` argument, but only to
@@ -1378,7 +1378,7 @@ def _load_axis_data(
         raise ValueError(f"Too few samples: {len(df)}")
 
     # --- Timestamp -> time_s, refining fs from the data when it looks sane
-    # (same robustness check the retired CSV reader had -- a bundle's
+    # (same robustness check the discontinued CSV reader had -- a bundle's
     # declared/nominal rate can drift slightly from what the hardware
     # actually delivered).
     # タイムスタンプ -> time_s。データから妥当な範囲ならサンプルレートを
@@ -1534,7 +1534,7 @@ def _load_axis_data(
     # ストリームがあれば -- レート同定設計メモ（docs/events/
     # sci_tutorial_2026、2026-09-09）参照。ミキサー非依存のプラント入力:
     # 読むのに --mixer の選択も非線形な duty->thrust逆算も一切要らない。
-    # Unlike the retired flat-CSV format, this stream is ALWAYS native-rate
+    # Unlike the discontinued flat-CSV format, this stream is ALWAYS native-rate
     # (400Hz) when present -- it is a lockstep stream merged on `seq`,
     # never forward-filled (see load_aligned()'s docstring) -- so there is
     # no separate rate check to do any more. What remains (2026-09-10,
@@ -1578,7 +1578,7 @@ def _load_axis_data(
     # controlled flight -- even an aggressive P-control transient -- ever
     # produces, but throttle typically stays > 0.3 through it (motors still
     # spinning), so _find_flight_segments()'s throttle-only criterion does
-    # NOT exclude it. Left alone, a crash tail silently corrupts whichever
+    # NOT exclude it. Left alone, a crash tail corrupts, without a warning, whichever
     # segment(s) straddle it (this is exactly what was previously found and
     # worked around by hand: test7_2.csv, manually restricting to t<21.5s --
     # see "実習7 同定ログ比較" artifact). Automate that: truncate everything
@@ -1724,7 +1724,7 @@ def fit_plant(
             near-constant reference makes u=Kp*(target-y) collapse onto the
             feedback term alone, which correlates strongly (and misleadingly)
             NEGATIVELY with y regardless of the true plant sign (closed-loop
-            identifiability pitfall, not a hardware/sign bug -- see
+            identifiability problem, not a hardware/sign bug -- see
             target_excitation_note on the result). Set to 0 to disable.
         input_mode: 'auto' (default), 'duty', or 'kp' -- see the module
             docstring. 'auto' picks 'duty' only when the bundle DataFrame
@@ -1772,7 +1772,7 @@ def fit_plant(
     # the effective proportional gain). Only when no Kp is available at all
     # (given nor auto-estimated) does the ladder fall back to a direct fit,
     # and 'duty'/'control_output' still require the SAME
-    # duty_quality=='duty50' guard as before (never silently fit a stale
+    # duty_quality=='duty50' guard as before (never fit, without a warning, a stale
     # 50Hz-forward-filled staircase).
     #
     # 2026-09-10, second/third pass (prompted by a sharp "shouldn't mixer
@@ -2139,7 +2139,7 @@ def fit_plant(
     # segment, u collapses to (const - Kp*y), so u and y become strongly and
     # misleadingly ANTI-correlated by construction (not because of plant
     # dynamics or a hardware sign flip) -- a classic closed-loop
-    # identifiability pitfall. std(u_plant) alone cannot catch this because
+    # identifiability problem. std(u_plant) alone cannot catch this because
     # noise/oscillation in y alone can keep std(u) high.
     # 参照信号（target/rate_ref）がほぼ動いていない区間は、u_plant 自体は
     # 上の活動量フィルタを通過していても除外する。閉ループP制御では
@@ -2667,7 +2667,7 @@ def selftest(verbose: bool = True) -> bool:
     # EXACTLY the old hand-built staircase (duty_fr[start] held for
     # [start, start+8) is what backward-asof against a 50Hz sample at
     # `start` produces for every base row in that range). 'auto' must NOT
-    # silently fit off this stale/quantized signal: it must fall back to
+    # fit off this stale/quantized signal without a warning: it must fall back to
     # 'kp' (via the 'indirect' ladder) and require --kp.
     # 追加ケース: 50Hz保持のduty（一式に `motor` ストリームが無く、
     # `ctrl_ref` ストリームだけが duty_FR/RR/RL/FL を、その素の50Hzタイム
@@ -2782,7 +2782,7 @@ def selftest(verbose: bool = True) -> bool:
     # linear ws_internal mixer used by `u`/duty_fr above. Proves the vehicle
     # inversion recovers its own forward model correctly (sign, scale, AND
     # voltage -- vbat_true is deliberately off V_BATT_NOMINAL so a bug that
-    # silently used the nominal fallback instead of the bundle's `voltage`
+    # used, without a warning, the nominal fallback instead of the bundle's `voltage`
     # column would show up as a scale error here) -- the same sanity the
     # "duty" case above gets from the ws_internal forward mixer.
     # --mixer vehicle 再確認試験: 同じ閉ループ合成だが、ロール軸PID出力 `u_v` は

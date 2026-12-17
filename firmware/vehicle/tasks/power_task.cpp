@@ -89,12 +89,12 @@ sf::SensorHealth buildSensorHealth(uint32_t now_us)
     // present once running; its timestamp comes from its RingBuffer topic, whose
     // latest() does NOT consume (safe to read here). The 6 Optional sensors use the
     // BSP last-update registry (set_sensor_update) because their Queue-policy topics
-    // are consumed by the fusion task — a second reader would steal data (R5).
+    // are consumed by the fusion task — a second reader would consume data (R5).
     // （発行ビット, 最終 publish 時刻 [us], present）。IMU は Critical で起動中は常在。
     // タイムスタンプは RingBuffer トピックから取得し、その latest() は消費しない
     // (ここで読んで安全)。Optional な6センサは BSP の last-update レジストリ
     // (set_sensor_update) を使う — Queue 方式トピックは融合タスクが消費するため、
-    // 2番目の読者がデータを奪う (R5)。
+    // 2番目の読者がデータを消費する (R5)。
     const struct { SensorId id; uint32_t ts; bool present; } entries[] = {
         {SensorId::Imu,   sf::sensor_imu.latest().timestamp,        true},
         {SensorId::Mag,   board::sensor_last_update_us(BoardId::Mag),      board::sensor_present(BoardId::Mag)},
@@ -143,7 +143,7 @@ void PowerTask(void* pvParameters)
     // "unknown"), so flight stays possible — only the battery warning is lost.
     //
     // セットアップ: BSP から共有 I2C バスを借用し INA3221 を初期化する。
-    // 電源モニタは Optional（hardware_init.md §5）。init 失敗時はタスクを生かした
+    // 電源モニタは Optional（hardware_init.md §5）。init 失敗時はタスクを動作させた
     // まま電圧の発行を止める（0 のセンチネルは「不明」を意味する）。電圧監視を
     // 失うだけで飛行は可能。
     // -------------------------------------------------------------------
@@ -171,7 +171,7 @@ void PowerTask(void* pvParameters)
 
     // Failsafe needs no hardware — it reads topics and publishes alerts. The
     // thresholds come from the safety.* parameters (params SSOT) — a bare
-    // init() would silently use the struct defaults.
+    // init() would use the struct defaults without a warning.
     // Failsafe はハードウェア不要 — トピックを読みアラートを発行する。閾値は
     // safety.* パラメータ（params SSOT）から取得 — 引数なしの init() は struct
     // 既定値を暗黙に使う。
@@ -215,11 +215,11 @@ void PowerTask(void* pvParameters)
         sf::internal::board::set_sensor_update(
             sf::internal::board::SensorId::Power, data.timestamp);
 
-        // Run all failsafe checks AFTER publishing power, so checkBattery() sees
+        // Run all failsafe checks AFTER publishing power, so checkBattery() reads
         // this cycle's reading. Battery thresholds and the 0 = unknown guard now
         // live in the Failsafe component (failsafe.cpp checkBattery).
         // 電源 publish の後に全 failsafe チェックを動かす（checkBattery が今周期の
-        // 読み値を見るため）。電池閾値と 0=不明ガードは Failsafe コンポーネント
+        // 読み値を使うため）。電池閾値と 0=不明ガードは Failsafe コンポーネント
         // （failsafe.cpp checkBattery）に集約済み。
         g_failsafe.update();
 

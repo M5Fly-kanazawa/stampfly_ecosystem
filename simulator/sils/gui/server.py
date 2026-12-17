@@ -263,7 +263,7 @@ def read_flightlog(bundle_dir: Path):
     the inverse of frames.hpp's transforms, see the helpers above); `roll`/`pitch`/
     `roll_est`/`pitch_est` are DEGREES -- a display-only conversion, since app.js
     labels them "[deg]" (app.js:228) even though the bundle itself stores radians;
-    `yawcmd` is always 0.0 (retired -- plan section 3.3, it was always 0 in
+    `yawcmd` is always 0.0 (discontinued -- plan section 3.3, it was always 0 in
     emulator runs); `alt_est`/`roll_est`/`pitch_est`/`m0..m3` are merge_asof
     (nearest) matches from `posvel`/`attitude`/`motor` onto `truth`'s timeline,
     None (JSON null) wherever that source stream is absent from the bundle

@@ -180,7 +180,7 @@ esp_err_t BMM150::read(MagData& data)
     // 一緒に届いたデータと矛盾し得ない。
     if (!raw.drdy) {
         data.data_ready = false;
-        return ESP_OK;   // no new sample yet — silent skip / 新サンプルなし
+        return ESP_OK;   // no new sample yet — skip without logging / 新サンプルなし
     }
 
     // Apply compensation, then remap chip axes → body frame (FRD) here, in the driver,

@@ -97,7 +97,7 @@ UPGRADING_DOC_PATH = "docs/guides/upgrading.md"
 # （scripts/installer.py:670、既にgitignore済み）。
 FLASHER_OFFER_MARKER_FILENAME = "flasher_install_offered"
 
-# Test-only escape hatch (spec C1 test item (d)): when set, dependency
+# Test-only workaround (spec C1 test item (d)): when set, dependency
 # resync prints what it *would* run instead of invoking pip, so
 # tools/ci/check_upgrade.py can verify the step is reached without a real
 # network / pip call.
@@ -229,9 +229,9 @@ def _run_git(
             errors="replace",
             timeout=timeout,
         )
-        # Belt and braces: normalize captured streams to "" so no caller
-        # can ever trip over a None (the pre-fix failure mode).
-        # 念のため捕捉ストリームを "" に正規化し、呼び出し側が None を踏む
+        # As an extra precaution: normalize captured streams to "" so no caller
+        # can ever fail on a None (the pre-fix failure mode).
+        # 念のため捕捉ストリームを "" に正規化し、呼び出し側が None で失敗する
         # （修正前の故障モード）余地を残さない。
         if result.stdout is None:
             result.stdout = ""
@@ -347,7 +347,7 @@ def _ff_merge(root: Path, remote_ref: str) -> int:
     the situation and points at the docs -- never rebases or resets on
     its own (spec C1#4).
     `remote_ref` へのff-onlyマージ。ローカルコミットで分岐していて
-    不可能な場合は状況を説明しドキュメントへ誘導する。勝手に
+    不可能な場合は状況を説明しドキュメントへ誘導する。自動では
     rebase/resetは行わない（仕様C1項目4）。
     """
     merge_result = _run_git(root, ["merge", "--ff-only", remote_ref])
@@ -531,10 +531,10 @@ def _ensure_plot_backend_after_sync(root: Path) -> None:
     which installs the PyQt6 fallback into this Python when no GUI
     backend works yet (see that function's docstring for the exact
     rules -- it does nothing when MPLBACKEND is set or there is no
-    display, which keeps a headless CI run of `sf upgrade` silent here).
+    display, which keeps a headless CI run of `sf upgrade` free of output here).
 
     Reuses _run_pip_install() as the installer callback so this inherits
-    its SF_UPGRADE_SKIP_PIP test escape hatch (see that function's
+    its SF_UPGRADE_SKIP_PIP test workaround (see that function's
     docstring) -- tools/ci/check_upgrade.py's dependency-resync check
     stays a real pip-free run even though this step was added.
 
@@ -789,7 +789,7 @@ def _offer_flasher_update(
       - 導入済み: 更新するか確認する（--yesなら自動承諾）。この一回限り
         提案機能を追加する前と同じ挙動。
       - 未導入: このチェックアウトで一回だけインストールするかの確認を表示する。
-        --yes（無人実行の`sf upgrade`が新しいデスクトップアプリを勝手に
+        --yes（無人実行の`sf upgrade`が新しいデスクトップアプリを確認なしに
         入れるべきではないため）または --no-flasher では確認を絶対に表示しない。
         マーカーファイルに回答（承諾/辞退）を記録し、以後の`sf upgrade`
         では二度と提案しない -- 辞退した場合は後で使える
@@ -803,7 +803,7 @@ def _offer_flasher_update(
         # Already installed: existing update-offer behavior, unchanged.
         # The up-to-date caller passes update_offer=False: nothing was
         # pulled, so re-offering (and with --yes, re-downloading ~14MB of)
-        # an app update on every no-op run would be pure nagging/waste.
+        # an app update on every no-op run would be pure repeated prompting/waste.
         # 導入済み: 既存の更新提案の挙動（変更なし）。up-to-date 経路の
         # 呼び出し元は update_offer=False を渡す: 何も pull していないのに
         # 毎回更新を提案（--yes なら毎回 約14MB を再ダウンロード）するのは
@@ -826,7 +826,7 @@ def _offer_flasher_update(
     # install a new app the user never asked for.
     # 未導入: 一回限りの対話的インストール提案のみ。--yesでは絶対に発生
     # しない（docstring参照）-- 無人実行のupgradeがユーザーが求めていない
-    # 新規アプリを勝手に入れてはならない。
+    # 新規アプリを確認なしに入れてはならない。
     if args.yes:
         return
 
@@ -1010,10 +1010,10 @@ def _bootstrap_hop_to_updated_upgrade(
 
         tmp_dir = tempfile.mkdtemp(prefix="sf_upgrade_boot_")
         with tarfile.open(fileobj=io.BytesIO(archive_result.stdout)) as archive:
-            # Trusted content: extracted from `origin`, the same remote
-            # this checkout already trusts enough to merge from.
-            # 信頼済みの内容: このチェックアウトが既にマージ元として
-            # 信頼している`origin`から取得したもの。
+            # Accepted content: extracted from `origin`, the same remote
+            # this checkout already uses as a merge source.
+            # 採用してよい内容: このチェックアウトが既にマージ元として
+            # 使っている`origin`から取得したもの。
             archive.extractall(tmp_dir)
         bootstrapped_lib_dir = str(Path(tmp_dir) / "lib")
 
@@ -1031,12 +1031,12 @@ def _bootstrap_hop_to_updated_upgrade(
             env=hop_env,
             # Inherit stdio (no capture): the hopped-to process owns the
             # rest of this interactive upgrade (preview confirm, stash
-            # conflict guidance, ...) -- capturing here would swallow
+            # conflict guidance, ...) -- capturing here would hide
             # prompts the user needs to see and answer.
             # 標準入出力を継承する（捕捉しない）: ホップ先プロセスが
             # 以後の対話的処理（プレビュー確認・stash衝突案内等）を
             # 引き継ぐため、ここで捕捉するとユーザーが見て応答すべき
-            # プロンプトを飲み込んでしまう。
+            # プロンプトが表示されなくなる。
         )
         return hop_result.returncode
     except Exception as exc:  # noqa: BLE001 - any hop failure must fall back, never abort the upgrade
@@ -1126,12 +1126,12 @@ def run(args: argparse.Namespace) -> int:
     # =======================================================================
     # FROZEN MINIMAL CORE -- everything from Step 1 (repository check) above
     # down through the self-bootstrap hop immediately below must stay
-    # backward-bulletproof. This is the exact code path an OLD, already
+    # backward-compatible. This is the exact code path an OLD, already
     # -installed copy of `sf upgrade` runs before it gets a chance to hand
     # off to a fixed/updated copy of itself; if this segment breaks, users
     # stuck on a buggy old `sf upgrade` have no way to ever reach the fix.
     # Treat edits to this segment with extra scrutiny. Logic AFTER the hop
-    # (Step 3 onward) is comparatively self-healing: a bug there ships once,
+    # (Step 3 onward) is comparatively easy to repair automatically: a bug there ships once,
     # and from then on the hop keeps every future run on the current code.
     # =======================================================================
     # 凍結された最小コア -- 上記のStep1（リポジトリ確認）から、直下の
@@ -1140,7 +1140,7 @@ def run(args: argparse.Namespace) -> int:
     # された自身へ処理を引き継げるようになる前に実行する経路そのもの。
     # この区間が壊れると、バグのある古い`sf upgrade`に留まったユーザーは
     # 修正へ辿り着く手段が無くなる。この区間の編集は特に慎重に扱うこと。
-    # ホップより後（Step3以降）のロジックは相対的に自己治癒する -- バグが
+    # ホップより後（Step3以降）のロジックは相対的に自動で修復される -- バグが
     # あっても一度取り込めば、以後はホップが自動的に最新版へ導く。
     hop_exit_code = _bootstrap_hop_to_updated_upgrade(root, remote_ref, args)
     if hop_exit_code is not None:

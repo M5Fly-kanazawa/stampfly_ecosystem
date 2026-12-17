@@ -683,7 +683,7 @@ TEST(eskf_gyro_bias_deviation_clamp)
     eskf.init(cfg);
 
     // Boot calibration seeds the nominal.
-    // 起動校正がノミナルを種付けする。
+    // 起動校正がノミナルを初期値に設定する。
     const sf::math::Vec3 nominal(0.005f, -0.003f, 0.004f);
     eskf.setGyroBias(nominal);
 
@@ -1062,7 +1062,7 @@ TEST(wire_quantize_flip_phi_saturation)
 }
 
 // Worst case: every entry the firmware can emit in one packet must fit under
-// kUnifiedMaxSize, otherwise addEntry() silently drops the LAST one (mag) —
+// kUnifiedMaxSize, otherwise addEntry() drops the LAST one (mag) without a warning —
 // see the kUnifiedMaxSize doc. Sizes mirror DataStream::appendEntries().
 // 最悪ケース: 1 パケットにファームが積み得る全エントリが kUnifiedMaxSize に収まる
 // こと。収まらないと addEntry() が最後（mag）を警告なしに弾く。サイズは
@@ -1093,7 +1093,7 @@ TEST(wire_unified_worst_case_fits)
     ASSERT_TRUE(kTotal == kUnifiedWorstCaseBytes);   // this list and the header's compile-time sum agree / この一覧とヘッダのコンパイル時の合計が一致
 
     // The same worst case built through the real builder: every addEntry() must be accepted and the
-    // datagram must stay within the cap (an entry that does not fit is DROPPED, silently on the wire).
+    // datagram must stay within the cap (an entry that does not fit is DROPPED, with no warning on the wire).
     // 同じ最悪ケースを実際のビルダで組む: 全 addEntry() が受理され、データグラムが上限内に収まること
     // （収まらないエントリは回線上では通知されずに捨てられる）。
     sf::LogStreamSample samples[kSamplesPerPacket] = {};

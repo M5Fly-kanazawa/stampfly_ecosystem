@@ -1,7 +1,7 @@
 # rc_flip_latch.scn — FLIP button pressed while the craft is still moving: wait, then fly
 #                  FLIP ボタンを機体がまだ動いている間に押す: 待って、それから飛ぶ
 #
-# Real flight (logs/flip_test1.sflog.zip): the pilot's presses were refused SILENTLY
+# Real flight (logs/flip_test1.sflog.zip): the pilot's presses were refused WITHOUT A MESSAGE
 # because the steady-hover bounds (flip.max_vvel_mps 0.2 m/s, flip.max_hvel_mps 0.3 m/s, ...)
 # held only ~17 % of the time and the longest window was 0.38 s. A press (1) is held for up
 # to flip.button_wait_ms when the only blocker is the transient NotSteady, and starts the flip

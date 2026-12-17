@@ -76,7 +76,7 @@ pos_flight シナリオ（ロール単軸のステップ擾乱→保持）で 3 
 |----|--------|------|-----------|
 | **A. 推力補償（適応R減重）** | 推力モデルで「加速中」を検知し accel を弱める | 全 k で悪化 | **循環依存**（減重量が推定姿勢に依存し、推定姿勢が減重の効きに依存する）：減重量を「誤差が混入した推定姿勢」から計算 → 推定は水平に近い値になる → 減重が効かず accel が水平へ引く悪循環 |
 | **B. accel-bias フリーズ** | 飛行中に accel バイアス推定を凍結 | 悪化 | H1 棄却どおりバイアスは無関係。自由度を奪うと更に不安定 |
-| **D. 速度しきい値減重** | フロー速度が大きい時 accel を弱める | すべて失敗（90〜260m） | accel による重力方向の拘束を外すとジャイロ積分のドリフトが勝って全軸で推定がずれる |
+| **D. 速度しきい値減重** | フロー速度が大きい時 accel を弱める | すべて失敗（90〜260m） | accel による重力方向の拘束を外すとジャイロ積分のドリフトが支配的になり全軸で推定がずれる |
 
 **共通の教訓：accel の重みを下げる（加速度計による重力方向の補正を外す）方向は全て失敗する。** ジャイロ単独では姿勢を保てないため、accel は必要。問題は accel が**間違った方向**を指すことなので、弱めるのでなく**正しく直す**必要がある。
 
@@ -110,7 +110,7 @@ accel を弱めるのでなく、**運動加速度 `a_kin` を独立な情報源
 
 → 単純微分では「軸別はギリギリ保持・複合で発散」という脆い挙動になり、パラメータをいくら振っても全軸を同時に満たす点が存在しなかった（カオス的）。
 
-### 3.5 決定打 — α-β トラッカ
+### 3.5 最も効いた対策 — α-β トラッカ
 
 単純微分をやめ、**α-β フィルタ**（状態 = 速度＋加速度の2状態追跡器）で `a_kin` を推定した：
 
@@ -140,7 +140,7 @@ accel を弱めるのでなく、**運動加速度 `a_kin` を独立な情報源
 | 旧（誤差混入の推定） | 0.3 が限界（0.5 で発散） | marginal hold（~5m 大振動、原点に収束せず残留3m） |
 | **新（推定修正後）** | **0.8**（安定基盤 0.7〜0.9） | **タイト収束（~1m 塊、残留 ±0.1m）** |
 
-「制御調整は限界、ボトルネックは推定」という以前の結論どおり、**推定を直すことが制御を解放した**。
+「制御調整は限界、ボトルネックは推定」という以前の結論どおり、**推定を直すことで制御ゲインを上げられるようになった**。
 
 ## 4. 採用した解
 
@@ -188,7 +188,7 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 | # | 課題 | 説明 | 方向性 |
 |---|------|------|--------|
 | 1 | **入口過渡の振動** | 擾乱直後に水平 ~0.85m まで振れ、~10秒かけて減衰してから定点に収まる（「即収束」でなく「減衰しながら収束」） | 位置/速度ループの減衰を上げる（vel の微分項 td、または位置の積分 ti）。ただしゲインは脆弱な領域があるので SILS で慎重に |
-| 2 | **過酷振動（n1/n2）下の飛び去り** | スロットル依存振動 n1／帯域制限 n2 では baseline 同様に飛び去る。フロー速度がノイズで汚れ a_kin が劣化するため | 振動処理（ノッチフィルタ、フローノイズモデルの精緻化）が必要。clean + N0 が主検証レベルで、n1/n2 は別フェーズの課題 |
+| 2 | **過酷振動（n1/n2）下の飛び去り** | スロットル依存振動 n1／帯域制限 n2 では baseline 同様に飛び去る。フロー速度にノイズが混入し a_kin が劣化するため | 振動処理（ノッチフィルタ、フローノイズモデルの精緻化）が必要。clean + N0 が主検証レベルで、n1/n2 は別フェーズの課題 |
 | 3 | **実機 ESP-IDF ビルド未検証** | host SILS は全ソースを通すが、ESP32 ターゲットでのビルドは未確認 | `sf build vehicle` で確認 |
 | 4 | **実機飛行未検証** | SILS（物理真値）で成立したが、実機 POSITION_HOLD は未飛行 | development_roadmap Phase 4.3 の手順（SILS→実機 Code Identity）で進める |
 
@@ -202,13 +202,13 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 
 **真因**: 同定（`analysis/scripts/poshold_loop_design.py`）で、実機の「指令傾き→実測水平速度」の実効ゲインが**約 0.4 g しかない**（傾き未達＋フロー速度の過小読み）。これが内側(速度)ループ帯域を外側(位置)ループより下げ、カスケードの時間スケール分離を壊して発散。**SILS は理想フロー（K=g, ノイズ無し）ゆえ安定 = 残課題#1「入口過渡」の実機での原因はこのゲイン不足による不安定**だった。
 
-**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントに対する、症状だけを抑える対策**。真の tight hold には**ゲイン不足の原因を除くこと**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
+**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントに対する、原因を除かず現れた現象だけを抑える対策**。真の tight hold には**ゲイン不足の原因を除くこと**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
 
 | # | 課題 | 方向性 |
 |---|------|--------|
 | 5 | **実効「傾き→速度」ゲイン不足（~0.4 g）** | 姿勢ループが指令傾きを達成しているか（STABILIZE 飛行で同定）、フロー速度スケール（rad/pixel・ToF高さ）の校正。K→g に戻れば暫定ゲインを上げ tight hold 可能 |
 | 6 | **POS_HOLD の ~1Hz「フラフラ揺れ」（水平）** | 高い vel.kp がフロー速度ノイズを傾き指令に増幅（コヒーレンス0.72、ジッタ=vel.kp/g×0.025≈0.43°）。速度ローパスで締まりを保ったまま除去するのが本筋。詳細・推奨設計は `poshold_wobble_velocity_noise.md` |
-| 7 | **高度の長周期上下動（鉛直）** | ~110ms のモータ/プロペラ応答遅れ（推力指令→実鉛直加速度、実測）に対し高度ループが減衰不足。`alt.kp 0.6→0.45` で 38% 緩和（RMS 53→33mm、周期 5→11.5s）したが残る±6cm 長周期はこの遅れの限界。**ToF(30Hz)・ESKF鉛直速度は健全・無遅れと実測済み**（「ToFが遅い」「速度推定が遅い」は否定された）。ボトルネックは推力アクチュエーション＝ハード。**精密に詰めるなら鉛直の同定飛行**（ALT_HOLD でスロットル上下パルス→推力→高度の伝達関数同定）。alt.vel.kp を上げるのは逆効果（減衰経路が同じ遅れを見る）。水平 #6 と対の「残留ホールド品質」課題 ※2026-11-23 の注記: この「無遅れ」は、ToF のヒストグラム併合（既定の設定）が有効だった時期の判断で、その後の実機の試験で、併合ありの ToF は動きの遅いとき約 220 ms 古いと分かった（併合なしでは約 50〜75 ms、実機の試験による。内訳は未確認）。`detailed_design.md` §5「下向き・前方 ToF のヒストグラム併合」を参照。 ※2026-11-23 の注記（ゲインの更新）: `altitude.alt.kp` の既定は 0.85、`altitude.vel.kp` は 0.12、`altitude.vel.ti_hover` は 2.0 に変えた（併合なしの ToF と対。`detailed_design.md` §4「高さの制御のゲイン」。上の「0.45 が最適」「vel.kp を上げるのは逆効果」は、併合あり（読みが約 220 ms 古い）の条件での結論）。 |
+| 7 | **高度の長周期上下動（鉛直）** | ~110ms のモータ/プロペラ応答遅れ（推力指令→実鉛直加速度、実測）に対し高度ループが減衰不足。`alt.kp 0.6→0.45` で 38% 緩和（RMS 53→33mm、周期 5→11.5s）したが残る±6cm 長周期はこの遅れの限界。**ToF(30Hz)・ESKF鉛直速度は健全・無遅れと実測済み**（「ToFが遅い」「速度推定が遅い」は否定された）。ボトルネックは推力アクチュエーション＝ハード。**精密に詰めるなら鉛直の同定飛行**（ALT_HOLD でスロットル上下パルス→推力→高度の伝達関数同定）。alt.vel.kp を上げるのは逆効果（減衰経路が同じ遅れを含む）。水平 #6 と対の「残留ホールド品質」課題 ※2026-11-23 の注記: この「無遅れ」は、ToF のヒストグラム併合（既定の設定）が有効だった時期の判断で、その後の実機の試験で、併合ありの ToF は動きの遅いとき約 220 ms 古いと分かった（併合なしでは約 50〜75 ms、実機の試験による。内訳は未確認）。`detailed_design.md` §5「下向き・前方 ToF のヒストグラム併合」を参照。 ※2026-11-23 の注記（ゲインの更新）: `altitude.alt.kp` の既定は 0.85、`altitude.vel.kp` は 0.12、`altitude.vel.ti_hover` は 2.0 に変えた（併合なしの ToF と対。`detailed_design.md` §4「高さの制御のゲイン」。上の「0.45 が最適」「vel.kp を上げるのは逆効果」は、併合あり（読みが約 220 ms 古い）の条件での結論）。 |
 
 ---
 
@@ -224,7 +224,7 @@ was finally fixed, and what remains — explained in control-engineering terms.
 
 > **An accelerometer cannot tell gravity from the craft's own kinematic acceleration.
 > While accelerating horizontally, the attitude estimate points at the "apparent gravity"
-> instead of true gravity, so the controller flies on a wrong attitude and runs away.**
+> instead of true gravity, so the controller flies on a wrong attitude and diverges.**
 > Fixed by estimating the kinematic acceleration from optical flow and subtracting it.
 
 ## 2. The problem — why POSITION_HOLD flew away
@@ -252,20 +252,20 @@ The position cascade acts on that wrong attitude and commands more tilt → more
 
 ## 3. The attempts
 
-### 3.1 Diagnosis — where is the bias born?
+### 3.1 Diagnosis — where does the bias originate?
 
 - **H1** (accel_bias_y absorbs the steady tilt): **rejected** — ba_y ≈ 0.008 m/s² explains
   none of the 16° bias.
-- **H2** (specific-force / apparent-gravity contamination): **confirmed** — est stays fixed at
+- **H2** (error from specific force / apparent gravity): **confirmed** — est stays fixed at
   ±6.5° while truth diverges.
 
 ### 3.2 What did NOT work (all the down-weight / freeze ideas)
 
 | Attempt | Idea | Result | Why it failed |
 |---------|------|--------|---------------|
-| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, trust accel less | worse at all gains | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): the down-weight is computed from the CONTAMINATED estimate → the estimate is closer to level than the true attitude → no down-weight → accel keeps pulling to level |
+| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, weight accel less | worse at all gains | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): the down-weight is computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight → accel keeps pulling to level |
 | **B. accel-bias freeze** | freeze the accel-bias estimate in flight | worse | the bias was never the source (H1); removing a DOF destabilises further |
-| **D. velocity-gated down-weight** | trust accel less when flow speed is high | diverges (90–260 m) | removing the accel ANCHOR lets the gyro drift dominate |
+| **D. velocity-gated down-weight** | weight accel less when flow speed is high | diverges (90–260 m) | removing the accel REFERENCE lets the gyro drift dominate |
 
 **Lesson: every "weaken the accel" approach fails.** The gyro alone cannot hold attitude,
 so the accelerometer's gravity-direction correction is needed; the problem is that it points the WRONG WAY, so it must be
@@ -294,10 +294,10 @@ the sustained drift acceleration (the actual source of the bias) instead of wash
 Small β rejects noise. **Use the RAW flow velocity, not the fused `vel_`** (which re-injects
 the accel via predict and makes the pitch axis self-reinforce). Result: all four axes hold.
 
-### 3.6 Tightening — the estimator fix unlocked higher control gains
+### 3.6 Tightening — the estimator fix allowed higher control gains
 
 Only once the estimate tracked truth could the position cascade be tuned: `position.vel.kp`
-went 0.3 → 0.8 (the old contaminated estimate capped it at 0.3, the diagonal diverged at
+went 0.3 → 0.8 (the old erroneous estimate capped it at 0.3, the diagonal diverged at
 0.5), turning the marginal ~5 m swing into a tight ~1 m hold.
 
 ## 4. The adopted solution
@@ -333,5 +333,5 @@ G2/G3/G4 — the DSL was log-only ≈ G1). See `simulator/sils/scenarios/TEST_MA
 | 4 | **Real-flight unverified** | holds in SILS (physical truth); the real POSITION_HOLD is unflown | proceed via development_roadmap Phase 4.3 (SILS→hardware Code Identity) |
 
 Items 1 and 3 are short; 2 and 4 are separate phases. This fix resolves the ROOT CAUSE
-(fly-away from attitude contamination); further damping the entry transient is incremental
+(fly-away from the attitude error); further damping the entry transient is incremental
 control tuning, a separate concern.

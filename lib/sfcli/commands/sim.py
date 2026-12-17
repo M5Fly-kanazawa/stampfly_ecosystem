@@ -500,7 +500,7 @@ def _install_vpython_into(python_exe: str) -> bool:
     """Install vpython into `python_exe`'s own environment and verify it
     actually imports afterward (not just that pip reported success).
 
-    Used to self-heal `sf sim run` when vpython is missing from sf's own
+    Used to repair `sf sim run` automatically when vpython is missing from sf's own
     environment (see _get_python_cmd()): installing into `sys.executable`
     -- the SAME interpreter that `sf` itself is running under, since `sf`
     is a console_scripts entry point inside the ESP-IDF venv (see
@@ -513,7 +513,7 @@ def _install_vpython_into(python_exe: str) -> bool:
     `python_exe` 自身の環境にvpythonを導入し、実際にimportできることまで
     確認する(pipが成功と報告しただけで終わらせない)。
 
-    sf自身の環境にvpythonが無い場合の `sf sim run` 自己修復に使う
+    sf自身の環境にvpythonが無い場合の `sf sim run` の自動修復に使う
     (_get_python_cmd() 参照): `sys.executable` -- `sf` 自身が動いている
     のと同じインタプリタ(`sf` はESP-IDF venv内のconsole_scripts
     エントリポイントのため。pyproject.tomlの
@@ -628,9 +628,9 @@ def _get_python_cmd(backend: dict) -> Optional[str]:
             if _check_vpython_available(sys.executable):
                 return sys.executable
 
-            # Missing from sf's own environment. Self-heal by offering to
+            # Missing from sf's own environment. Repair automatically by offering to
             # install it there directly when attached to an interactive
-            # terminal, instead of silently falling back to an unrelated
+            # terminal, instead of falling back, without a warning, to an unrelated
             # system Python (below) that would leave the sf environment
             # itself still missing vpython. Installing to sys.executable
             # here (not a bare `pip3 install`) is the fix for the exact
@@ -640,8 +640,8 @@ def _get_python_cmd(backend: dict) -> Optional[str]:
             # kept working only by accident, via the system-Python fallback
             # below, while the sf environment itself stayed out of sync.
             # sf自身の環境に無い場合、対話端末に接続されていればそこへ
-            # 直接インストールするか提案して自己修復する。無関係な
-            # システムPython(下記)への代替探索に無言で頼ると、sf環境
+            # 直接インストールするか提案して自動で修復する。無関係な
+            # システムPython(下記)への代替探索に警告なしに切り替えると、sf環境
             # 自体はvpythonが無いままになる。ここで(素の
             # `pip3 install`ではなく)sys.executableへインストールするのが、
             # この関数がかつて引き起こしていたずれそのものへの対処:

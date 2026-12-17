@@ -585,7 +585,7 @@ def render_docs_block(view: Dict[str, Any], lang: str) -> str:
     this generated table used the same label-then-symbol column order with
     matching label text (e.g. "推力係数 | Ct |"), `re.search` would match
     THIS block first (it appears earlier in the file) instead of the
-    intended hand table, silently checking the wrong row. Reversing the
+    intended hand table, checking the wrong row without a warning. Reversing the
     column order breaks that accidental collision structurally, without
     relying on label-text differences that are easy to lose in a future edit.
     列順を意図的に「記号→ラベル」にしている（ラベル→記号ではない）:

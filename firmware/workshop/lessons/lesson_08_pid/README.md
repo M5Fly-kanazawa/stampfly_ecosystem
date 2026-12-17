@@ -59,9 +59,9 @@ Solution: Clamp the integral accumulator
   if (roll_integral < -0.5f) roll_integral = -0.5f;   // アンチワインドアップ
 ```
 
-**Why this matters:** If you hold the drone still while armed, the integral accumulates. When released, all that stored energy causes a violent snap. Anti-windup prevents this.
+**Why this matters:** If you hold the drone still while armed, the integral accumulates. When released, the accumulated integral value causes a sudden jump. Anti-windup prevents this.
 
-**なぜ重要か:** アーム状態でドローンを手で押さえると積分値が蓄積する。離すと蓄積されたエネルギーで急激に動く。アンチワインドアップはこれを防ぐ。
+**なぜ重要か:** アーム状態でドローンを手で押さえると積分値が蓄積する。離すと蓄積された積分値により急激に動く。アンチワインドアップはこれを防ぐ。
 
 ### State Reset on Disarm / ディスアーム時の状態リセット
 

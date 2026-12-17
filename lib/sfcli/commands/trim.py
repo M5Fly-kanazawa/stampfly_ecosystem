@@ -16,7 +16,7 @@ average correction into the trim (it uses the MEAN HELD ATTITUDE, not just drift
 本ツールは STABILIZE/ALT_HOLD のホバリング「飛行」ログから同定し、trim.roll/trim.pitch
 を反復調整して定常水平ドリフト（ビタホバ）を消せるようにする。狭い室内では手放しを保つ
 必要はない: 壁を避けるため操縦してよく、推定は機体が保った「平均姿勢」を使うのでパイロット
-の平均修正をトリムに織り込む（ドリフトだけに頼らない）。
+の平均修正をトリムに含める（ドリフトだけに頼らない）。
 
 Subcommands:
     analyze - Compute the trim correction from a hover log
@@ -222,7 +222,7 @@ def analyze_trim(log_path, hover_start_s=6.0, hover_duration_s=None,
     # Circular mean yaw; mean roll/pitch = the attitude the craft actually held
     # (the pilot's hand corrections are baked in) — used by the trim estimate below.
     # ヨーの円周平均。roll/pitch 平均 = 機体が実際に保った姿勢（パイロットの手修正が
-    # 織り込まれる）— 下のトリム推定で使う。
+    # 含まれる）— 下のトリム推定で使う。
     eul = np.array([_q2eul(q) for q in quat_f])
     yaw_mean = math.atan2(float(np.mean(np.sin(eul[:, 2]))),
                           float(np.mean(np.cos(eul[:, 2]))))
@@ -256,7 +256,7 @@ def analyze_trim(log_path, hover_start_s=6.0, hover_duration_s=None,
     # 平衡トリム（手放しでも、操縦中でも成立）。ビタホバさせるトリム = スティック中立で
     # 機体が保つべき姿勢。よって trim =（機体が保った平均姿勢）−（残留ドリフト加速度）/g。
     # 狭い室内では手放しを続けられず壁を避けるため微修正する。その修正は保った姿勢(euler)
-    # に織り込まれるので、姿勢を平均すればパイロットが手で与えたトリム分を捉えられる。両極限:
+    # に含まれるので、姿勢を平均すればパイロットが手で与えたトリム分を捉えられる。両極限:
     #   手放し: euler≈現トリム・ドリフト大 → trim=euler-drift/g（旧加速度式 new=current-a_y/g に一致）
     #   位置保持の操縦: euler≈平衡・ドリフト≈0 → trim=mean(euler)（平均修正がトリムそのもの）
     new_roll = roll_mean - ay_body / G

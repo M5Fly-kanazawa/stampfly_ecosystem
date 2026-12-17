@@ -220,7 +220,7 @@ class ParamCheck:
 # --- EXEMPT マーカー（既知で許容された不一致、理由付き） ---
 # (2026-08-03): EXEMPT_FIRMWARE_MOTOR_CT, which used to cover
 # firmware/vehicle/components/sf_actuator/actuator.cpp's MOTOR_CT pending
-# backlog #3's firmware-side Ct switch, is RETIRED. The measured_2026_07
+# backlog #3's firmware-side Ct switch, is DISCONTINUED. The measured_2026_07
 # family's Ct is now a provisional 1.00e-8 (the 2026-07-15 thrust-stand value
 # was retracted -- see control/models/stampfly_physical.yaml Ct.note) --
 # numerically identical to the legacy literal MOTOR_CT already held, so the

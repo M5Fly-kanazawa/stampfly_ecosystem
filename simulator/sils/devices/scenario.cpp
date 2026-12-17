@@ -666,7 +666,7 @@ int sils_scenario_load(const char* path)
         }
         // Reject an event that starts BEFORE the previous event finishes: the
         // single-threaded driver runs events sequentially, so an absolute time
-        // landing inside a prior rc hold/ramp would fire late and silently. '+'
+        // landing inside a prior rc hold/ramp would fire late, without a warning. '+'
         // resolves to exactly prev_end_us, so relative events always pass.
         // 直前事象の終了より前に始まる事象は拒否（逐次ドライバで遅延作動＝見えない不具合に）。
         if (!g_events.empty() && at_us < prev_end_us) {

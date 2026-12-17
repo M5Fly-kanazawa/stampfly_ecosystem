@@ -62,7 +62,7 @@ ACRO_SCN = paths.root() / "simulator" / "sils" / "scenarios" / "acro_flight.scn"
 # Re-captured 2026-09-11 for the StampFly flight-log v1 bundle format
 # (docs/plans/flight-log-format-plan.md): the emulator now writes
 # SILS_EMU_FLIGHTLOG=<dir> (imu.csv/attitude.csv/.../truth.csv) instead of the
-# retired SILS_EMU_TRAJ=<path> single trajectory.csv, so the determinism
+# discontinued SILS_EMU_TRAJ=<path> single trajectory.csv, so the determinism
 # baseline is the sha256 of truth.csv's bytes followed by imu.csv's bytes
 # (concatenated in that order — see the hashing code below), via:
 #   sf sils scenario simulator/sils/scenarios/acro_flight.scn --target vehicle

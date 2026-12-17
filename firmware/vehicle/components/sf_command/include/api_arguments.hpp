@@ -40,7 +40,7 @@ constexpr float kRotateMaxDegrees = 360.0f;
 
 /// Largest `sysid` excitation amplitude [deg/s] and duration [s] that the controller takes
 /// unchanged. They equal PidController::kExciteAmpMax (1.5 rad/s = 85.9 deg/s) and
-/// PidController::kExciteDurMax (10 s), beyond which the controller clamps silently; the API
+/// PidController::kExciteDurMax (10 s), beyond which the controller clamps without a warning; the API
 /// refuses what the controller would cut, so the wait ApiTask makes matches the excitation.
 /// 制御器が変更せずに受け取る `sysid` 励振の振幅 [deg/s] と継続時間 [s] の最大値。
 /// PidController::kExciteAmpMax（1.5 rad/s = 85.9 deg/s）・PidController::kExciteDurMax（10 s）

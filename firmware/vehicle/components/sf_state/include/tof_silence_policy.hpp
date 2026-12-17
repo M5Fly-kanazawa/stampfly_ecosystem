@@ -25,7 +25,7 @@
  * samples only. When the ToF stops, the flag stays at its last value; if that value is "on the ground" the estimator
  * keeps pinning position/velocity to zero while the craft climbs, and the auto-takeoff keeps
  * integrating thrust (the craft climbs into the ceiling). ImuTask therefore does not
- * trust the fixed flag while the ToF is silent, the landing descends blind, and the response
+ * use the fixed flag while the ToF is silent, the landing descends blind, and the response
  * depends on whether the flight mode needs altitude:
  *  - ALT_HOLD / POS_HOLD / auto-takeoff NEED the altitude  -> land (blind descent).
  *  - ACRO / STABILIZE do not (the pilot owns the vertical axis) -> NEVER force a landing:
@@ -48,7 +48,7 @@
  * なぜ重要か: 接地フラグ（TakeoffLandingMgr::on_ground_）は ToF サンプルだけで解除される。ToF が
  * 止まるとフラグは最後の値のまま固定され、「接地」のまま固定されると、機体が上昇しても推定器が位置・速度を 0 に固定
  * し続け、自動離陸は推力を積分し続ける（機体は天井に衝突する）。そのため ToF の出力停止中は
- * ImuTask が固定されたままのフラグを信用せず、着陸は ToF なしで降り、応答は飛行モードが高度を必要とするか
+ * ImuTask が固定されたままのフラグを採用せず、着陸は ToF なしで降り、応答は飛行モードが高度を必要とするか
  * で分かれる:
  *  - ALT_HOLD・POS_HOLD・自動離陸は高度を必要とする → 着陸（ToF なしの降下）。
  *  - ACRO・STABILIZE は必要としない（鉛直軸はパイロットのもの）→ 強制着陸は「しない」:
@@ -78,7 +78,7 @@ namespace sf {
 /// 現在の ToF 出力停止の判定に対して状態機械が取る動作。
 enum class ToFSilenceAction : uint8_t {
     None,              // nothing to do / 何もしない
-    Disarm,            // ARMED_GROUND -> IDLE_GROUND (never launch blind) / 見えないまま離陸しない
+    Disarm,            // ARMED_GROUND -> IDLE_GROUND (never launch blind) / ToF の高さが得られないまま離陸しない
     StartLanding,      // TAKEOFF or FLYING (altitude mode) -> LANDING (blind descent) / ToF なしの降下で着陸
     WarnOnly,          // ACRO/STABILIZE flight: LED + tone, NO forced landing / 警告のみ（強制着陸しない）
     CompleteLanding,   // LANDING -> IDLE_GROUND after the blind-landing time / ToF なしの着陸の時間切れ
@@ -95,10 +95,10 @@ inline constexpr bool flightModeNeedsAltitude(FlightMode mode)
 }
 
 /// True when a request to switch INTO `requested` must be refused because the downward ToF is
-/// silent: the altitude modes would fly on an altitude nobody can see. Leaving them (to ACRO or
+/// silent: the altitude modes would fly on an altitude that cannot be detected. Leaving them (to ACRO or
 /// STABILIZE) is never refused.
 /// 下向き ToF が出力停止しているために、`requested` への切り替え要求を拒否すべきなら true:
-/// 高度モードは誰も見られない高度で飛ぶことになる。そこから出る方向（ACRO・STABILIZE へ）は拒否しない。
+/// 高度モードは検出できない高度で飛ぶことになる。そこから出る方向（ACRO・STABILIZE へ）は拒否しない。
 inline constexpr bool toFSilenceRefusesMode(FlightMode requested, bool silent)
 {
     return silent && flightModeNeedsAltitude(requested);
@@ -131,7 +131,7 @@ inline constexpr ToFModeRefusal decideToFModeRefusal(FlightState state, FlightMo
 }
 
 /// True when ARM must be refused: during an episode in EVERY mode, ACRO included (the craft may be
-/// flown manually, but not launched while its altitude sensor is unvouched for).
+/// flown manually, but not launched while its altitude sensor is not confirmed to work).
 /// ARM を拒否すべきなら true: エピソード中は ACRO を含む「全モード」（手動で飛ばせても、高度センサが
 /// 保証されないまま離陸させない）。
 inline constexpr bool toFSilenceRefusesArm(bool silent)
@@ -160,7 +160,7 @@ inline constexpr bool toFSilenceRefusesArm(bool silent)
 ///              descent without a ToF before the motors are cut in the air).
 ///  - FLIP : None. Interrupting the maneuver would only add a second sequence owner. The response
 ///           is applied AT ONCE when FLIP returns to FLYING: StateManager::notifyFlipComplete()
-///           looks at the standing level and decides on the spot, it does not wait for the next
+///           reads the standing level and decides on the spot, it does not wait for the next
 ///           re-raised alert (which cost up to ~1 s of ALT_HOLD flown on the estimate).
 ///  - INIT / IDLE_GROUND / IDLE_HELD : None here. The ARM refusal (ArmBlock::TofSilent) is the
 ///           pre-arm gate in StateManager::evaluateArmBlock, and the refusal of the altitude
@@ -174,7 +174,7 @@ inline constexpr bool toFSilenceRefusesArm(bool silent)
 ///             ときも、ToF なしの降下の最低時間を与えてから、空中でモータを切る）。
 ///  - FLIP: None。マニューバを中断すると、シーケンスの所有者が 2 つになるだけ。応答は FLIP が
 ///          FLYING に戻った「その場で」適用する: StateManager::notifyFlipComplete() が継続状態
-///          （レベル）を見てその場で判断し、次に再発報されるアラートを待たない（待つと、推定だけで
+///          （レベル）を読んでその場で判断し、次に再発報されるアラートを待たない（待つと、推定だけで
 ///          飛ぶ ALT_HOLD が最大約 1 s 続いた）。
 ///  - INIT・IDLE_GROUND・IDLE_HELD: ここでは None。ARM 拒否（ArmBlock::TofSilent）は
 ///          StateManager::evaluateArmBlock の ARM 前判定が、高度モードの拒否は

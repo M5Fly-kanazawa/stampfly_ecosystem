@@ -186,8 +186,8 @@ def test_analyze_trim_no_flow_stream_reports_none(tmp_path):
 
 def test_analyze_trim_missing_streams_raises(tmp_path):
     """A bundle missing `attitude`/`posvel` raises ValueError (not a
-    silent/garbage result).
-    `attitude`/`posvel` の無い一式は ValueError（無言で誤った結果を返さない）。
+    garbage result without a warning).
+    `attitude`/`posvel` の無い一式は ValueError（警告なしに誤った結果を返さない）。
     """
     n = 10
     ts_us = np.arange(n) * 2500

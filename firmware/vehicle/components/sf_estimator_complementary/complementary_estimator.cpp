@@ -24,7 +24,7 @@ using math::Quat;
 // Vertical-channel constants. Gravity closes the accelerometer→acceleration loop;
 // the per-update gains are the complementary blend (strong on altitude, gentle on
 // velocity — the accel integral carries the fast motion, the slow drift is
-// anchored by the absolute sensor). The ToF is the SOLE vertical anchor (same
+// referenced to the absolute sensor). The ToF is the SOLE vertical reference (same
 // sensor set as the ESKF, project policy: ToF-only vertical). The baro is read
 // but NOT fused — see updateBaro for why (absolute-vs-ground basis mismatch, M-7).
 // 鉛直チャネル定数。重力で加速度計→加速度を閉じ、更新ごとのゲインが相補ブレンド
@@ -68,10 +68,10 @@ void ComplementaryEstimator::resetPositionVelocity()
 
 void ComplementaryEstimator::holdPositionVelocity()
 {
-    // On-ground anchor (called every cycle while grounded, same contract as the
+    // On-ground hold (called every cycle while grounded, same contract as the
     // ESKF): pin the vertical channel so predict-only drift cannot accumulate
     // before takeoff.
-    // 接地アンカー（接地中毎周期呼ばれる。ESKF と同じ契約）: 鉛直チャネルを固定し、
+    // 接地固定（接地中毎周期呼ばれる。ESKF と同じ契約）: 鉛直チャネルを固定し、
     // 離陸前に予測のみのドリフトが溜まらないようにする。
     altitude_ = 0.0f;
     vz_up_ = 0.0f;
@@ -156,7 +156,7 @@ void ComplementaryEstimator::predict(const ImuData& imu, float dt)
 
 void ComplementaryEstimator::updateTof(const TofData& tof)
 {
-    // ToF is the primary vertical anchor (project policy: ToF-only vertical, the
+    // ToF is the primary vertical reference (project policy: ToF-only vertical, the
     // same sensor set the ESKF uses). Tilt-compensate the slant range to height,
     // then blend like the baro: strong on altitude, gentle on velocity. Skip
     // invalid readings and large tilts (the beam leaves the ground footprint).
@@ -180,7 +180,7 @@ void ComplementaryEstimator::updateTof(const TofData& tof)
 
 void ComplementaryEstimator::updateBaro(const BaroData& baro)
 {
-    // ToF-only vertical policy (design): NOT fused. The bottom ToF anchors
+    // ToF-only vertical policy (design): NOT fused. The bottom ToF references
     // altitude to the GROUND (≈0 m at takeoff), while BMP280 reports ABSOLUTE
     // altitude (MSL, fixed 101325 Pa reference — never zeroed to the launch
     // point). Blending both into the single altitude_ state makes them conflict and

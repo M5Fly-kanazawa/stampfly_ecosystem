@@ -41,7 +41,7 @@ adding correctness. A future retrain may drop it.
 
 =============================================================================
 losses.py numerical singularity found here, WORKED AROUND (not fixed in
-losses.py -- per task constraints: reported, not silently patched; the
+losses.py -- per task constraints: reported, not patched without a warning; the
 math in losses.py/cuba_lif_torch.py is off-limits, the file owner decides).
 losses.py の数値特異点をここで発見。losses.py 自体は変更せず（タスク制約:
 数式は変更禁止、判断はファイル作成者に委ねる）回避する。

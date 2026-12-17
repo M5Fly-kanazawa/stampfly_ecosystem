@@ -257,11 +257,11 @@ def _check_timestamp(name: str, df: pd.DataFrame) -> list:
     values are allowed (a control cycle that reused a stale IMU sample
     repeats the previous cycle's timestamp; plan section 2.2 "重複と欠落の
     扱い"). A genuine decrease is a structural error; a run of repeats is
-    reported as a warning with the repeat count, never silently dropped.
+    reported as a warning with the repeat count, never dropped without notice.
     timestamp_us は整数かつ非減少でなければならない -- 同値の連続は許容する
     （制御周期が古い IMU 標本を再利用すると前周期の時刻を繰り返す。計画書
     2.2節「重複と欠落の扱い」）。実際の逆行は構造的な誤り。連続した重複は
-    件数を添えた warning として報告し、無言では捨てない。
+    件数を添えた warning として報告し、警告なしには捨てない。
     """
     if "timestamp_us" not in df.columns:
         return []  # already reported by _check_columns

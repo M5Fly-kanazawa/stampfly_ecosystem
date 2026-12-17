@@ -26,8 +26,8 @@
 **パラメータ:**
 - **Q (process_noise)**: プロセスノイズ共分散
   - デフォルト: 1.0
-  - 大きいほど新しい測定値を信頼
-  - 小さいほど過去の推定値を信頼
+  - 大きいほど新しい測定値への重みが大きい
+  - 小さいほど過去の推定値への重みが大きい
 - **R (measurement_noise)**: 測定ノイズ共分散
   - デフォルト: 4.0
   - センサーの仕様（約2mm標準偏差）に基づく
@@ -114,7 +114,7 @@ BOTTOM: Starting continuous measurements..
 >bottom_raw:1500
 >bottom_signal:5.12
 >bottom_status:4
->bottom_filtered:246  ← 予測のみ（急激な変化を拒否）
+>bottom_filtered:246  ← 予測のみ（急激な変化を採用しない）
 >bottom_raw:245
 >bottom_signal:15.31
 >bottom_status:0
@@ -153,9 +153,9 @@ config.kalman_process_noise = 1.0f;   // デフォルト: バランス
 config.kalman_process_noise = 5.0f;   // 高い: 応答性が高いがノイジー
 
 // 測定ノイズ（R）の調整
-config.kalman_measurement_noise = 1.0f;  // 測定値を高く信頼
+config.kalman_measurement_noise = 1.0f;  // 測定値の重みを大きくする
 config.kalman_measurement_noise = 4.0f;  // デフォルト
-config.kalman_measurement_noise = 10.0f; // 測定値を低く信頼
+config.kalman_measurement_noise = 10.0f; // 測定値の重みを小さくする
 
 // レンジステータスチェック
 config.enable_status_check = true;
@@ -183,9 +183,9 @@ VL53LX_FilterInitWithConfig(&filter, &config);
 
 | R値 | 特性 | 推奨用途 |
 |-----|------|---------|
-| 1.0 - 2.0 | 測定値を高く信頼 | 外乱の少ない環境 |
+| 1.0 - 2.0 | 測定値の重みが大きい | 外乱の少ない環境 |
 | 4.0 | バランス（**デフォルト**） | 通常環境 |
-| 10.0+ | 測定値を低く信頼 | ノイジーな環境 |
+| 10.0+ | 測定値の重みが小さい | ノイジーな環境 |
 
 #### 変化率リミッターの調整
 

@@ -7,7 +7,7 @@
 # descent must NOT be used from the first cycle and the thrust
 # is the constant ceiling kNoTofThrustCapRatio x the support thrust (calibrated over the 20 s of near-hover samples). Spec under test:
 #  1. FLYING (STABILIZE) goes on after the silence (warning only), no LANDING until the comm-loss.
-#  2. The comm-loss landing starts the descent without a ToF with a CALIBRATED support thrust and the velocity estimate NOT trusted (`trusted -`).
+#  2. The comm-loss landing starts the descent without a ToF with a CALIBRATED support thrust and the velocity estimate NOT used (`trusted -`).
 #  3. The craft does not rise again after LANDING starts, lands, and the 3 G impact of the touchdown ends LANDING without an emergency DISARM.
 # The throttle program is open-loop (STABILIZE has no altitude loop): hand-tuned in the SILS with noise n0 so that the craft stays at 0.6-0.75 m for
 # 25 s (3090-3093 is the hover raw value of the plant with the silent ToF; the battery sag asks for 3101-3107 after 22 s). Declared with `--noise n0` (the program was tuned there; seed 12345): the plant's hover thrust differs with the noise level.
@@ -18,7 +18,7 @@
 # ならず、推力は kNoTofThrustCapRatio × 支持推力（20 s のホバー近傍の
 # サンプルで較正済み）の一定の上限になる。検証する仕様:
 #  1. 出力停止の後も FLYING（STABILIZE）が続く（警告のみ）。通信断まで LANDING にならない。
-#  2. 通信断の着陸は、「較正済み」の支持推力で、速度推定を「信用しない」（`trusted -`）まま ToF なしの降下を始める。
+#  2. 通信断の着陸は、「較正済み」の支持推力で、速度推定を「採用しない」（`trusted -`）まま ToF なしの降下を始める。
 #  3. LANDING が始まった後、機体は再上昇せず、着地し、接地の 3 G の衝撃は非常の DISARM でなく LANDING を終わらせる。
 # スロットルの列は開ループ（STABILIZE に高度ループは無い）: ノイズ n0 の SILS で、機体が 25 s の間 0.6〜0.75 m に留まるように手で調整した
 # （3090〜3093 が ToF 出力停止中のプラントのホバーの生値。電池の電圧低下で 22 s 後は 3101〜3107 が要る）。`--noise n0`（seed 12345）で指定する（その条件で調整した。プラントのホバー推力はノイズの水準で変わる）。

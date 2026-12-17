@@ -92,18 +92,18 @@ $$
 
 **鉛直は ToF のみ**を一次情報源とする設計判断（baro 却下）。理由は、baro を有効化すると hover 中の気圧ドリフトで高度が発散する SILS 事象を観測したため。フローは加速度計と**独立**な水平速度源で、これが §2.5 の運動加速度補償に必要になる。
 
-### 2.4 ロバスト化の4つの仕掛け
+### 2.4 ロバスト化の4つの機構
 
-教科書的 ESKF をそのまま積むと実機で破綻する。**「無関係なセンサの異常が、クロス共分散を通じて全状態を汚す」**のが KF の弱点で、これを有界化する4機構を入れた：
+教科書的 ESKF をそのまま積むと実機で破綻する。**「無関係なセンサの異常が、クロス共分散を通じて全状態に誤差を混入させる」**のが KF の弱点で、これを有界化する4機構を入れた：
 
 | 機構 | 何をするか | なぜ要るか |
 |------|-----------|-----------|
 | **χ² 外れ値判定（カイ二乗判定）** | 3次元観測で正規化イノベーション二乗 `rᵀS⁻¹r` が χ²(3,0.95)=7.81 を超えたら**棄却** | 衝撃・外れ値・一時的な不整合が状態に急変を与えるのを防ぐ |
-| **適応 R** | accel 姿勢更新で `R ← R·(1 + k·|a−g|²)`（k=10）。**運動加速度が大きいほど信用を下げる** | ホバー中は信用し、マニューバ中は弱める（急な遮断でなく連続減重） |
+| **適応 R** | accel 姿勢更新で `R ← R·(1 + k·|a−g|²)`（k=10）。**運動加速度が大きいほど重みを下げる** | ホバー中は重みを置き、マニューバ中は弱める（急な遮断でなく連続減重） |
 | **active_mask による P 隔離** | off のセンサ群が触る状態は P 行列で**隔離**し、観測のたびに復活しないようにする | 観測 ON/OFF が共分散構造を壊さない |
-| **ジャイロバイアス偏差クランプ** | `b_g` を起動校正値の **±0.03 rad/s** 内にのみ更新許可（PX4流） | 磁気外乱・悪い床のフローがレートループに使うバイアスを引きずるのを有界化。上限の根拠: BMI270 温度ドリフト ~0.01rad/s に対し3倍の余裕 |
+| **ジャイロバイアス偏差クランプ** | `b_g` を起動校正値の **±0.03 rad/s** 内にのみ更新許可（PX4流） | 磁気外乱・悪い床のフローがレートループに使うバイアスが引かれるのを有界化。上限の根拠: BMI270 温度ドリフト ~0.01rad/s に対し3倍の余裕 |
 
-**設計思想**：可観測性のために全観測をバイアスへ結合させる（クロス共分散）が、その結合が同時に誤差の混入経路にもなる。だから**結合は保ちつつ被害を有界化する**（クランプ・減重・隔離）。これが「弱めるのでなく直す／有界化する」という本プロジェクト一貫の方針。
+**設計思想**：可観測性のために全観測をバイアスへ結合させる（クロス共分散）が、その結合が同時に誤差の混入経路にもなる。だから**結合は保ちつつ誤差の影響を有界化する**（クランプ・減重・隔離）。これが「弱めるのでなく直す／有界化する」という本プロジェクト一貫の方針。
 
 ### 2.5 加速度計の測定値の問題と運動加速度補償（α-β トラッカ）
 
@@ -161,9 +161,9 @@ $$
 
 ### 3.3 推力・ミキサ・モータ曲線
 
-- **総推力 → 各モータ**：`B⁻¹` ミキサ（`actuator.cpp`）が総推力＋3軸トルクを4モータの推力配分へ逆変換し、モータ曲線で duty に変換する。物理量（総推力 [N], トルク [Nm]）で制御し、duty 変換は最終段に閉じ込める。
+- **総推力 → 各モータ**：`B⁻¹` ミキサ（`actuator.cpp`）が総推力＋3軸トルクを4モータの推力配分へ逆変換し、モータ曲線で duty に変換する。物理量（総推力 [N], トルク [Nm]）で制御し、duty 変換は最終段に限定する。
 - **ホバー推力補正**：`hover_thrust = mg × 1.12`。1.12 は**飛行実測**の補正係数（モータ曲線が実機で推力を約12%過大に見積もる。複数ログで 1.11〜1.13 と安定）。
-- **トルク効き 0.4〜0.7倍**：実機モータが理論トルクの0.4〜0.7倍しか出さない**ハード事実**。これがレートゲインを実効的に下げ、§5・[`poshold_journey.md`](poshold_journey.md) §4 の「実機で姿勢ループ権限が頭打ち」の根。
+- **トルク効き 0.4〜0.7倍**：実機モータが理論トルクの0.4〜0.7倍しか出さない**ハード事実**。これがレートゲインを実効的に下げ、§5・[`poshold_journey.md`](poshold_journey.md) §4 の「実機で姿勢ループ権限が頭打ち」の原因。
 
 ### 3.4 Model Identity ── 同定でモデルを決める
 
@@ -219,7 +219,7 @@ NED で計算した目標加速度をヨーで機体座標へ回し、`÷g` で�
 
 - **INV-1**：全鉛直フェーズ（Grounded/離陸/空中/着陸）が**単一の姿勢+レートパイプライン**を通る。フェーズが変えてよいのは鉛直チャネル（推力/上昇/降下）と自身の脱出条件のみ。フェーズ別の制御関数を持たない
 - **INV-2**：リンク継続中はパイロットが姿勢を保つ。水平化は通信途絶（設定点の陳腐化）時のみ
-- **姿勢トリム**：平衡傾きを**全モード共通の1点**で角度目標に加算（CG オフセット等の定常ドリフトを推力を余分に食わず打ち消す）。ホバー限定の常時オンボード学習で自己トリム
+- **姿勢トリム**：平衡傾きを**全モード共通の1点**で角度目標に加算（CG オフセット等の定常ドリフトを推力を余分に消費せず打ち消す）。ホバー限定の常時オンボード学習で自己トリム
 
 ## 5. ゲイン調整の方法論
 
@@ -254,7 +254,7 @@ NED で計算した目標加速度をヨーで機体座標へ回し、`÷g` で�
 
 → **必ず実機同定したプラント上でループ整形する**。ACRO レート発振の解決（実遅れ12-16ms・トルク効き0.36-0.71倍を同定→再設計で実機の振動峰消失、roll PM57°/pitch59° を飛行ログで裏付け）、POS_HOLD の実機再設計（実効ゲイン K≈0.4g を3手法で同定→`vel.kp`=3.0・`pos.kp`=0.4 で発散停止）は、いずれも**同定がゲイン決定を駆動した**。
 
-### 5.5 制御パラメータ変更の鉄則
+### 5.5 制御パラメータ変更の規則
 
 > **制御系パラメータ（PIDゲイン・フィルタ定数・リミット）の変更提案は、必ず実フライトログを使った数値シミュレーションで効果を定量確認してから行う。** 「Ti を短くすれば改善する」式の定性推測だけで提案しない。シミュレーションの結果、逆効果なら提案しない。
 
@@ -270,10 +270,10 @@ NED で計算した目標加速度をヨーで機体座標へ回し、`÷g` で�
 |------|-------------|
 | **推定** | 教科書 ESKF に留まらず、χ²・適応R・P隔離・バイアスクランプ・運動加速度補償の**ロバスト化層**で実機の誤差の混入経路を有界化 |
 | **モデル** | プラントは推測でなく**実機同定**（Model Identity）。SILS と実機の乖離をモデルパラメータ差として扱える |
-| **制御** | 多段カスケードの**時間スケール分離**を、非力なモータ（トルク効き0.4〜0.7倍）という制約下で成立させる。INV で並列パッチを排除 |
+| **制御** | 多段カスケードの**時間スケール分離**を、出力の小さいモータ（トルク効き0.4〜0.7倍）という制約下で成立させる。INV で並列パッチを排除 |
 | **調整** | ゲインは**同定された伝達関数からループ整形**で決め、安全判定を通す。SILS でなく**実機プラントで設計**する規律 |
 
-理論（ESKF・伝達関数・ループ整形）と実機の物理（加速度計の測定値・トルク効き・むだ時間）を**同定でつなぐ** ── これが本ファームの制御設計を貫く一本の筋である。
+理論（ESKF・伝達関数・ループ整形）と実機の物理（加速度計の測定値・トルク効き・むだ時間）を**同定でつなぐ** ── これが本ファームの制御設計に共通する方針である。
 
 ---
 
@@ -285,7 +285,7 @@ NED で計算した目標加速度をヨーで機体座標へ回し、`÷g` で�
 
 ## 1. Overview
 
-For a 37 g drone to go from attitude stabilisation to fixed-point hover indoors without GPS, it needs both an **estimator** ("where am I and how am I oriented") and a **controller** ("drive that toward the target"). This report records the theoretical skeleton of both — the estimation model, the plant physics, the multi-loop design, and how the gains are chosen — with the rationale for each.
+For a 37 g drone to go from attitude stabilisation to fixed-point hover indoors without GPS, it needs both an **estimator** ("where am I and how am I oriented") and a **controller** ("drive that toward the target"). This report records the theoretical outline of both — the estimation model, the plant physics, the multi-loop design, and how the gains are chosen — with the rationale for each.
 
 ### The three Identity principles
 
@@ -314,7 +314,7 @@ $$
 $$
 
 The error-state dynamics `δẋ=Aδx+w` have only four nonzero blocks:
-$A_{\delta p,\delta v}=I$, $A_{\delta v,\delta\theta}=-R[a\times]$, $A_{\delta v,\delta b_a}=-R$, $A_{\delta\theta,\delta b_g}=-I$ — where `-R[a×]` is the linearised "a tilt mis-projects the specific force into NED and corrupts velocity" (the linearised form of the §2.5 specific-force trap). Discretised as `F=I+A·dt`, the covariance propagation `P'=FPFᵀ+Q` exploits `A`'s sparsity (24 of 225 entries) to become two in-place passes (~720 vs the dense ~6750 multiply-adds) — not cosmetic but **required to not saturate a core at 400 Hz**, because a dense loop built at `-Og` lets StateTask use up the CPU time and the vehicle gets stuck at INIT.
+$A_{\delta p,\delta v}=I$, $A_{\delta v,\delta\theta}=-R[a\times]$, $A_{\delta v,\delta b_a}=-R$, $A_{\delta\theta,\delta b_g}=-I$ — where `-R[a×]` is the linearised "a tilt mis-projects the specific force into NED and corrupts velocity" (the linearised form of the §2.5 specific-force problem). Discretised as `F=I+A·dt`, the covariance propagation `P'=FPFᵀ+Q` exploits `A`'s sparsity (24 of 225 entries) to become two in-place passes (~720 vs the dense ~6750 multiply-adds) — not cosmetic but **required to not saturate a core at 400 Hz**, because a dense loop built at `-Og` lets StateTask use up the CPU time and the vehicle gets stuck at INIT.
 
 ### 2.3 Measurement models (update)
 
@@ -333,16 +333,16 @@ Each observation `z=h(x)+ν`, with innovation `r=z−h(x̂)`, Jacobian `H=∂h/�
 
 ### 2.4 Four robustness mechanisms
 
-A textbook ESKF breaks on hardware: the KF's weakness is that **a misbehaving "irrelevant" sensor drags every state through the cross-covariances.** Four mechanisms bound the damage:
+A textbook ESKF breaks on hardware: the KF's weakness is that **a misbehaving "irrelevant" sensor propagates its error into every state through the cross-covariances.** Four mechanisms bound the effect:
 
 | Mechanism | What it does | Why |
 |-----------|--------------|-----|
 | **χ² outlier gate** | reject a 3-D update if `rᵀS⁻¹r > χ²(3,0.95)=7.81` | stops shocks/outliers from kicking the state |
-| **Adaptive R** | accel-attitude `R ← R·(1+k·|a−g|²)` (k=10): trust less the larger the kinematic accel | trust at hover, down-weight in maneuvers (continuous, not a hard gate) |
+| **Adaptive R** | accel-attitude `R ← R·(1+k·|a−g|²)` (k=10): weight less the larger the kinematic accel | weight at hover, down-weight in maneuvers (continuous, not a hard gate) |
 | **active_mask P-isolation** | states touched by OFF sensors are isolated in P, not revived each update | observation ON/OFF can't corrupt the covariance structure |
-| **Gyro-bias deviation clamp** | `b_g` may move only ±0.03 rad/s from the boot calibration (PX4-style) | bounds a contaminated rate-feedback bias; 3× headroom over BMI270 thermal drift |
+| **Gyro-bias deviation clamp** | `b_g` may move only ±0.03 rad/s from the boot calibration (PX4-style) | bounds an error-affected rate-feedback bias; 3× headroom over BMI270 thermal drift |
 
-**Design philosophy:** the coupling that makes the bias observable is also the contamination path, so **keep the coupling but bound the damage** — the project's consistent "don't weaken, correct/bound" stance.
+**Design philosophy:** the coupling that makes the bias observable is also the path by which errors enter, so **keep the coupling but bound the effect** — the project's consistent "don't weaken, correct/bound" stance.
 
 ### 2.5 The specific-force problem and acceleration compensation (α-β tracker)
 
@@ -378,7 +378,7 @@ A physics check gives `τ_z/T = 3.0` (inertia-independent) — the zero is alway
 
 ### 3.3 Thrust, mixer, motor curve
 
-Total thrust → per-motor via the `B⁻¹` mixer (`actuator.cpp`), which inverts total-thrust + 3-axis torque to four motor thrusts and a duty via the motor curve — control is done in physical units ([N],[Nm]) with duty confined to the last stage. **Hover thrust** = `mg×1.12`, where 1.12 is a flight-measured correction (the curve over-promises thrust ~12% on hardware, stable 1.11–1.13 across logs). **Torque effectiveness 0.4–0.7×** is the hardware fact that effectively lowers the rate gain and caps the attitude-loop authority (§5, [`poshold_journey.md`](poshold_journey.md) §4).
+Total thrust → per-motor via the `B⁻¹` mixer (`actuator.cpp`), which inverts total-thrust + 3-axis torque to four motor thrusts and a duty via the motor curve — control is done in physical units ([N],[Nm]) with duty confined to the last stage. **Hover thrust** = `mg×1.12`, where 1.12 is a flight-measured correction (the curve overestimates thrust ~12% on hardware, stable 1.11–1.13 across logs). **Torque effectiveness 0.4–0.7×** is the hardware fact that effectively lowers the rate gain and caps the attitude-loop authority (§5, [`poshold_journey.md`](poshold_journey.md) §4).
 
 ### 3.4 Model Identity
 
@@ -406,7 +406,7 @@ Vertical is a parallel chain `[altitude]→[vertical-velocity]→thrust_correcti
 | Loop | Law | Key point |
 |------|-----|-----------|
 | **Rate (innermost)** | PID, **D-on-measurement** | no derivative kick on a setpoint step; output clamped to physical torque [Nm], integrator gated to the same limit (anti-windup), set below the geometric max so differential torque cannot consume all of the collective thrust |
-| **Attitude (angle)** | P(ID) → rate sp | output limit `max_att_rate_sp=3.0 rad/s` is DISTINCT from the ACRO stick scale (1.0): a 30° error × kp=5 requires 2.6 rad/s, so clamping at 1.0 would cripple STABILIZE recovery |
+| **Attitude (angle)** | P(ID) → rate sp | output limit `max_att_rate_sp=3.0 rad/s` is DISTINCT from the ACRO stick scale (1.0): a 30° error × kp=5 requires 2.6 rad/s, so clamping at 1.0 would limit STABILIZE recovery too much |
 | **Vertical velocity** | PI → thrust correction | output clamped to `±0.15 N` (the proven gains were tuned against this saturation; also bounds the hover-bias integrator pull) |
 | **Altitude** | P → vertical-velocity sp | on takeoff, velocity clamped to `±takeoff_climb_rate` so it DECELERATES near the target and CAPTURES it (no overshoot) |
 | **Horizontal velocity** | PID → horizontal accel | POS_HOLD inner loop; `vel.kp` raised to offset weak torque (§5; the cost is the wobble) |
@@ -438,7 +438,7 @@ Real flight is full of disturbance/noise, so autotune adds a **coherence/SNR gat
 
 ### 5.3 Loop shaping to PM/ωc specs
 
-Given `G(jω)`, solve the PID gains meeting a target crossover ωc and phase margin PM (`tunePid`). Since the PID phase can be non-monotonic in Td, solve by a peak scan, not bisection (bisection misreads the upper end). Then `evalMargins` evaluates the achieved GM/PM and a **safety gate** must pass before live (non-persisted) application: PM ≥ spec; GM ≥ 6 dB (unified across axes; yaw's old 8 dB was a conservative pad for the unmodelled zero); yaw ωc cap `0.3/τ_z` to stay clear of the bandwidth limit.
+Given `G(jω)`, solve the PID gains meeting a target crossover ωc and phase margin PM (`tunePid`). Since the PID phase can be non-monotonic in Td, solve by a peak scan, not bisection (bisection gives a wrong result at the upper end). Then `evalMargins` evaluates the achieved GM/PM and a **safety gate** must pass before live (non-persisted) application: PM ≥ spec; GM ≥ 6 dB (unified across axes; yaw's old 8 dB was a conservative pad for the unmodelled zero); yaw ωc cap `0.3/τ_z` to stay clear of the bandwidth limit.
 
 ### 5.4 SILS vs hardware — identification is decisive
 
@@ -458,9 +458,9 @@ A PID whose incomplete derivative is discretised with the bilinear transform has
 
 | Aspect | This design's stance |
 |--------|----------------------|
-| **Estimation** | beyond a textbook ESKF: a robustness layer (χ², adaptive R, P-isolation, bias clamp, acceleration compensation) bounds the hardware contamination paths |
+| **Estimation** | beyond a textbook ESKF: a robustness layer (χ², adaptive R, P-isolation, bias clamp, acceleration compensation) bounds the paths by which hardware errors enter |
 | **Modelling** | the plant is IDENTIFIED, not guessed (Model Identity); the SILS-hardware gap is a model-parameter difference |
 | **Control** | a multi-loop cascade with time-scale separation made to work under weak motors (0.4–0.7× torque); INV rules out parallel patches |
 | **Tuning** | gains come from loop-shaping an IDENTIFIED transfer function through safety gates, designed on the HARDWARE plant, not SILS |
 
-Linking theory (ESKF, transfer functions, loop shaping) and hardware physics (specific force, torque effectiveness, dead time) **through identification** — that is the single thread running through this firmware's control design.
+Linking theory (ESKF, transfer functions, loop shaping) and hardware physics (specific force, torque effectiveness, dead time) **through identification** — that is the single policy common to this firmware's control design.

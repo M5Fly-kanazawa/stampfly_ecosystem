@@ -19,7 +19,7 @@
 |------|------|
 | 過去の答え | 2026-05-09 に「学習者がレベルに応じて入口を選べる 4 階層（L0〜L3）」を設計。2026-09-07 に「`sf app` = L1（Topic API）の入口」と確定。既定の雛形は「既存 `PidController` に全部委譲し、1 点だけ差し替える」形（2026-09-08） |
 | 現状 | 入口は少なくとも 8 系統が並立（例題 01〜10、`sf app`、`custom_program.md`、Blockly、Python SDK、`sf lesson`/Workshop、大学シラバス系、臨時手順書）。講習会 3 件で実際に使われたのは**すべて `sf lesson`（Workshop 系）**で、`sf app` の使用実績は見つからない |
-| 直近の緊張 | 2026-09-12 に `custom_program.md` を「`PidController` に頼らずゼロから書く」記事に書き直した結果、`sf app new` の既定雛形と記事の前提が逆転した |
+| 直近の食い違い | 2026-09-12 に `custom_program.md` を「`PidController` を使わずゼロから書く」記事に書き直した結果、`sf app new` の既定雛形と記事の前提が逆転した |
 | 利用者像 | 過去文書は少なくとも 6 通りの利用者像を、互いに参照せず別々に定義している（第 2 章） |
 | 本文書の到達点 | 第 6 章「0 から問い直すための問い」。答えは書かない |
 
@@ -42,7 +42,7 @@
 | 2026-09-07 夜 | `6d149889`, `7be26a10` | **方針転換: `sf app` = L1 の入口と確定。** 旧 `custom_firmware` 雛形（vehicle_old 構成、ビルド不能）を削除し、例題複製方式に再構築。`custom_program.md` 初版 | 「講習会がうまくいくのは `sf lesson` が『どこを書けばいいか』を教えるから。研究の入口にはそれが無く、サンプルは飾りだった」（`7be26a10` 本文） |
 | 2026-09-08 | `2ebd9bf1`, `440d37b4`, `c6ad829c` | vehicle にアプリフック 3 関数（`controller()/estimator()/start()`）と `SF_APP_DIR` を実装。雛形 `11_app_controller`（PidController 全委譲＋`adjust()` 1 点）・`12_app_task_hello` 新設。`sf app new` の既定＝11 | 理由を明記した一次資料は未発見。既定＝11 であることは `sf-app-sils-plan.md` Phase 0 の表に記載 |
 | 2026-09-09 | `ae1358a7` | ミキサー差替口 `sf::app::mixer()` を**提案**（未実装）。同時に「`firmware/workshop` のミキサーが vehicle のミキサーを独自複製し R12 に反して乖離」と記録 | `architecture.md:200` |
-| 2026-09-12 | `c8a7ed5e`〜`50b08d5f` | `custom_program.md` を「`PidController` に一切頼らず `IController` を最初の 1 行から書く」13 章記事に全面書き直し | `custom_program.md:9` |
+| 2026-09-12 | `c8a7ed5e`〜`50b08d5f` | `custom_program.md` を「`PidController` を一切使わず `IController` を最初の 1 行から書く」13 章記事に全面書き直し | `custom_program.md:9` |
 | 2026-09-12 | （破棄した草案） | 既定雛形と記事の前提が逆転していることを受け「空の雛形」追加案を起草したが、**雛形の選択は末節であり方向違い**と判断して破棄（main に残さない） | 本文書の直接の契機 |
 
 ## 2. 過去文書が想定した利用者像
@@ -91,7 +91,7 @@
 
 | 入口 | 位置づけ | 4 階層との関係 |
 |------|---------|--------------|
-| Python SDK（`tools/stampfly_py/`、Tello 互換） | Python の逐次コマンド（`takeoff()`, `move_forward()` …）。ファーム内部構造には触れない最外殻 | 体系外。ファーム側の API タスクがテキストコマンドを解釈 |
+| Python SDK（`tools/stampfly_py/`、Tello 互換） | Python の逐次コマンド（`takeoff()`, `move_forward()` …）。ファーム内部構造には触れない最も外側の入口 | 体系外。ファーム側の API タスクがテキストコマンドを解釈 |
 | Blockly（`sf blocks`） | ブロックを並べる。裏で Tello 互換テキストコマンドを送る | 体系外（Python SDK のさらに外側） |
 | 大学シラバス系（`examples/education/`、`lib/stampfly_edu`、`analysis/notebooks/education/`） | Jupyter 上の Python、半期 15 回 | 体系外の独立系統 |
 
@@ -137,7 +137,7 @@
 
 ## 5. 文書間・実装間の矛盾（事実の指摘のみ）
 
-1. **既定雛形と最新記事の前提が逆。** `sf app new` の既定（`11_app_controller`）は「PidController 全委譲＋1 点差替」、`custom_program.md`（2026-09-12）は「PidController に一切頼らずゼロから」。記事は生成物を見せて否定し丸ごと消す迂回策で成立している（`custom_program.md` §4〜5）。
+1. **既定雛形と最新記事の前提が逆。** `sf app new` の既定（`11_app_controller`）は「PidController 全委譲＋1 点差替」、`custom_program.md`（2026-09-12）は「PidController を一切使わずゼロから」。記事は生成物を示したうえで全部削除させる手順で成立している（`custom_program.md` §4〜5）。
 2. **教育計画の章立て表が実物を反映していない。** `coding_and_education.md` §4 の Ch.1〜10 表（2026-05-09 確定）は `sf app`・`custom_program.md` を含まず、Ch.5「PID 制御」は未実装の `XX_pid_single_axis` を指す。11・12 番は Level 2 の仮番号から雛形へ転用されたが、`development_roadmap.md:256` は「Level 2（09-13）」のまま。
 3. **「独自プログラム」と「ワークショップ」の関係が説明されず、実績は片側のみ。** 設計上 `sf app` は「研究の入口」、`sf lesson` は「講習会の入口」だが、README はこの分担を述べない。使用実績はすべて `sf lesson`。
 4. **L0 が「階層」と「特定教材の実装」の両方を指す。** 2026-05 の「Sketch API」（抽象的な最初級層）が 2026-09-06 に「Workshop API」へ改称され `ws::` と同一視された。L0 を再設計するとき、階層としての役割と Workshop という実装を分けるかどうかは未整理。
@@ -156,7 +156,7 @@
 |---|------|-----------|------|
 | Q1 | **誰のための入口か。** 一人の利用者像を置くのか、複数の利用者像を段階（階層の連続）として置くのか | 6 通りの利用者像が別々に定義（第 2 章）。`education-outreach-strategy.md` だけが「階層の連続」として統合し、最初の重点層＝高専・学部 | 講習会の実参加者は「研究者・教育者」「高校教員」「大学生・院生」。`custom_program.md` は「C++ 既知・Pub/Sub 未経験」 |
 | Q2 | **「独自のコード」とは何を書くことか。** ブロック／Python 逐次コマンド／`setup()`+`loop()`／`IController` 差替／Pub-Sub を直接読み書き／HAL／ファーム全体、のどこからどこまでを「独自」と呼ぶか | 4 階層は「層ごとに書くものが違う」と答えた。L1 の既定は「PidController の出力を 1 点いじる」 | ゼロから `IController` を書く記事はできたが、雛形・道具はそれを前提にしていない。L3 には入口がない |
-| Q3 | **入口はいくつ必要か。** 1 本の階段として並べるのか、並列の門として置くのか | 「並列に共存する 4 階層」＋外側 2（Blockly・Python）＋別系統 1（大学） | 8 系統以上が並立し、相互関係を説明する文書がない |
+| Q3 | **入口はいくつ必要か。** 順に進む 1 本の経路として並べるのか、並列の入口として置くのか | 「並列に共存する 4 階層」＋外側 2（Blockly・Python）＋別系統 1（大学） | 8 系統以上が並立し、相互関係を説明する文書がない |
 | Q4 | **到達点はどこか。** 「飛ばせるところまで一人で行ける」ことを入口の条件にするか。「将来 vehicle ファーム全体を一人で書ける」までの手順を入口の設計に含めるか | `custom_program.md` は 3 軸 PID で飛ばすまで。`coding_and_education.md` Ch.10「自分だけのコントローラ」は未実装 | 例題 01〜10 は飛ばさない。`sf app` 既定は既存制御で飛ぶ。ゼロから飛ばすのは記事のみ |
 | Q5 | **雛形はどういう状態で渡すか。** 空か、動くものか、動くものを削って始めるか | L1 既定は「動くもの（PidController）＋1 点差替」 | 記事は「動くものを丸ごと消して空から」 |
 | Q6 | **道具は入口の数だけ必要か。** `sf app` と `sf lesson` は同じ new→edit→build→flash を別名で持つ。ひとつの道具に統合するのか、層ごとに分けるのか | 「講習会は `sf lesson` が『どこを書けばいいか』を教えるからうまくいく」を根拠に `sf app` を同型に再構築（2026-09-07） | 2 系統が並立。README は関係を説明しない |

@@ -130,7 +130,7 @@ default_target = "vehicle"
 
 | 決定 | 理由 |
 |------|------|
-| Python は PBS を全 OS 共通で使う | 管理者権限不要・レジストリや PATH を汚さない・tar.gz 1 つの展開で完結・6 対象すべてに配布物がある。python.org の Windows インストーラも候補だったが、レジストリ登録と「アプリと機能」への出現が参加者を混乱させる |
+| Python は PBS を全 OS 共通で使う | 管理者権限不要・レジストリや PATH を変更しない・tar.gz 1 つの展開で完結・6 対象すべてに配布物がある。python.org の Windows インストーラも候補だったが、レジストリ登録と「アプリと機能」への出現が参加者を混乱させる |
 | Windows の置き場は `C:\StampFly` | ESP-IDF は非 ASCII・空白入りパスを公式に非推奨。日本語ユーザー名では `%LOCALAPPDATA%` が非 ASCII になる。`C:\` 直下へのフォルダ作成は標準ユーザーでも可能（Espressif も `C:\Espressif` を使う）。作成できない場合は `%LOCALAPPDATA%\StampFly` に落とし、非 ASCII なら警告 |
 | ツール置き場も専用にする | `C:\Espressif` を共用すると、公式インストーラの仮想環境名（`idf5.5_py3.11_env` 等）と衝突・再利用が起きうる。容量の二重化（約 1.5 GB）は許容と確認済み |
 | 旧環境は削除しない | どれが ecosystem 由来かを確実には判別できない。手動削除の手順を文書化する |

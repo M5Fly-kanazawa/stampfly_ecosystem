@@ -139,7 +139,7 @@ For STA mode: `Tello(host="<vehicle-LAN-ip>")`.
 
 - **Keep the RC transmitter ON as a safety device.** Hold the paired transmitter with
   neutral sticks. You fly from the PC program, but **moving any stick lets the pilot
-  intervene/stop instantly** (the pilot always wins).
+  intervene/stop instantly** (the pilot input always takes priority).
 - `emergency()` cuts the motors immediately in any state.
 - **Do not run `sf log wifi` at the same time** — both use UDP:8890 on the PC.
 - A move longer than the indoor-safe ceiling (≈3 m) is clamped to that ceiling and

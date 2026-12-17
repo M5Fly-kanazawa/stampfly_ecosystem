@@ -48,7 +48,7 @@ struct CalibrationData {
 /// deterministic — "the average of N verified-still samples" — no matter when
 /// the human actually sets the craft down. Defaults are the flight-proven
 /// StationaryDetector thresholds of another firmware; the accel-norm window is
-/// widened because the boot path sees RAW (bias-uncorrected) accelerometer
+/// widened because the boot path receives RAW (bias-uncorrected) accelerometer
 /// readings (BMI270 offset spec is up to ~±0.5 m/s²).
 /// サンプル蓄積の静止判定。校正は静止時のみ有効: 運搬中・墜落後の拾い上げ中の
 /// 動きを平均するとバイアスも水平基準もゴミになる。動きを検出したら蓄積を破棄して
@@ -57,12 +57,12 @@ struct CalibrationData {
 /// 起動時が生（バイアス未補正）の読みのため広げてある（BMI270 のオフセット仕様は
 /// 最大 ±0.5 m/s² 程度）。
 struct StillnessConfig {
-    // The EMA |gyro| gate sees RAW gyro (bias not yet known at boot — that is what
+    // The EMA |gyro| gate uses RAW gyro (bias not yet known at boot — that is what
     // is being calibrated), so it must tolerate the sensor offset spec (BMI270:
     // up to ~±1 dps/axis ≈ 0.03 rad/s magnitude). 0.05 still catches any real
     // handling motion (≳0.1 rad/s); the bias-INSENSITIVE gyro window variance
     // below is the precise judge.
-    // EMA |gyro| 判定は「生」のジャイロを見る（起動時はバイアス未知 — それを校正
+    // EMA |gyro| 判定は「生」のジャイロを使う（起動時はバイアス未知 — それを校正
     // する最中）ため、センサのオフセット仕様（BMI270: 軸あたり最大約±1 dps ≈ 合計
     // 0.03 rad/s）を許容する必要がある。0.05 でも実際の取り扱い動作（≳0.1 rad/s）は
     // 捉える。精密判定はバイアス不感な下のジャイロ窓内分散が担う。

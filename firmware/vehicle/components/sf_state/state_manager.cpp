@@ -318,7 +318,7 @@ bool StateManager::requestDisarm()
     // IDLE_GROUND (DISARM)" and "FLYING → IDLE_GROUND (pilot DISARM)", so the
     // gate is "armed", not "ARMED_GROUND only". Motors are zeroed by ControlTask
     // once isArmed() goes false. Use the free function (the member isArmed()
-    // hides it inside this scope).
+    // shadows it inside this scope).
     // DISARM はパイロットのキル操作。ARMED_GROUND ではアイドルのモータを止め、空中状態
     // (TAKEOFF/FLYING/LANDING)からは IDLE_GROUND への緊急カット。要件§2 は
     // 「ARMED_GROUND→IDLE_GROUND」と「FLYING→IDLE_GROUND(パイロット DISARM)」の両方を
@@ -332,14 +332,14 @@ bool StateManager::requestDisarm()
 
     // ALT_HOLD/POS_HOLD while FLYING: a pilot DISARM starts an AUTO-LANDING (gradual
     // descent) instead of an immediate motor cut — these altitude-controlled modes can
-    // land themselves, and cutting motors mid-air would just drop the craft.
+    // land automatically, and cutting motors mid-air would just drop the craft.
     // Touchdown then disarms (LANDING → IDLE_GROUND via the ToF
     // landing detector). A DISARM AGAIN while already LANDING falls through to the
     // immediate cut below (state_ != FLYING) — pressing twice is the abort/emergency.
     // FLIP falls through the same way (state_ == FLIP, not FLYING): a DISARM mid-
     // maneuver is an immediate cut, same as ACRO/STABILIZE — plan §4.3 FLIP row.
     // ALT_HOLD/POS_HOLD の FLYING 中: パイロット DISARM は即モータ停止でなく自動着陸
-    // （緩降下）を開始する — 高度制御モードは自力で着陸でき、空中でモータを切ると機体が
+    // （緩降下）を開始する — 高度制御モードは自動で着陸でき、空中でモータを切ると機体が
     // 落ちるだけ。接地で DISARM（LANDING→IDLE_GROUND, ToF 着陸
     // 検出）。LANDING 中の再 DISARM は下の即カットに落ちる（state_ != FLYING）— 2回押しが中断/緊急。
     // FLIP も同様に下へ落ちる（state_ == FLIP であり FLYING でない）: マニューバ中の
@@ -520,7 +520,7 @@ void StateManager::notifyIdleGroundHeld(bool is_held)
 }
 
 /// While a downward-ToF silence episode is in progress, refuse a switch INTO ALT_HOLD / POS_HOLD
-/// (they would fly on an altitude nobody can vouch for; ACRO / STABILIZE stay available). Returns
+/// (they would fly on an altitude that cannot be guaranteed; ACRO / STABILIZE stay available). Returns
 /// true when refused. The refusal is decided by sf::decideToFModeRefusal (tof_silence_policy.hpp):
 ///  - on the ground the pilot's switch edge PERSISTS (StateTask re-applies it every cycle) and the
 ///    mode switches by itself once the episode has ended (ModeBlock::TofSilent);
@@ -680,10 +680,10 @@ void StateManager::handleAlert(const SystemAlert& alert)
 }
 
 /// The 3 G impact while LANDING with a silent ToF IS the touchdown (a descent without a ToF meets the floor at 0.5-1 m/s, 6-9 g in SILS;
-/// no other detector sees it first): the landing is complete, not an emergency. The crash threshold itself (Failsafe) is unchanged, and
+/// no other detector detects it first): the landing is complete, not an emergency. The crash threshold itself (Failsafe) is unchanged, and
 /// GYRO_ANOMALY stays an emergency. Returns true when it handled the alert.
 /// ToF 出力停止中の LANDING での 3 G の衝撃は接地そのもの（ToF なしの降下は 0.5〜1 m/s で床に当たり、SILS で 6〜9 g。他の検出器が先に
-/// 見ることはない）: 非常でなく着陸の完了。墜落検出の閾値そのもの（Failsafe）は変えず、GYRO_ANOMALY は非常のまま。処理したら true。
+/// 検出することはない）: 非常でなく着陸の完了。墜落検出の閾値そのもの（Failsafe）は変えず、GYRO_ANOMALY は非常のまま。処理したら true。
 /// @design detailed_design.md §3.1 — ToF silent, LANDING row: the impact is the touchdown [OK]
 bool StateManager::completeBlindLandingByImpact(AlertType type)
 {
@@ -765,7 +765,7 @@ void StateManager::handleCommLostAlert(const SystemAlert& alert)
     // 判定条件は FLYING 限定でなく isAirborne（TAKEOFF/FLYING/LANDING/FLIP）: FLYING だけだと
     // TAKEOFF 中の喪失がここで消費されて二度と再評価されず、機体は stale な
     // setpoint のままフェイルセーフなしで上昇し続ける。failsafe 側もリンク喪失中は
-    // COMM_LOST を周期的に再発報する（エッジでなくレベル）ので、取りこぼしても致命傷
+    // COMM_LOST を周期的に再発報する（エッジでなくレベル）ので、取りこぼしても問題
     // にならない。FLIP は isAirborne に含まれる（flight_state.hpp）ため、FLIP 中の
     // 喪失もここでタイマは起動するが、update() は state_ == FLYING のときだけ遷移を
     // 実行する — これにより FLIP → FLYING まで自動着陸が自然に保留される
@@ -907,14 +907,14 @@ bool StateManager::isToFSilent() const
     // refreshes reads as silent, so a stalled Failsafe can never leave the last "not silent" in
     // force; before the first Failsafe publish it reads silent too (the safe side). Read FRESH at
     // every call, not cached per update(): an alert handled earlier in the same StateTask cycle must
-    // see the level that raised it, or the one-shot response is lost (found by SILS
+    // refer to the level that raised it, or the one-shot response is lost (found by SILS
     // tof_silent_armed_ground). The guard's watch is observed on every call (same task, same clock).
     // 判定は Failsafe のもの: ToF 出力停止の「エピソード」（kTofSilenceUs の間新サンプル無し／飛行中に
     // 無効サンプルだけ／推定器がまだ ToF を取り込み直していない）を 100 ms ごとに発行する。このタスクの
     // FailsafeStatusGuard を通して読む: 誰も更新しない状態は出力停止と読むので、Failsafe が停滞
     // しても最後の「出力停止でない」が効き続けることはない。Failsafe の最初の発行の前も出力停止と読む
     // （安全側）。update() ごとのキャッシュでなく、呼ぶたびに「最新」を読む: 同じ StateTask 周期の中で
-    // 先に処理したアラートは、それを発報したレベルを見なければならず、さもないと 1 回限りの応答が
+    // 先に処理したアラートは、それを発報したレベルを参照しなければならず、さもないと 1 回限りの応答が
     // 失われる（SILS の tof_silent_armed_ground が発見）。ガードの監視器は呼ぶたびに観測する
     // （同じタスク、同じ時計）。
     tof_status_ = tof_guard_.guard(static_cast<uint32_t>(esp_timer_get_time()), failsafe_status.latest());
@@ -1042,7 +1042,7 @@ void StateManager::handleCommLossGrace(uint32_t now_us)
     // The grace timer runs from the alert stamp, which the failsafe task wrote: it can be a few
     // us newer than now_us, and a pending loss can in principle outlast 35.8 min. comm_lost_watch_
     // takes the signed age and saturates, so neither case lands early or never. It is observed
-    // EVERY cycle, pending or not, so the watch never sees a long gap between observations.
+    // EVERY cycle, pending or not, so the watch never has a long gap between observations.
     // 猶予タイマは failsafe タスクが書いたアラートの時刻印から計る: now_us より数 us 新しいことが
     // あり、保留が 35.8 分を超えることも原理的にはある。comm_lost_watch_ は符号付きの経過で
     // 飽和するので、早すぎる着陸も、着陸しないままも起きない。保留中か否かに関わらず「毎周期」
@@ -1132,7 +1132,7 @@ void StateManager::resetModeOnGround()
     // takeoff always starts in the direct-throttle mode that lifts off. Without this a
     // mode selected in flight (e.g. ALT_HOLD) PERSISTS across DISARM/emergency-IDLE, and
     // a re-takeoff in that mode never produces takeoff thrust from the ground — a real
-    // crash→re-fly failure (covered by crash_refly.scn). The controller learns its mode
+    // crash→re-fly failure (covered by crash_refly.scn). The controller obtains its mode
     // ONLY via ControllerCmd::ModeChange (ControlTask does NOT read system_mode.sub_mode),
     // so we must FIRE the onModeChange callbacks here — not just set mode_. They publish the
     // mode change, which reconfigures the controller to STABILIZE and clears the stale
@@ -1158,11 +1158,11 @@ void StateManager::resetModeOnGround()
     }
 }
 
-/// Switch to the new state and apply what the entry itself implies (between the onExit and the onEnter callbacks of transition()): the landing end is forgotten, a
+/// Switch to the new state and apply what the entry itself implies (between the onExit and the onEnter callbacks of transition()): the landing end is cleared, a
 /// battery emergency deferred during FLIP is cleared when FLIP is left WITHOUT returning to FLYING (DISARM / impact / emergency stop already land the craft on the ground
 /// directly, so the deferred alert is moot; leaving it set would apply a stale emergency to some LATER, unrelated flip; the FLIP -> FLYING path re-applies it explicitly in
 /// notifyFlipComplete()), and the flight mode is reset on entering IDLE_GROUND.
-/// 新しい状態へ切り替え、入ること自体が意味する処理を行う（transition() の onExit と onEnter の間）: 着陸の終わり方を忘れ、FLIP を FLYING へ戻らずに抜けたときは FLIP 中に
+/// 新しい状態へ切り替え、入ること自体が意味する処理を行う（transition() の onExit と onEnter の間）: 着陸の終わり方を消去し、FLIP を FLYING へ戻らずに抜けたときは FLIP 中に
 /// 保留した電池緊急をクリアし（DISARM・衝撃・緊急停止は既に接地するので、保留したアラートは意味を失う。残すと無関係な「後の」flip に古い緊急事態を適用する。
 /// FLIP → FLYING の経路は notifyFlipComplete() が明示的に再適用する）、IDLE_GROUND に入るときは飛行モードをリセットする。
 void StateManager::enterState(FlightState old_state, FlightState new_state)

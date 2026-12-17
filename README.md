@@ -591,7 +591,7 @@ sf build vehicle
 sf flash vehicle
 ```
 
-**2. Switch the transmitter back to ESP-NOW mode.** This returns the communication mode from USB HID (simulator) to ESP-NOW, which talks to the real drone.
+**2. Switch the transmitter back to ESP-NOW mode.** This returns the communication mode from USB HID (simulator) to ESP-NOW, which communicates with the real drone.
 
 | Step | Action |
 |------|--------|

@@ -33,7 +33,7 @@ void loop_400Hz(float dt)
     // TODO: Implement complementary filter
     // 相補フィルタを実装する
     // Formula: angle = alpha * (angle + gyro * dt) + (1 - alpha) * accel_angle
-    // alpha = 0.98 (trust gyroscope 98%, accelerometer 2%)
+    // alpha = 0.98 (weight gyroscope 98%, accelerometer 2%)
     // cf_roll  = ???;
     // cf_pitch = ???;
 

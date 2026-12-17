@@ -74,7 +74,7 @@ inline constexpr uint8_t kPktCtrlRef   = 0x48;  // outer-loop refs + duty (50Hz 
 // NOTE: 0x49 is NOT free -- tools/log_analyzer/udp_capture.py already reserves
 // it as PKT_ESKF_PDIAG (64B ESKF P-diagonal, unimplemented by any firmware
 // today but present in its SAMPLE_INFO decode table). Using 0x49 here would
-// make an old/new udp_capture.py silently mis-decode this 64B duty payload as
+// make an old/new udp_capture.py mis-decode, without any warning, this 64B duty payload as
 // P-diagonal covariance floats (both entries happen to be 64B). 0x4A is the
 // next free id after the existing 0x40-0x49/0x4F block.
 // 注意: 0x49 は空きではない -- udp_capture.py が PKT_ESKF_PDIAG（64B ESKF
@@ -103,7 +103,7 @@ inline constexpr uint8_t kPktBaroHeight = 0x52; // 50Hz barometric height above 
                                                 // 50Hz 床からの気圧高度（統合パケットのエントリ）
 
 /// 8 control cycles (400 Hz) per unified packet → 50 sendto()/s, ≈48 KB/s.
-/// The packet rate, not the sample rate, is what the WiFi stack pays for —
+/// The packet rate, not the sample rate, is what determines the WiFi stack cost —
 /// this is the bandwidth design proven on firmware/vehicle.
 /// 統合パケット1個 = 制御8周期（400Hz）→ 50 sendto()/s ≈ 48KB/s。WiFi スタックの
 /// コストはサンプルレートでなく「パケットレート」— firmware/vehicle で実証済みの
@@ -111,8 +111,8 @@ inline constexpr uint8_t kPktBaroHeight = 0x52; // 50Hz barometric height above 
 inline constexpr int    kSamplesPerPacket = 8;
 
 /// Datagram size cap: 1400B. Delivering EVERY flow sample (2 entries/packet at
-/// 100Hz) alone pushes the typical payload to ~1040B, so a 1024B cap silently
-/// rejects the LAST entry (mag, 18B) on every packet ("Mag: 0 samples" on
+/// 100Hz) alone pushes the typical payload to ~1040B, so a 1024B cap
+/// drops, without any message, the LAST entry (mag, 18B) on every packet ("Mag: 0 samples" on
 /// hardware). The cap must cover the fixed part 916B (header+ImuEskf+PosVel+
 /// RateRef blocks) + entry_count 1B + duty entry 66B (2B [id][size] + 64B
 /// payload) + control_output entry 130B (2B [id][size] + 128B payload = float4
@@ -264,7 +264,7 @@ static_assert(sizeof(WireRateRef) == 6, "wire drift");
 /// Kp*(rate_ref-gyro) from an assumed/typed-in Kp — it reads what the mixer
 /// actually sent, correct even if Kp was mistyped, changed mid-flight
 /// (autotune/gain-schedule), or the duty saturated. A parser that does not
-/// know entry id 0x4A simply skips it via the [id][size] framing (see
+/// support entry id 0x4A simply skips it via the [id][size] framing (see
 /// udp_capture.py parse_packet()) and falls back to the Kp reconstruction.
 /// 400Hz モータduty サンプル — レートループ同定（`sf sysid fit`）の「実際の
 /// プラント入力」。kPktDuty400 の1エントリに kSamplesPerPacket（8）個分
@@ -273,9 +273,9 @@ static_assert(sizeof(WireRateRef) == 6, "wire drift");
 /// ないため、begin() が無条件で書く固定ブロックではなく
 /// UnifiedPacketBuilder::addEntry()（[id][size] 可変枠）で追加する。実際の
 /// duty を記録すれば、`sf sysid fit` は Kp*(rate_ref−gyro) という「仮定した
-/// Kp からの再構成」に頼らずに済む — Kp の入力ミス・飛行中のゲイン変更
+/// Kp からの再構成」を使わずに済む — Kp の入力ミス・飛行中のゲイン変更
 /// （自動チューニング・ゲインスケジューリング）・duty の飽和があっても
-/// 正しい。0x4A を判別できないパーサは [id][size] 枠組みで単純にスキップし
+/// 正しい。0x4A に対応していないパーサは [id][size] 枠組みで単純にスキップし
 /// （udp_capture.py の parse_packet() 参照）、Kp再構成にフォールバックする。
 struct WireDuty400 {
     uint16_t duty[4];   // FR, RR, RL, FL — value × kDutyScale (duty 0..1)
@@ -284,7 +284,7 @@ static_assert(sizeof(WireDuty400) == 8, "wire drift");
 
 /// 400Hz commanded thrust+torque sample — the PRE-MIXER control command
 /// (`control_output` topic: `ControlOutput.thrust`/`.torque`), i.e. what the
-/// controller asked for before the mixer (simple linear on firmware/workshop,
+/// controller commanded before the mixer (simple linear on firmware/workshop,
 /// physical B^-1 + nonlinear motor curve on firmware/vehicle) turned it into
 /// per-motor duty. One kPktCtrlOutput400 ENTRY carries kSamplesPerPacket (8)
 /// of these (128B total payload), paired by INDEX with the same-cycle
@@ -296,11 +296,11 @@ static_assert(sizeof(WireDuty400) == 8, "wire drift");
 /// actual torque (WireDuty400 + the real motor curve) also gives the mixer's
 /// static gain error `c` as a diagnostic, entirely from logged data. Floats,
 /// not quantized (unlike duty's fixed [0,1] range, thrust/torque have no
-/// natural fixed scale to quantize against without risking silent clipping).
+/// natural fixed scale to quantize against without risking clipping with no warning).
 /// 400Hz 指令推力＋トルクサンプル — ミキサー手前の制御指令（`control_output`
 /// トピック: `ControlOutput.thrust`/`.torque`）。コントローラがミキサー
 /// （firmware/workshop の単純線形、firmware/vehicle の物理B^-1＋非線形モータ
-/// 曲線）に渡す前に「これだけ出してほしい」と要求した値そのもの。
+/// 曲線）に渡す前に指令した値そのもの。
 /// kPktCtrlOutput400 の1エントリに kSamplesPerPacket（8）個分（payload計
 /// 128B）を積み、上の ImuEskf/RateRef/Duty400 と同じ index で対応させる
 /// （WireDuty400 と同じ考え方）。これを直接読めば `sf sysid fit`/`rate-fit`
@@ -321,12 +321,12 @@ static_assert(sizeof(WireControlOutput400) == 16, "wire drift");
 /// so state transitions were known only to +-1 s). One kPktFlightPhase400 ENTRY
 /// carries kSamplesPerPacket (8) of these (40B total payload), paired by INDEX
 /// with the same-cycle ImuEskf samples — same convention as WireDuty400. A
-/// parser that does not know entry id 0x4C skips it via the [id][size] framing.
+/// parser that does not support entry id 0x4C skips it via the [id][size] framing.
 /// 400Hz 飛行状態/フリップ列生成器サンプル — フリップをフェーズ単位で全レートに
 /// 再構成できるようにする（status.csv の flight_state は 1Hz のみで、状態遷移は
 /// ±1 s の精度しか分からなかった）。kPktFlightPhase400 の1エントリに
 /// kSamplesPerPacket（8）個分（payload計40B）を積み、同周期の ImuEskf と index で
-/// 対応させる（WireDuty400 と同じ考え方）。0x4C を判別できないパーサは
+/// 対応させる（WireDuty400 と同じ考え方）。0x4C に対応していないパーサは
 /// [id][size] 枠組みで単純にスキップする。
 struct WireFlightPhase400 {
     uint8_t flight_state;   // FlightState                  / 飛行状態
@@ -353,19 +353,19 @@ struct WireFlightFlags {
 };
 static_assert(sizeof(WireFlightFlags) == 8, "wire drift");
 
-/// 50Hz downward-ToF silence entry — what the ToF-silence protection saw and did, so that a flight with a
+/// 50Hz downward-ToF silence entry — what the ToF-silence protection detected and did, so that a flight with a
 /// failing ToF can be reconstructed: the accelerometer-based vertical velocity estimate, the estimated rise, the
 /// commanded / support thrust of the descent without a ToF, the failsafe verdict and its reason, the ToF
 /// health facts, and why the latest flight-mode request was refused. Floats are not quantized (a ratio, a
 /// velocity and a height have no natural fixed scale). Slow facts (the verdicts change at 10 Hz), so one record
-/// per unified packet is enough. Entry id 0x4E; a parser that does not know the id skips it by size.
+/// per unified packet is enough. Entry id 0x4E; a parser that does not support the id skips it by size.
 /// controller_status is not republished while disarmed: read the three controller fields together with
 /// flight_phase.flight_state.
-/// 50Hz 下向き ToF 出力停止エントリ — ToF の出力停止の保護が何を見て何をしたか。ToF が壊れた飛行を再構成できる
+/// 50Hz 下向き ToF 出力停止エントリ — ToF の出力停止の保護が何を検出して何をしたか。ToF が壊れた飛行を再構成できる
 /// ようにする: 加速度計に基づく鉛直速度の推定、上昇量の推定、ToF なし降下の指令推力 ÷ 支持推力、フェイルセーフの
 /// 判定とその理由、ToF の健全状態、直近のモード要求が拒否された理由。float は量子化しない（比・速度・高さに固定の
 /// 自然なスケールが無い）。遅い事実（判定は 10 Hz で変わる）なので統合パケットあたり 1 件で足りる。エントリ id 0x4E。
-/// id を判別できないパーサは size でスキップする。controller_status は disarm 中は再発行されない: 制御器由来の
+/// id に対応していないパーサは size でスキップする。controller_status は disarm 中は再発行されない: 制御器由来の
 /// 3 つの値は flight_phase.flight_state と合わせて読むこと。
 /// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream tof_silence [OK]
 struct WireToFSilence {
@@ -383,11 +383,11 @@ static_assert(sizeof(WireToFSilence) == 19, "wire drift");
 /// (0x45, unchanged). Observation only. Written with every sensor_baro sample (the sensor converts at about 13 Hz, so values repeat).
 /// flags: kBaroHeightFlagValid / kBaroHeightFlagLearned (barometric_height_estimator.hpp). offset_age_decis: time since the
 /// offset was last learned in 0.1 s units, saturating at 65534; 65535 = never learned. Entry id 0x52; a parser that does not
-/// know the id skips it by size.
+/// support the id skips it by size.
 /// 50Hz 気圧高度エントリ — sf::BarometricHeightEstimator の床からの高さ。生の baro エントリ（0x45、変更なし）の隣に置く。
 /// 観測のみ。sensor_baro の各サンプルごとに書く（センサの変換は約 13 Hz なので値は繰り返す）。
 /// flags: kBaroHeightFlagValid / kBaroHeightFlagLearned（barometric_height_estimator.hpp）。offset_age_decis: オフセットを
-/// 最後に学習してからの時間（0.1 s 単位、65534 で飽和）。65535 = 未学習。エントリ id 0x52。id を判別できないパーサは
+/// 最後に学習してからの時間（0.1 s 単位、65534 で飽和）。65535 = 未学習。エントリ id 0x52。id に対応していないパーサは
 /// size でスキップする。
 /// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream baro_height [OK]
 struct WireBaroHeight {
@@ -511,7 +511,7 @@ static_assert(sizeof(WireStatusPayload) == 52, "wire drift");
 struct WireTextRecord {
     uint32_t timestamp_us;      // [us] vehicle esp_timer time (low 32 bits) when the line entered the sink / 行がシンクに入った時刻（esp_timer の下位 32 ビット）
     uint8_t  flags;             // kTextFlag* bits / kTextFlag* のビット
-    uint8_t  dropped_before;    // lines the sink refused just before this one (saturates at 255; the exact total is in the status packet) / 直前にシンクが断った行数（255 で飽和。正確な合計はステータスパケット）
+    uint8_t  dropped_before;    // lines the sink did not accept just before this one (saturates at 255; the exact total is in the status packet) / 直前にシンクが受け入れなかった行数（255 で飽和。正確な合計はステータスパケット）
     uint16_t length;            // bytes of text that follow / 続く本文のバイト数
 };
 static_assert(sizeof(WireTextRecord) == kTextRecordHeaderBytes, "wire drift");
@@ -566,9 +566,9 @@ static_assert(sizeof(WireNonFinite) == 37, "wire drift");
 /// 計数から開始時の値を引いたもの）。
 struct WireLinkHealth {
     uint32_t log_stream_overflow_count;   // 400 Hz samples the log_stream ring dropped (the Data Stream did not drain it in time) / log_stream リングが落とした 400 Hz サンプル数（Data Stream が間に合って取り出せなかった）
-    uint32_t send_drops;                  // sendto failures (the PC sees the gap as a sequence jump) / sendto の失敗数（PC は通し番号の飛びとして見る）
-    uint32_t entry_drops;                 // entries the unified packet refused because it was full / 統合パケットが満杯で棄却したエントリ数
-    uint32_t text_dropped_lines;          // text lines the WiFi ring refused (exact; the per-line count saturates at 255) / WiFi 用リングが断ったテキストの行数（正確。行ごとの数は 255 で飽和）
+    uint32_t send_drops;                  // sendto failures (the PC observes the gap as a sequence jump) / sendto の失敗数（PC 側では通し番号の飛びとして現れる）
+    uint32_t entry_drops;                 // entries the unified packet could not accept because it was full / 統合パケットが満杯で受け付けなかったエントリ数
+    uint32_t text_dropped_lines;          // text lines the WiFi ring did not accept (exact; the per-line count saturates at 255) / WiFi 用リングが受け入れなかったテキストの行数（正確。行ごとの数は 255 で飽和）
 };
 static_assert(sizeof(WireLinkHealth) == 16, "wire drift");
 
@@ -834,11 +834,11 @@ inline size_t buildStatusPacketV4(uint8_t* buffer, uint16_t sequence, const Wire
 // =============================================================================
 
 /// Most flow samples one unified packet carries (4). The 100 Hz flow gives 2 per packet when the task is on time; a late
-/// TelemetryTask finds more in the ring (8 deep), and the surplus waits in the ring for the next packet instead of crowding
-/// out the last entries (barometer, magnetometer) of this one. 4 leaves the worst packet 23 B under the cap and still drains
+/// TelemetryTask has more to read in the ring (8 deep), and the surplus waits in the ring for the next packet instead of dropping
+/// the last entries (barometer, magnetometer) of this one. 4 leaves the worst packet 23 B under the cap and still drains
 /// the ring at 4 per 20 ms against the 2 per 20 ms that arrive.
 /// 1 つの統合パケットが運ぶフロー標本の最大数（4）。100 Hz のフローは、タスクが遅れなければ 1 パケットに 2 件。遅れた
-/// TelemetryTask はリング（深さ 8）にそれ以上を見つけるが、超過分はこのパケットの最後のエントリ（気圧・磁気）を押し出さず、
+/// TelemetryTask はリング（深さ 8）にそれ以上を読み出す対象があるが、超過分はこのパケットの最後のエントリ（気圧・磁気）を欠落させず、
 /// リングに残して次のパケットへ回す。4 件なら最悪のパケットは上限の 23 B 下に収まり、しかも到着の 2 件／20 ms に対して
 /// 4 件／20 ms で排出できる。
 inline constexpr size_t kMaxFlowEntriesPerPacket = 4;

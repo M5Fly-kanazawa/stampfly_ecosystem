@@ -506,7 +506,7 @@ def remove_log_dc(dext_per_seg):
     of this log) from every segment's d_ext -- tests the interpretation that
     the persistent ~-40 to -80mN offset in d_ext_acc (thrust-calibration /
     HOVER_CORR model error, not a real external force) is something real
-    hardware's PI integrator already silently absorbs, so it should not be
+    hardware's PI integrator already absorbs on its own, so it should not be
     presented to the DOB as if it were a genuine disturbance to counteract.
     ログ全体で1つの定数(全有効区間の時間重み付き平均)をd_extから引く。d_ext_accの
     持続的な-40~-80mNオフセット(推力校正/HOVER_CORRのモデル誤差、真の外力ではない)
@@ -524,7 +524,7 @@ def band_rms_segments(per_seg_series, flo, fhi, fs=FS, min_n=8):
     0.02-0.1Hz LOW band is actually resolvable -- a fixed 10s window (as used
     elsewhere for coarser band splits) only reaches 0.1Hz resolution, i.e. at
     most ONE bin sits inside [0.02,0.1], and this function's own `>=2 bins`
-    validity check then silently returns NaN for every case (found via the
+    validity check then returns NaN without a warning for every case (found via the
     visual figure review: band_rms.png showed the low-band bars entirely
     missing). Segments shorter than 50s just use their own full length
     (whatever resolution that gives; very short C/D segments may still

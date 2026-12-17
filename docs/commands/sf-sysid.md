@@ -204,7 +204,7 @@ To avoid the closed-loop bias, G is S_ra/S_ru with the excitation r as the refer
 | Low ToF SNR | Tones with SNR below 10 are not used for the ToF delay; with fewer than 2 the delay is skipped (reason in `tof.status`). The ToF height corresponds to the double integral of the acceleration, so high tones are small | Same as above |
 | Condition number above 100 | The design matrix is nearly rank-deficient and the tone amplitudes break. With the standard design (eight tones, order-5 trend) it is about 4 for an 8.9 s window and about 3.4 for 18.9 s, so it normally does not appear | Do not use a result with a `WARNING:`. It appears when a design has tone spacings finer than the window resolution 1/T |
 
-> Fix of 2026-11-23: the earlier tool added neighbors at +-0.1, 0.2 and 0.3 Hz of every tone to the same least-squares fit to estimate the noise. That spacing is finer than the resolution of a 10 s run's window (8.9 s, 1/T = 0.112 Hz), the condition number reached 5.4e10, every tone was judged unusable and the fit was silently skipped. The method above replaces it, and a skipped fit now states its reason.
+> Fix of 2026-11-23: the earlier tool added neighbors at +-0.1, 0.2 and 0.3 Hz of every tone to the same least-squares fit to estimate the noise. That spacing is finer than the resolution of a 10 s run's window (8.9 s, 1/T = 0.112 Hz), the condition number reached 5.4e10, every tone was judged unusable and the fit was skipped without a warning. The method above replaces it, and a skipped fit now states its reason.
 
 
 ---

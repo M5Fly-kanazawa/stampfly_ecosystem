@@ -407,10 +407,10 @@ void Notify::update()
     // Discrete notify events (ARM/DISARM tones, low-battery warning) arrive on the
     // notify_command queue. Notify is its ONLY consumer, so draining it here is
     // safe. We deliberately do NOT read system_alert — state_task owns that queue
-    // (failsafe), and a shared FreeRTOS queue would have Notify steal its events.
+    // (failsafe), and a shared FreeRTOS queue would have Notify consume its events.
     // 離散通知イベント（ARM/DISARM 音、低電圧警告）は notify_command キューで届く。
     // 消費者は Notify のみゆえここで drain して安全。system_alert は読まない —
-    // それは state_task(failsafe) が所有する共有キューで、読むとイベントを奪う。
+    // それは state_task(failsafe) が所有する共有キューで、読むとイベントを消費し、state_task に届かなくなる。
     NotifyCommand cmd;
     while (notify_command.read(cmd)) {
         playEvent(static_cast<NotifyEvent>(cmd.event));
@@ -581,7 +581,7 @@ void Notify::setLeds(stampfly::LED& led, int count, const LedColor& color)
     // Apply the strip's brightness HERE: the HAL's brightness_ scaling lives in
     // LED::update(), but Notify drives the strips via setColor() (it never calls
     // update()), so without this the CLI `led <n>` brightness command — and the
-    // ~12% default — would be a silent no-op and the LEDs would blaze at full
+    // ~12% default — would have no effect without any message and the LEDs would be at full
     // brightness (code_review M-4).
     // 輝度をここで適用する: HAL の brightness_ スケーリングは LED::update() にあるが、
     // Notify は setColor() 経路で駆動し update() を呼ばないため、これが無いと CLI

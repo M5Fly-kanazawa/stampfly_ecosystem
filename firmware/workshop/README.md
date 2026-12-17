@@ -188,7 +188,7 @@ Workshop は vehicle の `StateTask`・`ImuTask`・`Failsafe`（ToF の出力が
 
 ### Workshop にないもの
 
-- **ToF なし降下がない。** vehicle は ToF が止まった ALT_HOLD / POS_HOLD で、加速度計だけを頼りに重さ未満の推力で降りる（自動着陸）。Workshop には制御器（`PidController`）がなく、学習者のコードがモータを駆動するので、その降下則は使えない。LANDING に入ると `WorkshopControlTask` が**モータを止める**（自由落下）。ALT_HOLD / POS_HOLD は Workshop では高度を保つ機能を持たない（学習者のコードが推力を決める）ので、ToF が故障する可能性のある場所では ACRO / STABILIZE で飛ばすこと。
+- **ToF なし降下がない。** vehicle は ToF が止まった ALT_HOLD / POS_HOLD で、加速度計だけを使って重さ未満の推力で降りる（自動着陸）。Workshop には制御器（`PidController`）がなく、学習者のコードがモータを駆動するので、その降下則は使えない。LANDING に入ると `WorkshopControlTask` が**モータを止める**（自由落下）。ALT_HOLD / POS_HOLD は Workshop では高度を保つ機能を持たない（学習者のコードが推力を決める）ので、ToF が故障する可能性のある場所では ACRO / STABILIZE で飛ばすこと。
 - **`controller_status` を出さない。** vehicle の制御器は、上昇量の推定（加速度の積分）などを `controller_status` に出し、`ImuTask` の ToF 健全性の判定が使う。Workshop はこれを出さないので上昇量は常に 0 と読まれ、**離陸中（TAKEOFF）の無効サンプルは TAKEOFF に入ってから 2 s 後にしか数えられない**（vehicle は上昇が 5 cm に達した 0.15 s 後）。つまり、離陸中に ToF が無効のままでも、判定が出るまでに最大で約 2.15 s かかる。FLYING に入った後は vehicle と同じ（0.5 s）。
 - 高度センサの値 `ws::tof_bottom()` / `ws::estimated_altitude()` は、ToF が止まっている間は古い値のまま、または無効な値になる。レッスンのコードで高度を使うときは、無効な値（範囲外）を前提にすること。
 

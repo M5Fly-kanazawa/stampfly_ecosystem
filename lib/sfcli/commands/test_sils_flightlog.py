@@ -156,7 +156,7 @@ def test_finalize_flightlog_removes_stale_zip(tmp_path):
 # true tilt of TILT_PHASE1_RAD, the second half TILT_PHASE2_RAD -- so a
 # `metric ... in <t0> <t1>` window over only the first half must read back
 # TILT_PHASE1_RAD, proving the window actually filters by timestamp rather
-# than silently seeing the whole bundle.
+# than using the whole bundle.
 # 400Hz仮想クロック、200サンプル（0.5秒）: 前半は真の傾き
 # TILT_PHASE1_RAD、後半は TILT_PHASE2_RAD で一定 -- 前半だけを指す
 # `metric ... in <t0> <t1>` 窓は TILT_PHASE1_RAD を返すはずで、窓が
@@ -260,7 +260,7 @@ def test_bundle_metric_window_filters_by_timestamp(tmp_path):
 
     # Sanity: the unrestricted (whole-bundle) value differs from the windowed
     # one -- otherwise this test could pass by accident if windowing were a
-    # silent no-op.
+    # no-op.
     # 確認: 無制限（一式全体）の値は窓ありと異なる -- そうでなければ窓処理が
     # 何も出力せず no-op でもこのテストが偶然通る。
     m_full = _bundle_metric(bundle_path, "tilt_max")

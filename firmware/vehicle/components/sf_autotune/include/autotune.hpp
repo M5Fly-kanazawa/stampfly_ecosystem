@@ -44,7 +44,7 @@ struct FreqPoint {
     float w;     // [rad/s]
     float ur, ui;   // U(jw) I/Q sums  / U の I/Q 和
     float yr, yi;   // Y(jw) I/Q sums  / Y の I/Q 和
-    float coh = 1.0f;  // coherence/SNR weight in [0,1] (1 = fully trusted) / コヒーレンス重み
+    float coh = 1.0f;  // coherence/SNR weight in [0,1] (1 = fully weighted) / コヒーレンス重み
 };
 
 /// Fitted plant G(s) = b·e^{-Ls} / (s(Ts+1)) / フィット済みプラント
@@ -78,9 +78,9 @@ struct TuneResult {
     bool  gm_valid;
 };
 
-/// Fit the plant to K measured points. b0 seeds the search (1/J from specs).
+/// Fit the plant to K measured points. b0 is the initial value of the search (1/J from specs).
 /// Returns false when the data is unusable (degenerate U, fit divergence).
-/// K 個の実測点にプラントをフィット。b0 は探索の種（仕様の 1/J）。データ不良
+/// K 個の実測点にプラントをフィット。b0 は探索の初期値（仕様の 1/J）。データ不良
 /// （U が退化・発散）では false。
 bool fitPlant(const FreqPoint* points, int count, float b0, Plant& out);
 

@@ -260,7 +260,7 @@ def test_load_aligned_motor_present_beats_ctrl_ref_duty(tmp_path):
     (genuine 400Hz) value, and ctrl_ref's own copy is pushed to
     "ctrl_ref_duty_FR" instead -- restated here as its own test (rather
     than only asserted inside the "full bundle" test above) so a future
-    change to that larger test cannot silently stop covering this case.
+    change to that larger test cannot stop covering this case without a warning.
     対称のケース: `motor` があるとき "duty_FR" は motor の（本物の400Hz）
     値であり、ctrl_ref 自身のコピーは "ctrl_ref_duty_FR" へ追いやられる --
     上の「full bundle」試験の中だけで確認するのではなく独立した試験として

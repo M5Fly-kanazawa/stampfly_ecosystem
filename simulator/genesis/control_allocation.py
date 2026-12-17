@@ -55,7 +55,7 @@ class QuadConfig:
     # Torque/Thrust ratio κ = Cq/Ct (m)
     # トルク推力比
     # NOTE(2026-08-03): κ=4.10e-3 = Cq/Ct with Cq=4.10e-11 (coast-down
-    #  measured, 2026-07-15, still trusted) and Ct=1.00e-8 (PROVISIONAL as of
+    #  measured, 2026-07-15, still used) and Ct=1.00e-8 (PROVISIONAL as of
     #  2026-08-03 -- the 2026-07-15 thrust-stand Ct was retracted for lack of
     #  a valid simultaneous voltage/RPM/thrust measurement on the new
     #  propeller; see control/models/stampfly_physical.yaml

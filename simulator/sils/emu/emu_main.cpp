@@ -319,9 +319,9 @@ sils::Plant::Config plant_config_from_env()
             std::printf("[emu] motor transport delay override = %.2f ms\n", cfg.motor_delay_ms); }
     }
     // SILS_EMU_MOTOR_SLEW = duty slew-rate limit [duty/s] (Config::motor_slew_per_s;
-    // default 0 = off; the 2026-10-02 flip-log fit was retired 2026-10-31).
+    // default 0 = off; the 2026-10-02 flip-log fit was discontinued 2026-10-31).
     // SILS_EMU_MOTOR_SLEW = duty スルーレート制限 [duty/s]（既定 0 = OFF。2026-10-02 の
-    // 宙返りログのフィットは 2026-10-31 に退役）。
+    // 宙返りログのフィットは 2026-10-31 に廃止）。
     if (const char* sl = std::getenv("SILS_EMU_MOTOR_SLEW")) {
         float v = (float)std::atof(sl);
         if (v >= 0.0f) { cfg.motor_slew_per_s = v;

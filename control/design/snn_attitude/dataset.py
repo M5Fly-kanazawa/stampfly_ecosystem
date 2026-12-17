@@ -270,7 +270,7 @@ class WindowedImitationDataset(Dataset):
             # window (dropna(subset=["thrust"])) and we've verified
             # numerically that none of the columns used above contain NaN
             # in the current 5 scenarios -- fail loudly rather than
-            # silently corrupting training if a future scenario violates
+            # corrupting training without a warning if a future scenario violates
             # that assumption (NaN inside a window would poison the
             # recurrent hidden state for every later timestep in that
             # window, which a per-timestep valid_mask cannot fix).

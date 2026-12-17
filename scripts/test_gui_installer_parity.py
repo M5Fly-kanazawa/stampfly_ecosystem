@@ -16,7 +16,7 @@ scripts/installer.py's X()") as a manual keep-in-sync convention.
 This test does not eliminate that duplication (see
 C:\Users\kouhe\.claude\plans\rosy-enchanting-scott.md's Phase C -- import-based
 de-duplication is not possible here); it is only a safety net so future drift
-between the two copies fails CI instead of silently shipping (exactly what
+between the two copies fails CI instead of shipping without a warning (exactly what
 happened with the MSYS2/winget duplication this same audit found and fixed in
 lib/sfcli/utils/msys2_install.py vs scripts/installer.py, commits 57a85e5a /
 3c4b85f2 -- this test covers the analogous Python-install duplication that

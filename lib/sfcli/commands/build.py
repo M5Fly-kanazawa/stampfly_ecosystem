@@ -51,7 +51,7 @@ def make_run_args(**overrides) -> argparse.Namespace:
 
     Single source of truth for the defaults consumed by run(), so callers
     that delegate to this module (e.g. `sf lesson build`) do not need to
-    hand-assemble a Namespace and silently drift out of sync when run()
+    hand-assemble a Namespace and drift out of sync without a warning when run()
     grows a new attribute. Defaults mirror register()'s argparse defaults.
 
     run() が参照する全属性を備えた Namespace を生成する。
@@ -67,8 +67,8 @@ def make_run_args(**overrides) -> argparse.Namespace:
         jobs=None,
         verbose=False,
     )
-    # Reject unknown keys so a typo fails loudly instead of silently
-    # leaving the real attribute at its default.
+    # Reject unknown keys so a typo raises an error instead of being
+    # ignored and leaving the real attribute at its default.
     # 未知のキーは即エラーにする。タイポが何も出力されずに無視され、本来の属性が
     # デフォルトのまま残る事故を防ぐ。
     unknown = set(overrides) - set(defaults)

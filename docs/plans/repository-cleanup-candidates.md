@@ -31,7 +31,7 @@
 | # | 対象 | 事実 | 候補 | 判断 |
 |---|------|------|------|------|
 | U1 | 大学シラバス系: `examples/education/`・`lib/stampfly_edu/`・`analysis/notebooks/education/`・`docs/university/`・`docs/setup/education.md`（Python/Jupyter） | 主導線からリンク無し。実施記録は未確認 | **一度削除し、作る予定だけ `university-course-plan.md` に残す**（オーナー決定）。タグ `archive/2026-09-13` | 中 |
-| U2 | Blockly（`sf blocks`、`lib/sfcli/assets/vendor/blockly/`、`docs/guides/block_programming.md`） | Phase 0 の試作。実機 E2E 未実施。README から辿れない。Tello 互換 API（UDP 8889）上に載っており現行 vehicle と整合 | **外側「ブロック」の門のプログラミングツールとして位置づけ**（2026-09-13 決定。原典 §1・§16）。置き場は現状維持（UI が育てば `lib/sfblocks/`）。残作業: README 導線、`docs/commands/sf-blocks.md`、10/4 小中学生向け講習前の実機 E2E、`sf lesson` でのブロックレッスン対応 | 済（位置づけ）／残作業あり |
+| U2 | Blockly（`sf blocks`、`lib/sfcli/assets/vendor/blockly/`、`docs/guides/block_programming.md`） | Phase 0 の試作。実機 E2E 未実施。README から辿れない。Tello 互換 API（UDP 8889）上に載っており現行 vehicle と整合 | **外側「ブロック」の入口層のプログラミングツールとして位置づけ**（2026-09-13 決定。原典 §1・§16）。置き場は現状維持（UI が育てば `lib/sfblocks/`）。残作業: README 導線、`docs/commands/sf-blocks.md`、10/4 小中学生向け講習前の実機 E2E、`sf lesson` でのブロックレッスン対応 | 済（位置づけ）／残作業あり |
 | U3 | `ros/`（ROS2 連携）と `docs/plans/ros2-integration.md`（計画中） | 照合結果（2026-09-13）: `ros/stampfly_bridge` は WebSocket 80＋バイナリ UDP 8888（`ControlPacket`）前提で **`vehicle_old` 専用**。現行 vehicle にはどちらの口も無い。実装は 2026-01-20 で停止 | **ROS2 は必ず取り込む**（オーナー決定）。旧ブリッジ `ros/` と `ros2-udp-debug.md` は **今削除**（2026-09-13 決定。ノード構成・メッセージ定義は削除前に `ros2-integration.md` へ記録）。`ros2-integration.md` を現行 API（UDP 8889 テキスト／8890 状態／5005 テレメトリ）前提の再設計・再実装計画に書き直す | 中 |
 | U4 | `docs/guides/motor_spin_quickstart.md` | 自称「臨時手順書」。実体は Workshop Lesson 1 への手動手順 | `docs/commands/sf-lesson.md` §5 に吸収して削除 | 済 |
 | U5 | `docs/bonus/`・`docs/experiments/`（LaTeX の番外資料・実験手順） | 役割の説明が薄い | 講習資料（P4）か実験資料（P3）に振り分け | 要 |
@@ -45,7 +45,7 @@
 |---|------|------|------|------|
 | S1 | `firmware/vehicle/docs/coding_and_education.md` §4 の Ch.1〜10 表、`development_roadmap.md` §6.1「Level 2（09-13）」 | 原典 §16 の地図に置き換わった。11・12 番は雛形に転用済み | 表を削除して §16 を参照。Level 2 の範囲を「09・10」に | 済 |
 | S2 | `docs/architecture/tello-api-reference.md` | 照合結果（2026-09-13）: 通信方式のレベル（TCP 23＋WebSocket 前提）で現行（UDP ネイティブ、SoftAP `192.168.10.1`、8889/8890/5005）と食い違う。`firmware/vehicle/docs/operation_manual.md` が現行と一致 | 現行実装（`tasks/api_task.cpp`・`sf_telemetry/tello_state`）を基準として全面更新 | 中 |
-| S3 | `firmware/vehicle/docs/` の必読 6 文書以外 21 件（実装ログ・調査メモ・運用手引・トピック一覧 等） | 記録と生きた資料が混在 | 「生きた資料」「無害な記録」「害悪（削除）」に仕分け中。害悪は削除（タグ `archive/2026-09-13`） | 調査 |
+| S3 | `firmware/vehicle/docs/` の必読 6 文書以外 21 件（実装ログ・調査メモ・運用手引・トピック一覧 等） | 記録と現行の資料が混在 | 「現行の資料」「無害な記録」「害悪（削除）」に仕分け中。害悪は削除（タグ `archive/2026-09-13`） | 調査 |
 | S4 | `docs/commands/README.md` の一覧（12/44、英語表に `sf app` 無し）、`sf-flight.md`・`sf-query.md`（実コマンド名と不一致）、`sf blocks`・`sf sils`・`sf trim`・`sf params` の専用ページ無し | 索引の欠落 | 索引を 44 コマンドで再構築（日英）。2 ページを `flight-commands.md`・`query-commands.md` に改名。専用ページ無しは `--help` を案内 | 済 |
 | S5 | `landing/index.html` の「制御を自作できる」訴求 | 入口へのリンク無し | 入口の設計が決まったら導線を付ける | 入口の設計に従属 |
 | S6 | `.mkdocs/mkdocs.yml` の目次「計画 > 現行」 | 2 本のみ | 現行の計画 10 本を掲載 | 済 |
@@ -57,7 +57,7 @@
 | # | 対象 | 事実 | 候補 | 判断 |
 |---|------|------|------|------|
 | R1 | `docs/plans/release-v2026.07.*-notes.md`（5 本、発行済み） | 「タグ作成前のドラフト時点の記述のまま」。v2026.07.2〜.6 はすべて GitHub Releases に発行済み（`gh release list` で確認） | 害悪になり得る記録として削除。GitHub Releases が正 | 中 |
-| R2 | `docs/plans/simulator-migration.md`（実装済み、方針は置き換え済み）、`simulator/sils/RESET_PLAN.md`（立ち上げ期の記録。「大学資産は必ず残す」等、現在の決定と矛盾する規則を含む） | 生きた方針は `docs/architecture/simulation-policy.md` | 結論を `simulation-policy.md` に畳んで削除（タグ `archive/2026-09-13`） | 中 |
+| R2 | `docs/plans/simulator-migration.md`（実装済み、方針は置き換え済み）、`simulator/sils/RESET_PLAN.md`（立ち上げ期の記録。「大学資産は必ず残す」等、現在の決定と矛盾する規則を含む） | 現行の方針は `docs/architecture/simulation-policy.md` | 結論を `simulation-policy.md` に畳んで削除（タグ `archive/2026-09-13`） | 中 |
 | R3 | `docs/plans/project-plan-conformance.md`（実装済み） | 原典 §15 規則 7 | 削除 | 中 |
 | R4 | `analysis/reports/rate_sysid_reference/`（追跡されている唯一の `reports/`） | 基準値。2026-11-01 に `sf sils sysid-gate` が順モデル照合へ置き換わり、読む側がなくなった | 削除（タグ `archive/2026-11-01`、2026-11-01 オーナー決定） | 済 |
 

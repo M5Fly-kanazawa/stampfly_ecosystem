@@ -66,7 +66,7 @@ ToF-only 鉛直・baro 非融合の方針は両推定器で共通。
 ① B⁻¹: T_i = ¼( u_t ± u_φ/d ± u_θ/d ± u_ψ/κ )      κ=6.12e-3（実測値・反映済み）
 ② 逆モータ曲線: ω=√(T/Ct), V=Am·ω²+Bm·ω+Cm        Ct=1.00e-8, Am=5.39e-8, Bm=6.33e-4, Cm=1.53e-2
 ③ 電圧補償: duty = V / Vbat                          Vbat = sensor_power.latest().voltage（生値）
-④ 安全網: Vbat<2.5V → 公称3.7Vへフォールバック、最終dutyクランプ
+④ 最後の保護: Vbat<2.5V → 公称3.7Vへフォールバック、最終dutyクランプ
 ```
 
 - 電圧補償は**フィードフォワード**（duty=V/Vbat）。1S LiPo の放電に伴う電圧低下に推力段が追従し、

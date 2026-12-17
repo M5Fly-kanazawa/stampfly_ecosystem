@@ -3,7 +3,7 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-> ## ⚠️ 最終決着（2026-06-21）— この問題はクローズ。再オープンしないこと
+> ## 最終決着（2026-06-21）— この問題はクローズ。再オープンしないこと
 >
 > 実飛行ログ（`sf log wifi`）の per-tone 解析で決着。タイトル「RHP 零点」は**誤り**（符号が逆）。以下が最終結論：
 >
@@ -31,7 +31,7 @@
 
 ### このドキュメントについて
 
-本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に張り付き残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
+本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に固定され残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
 
 ### 対象読者
 
@@ -144,7 +144,7 @@ LHPリード零点は位相を**進める**ため帯域を制限しない（交�
 
 零点なしモデル $b e^{-Ls}/(s(Ts+1))$ をヨーに当てると、零点の位相遅れ・振幅形状を表せず、フィットは
 
-- 零点の位相を **むだ時間 $L$ に押し込む**（$L$ が膨らむ）、または
+- 零点の位相を **むだ時間 $L$ で表す**（$L$ が大きくなる）、または
 - **$T \to 0$ に崩す**
 
 → 残差が悪化（実機 0.15〜0.21、ロール/ピッチの約5倍）。**tau が下限に固定される**のはこの退化。
@@ -155,10 +155,10 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 | 判断 | 理由 |
 |---|---|
-| **L を固定** | 位相だけでは $L$ と $\tau_z$ を分離不能（$e^{-Ls}\approx 1-Ls$ で混同）。**振幅**で分離可能（$\lvert 1-\tau_z j\omega\rvert$ は高域で上昇＝むだ時間が真似できない指紋）。$L$ を既知値に固定すれば $(b,T,\tau_z)$ は良条件（条件数 3.5）。 |
+| **L を固定** | 位相だけでは $L$ と $\tau_z$ を分離不能（$e^{-Ls}\approx 1-Ls$ で混同）。**振幅**で分離可能（$\lvert 1-\tau_z j\omega\rvert$ は高域で上昇＝むだ時間では再現できない特徴）。$L$ を既知値に固定すれば $(b,T,\tau_z)$ は良条件（条件数 3.5）。 |
 | $\tau_z \ge 0$（RHPのみ） | 物理的に反トルクはRHP。下限0で零点なしへ自然退化。 |
-| 境界 $\tau_z \in [0, 30]\,\text{ms}$ | 零点 $\ge 5.3$ Hz＝掃引帯域内。広すぎる境界は不良フィットを隠す。 |
-| 種 $T\approx25\,\text{ms}$, $\tau_z\in[0,15]\,\text{ms}$ | v0 は $\tau_z=0$（既知良の3パラ最適へ退化）。 |
+| 境界 $\tau_z \in [0, 30]\,\text{ms}$ | 零点 $\ge 5.3$ Hz＝掃引帯域内。広すぎる境界は不良フィットを見分けにくくする。 |
+| 初期値 $T\approx25\,\text{ms}$, $\tau_z\in[0,15]\,\text{ms}$ | v0 は $\tau_z=0$（既知良の3パラ最適へ退化）。 |
 
 実装：`fitPlantYaw()`（`fitPlant` のNelder-Meadループを複製＝ロール/ピッチは一字一句不変）。
 
@@ -245,7 +245,7 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 <a id="english"></a>
 
-> ## ⚠️ FINAL RESOLUTION (2026-06-21) — CLOSED. Do not reopen.
+> ## FINAL RESOLUTION (2026-06-21) — CLOSED. Do not reopen.
 >
 > Flight-log per-tone analysis settled this. The title's original "RHP zero" was **wrong** (sign error): drag and
 > reaction torque act with the **same sign**, so the true model is
@@ -262,7 +262,7 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 ### About This Document
 
-This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau pinned to its floor, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
+This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau fixed at its lower bound, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
 
 ### Related
 
@@ -307,7 +307,7 @@ $G_{yaw}(s)=b(1-\tau_z s)e^{-Ls}/(s(Ts+1))$.
 
 ## 6. 4-Parameter Identification
 
-The 3-param (no-zero) fit is degenerate on yaw (crams the zero into $L$ or collapses $T$; residual 0.15–0.21). Fit $\{b,T,\tau_z\}$ with **$L$ fixed at the common 5 ms**: phase alone cannot separate $L$ from $\tau_z$ (confounded), but the **magnitude rise of $|1-\tau_z j\omega|$** at high frequency does — making the fit well-conditioned (Jacobian condition ~3.5). Bounds $\tau_z\in[0,30]$ ms (RHP-only). Implemented as `fitPlantYaw()` (Nelder-Mead loop duplicated so roll/pitch's 3-param path is byte-identical).
+The 3-param (no-zero) fit is degenerate on yaw (represents the zero as a larger $L$ or collapses $T$; residual 0.15–0.21). Fit $\{b,T,\tau_z\}$ with **$L$ fixed at the common 5 ms**: phase alone cannot separate $L$ from $\tau_z$ (confounded), but the **magnitude rise of $|1-\tau_z j\omega|$** at high frequency does — making the fit well-conditioned (Jacobian condition ~3.5). Bounds $\tau_z\in[0,30]$ ms (RHP-only). Implemented as `fitPlantYaw()` (Nelder-Mead loop duplicated so roll/pitch's 3-param path is byte-identical).
 
 ## 7. PID-Design Impact
 

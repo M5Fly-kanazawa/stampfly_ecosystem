@@ -51,7 +51,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 | ESP-Drone | — | — | 公開（GPL3） | なし | 2022年末以降ほぼ休眠・教育実績なし |
 | PX4 / ArduPilot | 機体次第 | 大学院〜研究 | 公開 | 学会・Developer Summit・トレーニング拠点 | 初学者に不向き・機体高価 |
 
-**含意:** Bitcrazeは自社ブログ（2026-01）で「Students don't outgrow the platform. They grow with it.（学生はプラットフォームを卒業しない。共に成長する）」を差別化軸に掲げた。しかしCrazyflieの対象は大学から始まり、CoDroneの対象は中高で終わる。**StampFlyだけが小中から研究者までの全階層を持てる**——ただし現状、その全体像は外から見えていない。
+**含意:** Bitcrazeは自社ブログ（2026-01）で「Students don't outgrow the platform. They grow with it.（学生はプラットフォームを卒業しない。共に成長する）」を差別化軸に掲げた。しかしCrazyflieの対象は大学から始まり、CoDroneの対象は中高で終わる。**StampFlyだけが小中から研究者までの全階層を持てる**——ただし現状、その全体像は外から把握できない。
 
 ### 2.3 規制環境：100g未満の制度的優位
 
@@ -70,7 +70,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 | 資産 | 内容 | 完成度 | 対象層 |
 |------|------|--------|--------|
 | ワークショップ（`docs/events/stampfly_workshop/`） | 4+1日間・12〜13レッスン（環境構築→モータ制御→P制御→システム同定→PID→姿勢推定→Python SDK）+ Day5競技会。Beamerスライド+TikZ図25点+講師ガイド+競技ルール+アンケート設計（21問） | ◎（アンケートは未実施） | 高専・大学 |
-| 大学15回カリキュラム（`docs/university/` + `analysis/notebooks/education/`） | 半期15回（90分）シラバス+評価ルーブリック+**Jupyterノートブック01〜15は実装済み**（理論→シミュレーション予習→同梱サンプルデータ解析→実機実験（任意）の4段構成。実機なしでも各回の大半が完結） | ◎（ただしシラバスからノートブックへのリンクがなく「在るのに見えない」）※2026-09-13に教材本体を削除し、作る予定を `docs/plans/university-course-plan.md` に残した | 学部3〜4年 |
+| 大学15回カリキュラム（`docs/university/` + `analysis/notebooks/education/`） | 半期15回（90分）シラバス+評価ルーブリック+**Jupyterノートブック01〜15は実装済み**（理論→シミュレーション予習→同梱サンプルデータ解析→実機実験（任意）の4段構成。実機なしでも各回の大半が完結） | ◎（ただしシラバスからノートブックへのリンクがなく存在するが見つけにくい）※2026-09-13に教材本体を削除し、作る予定を `docs/plans/university-course-plan.md` に残した | 学部3〜4年 |
 | Examples（`examples/education/`） | Python実装例8本（hello_flight〜waypoint_mission・Allan分散）。全例が `connect_or_simulate()` 経由のため**実機なしでもそのまま動く**（接続失敗時は純Pythonシミュレータへ自動フォールバック） | ◎ ※2026-09-13に教材本体を削除し、作る予定を `docs/plans/university-course-plan.md` に残した | 入門〜中級 |
 | 無機体学習環境 | `sf sils gui`（ブラウザでシナリオ作成・パラメータ54個編集・3Dリプレイ・合否判定表示、依存ゼロ）+ SILSシナリオ39本 + VPythonシミュレータ + 同梱サンプルデータ5本（`analysis/datasets/education/`）+ 実機ログ150本以上（`logs/`） | ◎（購入前に体験できる導線として未宣伝） | 全層 |
 | ガイド（`docs/guides/`） | 安全・用語集・トラブルシューティング等6本、日英併記 | ◎ | 全層 |
@@ -94,7 +94,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 
 **注目点:** WorkshopリポジトリのFork数（55）がStar数（5）を大きく上回る。これはハンズオン参加者が各自フォークして演習した実態を示す——**ワークショップ自体が最も機能している獲得チャネル**である証拠。
 
-**「在るのに見えない」問題:** 教育ノートブック01〜15は実装済みなのに `docs/university/` のシラバスから接続されておらず、`analysis/notebooks/README.md`・`analysis/datasets/README.md` は「計画中」という古い記述のまま実体と乖離している。本調査でも当初「ノートブック未実装」と誤認されたほどで、**外部の教員が資産の全貌を発見するのはほぼ不可能**。供給側の実力と需要側から見えている姿のギャップが本エコシステム最大の構造問題であり、§2.5 欠落6（可視性）はリポジトリ内部の導線にも及ぶ。（※2026-09-13に `docs/university/`・`analysis/notebooks/education/` を含む教材本体を削除し、作る予定を `docs/plans/university-course-plan.md` に残した。）
+**「存在するが見つけにくい」問題:** 教育ノートブック01〜15は実装済みなのに `docs/university/` のシラバスから接続されておらず、`analysis/notebooks/README.md`・`analysis/datasets/README.md` は「計画中」という古い記述のまま実体と乖離している。本調査でも当初「ノートブック未実装」と誤認されたほどで、**外部の教員が資産の全貌を発見するのはほぼ不可能**。供給側の実力と需要側から見えている姿のギャップが本エコシステム最大の構造問題であり、§2.5 欠落6（可視性）はリポジトリ内部の導線にも及ぶ。（※2026-09-13に `docs/university/`・`analysis/notebooks/education/` を含む教材本体を削除し、作る予定を `docs/plans/university-course-plan.md` に残した。）
 
 ### 2.5 弱点：需要側から見た6つの欠落
 
@@ -105,7 +105,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 | 3 | **調達導線不在** | クラスセット・数量割引・見積もりページがない。競合は12台$3,999（研修込）・PO払い・月額RaaSまで用意 | 全層 |
 | 4 | **安全・保険の制度整備不在** | `docs/guides/safety.md` は運用手順のみ。保険・責任分担・施設許可書式・教員向け安全講習はカバー外。国レベルの統一基準も存在しない（＝先取りの機会） | 小中高・自治体 |
 | 5 | **英語化の遅れ** | 教材スライド・演習資料は日本語のみ。海外フォーラムで英訳の明示的要望あり。StampFlyに関する英語論文ゼロ。GitHub Discussions無効 | 海外 |
-| 6 | **可視性ゼロ** | 学校導入向け機体比較記事（2026年版）にStampFlyは不掲載。Qiita記事2件・Zenn記事0件。mkdocsサイト未公開。landingページは公開済み（2026-06-07、https://m5fly-kanazawa.github.io/stampfly_ecosystem/ ）だが**README・docsから一切リンクされておらず発見不能**（「在るのに見えない」の実例） | 全層 |
+| 6 | **可視性ゼロ** | 学校導入向け機体比較記事（2026年版）にStampFlyは不掲載。Qiita記事2件・Zenn記事0件。mkdocsサイト未公開。landingページは公開済み（2026-06-07、https://m5fly-kanazawa.github.io/stampfly_ecosystem/ ）だが**README・docsから一切リンクされておらず発見不能**（「存在するが見つけにくい」の実例） | 全層 |
 
 ### 2.6 意思決定構造（誰が採用を決めるか）
 
@@ -113,7 +113,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 |----|-----------|---------|------|
 | 小中高（公立） | **校長**（補助教材は学校教育法34条2項に基づき校長が選定。教育委員会は届出制/承認制を自ら規則で定める） | 保護者負担への配慮・教委の届出/承認 | 教委への一括営業より、校長・教員への直接アプローチ+制度的受け皿（金沢デジタル科型）の二正面 |
 | 高専・大学 | **教員個人** | 国立大の目安：50万円未満は教員発注可、30万円超で相見積り | **10台セット約12万円は教員裁量で即決可能**。スイッチサイエンスは高専機構と口座開設済みで請求書払い対応済み |
-| 自治体（大量導入） | 教育委員会・共同調達協議会 | 入札・年度予算 | GIGA型共同調達は端末向けでドローン補助教材には及ばない。長期戦 |
+| 自治体（大量導入） | 教育委員会・共同調達協議会 | 入札・年度予算 | GIGA型共同調達は端末向けでドローン補助教材には及ばない。導入までに時間がかかる |
 | 社会人・ホビイスト | 本人 | なし | 価格1万円は衝動買い圏。コンテンツ量が決める |
 
 ### 2.7 K-12のクライアント端末環境（GIGAスクール構想）
@@ -132,7 +132,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 | ChromebookのWeb Serial（ブラウザからUSBシリアル書き込み） | Chrome 89+で技術的に可。ただし教育委員会の管理コンソール（`DefaultSerialGuardSetting`等）でブロックされ得る。MakeCodeのWebUSB書き込みは「USBストレージ禁止ポリシー下でも動作した」実践報告があり、教委への前例として提示可能 |
 | ChromebookのLinux環境（Crostini）・アプリ | 学校管理端末では一般に無効化・ホワイトリスト運用。**ローカルにPythonや開発環境を入れる前提は成立しない** |
 | iPad（31%） | SafariにWeb Serial/WebUSBは**存在しない**（WebKitが公式に実装拒否）。ブラウザからの書き込みは構造的に不可能。micro:bitは専用アプリ+Bluetooth経由のみ |
-| ブラウザとUDP | ブラウザは生のUDPを話せないため、**Tello互換API（UDP:8889）はChromebook/iPadのブラウザから使えない** |
+| ブラウザとUDP | ブラウザは生のUDPを扱えないため、**Tello互換API（UDP:8889）はChromebook/iPadのブラウザから使えない** |
 
 **戦略への含意:**
 
@@ -143,7 +143,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 
 ## 3. 戦略の核
 
-### 3.1 ポジショニング：「卒業しない教材」
+### 3.1 ポジショニング：「使い続けられる教材」
 
 > **StampFly Ecosystem は、小学生から研究者まで同じ機体で学び続けられる、世界で唯一のオープンなドローン制御教育プラットフォーム。**
 
@@ -159,7 +159,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 
 ### 3.2 階層別戦略マトリクス
 
-| 層 | 入口 | 提供物（既存→要整備） | チャネル | 時期 |
+| 層 | 導入手段 | 提供物（既存→要整備） | チャネル | 時期 |
 |----|------|---------------------|---------|------|
 | 小中 | StampFly Edu（micro:bit + MakeCode）——**ブラウザ完結必須**（端末はChromeOS 60%+iPad 31%、§2.7） | プロトタイプ→**製品化・指導案・出前授業・保険/安全パック**。将来はブラウザ・コックピット（H2-7） | FAP factory等パートナー・金沢モデル横展開・校長直接ルート | Horizon 2 |
 | 高校（工業・SSH・探究） | Python（Tello SDK互換）+ 完成ファーム——**Windows優勢+BYODのためインストール型が通る**（§2.7） | 西脇工業の実績→**探究テーマ集・教員向け半日研修** | 工業高校ネットワーク・SSH課題研究・村田財団等の助成枠 | Horizon 1後半〜2 |
@@ -240,7 +240,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 |--------|------|------|
 | **供給継続** | M5StackがStampFlyを終売する可能性（Telloの教訓そのもの） | protocol/spec SSOTとHAL分離により機体非依存の教材構造を維持。BOM/回路図が公開されている強みを活かし、後継機・互換機に教材ごと移植可能な状態を保つ。JUIDA受賞理由の「製品継続性の問題の解決」を実装で裏付ける |
 | **属人性** | 開発・教材・講師・営業が事実上1人に集中 | train-the-trainer（H2-2）・認定講師・コントリビューションガイド（H3-4）で分散。書籍・動画は「本人がいなくても学べる」資産 |
-| **事故** | 学校での事故1件が市場全体を閉ざす | P0-5安全パックを導入拡大に**先行**させる。プロペラガード必須・飛行エリア規程・保険案内を教材に組み込み済みであることを営業資料の冒頭に |
+| **事故** | 学校での事故1件が市場全体の導入が止まる | P0-5安全パックを導入拡大に**先行**させる。プロペラガード必須・飛行エリア規程・保険案内を教材に組み込み済みであることを営業資料の冒頭に |
 | **AI幻覚** | 「AIとカリキュラム自作」訴求で低品質教材が生成され信頼を毀損 | 教員レビューループの明記（既存EVIDENCE.mdの方針を維持）・検証済みカリキュラムを基準版として提供し、AIは「基準版の改変・拡張」に位置づける |
 | **バージョンのずれ** | 教材と進化し続けるファームの不整合 | カリキュラム⇔ファームウェアreleaseの対応表を維持。教育機関には「学期中はバージョン固定」を推奨 |
 | **競合の低価格化** | CoDrone等が価格を下げて白箱の弱みを突かれる前に | 価格ではなく「白箱+階層の連続+エビデンス」という模倣しにくい強みを先に築く（データ蓄積の循環） |
@@ -274,7 +274,7 @@ StampFly Ecosystem を「広い教育階層」——小中高・高専・大学�
 | # | 転換 | 理由 |
 |---|------|------|
 | 1 | 「フラッシュだけユーザー」（開発環境を持たない教員・生徒）を一級のユーザー像として位置づけ、ドキュメント体系を再構成する | v2026.07.1 でビルド不要の書き込み手段（Web/GUIフラッシャ）が完成し、導入の障害はツールからドキュメントへ移った。棚卸し（2026-07-09）の結論: パラメータ調整・ログ取得は開発環境なしで既に可能（`sf log wifi`・USBシリアル `param`）だが、その事実と手順を伝える非開発者向けドキュメントが存在しない |
-| 2 | 高校（DX・情報教育）向けカリキュラムを高専・大学と並ぶ柱に引き上げる | DXH（高等学校DX加速化推進事業）の高校教員向け体験講座（7/18-19）が確定し、教員直接支援の形で高校と直接関わる機会が前倒しで到来。当初プランでは K-12 は Horizon 2（パートナー前提）だったが、教員研修型はこの限りではない |
+| 2 | 高校（DX・情報教育）向けカリキュラムを高専・大学と並ぶ重点分野に引き上げる | DXH（高等学校DX加速化推進事業）の高校教員向け体験講座（7/18-19）が確定し、教員直接支援の形で高校と直接関わる機会が前倒しで到来。当初プランでは K-12 は Horizon 2（パートナー前提）だったが、教員研修型はこの限りではない |
 | 3 | Windows実機検証は「貸出PCでのリハーサル+ベータテスタ」の2本立てに変更 | 手元に Windows 実機はないが、DXH 講座の貸出 Win11 PC でリハーサル検証が可能。ベータテスタには一般ユーザー環境の多様性（管理者権限なし・SmartScreen 等）の検証として協力を仰ぐ |
 
 ### 週割り（2026-07-09 起点）
@@ -333,7 +333,7 @@ An outreach strategy for making StampFly Ecosystem penetrate the full educationa
 | # | Conclusion |
 |---|-----------|
 | 1 | **There is a market vacuum.** DJI discontinued its education line (Tello / Tello EDU / RoboMaster TT) at the end of 2023 with no official successor as of 2026. |
-| 2 | **StampFly Ecosystem's structural uniqueness is being "the only white-box platform students never outgrow."** No other platform spans elementary school (micro:bit) to research (ESKF, system identification, SILS) on one airframe, one repository, and a 4-tier API. |
+| 2 | **StampFly Ecosystem's structural uniqueness is being "the only white-box platform students can keep using."** No other platform spans elementary school (micro:bit) to research (ESKF, system identification, SILS) on one airframe, one repository, and a 4-tier API. |
 | 3 | **The biggest problem is demand-side (ease of adoption), not supply-side (material quality).** StampFly does not even appear in the 2026 school-adoption drone comparison articles; ESP-IDF build requirement, missing teacher packages, missing procurement paths, and missing safety/insurance guidance block adoption. |
 | 4 | **The first priority tier is KOSEN and undergraduate programs.** Adoption there is decided by individual instructors within discretionary budgets (roughly under 300–500k JPY at national universities); a 10-unit StampFly class set (~120k JPY) fits easily, and the materials for this tier are ~90% complete. |
 | 5 | **K-12 requires a partner model (Horizon 2).** Handing a repository and an AI assistant to non-IT teachers does not work; productizing StampFly Edu (micro:bit + MakeCode) plus lesson plans, visiting lectures, and teacher training via partners is the precondition. |
@@ -344,17 +344,17 @@ An outreach strategy for making StampFly Ecosystem penetrate the full educationa
 
 **Regulatory advantage:** Under Japan's amended Aviation Act (2022), sub-100g aircraft (StampFly ≈ 37g) are exempt from registration and flight permits; indoor flight is outside the Act entirely. Facility-level rules (flight plans, insurance confirmation, spotters) still apply and should be templated (see P0-5).
 
-**Internal assets:** a 4+1-day workshop (12–13 lessons, Beamer slides, competition rules, survey design), a 15-week university curriculum (notebooks 01–15 already implemented with bundled sample datasets — most sessions run hardware-free via a simulator fallback, but the syllabus does not link to them: assets exist yet are invisible), 8 Python examples, bilingual guides, the 4-tier API (L0 `ws::*` → L3 `sf::internal`), a Code-Identity SILS simulator with a browser GUI, and a Tello-SDK-compatible API (djitellopy runs unmodified; SILS-verified; hardware-only path). Track record: JUIDA Chairman's Award (2026-06), Kanazawa City "Digital Studies" classes, a technical-high-school training day, conference talks, magazine serials. Notably, the Workshop repo has 55 forks vs 5 stars — evidence that hands-on workshops are the strongest acquisition channel.
+**Internal assets:** a 4+1-day workshop (12–13 lessons, Beamer slides, competition rules, survey design), a 15-week university curriculum (notebooks 01–15 already implemented with bundled sample datasets — most sessions run hardware-free via a simulator fallback, but the syllabus does not link to them: assets exist but cannot be found), 8 Python examples, bilingual guides, the 4-tier API (L0 `ws::*` → L3 `sf::internal`), a Code-Identity SILS simulator with a browser GUI, and a Tello-SDK-compatible API (djitellopy runs unmodified; SILS-verified; hardware-only path). Track record: JUIDA Chairman's Award (2026-06), Kanazawa City "Digital Studies" classes, a technical-high-school training day, conference talks, magazine serials. Notably, the Workshop repo has 55 forks vs 5 stars — evidence that hands-on workshops are the strongest acquisition channel.
 
 **Demand-side gaps:** (1) firmware must be self-built (no prebuilt binaries/releases), (2) no teacher-ready packages (vs CoDrone's PD training, 5E lesson plans, visiting lectures), (3) no class-set procurement path (vs $3,999 12-packs, PO payment, RaaS), (4) no safety/insurance/facility-permission kit, (5) no English materials or papers (explicit English requests exist on forums), (6) near-zero visibility (absent from adoption comparison articles; docs site not deployed).
 
 **Decision structure:** K-12 supplementary materials are legally selected by the school principal; KOSEN/university adoption is an individual instructor's discretionary purchase — the fastest path.
 
-**K-12 client devices (GIGA program):** elementary/junior-high 1:1 devices are now **ChromeOS 60% + iPadOS 31% = 91% browser-centric** (MM Research, 2025-07), with Windows down to 10%; high schools remain Windows-dominant with ~50% BYOD. Consequences: K-12 offerings must be browser-complete (no local installs — Crostini and app installs are typically admin-disabled); browsers cannot speak raw UDP, so the Tello-compatible API is unreachable from these devices; Web Serial flashing works on Chromebooks (subject to admin policy) but is structurally impossible on iPads (WebKit rejects Web Serial/WebUSB). StampFly Edu's micro:bit + MakeCode architecture is validated by this device mix, and re-porting the WebSocket server that already existed in `vehicle_old` (port 80) to the current vehicle firmware would enable a zero-install "browser cockpit" from the drone's SoftAP — also restoring ROS-bridge compatibility (see H2-7).
+**K-12 client devices (GIGA program):** elementary/junior-high 1:1 devices are now **ChromeOS 60% + iPadOS 31% = 91% browser-centric** (MM Research, 2025-07), with Windows down to 10%; high schools remain Windows-dominant with ~50% BYOD. Consequences: K-12 offerings must be browser-complete (no local installs — Crostini and app installs are typically admin-disabled); browsers cannot send or receive raw UDP, so the Tello-compatible API is unreachable from these devices; Web Serial flashing works on Chromebooks (subject to admin policy) but is structurally impossible on iPads (WebKit rejects Web Serial/WebUSB). StampFly Edu's micro:bit + MakeCode architecture is validated by this device mix, and re-porting the WebSocket server that already existed in `vehicle_old` (port 80) to the current vehicle firmware would enable a zero-install "browser cockpit" from the drone's SoftAP — also restoring ROS-bridge compatibility (see H2-7).
 
 ## 3. Strategic Core
 
-**Positioning: "The platform students never outgrow."** Three pillars: **white-box** (all control/estimation source readable, MIT), **continuous tiers** (micro:bit → Python/Tello SDK → C++/4-tier API → ESKF/sysid/SILS on the same airframe), and **lightness** (sub-100g regulatory exemption, indoor classes, 1/5 the competitor price). The AI-personalized-curriculum vision (JUIDA award) targets tiers that design their own courses (KOSEN/university instructors, hobbyists); K-12 gets finished packages instead.
+**Positioning: "The platform students can keep using."** Three pillars: **white-box** (all control/estimation source readable, MIT), **continuous tiers** (micro:bit → Python/Tello SDK → C++/4-tier API → ESKF/sysid/SILS on the same airframe), and **lightness** (sub-100g regulatory exemption, indoor classes, 1/5 the competitor price). The AI-personalized-curriculum vision (JUIDA award) targets tiers that design their own courses (KOSEN/university instructors, hobbyists); K-12 gets finished packages instead.
 
 **First priority tier: KOSEN + undergraduate.** Highest material completeness, fastest decision-making, strongest existing credibility, and a natural propagation point both downward (outreach classes) and upward (graduates become researchers/engineers).
 

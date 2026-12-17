@@ -586,7 +586,7 @@ def run_edit(args: argparse.Namespace) -> int:
     reuse_window = bool(getattr(args, "reuse_window", False))
 
     # VSCode: open in a new window by default so this project does not
-    # piggyback into an unrelated workspace already open in VSCode.
+    # open inside an unrelated workspace already open in VSCode.
     # VSCode: 既に開いている別プロジェクトのウィンドウに紛れないよう、デフォルトで新規ウィンドウ
     extra_flags: List[str] = []
     if editor_name.startswith("VSCode") and not reuse_window:

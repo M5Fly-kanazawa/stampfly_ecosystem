@@ -1503,11 +1503,11 @@ def auto_install_python() -> Tuple[bool, str]:
     else:
         return (False, tr("env_check_install_python_no_manager"))
 
-    # Re-scan rather than trust the exit code alone: winget's install does
+    # Re-scan rather than judge by the exit code alone: winget's install does
     # not update this process's own PATH (Windows only broadcasts an
     # environment-change message that new processes pick up), and a
     # partially-successful brew run can still leave a usable interpreter.
-    # 終了コードだけを信用せず再走査する: winget のインストールはこの
+    # 終了コードだけで判断せず再走査する: winget のインストールはこの
     # プロセス自身の PATH を更新しない(Windows は環境変更通知を送るが、
     # 新規プロセスのみがそれを反映する)。brew が部分的に失敗しても
     # 使用可能なインタプリタが残ることがある。
@@ -1766,7 +1766,7 @@ class SetupOptions:
     shortcut?" prompt always resolves to its default (Yes) regardless.
     The Options page's checkbox is therefore advisory-only until
     installer.py grows a matching parameter -- a known, documented gap,
-    not a silently dropped setting.
+    not a setting dropped without a warning.
 
     ワーカースレッドでの1回のセットアップ実行に使う単純なデータ保持
     クラス。オプション画面のウィジェット状態から、ユーザーがその画面を
@@ -2746,7 +2746,7 @@ class StampFlySetupApp:
 
         def worker():
             # Guarded with a broad except: an unhandled exception here would
-            # run silently on this daemon thread (nothing surfaces it to the
+            # end without a message on this daemon thread (nothing surfaces it to the
             # user) and the Environment Check page would stay stuck on
             # "Checking..." forever, since _handle_env_check_result() is the
             # only path that re-enables the Next button. Always push a
@@ -2851,7 +2851,7 @@ class StampFlySetupApp:
         def worker():
             try:
                 succeeded, log_text = auto_install_python()
-            except Exception as exc:  # noqa: BLE001 - never let this daemon thread die silently
+            except Exception as exc:  # noqa: BLE001 - never let this daemon thread stop without a message
                 succeeded, log_text = False, str(exc)
             self._queue.put(("python_auto_install_result", succeeded, log_text))
 

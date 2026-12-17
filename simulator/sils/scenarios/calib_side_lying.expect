@@ -3,7 +3,7 @@
 # level, calibration completes and ARM is accepted. FAILS on a build without the level check
 # (it seeds accel_bias of about [0, -9.81, +9.81], the ESKF tilt guard rejects every ARM).
 # 墜落後に横倒しになった機体は校正を完了してはならない。手が水平に置いた後は校正が完了し ARM が受理される。
-# 水平チェックの無いビルドでは失敗する（accel_bias 約 [0, -9.81, +9.81] を種付けし、傾き検査が全 ARM を拒否）。
+# 水平チェックの無いビルドでは失敗する（accel_bias 約 [0, -9.81, +9.81] を初期値に設定し、傾き検査が全 ARM を拒否）。
 exit 0
 log_contains any "Impact detected"                         # the crash happened
 log_contains any "not level"                               # the level check rejected the side-lying window

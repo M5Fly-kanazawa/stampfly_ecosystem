@@ -78,7 +78,7 @@ importlib でimportして直接操作するため、以下はその呼び出し�
 3. This file must keep using only the Python standard library. If a new
    stdlib import is added here, also add it to the hidden-import list in
    tools/installer_gui/stampfly_installer.py (the GUI runs under a frozen
-   PyInstaller build, so undeclared stdlib modules silently fail to import
+   PyInstaller build, so undeclared stdlib modules fail to import without a warning
    there even though they work fine when run as a normal script).
    本ファイルはstdlibのみを使い続けること。新しいstdlib importを追加
    する場合は tools/installer_gui/stampfly_installer.py の
@@ -1606,7 +1606,7 @@ def _find_system_python_dir() -> Optional[Path]:
     observed with it (2026-07-22 policy change), so it is now treated the
     same as an unsupported older version. The caller
     (_run_install_script()) offers an auto-install (winget/brew/apt, which
-    installs 3.12) instead of silently proceeding with an unsupported
+    installs 3.12) instead of proceeding with an unsupported
     interpreter. When the only candidates found are 3.13+, a bilingual
     warning names the rejected version before returning None, so the
     auto-install offer that follows has context instead of appearing out
@@ -2413,7 +2413,7 @@ def _stream_subprocess(
     env: Optional[dict] = None,
 ) -> int:
     """Run cmd, streaming its merged stdout+stderr to our own stdout line
-    by line instead of capturing it silently, and return the exit code.
+    by line instead of capturing it without showing it, and return the exit code.
 
     Why: a frozen/redirected caller (the GUI installer's stdout capture,
     see the module docstring's Stability contract) sees nothing at all
@@ -2541,7 +2541,7 @@ def _find_idf_python(idf_path: Path, tools_path: Optional[Path] = None) -> Optio
     When multiple ESP-IDF versions coexist (e.g. v5.4 and v5.5), the user may
     pick one in the installer prompt — we MUST return the venv that matches
     that specific ESP-IDF version, not just any venv that happens to be
-    present. Otherwise pip will silently install into the wrong venv.
+    present. Otherwise pip will install into the wrong venv without a warning.
 
     複数バージョン共存時、選択した ESP-IDF と無関係な venv に install されない
     よう、idf_path のバージョンに一致する venv のみ返す。マッチが見つから
@@ -2565,7 +2565,7 @@ def _find_idf_python(idf_path: Path, tools_path: Optional[Path] = None) -> Optio
     target = _idf_major_minor(idf_path)
     if not target:
         # Without a confirmed version we cannot pick a venv safely; a wrong
-        # guess would silently install into the wrong ESP-IDF's venv.
+        # guess would install into the wrong ESP-IDF's venv without a warning.
         # バージョン不明時に推測で venv を返すと別 ESP-IDF の venv に
         # 誤って install するため、fail closed する
         return None
@@ -2641,7 +2641,7 @@ def _find_idf_venv_dirs(idf_path: Path) -> list[Path]:
     """All existing venv DIRECTORIES matching idf_path's ESP-IDF version
     prefix (``idf<MAJOR.MINOR>_py*_env``), newest first, regardless of
     whether a python interpreter still exists inside -- unlike
-    _find_idf_python(), which silently skips a directory whose interpreter
+    _find_idf_python(), which skips, without a warning, a directory whose interpreter
     is missing.
 
     Needed by the broken-venv detector (_is_idf_venv_dir_dead() /
@@ -2689,7 +2689,7 @@ def _is_idf_venv_dir_dead(venv_dir: Path) -> bool:
     This is the classic failure mode when the system Python that ORIGINALLY
     seeded the venv (e.g. a pyenv-win version, or a python.org install) is
     later removed/upgraded out from under it: the venv directory survives,
-    but every invocation of its python.exe silently fails to find its
+    but every invocation of its python.exe fails, with no message, to find its
     stdlib/DLLs.
     `venv_dir` の ESP-IDF 管理 venv が破損しているように見えるかを返す:
     pyvenv.cfg が欠落/破損している、pyvenv.cfg の `home =` 行が指す
@@ -2733,7 +2733,7 @@ def _recreate_dead_idf_venvs(idf_path: Path, version: str, auto_install_python: 
 
     Runs unconditionally at the top of every Step 2/4 (both a normal run
     and a --clean/repair run), so a broken venv left over from a removed/
-    upgraded system Python self-heals without the user needing to know
+    upgraded system Python is repaired automatically without the user needing to know
     this check exists. Does nothing if no matching venv directory exists
     at all yet -- that is the pre-existing, unrelated "install.sh has
     never been run" case, which the caller's existing error message
@@ -2752,7 +2752,7 @@ def _recreate_dead_idf_venvs(idf_path: Path, version: str, auto_install_python: 
 
     毎回の Step 2/4 の先頭(通常実行・--clean/修復実行のいずれも)で無条件に
     実行するため、削除/更新されたシステム Python に起因する破損 venv は、
-    ユーザーがこのチェックの存在を意識せずとも自己修復する。一致する venv
+    ユーザーがこのチェックの存在を意識せずとも自動で修復される。一致する venv
     ディレクトリがそもそも存在しない場合は何もしない -- それは既存の別
     ケース(「install.sh がまだ一度も実行されていない」)であり、呼び出し元
     の既存エラーメッセージが既にカバーしている。
@@ -2868,7 +2868,7 @@ def _find_idf_constraint_file(idf_path: Path) -> Optional[Path]:
 # ever treated as a soft warn() on failure, by design -- a single missing
 # optional package (e.g. no arm64 wheel for vpython on a given macOS/Python
 # combination) should not fail the whole install. But that softness means a
-# real gap -- e.g. vpython silently absent from the ESP-IDF venv -- can slip
+# real gap -- e.g. vpython absent from the ESP-IDF venv with no warning -- can slip
 # by completely unnoticed: the log scrolls past a `warn()` among hundreds of
 # pip lines, Step 3/4 still prints "StampFly CLI installed!", and the final
 # "Installation Complete!" banner has nothing that says otherwise. This was
@@ -2889,7 +2889,7 @@ def _find_idf_constraint_file(idf_path: Path) -> Optional[Path]:
 # 失敗しても意図的に warn() だけで済ませる(1つの任意パッケージが欠けた
 # だけ(例: 特定の macOS/Python 組み合わせで vpython の arm64 wheel が
 # 無い)ことでインストール全体を失敗にすべきではないため)。しかしこの
-# 緩さゆえに、本当のギャップ(例: vpython が ESP-IDF venv に無言で欠落)が
+# 緩さゆえに、本当のギャップ(例: vpython が ESP-IDF venv に警告なしに欠落)が
 # 完全に見過ごされうる: 何百行もの pip 出力に紛れた warn() はログで
 # 流れ去り、Step 3/4 は "StampFly CLI installed!" と表示し、最後の
 # "Installation Complete!" バナーにも異常を示すものが何も無い。実際に
@@ -3054,7 +3054,7 @@ def _run_in_idf_env(idf_path: Path, pip_args: list[str]) -> int:
 
     Strategy: always prefer calling the venv's python executable directly.
     Sourcing export.sh is unreliable because: (1) ESP-IDF's activate_venv.py
-    can fail silently (exit non-zero internally but `source` returns 0), and
+    can fail without a warning (exit non-zero internally but `source` returns 0), and
     (2) pyenv shims or other PATH-priority tools can intercept `python` even
     after a successful activation, causing pip to install into the WRONG
     interpreter. Calling the venv python by absolute path bypasses both.
@@ -3100,7 +3100,7 @@ def _run_in_idf_env(idf_path: Path, pip_args: list[str]) -> int:
         # the GUI installer until pip exits, so a multi-minute dependency
         # install (e.g. -r requirements.txt) reads as a frozen progress
         # bar instead of live log lines. See _stream_subprocess() docstring.
-        # subprocess.run() で無言実行するのではなく pip の出力を1行ずつ
+        # subprocess.run() で出力なしに実行するのではなく pip の出力を1行ずつ
         # 流す: ここで素の subprocess.run() を使うと GUI インストーラには
         # pip 終了まで何も見えず、数分かかる依存関係インストール
         # (-r requirements.txt 等) が進捗停止に見える。
@@ -3690,7 +3690,7 @@ class Installer:
             # F), that path shadows the venv's real site-packages/editable
             # install ahead of it on sys.path, so `import sfcli.cli` here
             # would resolve through PYTHONPATH instead of reporting what
-            # this venv actually has installed. That silently defeats the
+            # this venv actually has installed. That defeats, without a warning, the
             # whole point of this probe: a migration that reuses an
             # existing dedicated venv while running under such a
             # PYTHONPATH would see a false "already installed" match and
@@ -3759,7 +3759,7 @@ class Installer:
         pip が成功と報告したのに sfcli が import できない状態の診断情報を出す
 
         Always ends with both a "preferred" recovery (re-run ./install.sh
-        --clean after deactivating any user env) and a "manual escape hatch"
+        --clean after deactivating any user env) and a "manual workaround"
         that bypasses install.sh entirely — so even when the high-level
         installer cannot make progress for some reason (e.g. broken stdin,
         no network, intermediate scripts misbehaving), the user has a
@@ -4081,12 +4081,12 @@ class Installer:
         # Step 2: Get ESP-IDF Python environment
         header("Step 2/4: Python Environment")
 
-        # Self-heal a broken venv (its seed system Python was removed/
+        # Automatically repair a broken venv (its seed system Python was removed/
         # upgraded out from under it) BEFORE trying to use it, in both a
         # normal run and a --clean/repair run -- see
         # _recreate_dead_idf_venvs()'s docstring.
         # 使用を試みる前に、破損した venv(それを seed したシステム Python
-        # が後から削除/更新された状態)を自己修復する。通常実行・
+        # が後から削除/更新された状態)を自動で修復する。通常実行・
         # --clean/修復実行のいずれでも行う -- _recreate_dead_idf_venvs()
         # のdocstring参照。
         _recreate_dead_idf_venvs(idf_path, version, auto_install_python=auto_install_python)
@@ -4399,7 +4399,7 @@ class Installer:
         # Re-run installation. If the removed config was a dedicated
         # environment, re-run in dedicated mode against that SAME root
         # instead of letting run() fall back to sf_home_default() -- which
-        # would silently diverge from a non-default SF_HOME the user chose
+        # would diverge (with no warning) from a non-default SF_HOME the user chose
         # originally.
         # 再インストールを実行する。削除した設定が専用環境だった場合は、
         # run() が sf_home_default() にフォールバックするのではなく、
@@ -4422,7 +4422,7 @@ class Installer:
 
         Best-effort: if no ESP-IDF venv matching `idf_path` can be found
         (e.g. sfcli's install is already half-removed, or no ESP-IDF was
-        ever configured), skip silently rather than error — there is
+        ever configured), skip without a message rather than error — there is
         nothing to uninstall the flasher *from*. Any other failure (the
         flasher was never installed, or its own uninstall logic errors) is
         a warning only: it must never block the surrounding
@@ -4576,7 +4576,7 @@ class Installer:
         This method only runs after Step 3/4 (StampFly CLI) has succeeded,
         so sfcli is guaranteed importable in the target venv by then --
         reimplementing the MSYS2/pacman sequence a second time here would
-        just be a second copy that can silently drift from the one in
+        just be a second copy that can drift, without a warning, from the one in
         lib/sfcli (exactly what happened before this was fixed: commit
         3c4b85f2 had to hand-port a winget-avoidance fix from
         msys2_install.py into a duplicate copy that lived here).
@@ -4678,7 +4678,7 @@ class Installer:
                 self._create_terminal_launcher_windows()
             else:
                 # Unknown platform: no well-defined "double-click launcher"
-                # concept here, so skip quietly rather than guess.
+                # concept here, so skip without a message rather than guess.
                 # 未知プラットフォーム: 「ダブルクリックランチャー」の概念が
                 # 定まらないため、推測せず何も出力せずスキップする
                 info(f'Skipping "{TERMINAL_LAUNCHER_NAME}" launcher (unsupported platform: {sys.platform}).')
@@ -5137,7 +5137,7 @@ class Installer:
         venv_python = _find_idf_python(idf_path)
         if not venv_python:
             # No venv found at all -- treat every check as missing rather
-            # than silently reporting "all OK".
+            # than reporting "all OK" without a check.
             # venvが全く見つからない -- 「全てOK」と偽って報告するのでは
             # なく全チェックを欠落扱いにする
             return [package_name for _module_name, package_name in checks]

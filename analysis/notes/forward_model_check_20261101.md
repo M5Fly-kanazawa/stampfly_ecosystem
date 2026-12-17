@@ -238,7 +238,7 @@ Can the SILS plant's propulsion model (the $R_\text{out}$ model) be judged by pr
 
 | Item | Conclusion |
 |---|---|
-| A. Reproduction | Against the plant's own truth (derivative of `truth.csv` body rates), airborne rows: residual **0.00–0.02 %** (roll, pitch, yaw), also for the large-signal flip. Without the 8-bit PWM quantisation it degrades to 1.6–4.9 %, so that term does real work. A 1-substep (0.25 ms) alignment offset to the log time is not traced (unverified). |
+| A. Reproduction | Against the plant's own truth (derivative of `truth.csv` body rates), airborne rows: residual **0.00–0.02 %** (roll, pitch, yaw), also for the large-signal flip. Without the 8-bit PWM quantisation it degrades to 1.6–4.9 %, so that term has a measurable effect. A 1-substep (0.25 ms) alignment offset to the log time is not traced (unverified). |
 | B. Low-frequency \|H\| | The observation matches H1 (the controller cancels unmodelled disturbance torque). Without a torque disturbance \|H\| = 1.000 in all bands 0.5–40 Hz (coherence 1.00), so H2 (model gain error at low frequency) does not occur in SILS. With disturbance torque, \|H\| drops to 0.09–0.6 only in the disturbed bands. Whether the real vehicle carries such torques is not testable here (unverified). |
 | C. Real flips | No-fit residual $R_\text{out}$ 0.29–0.31 (old D×V 0.97–1.04); best scale 0.79–0.81, extra delay 3–4 ms (old 0.54–0.57, 14–17 ms). Reproduces the earlier Python check. |
 | C. Real hover | 5–10 Hz \|H\| is 0.78–0.84 for $R_\text{out}$ (old 0.36–0.38), delay 4 ms (old 14 ms). 0.5–5 Hz is 0.06–0.45 for both models and does not discriminate. Above 10 Hz \|H\| moves between 0.5 and 1.6 with the treatment of rows that reuse an IMU sample: not usable now. |

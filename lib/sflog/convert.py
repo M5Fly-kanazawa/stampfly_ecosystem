@@ -1,8 +1,8 @@
 """
 convert.py - JSONL <-> flight-log v1 bundle conversion, and bundle -> aligned
-CSV (the escape hatches the plan keeps for old data and one-off scripts).
+CSV (the compatibility paths the plan keeps for old data and one-off scripts).
 convert.py - JSONL <-> フライトログ v1 一式の変換、および 一式 -> 整列 CSV
-（計画書が旧データ・使い捨てスクリプト向けに残す退避路）。
+（計画書が旧データ・使い捨てスクリプト向けに残す互換用の手段）。
 
 `jsonl_to_bundle` reads the legacy per-sample JSONL written by
 `tools/log_analyzer/udp_capture.py`'s `save_jsonl()` (one JSON object per
@@ -352,7 +352,7 @@ def jsonl_to_bundle(
     Keeps only the ids actually present in `jsonl_path`; any id not in
     `_ID_TO_ROW_BUILDER` (i.e. not one of the ids `udp_capture.py`'s
     `save_jsonl()` ever writes) is counted and reported via a printed
-    warning rather than silently dropped.
+    warning rather than dropped without notice.
 
     Every observation is kept -- NO deduplication by timestamp_us. A
     control cycle that did not receive a new IMU sample reuses the
@@ -391,7 +391,7 @@ def jsonl_to_bundle(
 
     `jsonl_path` に実在する id だけを保持する。`_ID_TO_ROW_BUILDER` に無い
     id（`udp_capture.py` の `save_jsonl()` が書くどの id でもない）は件数を
-    数えて警告表示する（無言で捨てない）。
+    数えて警告表示する（警告なしに捨てない）。
 
     観測は全て保持する -- timestamp_us による重複除去はしない。新しい
     IMU 標本を得られなかった制御周期は前周期の `timestamp_us` を再利用
@@ -504,7 +504,7 @@ def _nz(value):
 def bundle_to_jsonl(log: FlightLog, out_path) -> int:
     """Write `log` back out as legacy per-sample JSONL, byte-for-byte
     compatible in id/field-name/list-shape with `udp_capture.py`'s
-    `save_jsonl()` -- the escape hatch for `analysis/scripts/` and other
+    `save_jsonl()` -- the compatibility path for `analysis/scripts/` and other
     one-off research scripts not migrated to `lib/sflog`.
 
     Only streams present in `log.streams` contribute lines (a stream
@@ -519,7 +519,7 @@ def bundle_to_jsonl(log: FlightLog, out_path) -> int:
 
     `log` をレガシーな1サンプル1行 JSONL へ書き戻す。id・フィールド名・
     リスト形状は `udp_capture.py` の `save_jsonl()` とバイト単位で互換 --
-    `lib/sflog` へ未移行の `analysis/scripts/` 等のための退避路。
+    `lib/sflog` へ未移行の `analysis/scripts/` 等のための互換用の手段。
 
     `log.streams` に存在するストリームだけが行を出す（無いストリームは
     何も書かない -- 本パッケージ全体の「無いものは無い」規約に合わせる）。
@@ -537,7 +537,7 @@ def bundle_to_jsonl(log: FlightLog, out_path) -> int:
         # Pair by `seq`, not timestamp_us: timestamp_us legitimately repeats
         # (a control cycle that reused a stale IMU sample), so a
         # timestamp-keyed dict would collapse distinct rows onto the same
-        # key and silently mispair them. Fall back to timestamp_us only for
+        # key and mispair them without a warning. Fall back to timestamp_us only for
         # a bundle predating the `seq` column (rare; the fallback is exact
         # as long as timestamps happen to be unique in that bundle).
         # timestamp_us ではなく `seq` で対応付ける: timestamp_us は

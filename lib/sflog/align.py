@@ -238,7 +238,7 @@ def _merge_asof_stream(result: pd.DataFrame, other: pd.DataFrame, name: str, dir
     # still get a match on every row. The sort MUST be stable (kind=
     # "stable", not the pandas default quicksort) so a tie in
     # timestamp_us -- legitimate for a lockstep stream reusing a stale IMU
-    # sample -- never silently swaps two rows out of their true `seq`
+    # sample -- never swaps, without any warning, two rows out of their true `seq`
     # order.
     # merge_asof は両方の "on" 列が整列済みであることを要求する -- `result`
     # は既に整列済み（aligned()/本関数内の安定ソート sort_values(

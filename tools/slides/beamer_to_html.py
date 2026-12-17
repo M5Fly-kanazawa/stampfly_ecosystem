@@ -396,8 +396,8 @@ def next_inline_tikz_name(chapter: str) -> str:
 
 # Command dispatch tables. Each maps a LaTeX command name to how its
 # arguments are consumed and what Node it produces. Anything NOT listed
-# here falls through to the "todo_cmd" branch — nothing is ever silently
-# eaten without at least a chance to be flagged.
+# here falls through to the "todo_cmd" branch — nothing is ever
+# dropped without at least a chance to be flagged.
 # コマンド分配表。ここに載っていないコマンドは todo_cmd 分岐へ落ち、
 # 警告なしに消えることはない（必ずTODOとして拾える）。
 VERBATIM_INLINE_CMDS = {"code", "api", "texttt", "url"}
@@ -785,7 +785,7 @@ class Parser:
             return self._parse_transparent(name, pos)
         if name in FIGURE_CMDS:
             return self._parse_figure_cmd(name, pos)
-        # Unknown command: never silently discard — surface it as a TODO
+        # Unknown command: never discard without a warning — surface it as a TODO
         # marker. Any following {...} is left for the main loop to parse
         # as an ordinary (transparent) group, so its content still shows.
         # 未知コマンドは警告なしに捨てずTODOとして表面化する。後続の{...}は
@@ -1793,7 +1793,7 @@ def find_image_source(name: str, images_dir: Path, fallback_dir: Path):
 # The marker's path is written relative to slides/chapters/ (matching this
 # deck's existing \includegraphics{../fallback/...} convention), so its
 # source always resolves under <sci-dir>/fallback/ regardless of the exact
-# relative prefix in the marker — only the basename is trusted, same as
+# relative prefix in the marker — only the basename is used, same as
 # copy_images() above.
 # マーカーのパスは slides/chapters/ からの相対（既存の
 # \includegraphics{../fallback/...} 規約と同じ）で書くため、マーカー中の

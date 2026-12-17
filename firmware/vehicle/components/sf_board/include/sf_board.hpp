@@ -28,7 +28,7 @@
  *   R2: HAL は Config 経由で bus handle を借用する
  *   R3: main.cpp は線形・宣言的 (Phase 1 で sf::internal::board::init() を 1 回呼ぶ)
  *   R4: 失敗 3 段階分類 (Critical = abort / Optional = present(id)=false / Recoverable = retry)
- *   R8: namespace 規約 (sf::internal は L3 専用、L0/L1/L2 から見えない)
+ *   R8: namespace 規約 (sf::internal は L3 専用、L0/L1/L2 から参照できない)
  */
 
 #pragma once
@@ -146,12 +146,12 @@ spi_host_device_t flow_spi();
  * board::init() で ledc_timer_config() 済み (R1: 唯一の所有者)。MotorDriver は
  * 本タイマー番号を使い、Config::skip_timer_init=true で再構成を省いて
  * ledc_channel_config() のみ呼ぶ。これは sf_board 側の権威ある宣言であり、
- * sf_hal_motor 内の LEDC_TIMER 定数はこの値を鏡写しにする。
+ * sf_hal_motor 内の LEDC_TIMER 定数はこの値と同じにする。
  *
  * board::init() configured this timer (R1: sole owner). MotorDriver uses this
  * timer number and, with Config::skip_timer_init=true, skips re-config and only
  * calls ledc_channel_config(). This is the authoritative owner-side declaration;
- * sf_hal_motor's internal LEDC_TIMER constant mirrors this value.
+ * sf_hal_motor's internal LEDC_TIMER constant has the same value as this.
  *
  * @return LEDC timer number (currently LEDC_TIMER_0).
  */
@@ -222,11 +222,11 @@ void set_sensor_present(SensorId id, bool present);
  *        Optional センサの最終トピック publish 時刻 [us] を記録する。
  *
  * Called by the owning sensor task right after it publishes, so the sensor_health
- * publisher can derive per-sensor freshness without a second reader stealing data from
+ * publisher can derive per-sensor freshness without a second reader consuming data from
  * the Queue-policy topics consumed by the fusion task (R5 / R15). Thread-safe (atomic).
  *
  * 所有センサタスクが publish 直後に呼ぶ。融合タスクが消費する Queue 方式トピックから
- * 2番目の読者がデータを奪うことなく (R5 / R15)、sensor_health の publisher がセンサ毎の
+ * 2番目の読者がデータを消費することなく (R5 / R15)、sensor_health の publisher がセンサ毎の
  * 鮮度を導けるようにする。スレッド安全 (atomic)。
  */
 void set_sensor_update(SensorId id, uint32_t timestamp_us);

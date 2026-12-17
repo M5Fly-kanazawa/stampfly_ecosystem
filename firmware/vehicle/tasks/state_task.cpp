@@ -52,7 +52,7 @@ static sf::StateManager g_state_manager;
 // on-ground covariance convergence is not flight-representative). A SILS reset-timing
 // sweep (8 strategies × the flight suite) showed the literal full reset — and any
 // inflation of the POSITION/VELOCITY/BIAS covariance — destabilizes the takeoff
-// transient: the re-inflated covariance over-trusts the thrust-contaminated
+// transient: the re-inflated covariance puts too much weight on the thrust-contaminated
 // accelerometer and POS_HOLD attitude diverges (pos_roll/pitch/flight crash). Only two
 // strategies passed the whole suite: doing nothing, and inflating the ATTITUDE
 // covariance alone. We adopt the latter: it honors the design intent (declare flight-
@@ -69,7 +69,7 @@ static sf::StateManager g_state_manager;
 // 全リセット — および位置/速度/バイアスの共分散の膨張 — は離陸過渡を不安定化すると判明:
 // 再膨張した共分散がスラストが混入した加速度計に過大な重みを置き POS_HOLD 姿勢が発散
 // （pos_roll/pitch/flight 墜落）。スイート全PASS は2方策のみ＝「何もしない」と「姿勢の共分散
-// だけ膨張」。後者を採用: 設計意図（ARM で姿勢の自信をリセット）を満たしつつ安定 — 姿勢は
+// だけ膨張」。後者を採用: 設計意図（ARM で姿勢の不確かさ（共分散）をリセット）を満たしつつ安定 — 姿勢は
 // 離陸前に地上で重力から再収束するため。位置/速度の「地上ゼロは飛行を代表しない」ハンドオフは
 // 推定器の解除のエッジ（kEstimatorReleaseHeightM を超える ToF サンプル）で ImuTask の resetPositionVelocity が別途・正確に処理（クラスB, architecture §4）。
 // バイアスは飛行中も同じ IMU ゆえ地上推定を保持。（CLAUDE.md: 制御変更はシミュレーションで裏付け。）
@@ -477,7 +477,7 @@ static void handleFlipButtonEdge(sf::StateManager& manager, FlipButtonLatch& lat
 }
 
 /// serviceFlipButtonLatch — called every StateTask cycle. Resolves a waiting
-/// FLIP button press: start the flip as soon as flip_ready is true; give up
+/// FLIP button press: start the flip as soon as flip_ready is true; cancel
 /// (error tone) when the block reason is no longer the transient NotSteady,
 /// when the deadline passes, or without notice when the craft is no longer FLYING
 /// (the pilot is already doing something else).
@@ -1076,14 +1076,14 @@ void StateTask(void* pvParameters)
         // vehicle powered on while being picked up should start advertising too, not
         // only once it is set down. requestPairing() is gated to IDLE_GROUND/IDLE_HELD
         // internally and idempotent, so calling it each cycle is safe. We process the
-        // bind report BEFORE the auto-enter so a boot-restored bind wins.
+        // bind report BEFORE the auto-enter so a boot-restored bind takes precedence.
         // ペアリング: sf_comm のバインド状態を反映し、未ペアなら自動で Pairing に入る。
         // sf_comm は pairing_complete にバインド状態（bound + 学習MAC）を発行し、PairingState は
         // StateManager が所有する。新しい bound=true 報告 → Paired。まだ NotPaired かつ地上または
         // 手持ちなら自動で Pairing に入り、送信機が我々を発見できるようにする（相互 MAC 学習）——
         // 手に持ったまま電源を入れた未ペア機も、設置を待たず広告を始めるべきである。
         // requestPairing() は内部で IDLE_GROUND/IDLE_HELD に限定され冪等ゆえ毎周期呼んで安全。
-        // 起動時の復元バインドが勝つようバインド報告を自動突入より先に処理する。
+        // 起動時の復元バインドが優先されるようバインド報告を自動突入より先に処理する。
         //
         // @subscriber pairing_complete
         // @design requirements.md §2 — PairingState, auto-enter on IDLE_GROUND/IDLE_HELD [OK]
@@ -1175,10 +1175,10 @@ void StateTask(void* pvParameters)
 
             // Mirror battery alerts onto notify_command so NotifyTask can sound the
             // buzzer. Notify cannot read system_alert (this task owns that shared
-            // queue; a second reader would steal failsafe events), so we forward.
+            // queue; a second reader would consume failsafe events), so we forward.
             // 電池アラートを notify_command に転送し NotifyTask がブザーを鳴らせるように
             // する。Notify は system_alert を読めない (本タスクが所有する共有キューで、
-            // 二重消費は failsafe イベントを奪う) ため、ここで転送する。
+            // 二重消費は failsafe イベントの一部を取得できなくする) ため、ここで転送する。
             if (alert.type == static_cast<uint8_t>(sf::AlertType::LOW_BATTERY) ||
                 alert.type == static_cast<uint8_t>(sf::AlertType::USB_POWER)) {
                 sf::notify_command.publish(

@@ -140,8 +140,8 @@ def check_entry(repo_root: Path, param_name: str, entry: ParamCheck,
     1件の ParamCheck を実ファイルに対して評価する。
 
     ERROR covers both "file missing" and "regex matched zero times" — the
-    task's requirement is that a stale/broken pattern is never silently
-    skipped, it always surfaces as a failure.
+    task's requirement is that a stale/broken pattern is never
+    skipped without a warning, it always surfaces as a failure.
     ERROR は「ファイルが無い」と「正規表現が1件もマッチしない」の両方を含む
     — 失効したパターンを警告なしにスキップせず必ず失敗として表面化させる。
     """

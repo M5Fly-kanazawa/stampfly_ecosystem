@@ -179,7 +179,7 @@ function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2200);
 }
-// Surface a JS error to the 3D message overlay (and console) instead of failing silently.
+// Surface a JS error to the 3D message overlay (and console) instead of failing without a message.
 // JS エラーを無視せず 3D メッセージ欄とコンソールに出す。
 window.addEventListener('error', (e) => {
   console.error('PAGEERR', e.message, (e.filename || '') + ':' + (e.lineno || ''));

@@ -693,7 +693,7 @@ def run_esptool_flash(argv, output_queue):
         # non-zero/non-int codes (e.g. 2 from an argparse/click usage
         # error) are all treated as failures with a readable bilingual
         # message that includes the raw code, instead of surfacing a
-        # bare "2" or being silently swallowed.
+        # bare "2" or being swallowed without a message.
         # esptool.main() は通常、内部の CLI がゼロ以外の終了コードで
         # 終了した場合のみ SystemExit を再送出し、正常終了(exit(0))は
         # 内部で握りつぶす。ただし全ての esptool バージョン/コード経路で

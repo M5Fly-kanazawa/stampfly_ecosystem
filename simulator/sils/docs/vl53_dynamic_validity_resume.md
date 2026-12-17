@@ -17,7 +17,7 @@
 | 項目 | 状態 |
 |------|------|
 | **VL53 動的 valid 性** | **解決**（commit `59bf02b`）。ToF が ~1.5 m/s の鉛直運動まで status=0 を維持（旧: 0.30 m/s でしきい値を超えると一斉に無効になっていた）。probe + フル emu で検証済み。 |
-| ToF-only ALT_HOLD 空中ホバー | **成立**（commit `cea0d8c`, 2026-06-03）。§2 の「残ブロッカー」の真因は **SILS Plant 時間基準バグ＝物理が仮想時間の約3倍速**だった（推力でもESKFでもない）。修正（timestep 0.0025→0.00025=4000Hz ＋ Plant::step の固定timestep累積器）で hover_alt peak 900m→0.677m, ESKF ALT capture 0.62m（修正前 -0.00m 発散）, ALT_HOLD 0.62m 保持。**§2 以降の記述は二次症状の観察であり真因ではない — 詳細は `simulator/sils/docs/plant_timebase_bug.md`**。 |
+| ToF-only ALT_HOLD 空中ホバー | **成立**（commit `cea0d8c`, 2026-06-03）。§2 の「残ブロッカー」の真因は **SILS Plant 時間基準バグ＝物理が仮想時間の約3倍速**だった（推力でもESKFでもない）。修正（timestep 0.0025→0.00025=4000Hz ＋ Plant::step の固定timestep累積器）で hover_alt peak 900m→0.677m, ESKF ALT capture 0.62m（修正前 -0.00m 発散）, ALT_HOLD 0.62m 保持。**§2 以降の記述は二次的な現象の観察であり真因ではない — 詳細は `simulator/sils/docs/plant_timebase_bug.md`**。 |
 
 ---
 
@@ -93,7 +93,7 @@ NG）。現 hover_alt.scn はこの構造だが phase C の過推力で 1.4m を
 
 ## 2bis. 旧ノートの「真のブロッカー」記述（参考・上記 §2 に統合）
 
-**hover_alt.scn を実行すると機体が runaway上昇（数百〜数千m）し crash-disarm する。** VDBG
+**hover_alt.scn を実行すると機体が発散的に上昇（数百〜数千m）し crash-disarm する。** VDBG
 （imu_task.cpp に一時挿入し検証後 revert 済み）で確定した故障連鎖:
 
 1. **Plant 過推力**: firmware が hover と思う duty（~0.70, hover FF=0.407N=0.363×1.12

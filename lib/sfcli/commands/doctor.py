@@ -372,7 +372,7 @@ def _venv_python_version(venv_python: Path) -> Optional[Tuple[int, int]]:
 
 def _check_esp_idf_venv_health(idf_path: Path, idf_version: Optional[str], warnings: list) -> None:
     """Check that the ESP-IDF-managed venv sfcli lives in has not become
-    unusable: its pyvenv.cfg / recorded base ("seed") Python still exist, and
+    unusable: its pyvenv.cfg / recorded base Python still exist, and
     the venv's own python still responds. This is a DIAGNOSIS-only check
     (unlike scripts/installer.py's _recreate_dead_idf_venvs(), doctor
     never deletes or recreates anything) -- if unusable, it points the user at
@@ -386,14 +386,14 @@ def _check_esp_idf_venv_health(idf_path: Path, idf_version: Optional[str], warni
 
     Does nothing (no warning) if no matching venv directory exists yet --
     that is a normal pre-install state, not a health problem.
-    sfcli が住んでいる ESP-IDF 管理 venv が壊死していないかを確認する:
-    pyvenv.cfg / そこに記録されたベース("種")Pythonがまだ存在するか、
+    sfcli を実行している ESP-IDF 管理 venv が使えなくなっていないかを確認する:
+    pyvenv.cfg / そこに記録されたベース Python がまだ存在するか、
     venv 自身の python がまだ応答するか。これは診断のみ(削除・再作成は
     行わない)のチェックであり、scripts/installer.py の
-    _recreate_dead_idf_venvs() とは異なる -- 壊死していれば、代わりに
+    _recreate_dead_idf_venvs() とは異なる -- 使えなくなっていれば、代わりに
     インストーラの修復モードを案内する。
 
-    venv 自身の Python が3.13+の場合も警告する(壊死扱いにはしない):
+    venv 自身の Python が3.13+の場合も警告する(使えない扱いにはしない):
     その組み合わせは新規インストールにおいて未検証・未対応だが
     (scripts/installer.py の2026-07-22方針変更参照)、既に動作している
     venv はここでもそのままにする
@@ -618,7 +618,7 @@ def _check_plot_backend(warnings: list, fix: bool) -> None:
     except ImportError:
         console.warning("  matplotlib: NOT INSTALLED")
         return
-    except Exception as e:  # noqa: BLE001 - a probe crash must not take doctor down
+    except Exception as e:  # noqa: BLE001 - a probe crash must not abort doctor
         warnings.append(f"Could not check the matplotlib GUI backend: {e}")
         console.warning(f"  GUI backend: could not check ({e})")
         return
@@ -688,7 +688,7 @@ def _check_dedicated_python(root: str, warnings: list) -> None:
     """Confirm the CURRENTLY RUNNING interpreter (the one `sf doctor`
     itself executes under) is based on the dedicated Python under
     `<root>/python`. A stale `sf` left on PATH from before migrating to
-    the dedicated environment is a common trap this catches.
+    the dedicated environment is a common problem this catches.
     「今まさに動いている」インタプリタ(`sf doctor` 自体が実行されている
     もの)が `<root>/python` 配下の専用Pythonであることを確認する。専用
     環境への移行前の古い`sf`がPATHに残っている、というよくある問題を
@@ -818,8 +818,8 @@ def _check_environment(warnings: list) -> None:
 
     if kind != "dedicated":
         # Unrecognized/garbled kind value -- treat the same as "no
-        # [env]" rather than silently doing nothing or crashing.
-        # 認識できない/壊れた kind 値 -- クラッシュや無言の何もしないでは
+        # [env]" rather than doing nothing without a warning or crashing.
+        # 認識できない/壊れた kind 値 -- クラッシュや警告なしに何もしないのでは
         # なく「[env]無し」と同様に扱う。
         console.print("  Legacy environment (pre-v2 config). Migrate with: sf upgrade --migrate")
         return
@@ -948,9 +948,9 @@ def run(args: argparse.Namespace) -> int:
             warnings.append("ESP-IDF export.sh not found")
             console.warning("  export.sh: NOT FOUND")
 
-        # Check the ESP-IDF-managed Python venv's own health (broken-seed
-        # detection, diagnosis only -- see _check_esp_idf_venv_health()).
-        # ESP-IDF管理Python venv自身の健全性を確認(壊死種の検出、診断のみ
+        # Check the ESP-IDF-managed Python venv's own health (detection of a
+        # missing base Python, diagnosis only -- see _check_esp_idf_venv_health()).
+        # ESP-IDF管理Python venv自身の健全性を確認(元の Python が無い venv の検出、診断のみ
         # -- _check_esp_idf_venv_health() 参照)。
         _check_esp_idf_venv_health(idf_path, idf_version, warnings)
     else:

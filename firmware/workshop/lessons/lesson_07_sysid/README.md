@@ -257,16 +257,16 @@ duty-first method has its own separate advantage: it directly observes the
 motor command itself (4 motor duties), so it needs neither $K_p$ nor any
 assumption about the feedback law.
 
-> **Important (the insufficient-excitation pitfall / $\tau_m$'s
+> **Important (the insufficient-excitation problem / $\tau_m$'s
 > identifiability):** with the duty-first or older "kp" methods, a stretch
 > where the stick barely moves and is held in one direction collapses the
 > closed-loop P-control law $u = K_p(\text{target} - y)$ into
 > $u \approx \text{const} - K_p y$, making $u$ and $y$ look strongly and
 > misleadingly *negatively* correlated -- regardless of the true plant
 > dynamics or hardware sign convention (a classic closed-loop
-> identifiability pitfall). `sf sysid fit` detects and drops such segments
-> with a warning. The default indirect method structurally sidesteps this
-> trap for K, but **$\tau_m$ is a separate problem: it stays poorly
+> identifiability problem). `sf sysid fit` detects and drops such segments
+> with a warning. The default indirect method structurally avoids this
+> problem for K, but **$\tau_m$ is a separate problem: it stays poorly
 > determined whenever excitation is weak** (in practice, several candidate
 > $\tau_m$ values can give nearly the same R² -- a low-identifiability
 > situation. Using the indirect method does NOT automatically make

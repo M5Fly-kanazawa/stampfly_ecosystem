@@ -159,7 +159,7 @@ def sample_rate_hz(df: pd.DataFrame, fallback_hz: float = 400.0) -> float:
     Estimate a bundle DataFrame's sample rate [Hz] from its `timestamp_us`
     column's span: `(n - 1) / duration_s`, where `duration_s` is the gap
     between the first and last timestamp. This is the SAME calculation the
-    retired CSV-based `load_csv()`/`LogData.sample_rate_hz` used to make --
+    discontinued CSV-based `load_csv()`/`LogData.sample_rate_hz` used to make --
     kept here as one shared helper so `noise.py`/`motor.py`/`inertia.py`
     don't each duplicate it.
 

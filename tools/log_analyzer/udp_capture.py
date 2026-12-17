@@ -1954,7 +1954,7 @@ def _finish_bundle(capture, output: Path, capture_info: dict, *, tool_name: str,
         return False
     emit('success', f'Saved: {output}')
     # Validate the freshly written bundle -- catches a writer bug (or a firmware wire-format drift
-    # parse_packet() silently tolerated) before the user carries a bad capture into analysis.
+    # parse_packet() tolerated without a warning) before the user carries a bad capture into analysis.
     # 書いたばかりの一式を検証する -- 解析に持ち込む前に、書き出し側のバグ（または parse_packet() が
     # 警告なしに許容したファーム側の電文形式のずれ）を検出する。
     findings = sflog.check_bundle(output)

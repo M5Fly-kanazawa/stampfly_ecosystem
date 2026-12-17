@@ -103,8 +103,8 @@ def test_roundtrip_covers_every_supported_id(tmp_path):
     log = jsonl_to_bundle(jsonl_path, bundle_path, source="vehicle", notes="unit test")
 
     # Every id maps to at least one stream -- nothing should have been
-    # silently skipped as "unknown".
-    # 全ての id が少なくとも1ストリームへ対応する -- 「未知」として無言で
+    # skipped without a warning as "unknown".
+    # 全ての id が少なくとも1ストリームへ対応する -- 「未知」として警告なしに
     # 捨てられるものが無いこと。
     expected_streams = {
         "imu", "attitude", "posvel", "pilot", "flow", "tof_bottom", "tof_front",

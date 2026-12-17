@@ -814,7 +814,7 @@ def run_case_O(v_supply=3.7, I_roll=IXX, thrust_limit_mode="firmware",
     sum to 1.075 s, not 0.875 s. This implementation uses the segment
     durations verbatim (unambiguous) and reports the state at the END of
     that 1.075 s profile; the 0.875 s figure looks like an arithmetic slip
-    and is flagged here rather than silently guessed at.
+    and is flagged here rather than guessed at without a warning.
     注記: コーディネータの指示文は「0.875s後」に結果を読むとあるが、明記された
     区間長（0.375+0.2+0.2+0.3s）の合計は1.075sであり0.875sと一致しない。本実装
     は曖昧さのない区間長の方をそのまま使い、その1.075sプロファイル終了時点の

@@ -68,7 +68,7 @@ QR コードは 2026-09-12 にスライド本体から取り除いたため、�
 | 段階 | 内容 |
 |------|------|
 | ① 前提ツール | Git と Python 3.12 を入れる |
-| ② 取得と導入 | リポジトリを取得してインストーラを実行する。途中で ESP-IDF の導入を尋ねられたら 1（Install ESP-IDF v5.5.2）を選ぶ |
+| ② 取得と導入 | リポジトリを取得してインストーラを実行する。途中で ESP-IDF の導入の確認が表示されたら 1（Install ESP-IDF v5.5.2）を選ぶ |
 | ③ 有効化と診断 | 開発環境を有効化し、`sf doctor` で確認する |
 
 **Windows**（コマンドプロンプト。WSL は不要）
@@ -199,7 +199,7 @@ Install from the command line (CLI). A GUI installer, "StampFly Setup", exists, 
 | Stage | Detail |
 |-------|--------|
 | 1. Prerequisites | Install Git and Python 3.12 |
-| 2. Get and install | Clone the repository and run the installer. When it asks about ESP-IDF, choose 1 (Install ESP-IDF v5.5.2) |
+| 2. Get and install | Clone the repository and run the installer. When the prompt about ESP-IDF appears, choose 1 (Install ESP-IDF v5.5.2) |
 | 3. Activate and check | Activate the environment and run `sf doctor` |
 
 **Windows** (Command Prompt; no WSL needed)

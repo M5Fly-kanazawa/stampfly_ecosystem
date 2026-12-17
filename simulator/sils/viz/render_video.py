@@ -140,7 +140,7 @@ def load_flightlog(bundle_dir):
     from `truth`'s NED position/attitude via the inverse of frames.hpp's
     transforms -- see the helpers above); roll/pitch/roll_est/pitch_est in
     DEGREES (graph_frame()/overlay_graph_frame() label them "[deg]"); yawrate
-    [rad/s] (truth.rate_z); yawcmd (always 0.0 -- retired, plan section 3.3, it
+    [rad/s] (truth.rate_z); yawcmd (always 0.0 -- discontinued, plan section 3.3, it
     was always 0 in emulator runs); alt/alt_est [m]; m0..m3 (motor duty, NaN --
     a plotted gap -- when the bundle has no `motor` stream, e.g. a workshop-
     target run). Fails with a clear diagnostic (no bundle / no `truth` stream)

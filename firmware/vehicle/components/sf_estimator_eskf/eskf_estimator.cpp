@@ -131,9 +131,9 @@ void EskfEstimator::updateTof(const TofData& tof)
 void EskfEstimator::updateFlow(const FlowData& flow)
 {
     // Wrap-safe dt: unsigned subtraction yields the true elapsed µs even across
-    // the uint32 wrap (~71.6 min). Absurd gaps (>1 s) re-seed with the nominal dt.
+    // the uint32 wrap (~71.6 min). Absurd gaps (>1 s) re-initialize with the nominal dt.
     // 折り返しに安全な dt: 符号なし減算は uint32 の折り返し（約71.6分）を跨いでも正しい経過 µs を
-    // 返す。異常な間隔（>1秒）は公称 dt で再シード。
+    // 返す。異常な間隔（>1秒）は公称 dt で再初期化。
     float dt = 0.01f;
     if (last_flow_time_ != 0) {
         const uint32_t elapsed_us = flow.timestamp - last_flow_time_;
@@ -212,9 +212,9 @@ void EskfEstimator::resetPositionVelocity()
 
 void EskfEstimator::holdPositionVelocity()
 {
-    // Clamp pos/vel to zero (no covariance change) — anchors the estimate at the
+    // Clamp pos/vel to zero (no covariance change) — fixes the estimate at the
     // known ground state each cycle while the craft is on the ground.
-    // pos/vel をゼロに固定（共分散は変えない）— 接地中、毎サイクル既知の地上状態に錨を打つ。
+    // pos/vel をゼロに固定（共分散は変えない）— 接地中、毎サイクル既知の地上状態に固定する。
     core_.holdPositionVelocity();
     for (int i = 0; i < 3; i++) {
         cached_state_.position[i] = 0;
@@ -249,16 +249,16 @@ ToFObservation EskfEstimator::lastToFObservation() const
 
 void EskfEstimator::applyCalibration(const float gyro_bias[3], const float accel_bias[3])
 {
-    // Seed the filter's bias states with the rest-measured biases. The ESKF predict
-    // subtracts these (accel − ba_, gyro − bg_), so a correct seed removes the raw
+    // Initialize the filter's bias states with the rest-measured biases. The ESKF predict
+    // subtracts these (accel − ba_, gyro − bg_), so a correct initial value removes the raw
     // offset from cycle 1 — the filter need not converge from zero through the
     // takeoff transient (where an uncalibrated accel bias destabilizes attitude).
     // We deliberately do NOT shrink the bias covariance: keeping the normal
     // covariance lets the filter still track the slow in-flight bias drift (random
     // walk), and makes a zero-bias calibration (a clean IMU) an EXACT no-op, so the
     // default SILS path stays regression-neutral.
-    // フィルタのバイアス状態を静止測定値で種付けする。ESKF predict はこれを引く
-    // （accel−ba_, gyro−bg_）ので、正しい種は1サイクル目から生オフセットを除去する
+    // フィルタのバイアス状態を静止測定値で初期化する。ESKF predict はこれを引く
+    // （accel−ba_, gyro−bg_）ので、正しい初期値は1サイクル目から生オフセットを除去する
     // （未校正の加速度バイアスが姿勢を不安定化する離陸過渡を、ゼロから収束しない）。
     // バイアス共分散は意図的に縮小しない: 通常の共分散を保てば飛行中の緩いバイアス
     // ドリフト（ランダムウォーク）を追え、ゼロバイアス校正（混入のない IMU）が厳密
@@ -266,9 +266,9 @@ void EskfEstimator::applyCalibration(const float gyro_bias[3], const float accel
     core_.setGyroBias(math::Vec3(gyro_bias[0], gyro_bias[1], gyro_bias[2]));
     core_.setAccelBias(math::Vec3(accel_bias[0], accel_bias[1], accel_bias[2]));
 
-    // Reflect the seeded biases in the cached snapshot immediately (the next predict
+    // Reflect the initialized biases in the cached snapshot immediately (the next predict
     // overwrites it, but getState() before then should report the calibration).
-    // 種付けしたバイアスをキャッシュにも即反映（次の predict が上書きするが、それまでの
+    // 初期値に設定したバイアスをキャッシュにも即反映（次の predict が上書きするが、それまでの
     // getState() は校正値を返すべき）。
     for (int i = 0; i < 3; ++i) {
         cached_state_.gyro_bias[i]  = gyro_bias[i];

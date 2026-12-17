@@ -671,7 +671,7 @@ Design gains for physical unit output based on inertia and target bandwidth. In 
 4. Test on hardware
 5. Remove legacy code
 
-**What happened next:** Hardware testing and full migration were not completed as Steps 4-6 above in `firmware/vehicle_old`; instead they were achieved in the parallel clean-slate redesign (`vehicle_new`), which reached real-hardware POS_HOLD validation and was promoted to `firmware/vehicle` (the primary firmware) in 2026, with physical-units control allocation as its permanent `sf_actuator/actuator.cpp` implementation. `firmware/vehicle_old` (the earlier layered design) is retained as a frozen reference with 87 real flights, not a target for new development.
+**What happened next:** Hardware testing and full migration were not completed as Steps 4-6 above in `firmware/vehicle_old`; instead they were achieved in the parallel from-scratch redesign (`vehicle_new`), which reached real-hardware POS_HOLD validation and was promoted to `firmware/vehicle` (the primary firmware) in 2026, with physical-units control allocation as its permanent `sf_actuator/actuator.cpp` implementation. `firmware/vehicle_old` (the earlier layered design) is retained as a frozen reference with 87 real flights, not a target for new development.
 
 ---
 

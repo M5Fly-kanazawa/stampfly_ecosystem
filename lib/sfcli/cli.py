@@ -43,7 +43,7 @@ def assert_all_commands_loadable() -> None:
         python -c "import sfcli.cli; sfcli.cli.assert_all_commands_loadable()"
     which must exit non-zero when a dependency is missing, so the
     installer can tell a partially-broken install apart from a genuinely
-    working one and (re)run Step 3 instead of trusting it (C2/C3
+    working one and (re)run Step 3 instead of accepting it (C2/C3
     contract; see commands/__init__.py's FAILED_COMMANDS).
 
     scripts/installer.py のインストール後プローブが上記コマンドの形で

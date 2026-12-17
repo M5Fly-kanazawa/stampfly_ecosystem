@@ -19,9 +19,9 @@
   `SILS_EMU_NOISE=n0`/`SILS_EMU_SEED` env を配線し、`sf sils scenario --noise n0 --seed N` から制御可能に。
   既定 off は従来と **byte-identical**（クリーン経路不変・再確認試験で確認済み）。
 - **白色σの substep 非依存化**: 時間基準修正で物理が 4kHz substep ＝ `advance()` が 4kHz 呼びになり、
-  白色を substep（0.25ms）で離散化すると σ が √10 倍に膨張する欠陥を是正。`SensorNoise::Config::white_dt`
+  白色を substep（0.25ms）で離散化すると σ が √10 倍に増大する欠陥を是正。`SensorNoise::Config::white_dt`
   （=ファーム 400Hz 読み取り周期）で白色を離散化するよう分離。`smoke/noise_test.cpp` に
-  substep 分離テストを追加し数値確認済（4kHz substep でもファームが見る σ は 400Hz 相当）。
+  substep 分離テストを追加し数値確認済（4kHz substep でもファームが読む σ は 400Hz 相当）。
 - **検証**: G2＝`hover_alt`(16s) 7シード全て有界（保持窓 std 1.3–3.9cm）、`hover_long`(90s) で alt std~2.7cm・
   緩い有界ドリフト・姿勢チルト平均~4°(max10°)で発散なし。決定論＝同シードで traj/stdout/stderr 完全一致。
   レビュー動画＝`viz/out_scn_hover_alt/scn_hover_alt.mp4`（`render_video.py` 単一 run カメラを px/py 毎フレーム
@@ -59,11 +59,11 @@
 |------|---------|------|
 | emu に noise env | `emu/emu_main_generic.cpp`, `emu/emu_main.cpp` | `plant_config_from_env()` を追加。`SILS_EMU_NOISE=n0`/`SILS_EMU_SEED` を読み `g_plant.init(path, cfg)`。env 未設定/off は `Config{}`＝従来と byte-identical |
 | CLI | `lib/sfcli/commands/sils.py` | `sf sils scenario` に `--noise`(off/n0)・`--seed` を追加。subprocess env に `SILS_EMU_NOISE/SEED` を渡し、results.json に記録 |
-| 白色σ分離 | `plant/sensor_noise.hpp` | `Config::white_dt`(=0.0025=400Hz) を追加し `drawWhite()` を引数なし化。白色を物理 substep でなくファーム読み取りレートで離散化（√10倍膨張を是正）。RW は substep の √dt 累積のまま正しい |
+| 白色σ分離 | `plant/sensor_noise.hpp` | `Config::white_dt`(=0.0025=400Hz) を追加し `drawWhite()` を引数なし化。白色を物理 substep でなくファーム読み取りレートで離散化（√10倍の増大を是正）。RW は substep の √dt 累積のまま正しい |
 | 単体テスト | `smoke/noise_test.cpp` | `test_white_substep_decoupled` を追加（4kHz substep + 400Hz 読みで σ が 400Hz 相当に留まることを数値確認） |
 | 動画カメラ/床 | `viz/render_video.py`, `models/stampfly.xml` | 単一 run カメラを px/py 毎フレーム追従。床プレーン 3m→200m（texrepeat 比例、物理不変） |
 
-> 旧 `sf sils run`(=`hover_smoke`) も同じ白色σ膨張欠陥を持っていたが、`sensor_noise.hpp` 修正で同時に是正
+> 旧 `sf sils run`(=`hover_smoke`) も同じ白色σ増大欠陥を持っていたが、`sensor_noise.hpp` 修正で同時に是正
 > 済み。ただし hover_smoke は核ループ部分試験ゆえ P5 の正路ではない（忠実な検証は emu_vehicle 上）。
 
 ---
@@ -142,7 +142,7 @@ RESET_PLAN §10/§13 P6。**ゴール**: スロットル依存・帯域制限ノ
   （白色は read レート、振動は substep レートで色付け＝別経路。`stepVibration`/`biquadStep`/`computeBandpass`、
   H2 ノルムで単位 rms 正規化）。`obs_enable`/`tof_sigma`/`baro_sigma`、advance() で ToF/baro サンプルを
   事前抽選し const な `applyTof/applyBaro` が足す。`plant.cpp` の `tof()/baro()` に配線。
-- **ToF ノイズの地上問題と修正**: σ=0.03（doc R 表）は ESKF の膨張 R で**真のセンサノイズではない**。
+- **ToF ノイズの地上問題と修正**: σ=0.03（doc R 表）は ESKF で大きくした R で**真のセンサノイズではない**。
   プラントには真値（datasheet 級 0.01m）を入れる。さらに静止高 13mm では σ が負/無効を生み起動 ToF 判定と
   離着陸状態機械をチャタリングさせ**アーム拒否**→ ToF ノイズは VL53 信頼下限 >5cm でのみ付与、valid は
   真の距離から決める、で解決（armed:1 確認）。baro(σ=0.1)はテレメトリのみ（USE_BAROMETER=false で未融合）。

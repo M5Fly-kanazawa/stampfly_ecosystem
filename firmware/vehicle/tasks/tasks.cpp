@@ -46,14 +46,14 @@ void start_all()
     // it BELOW the 400Hz pair on the same core is fatal on hardware — when
     // the IMU+Control cycle time approaches the 2.5ms budget, priority 22 on
     // core 1 gets no CPU time for tens of seconds and INIT→IDLE never runs (seen on
-    // real hardware as INIT stuck; the SILS cannot see CPU saturation).
+    // real hardware as INIT stuck; the SILS cannot detect CPU saturation).
     // On core 0, priority 22 is the HIGHEST there, so state decisions can never
     // be left without CPU time by estimation math.
     // コアパイプライン。IMU + Control はコア1（厳格な 400Hz ループのペア）。
     // StateTask は「コア0」で動かす: イベント駆動で軽量であり、同一コアで 400Hz
     // ペアの下に置く構成は実機で致命的になる — IMU+Control の周期が処理時間の上限 2.5ms に
     // 迫るとコア1 の優先度 22 は数十秒単位で処理が回ってこず、INIT→IDLE が動かない（実機では
-    // INIT で停止して見える。SILS は CPU 飽和を見られない）。コア0 では 22 が最高
+    // INIT で停止して見える。SILS は CPU 飽和を検出できない）。コア0 では 22 が最高
     // 優先度なので、状態判断が推定演算のために処理が回ってこなくなることはない。
     xTaskCreatePinnedToCore(StateTask, "StateTask",
         config::STACK_STATE, nullptr, config::PRIORITY_STATE, nullptr, 0);

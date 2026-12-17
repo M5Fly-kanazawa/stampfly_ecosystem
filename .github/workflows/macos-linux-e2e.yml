@@ -11,7 +11,7 @@
 # coverage at all -- an audit of installer duplication across this repo
 # (2026-09-06, plan saved at
 # C:\Users\kouhe\.claude\plans\rosy-enchanting-scott.md) found that install.sh
-# and scripts/installer.py had already silently drifted (install.sh accepted
+# and scripts/installer.py had already drifted without a warning (install.sh accepted
 # Python 3.8+ with no upper bound and was missing python3.12-venv on Debian --
 # fixed in the same round of changes that added this workflow) precisely
 # because nothing ever ran install.sh for real. This workflow exists so that

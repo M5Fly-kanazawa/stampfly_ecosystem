@@ -101,9 +101,9 @@ void Buzzer::playTone(uint16_t frequency, uint32_t duration_ms)
     } else {
         // Set frequency. Capture the return so an LEDC failure (e.g. suspected clock
         // contention while motors drive LEDC at 400Hz armed) is OBSERVABLE instead of
-        // silent — a discarded return value would hide any in-flight buzzer fault.
+        // unreported — a discarded return value would make any in-flight buzzer fault invisible.
         // 周波数設定。戻り値を捕捉し、LEDC 失敗（armed 中にモータが 400Hz で LEDC を直接操作するクロック
-        // 競合疑い等）を無音でなくログ化する — 戻り値を破棄すると飛行中の不具合を隠す。
+        // 競合疑い等）をログに残す — 戻り値を破棄すると飛行中の不具合が見えなくなる。
         const esp_err_t fe = ledc_set_freq(BUZZER_LEDC_MODE,
                                            static_cast<ledc_timer_t>(config_.ledc_timer), frequency);
         if (fe != ESP_OK) {
@@ -180,8 +180,8 @@ void Buzzer::startTone()
 // （音間60ms休符）、最後のG4は850ms保持（550×3+60×3+850=2680ms≈2.6秒）。
 // あえて1フレーズのみとし全4フレーズ（約4倍、≈6秒）にしない理由: playTone()は
 // ビジーウェイトのため Notify::update() はメロディ再生中ずっとブロックし、6秒の
-// 停止は30HzのLEDループ（モード/状態/低電圧パターン）をその間まるごと止めて
-// しまう。workshop 専用（UiCmd::BootMelody=1 で選択、notify.cpp）。vehicle は
+// 停止は30HzのLEDループ（モード/状態/低電圧パターン）をその間まるごと止める。
+// workshop 専用（UiCmd::BootMelody=1 で選択、notify.cpp）。vehicle は
 // 本関数を呼ばない。
 void Buzzer::schoolChimeTone()
 {

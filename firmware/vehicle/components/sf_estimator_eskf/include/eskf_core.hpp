@@ -56,12 +56,12 @@ struct EskfConfig {
     float mag_noise        = 1.0f;        // [uT]
     float accel_att_noise  = 2.0f;        // [m/s²] — matches vibration noise at hover
     // Low-pass (1-pole, Hz) on the accel used for the ATTITUDE update only (NOT predict's
-    // velocity integration). The gravity reference is corrupted by airframe vibration
-    // (broadband prop + a structural mode); a ~30 Hz LPF cleans it so the accel-bias is
+    // velocity integration). The gravity reference is disturbed by airframe vibration
+    // (broadband prop + a structural mode); a ~30 Hz LPF removes the vibration so the accel-bias is
     // pulled less and fewer updates are χ²-rejected — the flight-log offline sweep cut the
     // accel-bias drift 0.28→0.18 m/s² at 30 Hz (a 12 Hz notch did NOT help: broadband).
     // 0 = off. 姿勢更新「のみ」に使う accel の1次ローパス[Hz]（predict の速度積分には掛けない）。
-    // 重力基準が機体振動（広帯域プロペラ＋構造モード）で汚れるのを ~30Hz で清浄化 → accel
+    // 重力基準に機体振動（広帯域プロペラ＋構造モード）が混入するのを ~30Hz で除去 → accel
     // バイアスが引きずられにくく χ² 棄却も減る（実機ログ掃引で 30Hz がドリフト 0.28→0.18。
     // 12Hz ノッチは広帯域ゆえ無効）。0=無効。
     float accel_att_lpf_hz = 0.0f;        // [Hz] 0 = off
@@ -70,11 +70,11 @@ struct EskfConfig {
     float init_pos_std     = 0.1f;        // [m]
     float init_vel_std     = 0.1f;        // [m/s]
     // Uncertainty of the horizontal/vertical VELOCITY at the takeoff release (resetPositionVelocity()), apart from init_vel_std (the boot value, unchanged).
-    // At 0.08 m the craft already moves (the true velocity is a few tenths of m/s; the reset puts 0), so 0.1 m/s overstated the confidence in 0: the flow update was
+    // At 0.08 m the craft already moves (the true velocity is a few tenths of m/s; the reset puts 0), so 0.1 m/s put too much weight on the 0: the flow update was
     // too stiff to pull the velocity to the measurement. 0.3 m/s: the study of the five flights of 2026-11-23 (offline replay of the flight ESKF, the velocity error after
     // the release 15-20 % smaller than with 0.1). A fixed constant like init_*_std, not a parameter: it is the initial uncertainty of a state, not a noise the pilot tunes.
     // 離陸の解除（resetPositionVelocity()）での水平・鉛直「速度」の不確かさ。init_vel_std（起動時の値。変えない）とは別。0.08 m では機体はすでに動いている（真の速度は
-    // 数 0.1 m/s、リセットは 0 を置く）ので、0.1 m/s は速度の共分散を小さく見せ（0 を信用しすぎる）、フローの更新が速度を測定値へ十分に寄せられなかった。0.3 m/s: 2026-11-23 の飛行 5 回の
+    // 数 0.1 m/s、リセットは 0 を置く）ので、0.1 m/s は速度の共分散を小さくし（0 に重みを置きすぎる）、フローの更新が速度を測定値へ十分に寄せられなかった。0.3 m/s: 2026-11-23 の飛行 5 回の
     // 検討（実機のフライト ESKF のオフライン再生。解除後の速度の追従の誤差が 0.1 より 15〜20 % 小さい）。init_*_std と同じ固定の定数で、パラメータにしない:
     // 状態の初期の不確かさであって、操縦者が調整する雑音ではない。
     float release_vel_std  = 0.3f;        // [m/s]
@@ -119,11 +119,11 @@ struct EskfConfig {
     float flow_innov_clamp   = 0.3f;
     // Minimum PMW3901 surface quality (SQUAL) to fuse a flow sample. Low-quality
     // surfaces (poor texture, dark, high altitude) give noisy displacement that
-    // would corrupt POS_HOLD; reject below this. Default 10 only drops near-no-lock
+    // would disturb the POS_HOLD estimate; reject below this. Default 10 only drops near-no-lock
     // flow (real usable flow has SQUAL well above this; the SILS plant reports 100).
     // Tune up from real POS_HOLD SQUAL logs during bring-up (code_review L-1).
     // フローを融合する PMW3901 表面品質(SQUAL)の下限。低品質面（特徴乏しい/暗い/高高度）は
-    // ノイズだらけの変位を出し POS_HOLD を汚すため、これ未満は棄却。既定 10 はほぼ no-lock の
+    // ノイズだらけの変位を出し POS_HOLD の推定を乱すため、これ未満は棄却。既定 10 はほぼ no-lock の
     // フローのみ落とす（実用フローの SQUAL はこれより十分高い。SILS プラントは 100 を報告）。
     // 実機 POS_HOLD の SQUAL ログから引き上げて調整する (L-1)。
     uint8_t flow_min_squal   = 10;
@@ -131,17 +131,17 @@ struct EskfConfig {
     // Gyro-bias deviation limit around the boot-calibration nominal [rad/s].
     // The Kalman gain routes EVERY observation into the bias states through the
     // cross-covariances — that coupling is what makes the bias observable, but it
-    // also lets a misbehaving "irrelevant" sensor (mag disturbance, bad-surface
-    // flow) drag the bias that feeds the rate loop. The clamp bounds the damage:
+    // also lets an "irrelevant" sensor that outputs abnormal values (mag disturbance, bad-surface
+    // flow) move the bias that feeds the rate loop. The clamp bounds the effect:
     // the in-flight estimate may refine the bias only within ± this value of the
     // verified-still boot measurement. Budget: BMI270 temperature drift is
     // ~0.02 dps/K → a 30 K warm-up shifts ~0.6 dps ≈ 0.01 rad/s; 0.03 rad/s
-    // (~1.7 dps) leaves 3x headroom while capping a contaminated rate feedback
+    // (~1.7 dps) leaves 3x headroom while capping a rate feedback offset that contains an error
     // offset at 0.03 rad/s (PX4-style bias limiting).
     // 起動校正ノミナルまわりのジャイロバイアス偏差上限 [rad/s]。カルマンゲインは
     // 全観測をクロス共分散経由でバイアス状態へ流す — この結合がバイアスを可観測に
     // する一方、レート制御に無関係なセンサの異常（磁気外乱・質の悪い床のフロー）が
-    // レートループに使うバイアスを引きずる経路にもなる。クランプは被害を有界化する:
+    // レートループに使うバイアスを動かす経路にもなる。クランプは影響を有界化する:
     // 飛行中の推定は静止確認済み起動測定値の ± この値の範囲でのみバイアスを更新
     // できる。上限の根拠: BMI270 の温度ドリフトは ~0.02 dps/K → 30 K の昇温で ~0.6 dps ≈
     // 0.01 rad/s。0.03 rad/s（~1.7 dps）は 3 倍の余裕を残しつつ、誤差混入時のレート
@@ -156,7 +156,7 @@ struct EskfConfig {
 
     // Acceleration-compensated accel-attitude (POS_HOLD). The accelerometer measures the
     // specific force f = a_kin − g; the plain accel-attitude update assumes a_kin = 0, so
-    // during a horizontal maneuver it mistakes the kinematic term a_kin for a tilt and the
+    // during a horizontal maneuver it treats the kinematic term a_kin as a tilt and the
     // estimate stays at the "apparent gravity" angle atan(a/g) → POS_HOLD position diverges. We
     // estimate a_kin from the OPTICAL-FLOW velocity (independent of attitude-from-accel) with
     // an α-β tracker, and updateAccelAttitude predicts f = g_expected + R^T·a_kin so the
@@ -209,12 +209,12 @@ public:
 
     /// Inflate covariance for the states selected by `state_mask` (bit i = StateIdx i):
     /// set each selected diagonal back to its init value and zero its cross-covariance,
-    /// WITHOUT changing the state estimate. Declares "I am no longer confident about these
-    /// states" while keeping the best estimate — used at the ground→flight boundary where
+    /// WITHOUT changing the state estimate. Declares these states uncertain
+    /// again while keeping the best estimate — used at the ground→flight boundary where
     /// the on-ground convergence is not flight-representative, but a full reset of the
     /// state destabilizes the takeoff transient.
     /// state_mask（ビット i = StateIdx i）で選んだ状態の共分散を膨張する: 各対角を init 値に
-    /// 戻しクロス共分散をゼロ化するが、状態推定値は変えない。「これらの状態の自信を捨てる」
+    /// 戻しクロス共分散をゼロ化するが、状態推定値は変えない。これらの状態を不確かとする
     /// 宣言で最良推定は保持 — 地上収束が飛行を代表しないが状態の全リセットは離陸過渡を
     /// 不安定化する、地上→飛行境界で使う。
     void inflateCovariance(uint16_t state_mask);
@@ -279,8 +279,8 @@ public:
     /// 重力ベクトルから初期姿勢を設定（加速度からroll/pitch）
     void setAttitudeFromGravity(const Vec3& accel_avg);
 
-    /// Shrink bias covariance (trust calibration result)
-    /// バイアス共分散を縮小（キャリブレーション結果を信頼）
+    /// Shrink bias covariance (weight the calibration result)
+    /// バイアス共分散を縮小（キャリブレーション結果に重みを置く）
     void shrinkBiasCovariance(float factor);
 
     /// Get active sensor mask / 有効センサマスクを取得
@@ -355,9 +355,9 @@ private:
 
     // Mag calibration gate, INDEPENDENT of the param-derived cfg_.use_mag. The
     // boot-mag policy (ImuTask) clears this when the magnetometer is uncalibrated
-    // so hard-iron offsets cannot contaminate yaw, regardless of eskf.use_mag.
+    // so hard-iron offsets cannot introduce an error into yaw, regardless of eskf.use_mag.
     // It is NOT touched by setConfig()/reloadParams(), so live tuning or
-    // re-calibration cannot silently re-admit an uncalibrated mag (code_review
+    // re-calibration cannot re-admit an uncalibrated mag without a warning (code_review
     // L-5). updateMag fuses only when (cfg_.use_mag && mag_calib_gate_).
     // 磁気校正判定。param 由来の cfg_.use_mag とは独立。起動磁気ポリシー(ImuTask)が
     // 未校正時にこれを下ろし、eskf.use_mag に関わらずハードアイアンの影響がヨーに混入しない

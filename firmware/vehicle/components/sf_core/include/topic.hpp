@@ -160,20 +160,20 @@ public:
             // Full: drop the OLDEST unread sample by advancing tail, and count the
             // loss (R14). CAS because the consumer may be claiming the same slot
             // concurrently — exactly one of us advances tail past it; if the
-            // consumer wins, the slot was consumed (not lost) and space exists now.
+            // consumer finishes first, the slot was consumed (not lost) and space exists now.
             // (Setting head==tail instead would make the ring look EMPTY — losing
             // all Size−1 unread samples — and would overwrite a slot the consumer
             // might be copying.)
             // 満杯: tail を進めて「最古の未読」を1件ドロップし、喪失をカウント（R14）。
             // consumer が同じスロットを取りに来ている可能性があるため CAS — tail を
-            // 進めるのはどちらか一方だけ。consumer が勝てばそのサンプルは消費済み
+            // 進めるのはどちらか一方だけ。consumer が先に完了すればそのサンプルは消費済み
             // （喪失ではない）で空きもできている。（head==tail にするとリングが
             // 「空」に見え、未読 Size−1 件を一括喪失する上、consumer がコピー中かも
             // しれないスロットを上書きする。）
             if (tail_.compare_exchange_strong(tail, tail + 1,
                                               std::memory_order_acq_rel,
                                               std::memory_order_relaxed)) {
-                // We won the race: the oldest unread slot really was dropped — a
+                // The CAS succeeded: the oldest unread slot really was dropped — a
                 // genuine R14 loss. If the CAS FAILS the consumer advanced tail
                 // first (it consumed that slot), so nothing was lost and we must
                 // NOT count it, or overflow_count over-reports on healthy runs
@@ -204,8 +204,8 @@ public:
             // oldest meanwhile (CAS fails), the possibly-torn copy is discarded
             // and we retry with the new tail — the returned value is never torn.
             // コピー後にスロットを確定（CAS）: その間に producer が最古として
-            // ドロップしていたら（CAS 失敗）、破断の可能性があるコピーは捨てて
-            // 新しい tail でリトライ — 返す値は決して破断しない。
+            // ドロップしていたら（CAS 失敗）、不整合の可能性があるコピーは捨てて
+            // 新しい tail でリトライ — 返す値は決して不整合にならない。
             if (tail_.compare_exchange_strong(tail, tail + 1,
                                               std::memory_order_acq_rel,
                                               std::memory_order_relaxed)) {

@@ -64,9 +64,9 @@ import rate_sysid  # noqa: E402  (import after sys.path setup, matches repo conv
 # 312-darwin.so が生成される）。
 sys.path.insert(0, str(paths.sils_build()))
 
-# Module-not-built handling: a clear FAILURE, not a silent skip. A quietly
+# Module-not-built handling: a clear FAILURE, not a skip with no message. An unreported
 # green skip would hide the fact that nothing was actually verified.
-# 未ビルド時の扱い: 静かな skip ではなく明確な失敗にする。無言で緑になる skip は
+# 未ビルド時の扱い: メッセージなしの skip ではなく明確な失敗にする。警告なしに緑になる skip は
 # 「実は何も検証していない」事実を隠すため。
 try:
     import stampfly_control
@@ -152,7 +152,7 @@ GAIN_SETS = {
     "sweep_high":    dict(kp=2e-2, ti=3.0, td=0.02, limit=5e-2),   # upper end of the sweep
 
     # Required edge case: ti EXACTLY at the anti-windup boundary (inclusive
-    # `>=` in pid.hpp -- a previous bug used `>`, which silently disabled the
+    # `>=` in pid.hpp -- a previous bug used `>`, which (with no warning) disabled the
     # integrator at exactly this value).
     # 必須の極端な条件: アンチワインドアップ境界ちょうど（pid.hpp は `>=` で
     # 含む -- 以前は `>` のバグで、ちょうどこの値で積分が警告なしに無効化されていた）。
@@ -383,7 +383,7 @@ def test_pid_lockstep_case(case):
 #
 # These do not replace the lockstep comparison above -- they confirm BOTH
 # implementations really exercise the branch they are supposed to (rather
-# than, say, both silently disagreeing with the intended design while still
+# than, say, both disagreeing with the intended design without any failure while still
 # happening to agree with each other).
 # 上の lockstep 比較を置き換えるものではない -- 両実装が「意図した分岐を実際に
 # 通っている」ことを確認する（両者が偶然一致しているだけで、意図した設計とは
@@ -391,7 +391,7 @@ def test_pid_lockstep_case(case):
 
 def test_ti_boundary_inclusive_integrates():
     """ti == 0.01 EXACTLY must still integrate in both implementations (the
-    bug this boundary guards against: a strict `>` would silently disable
+    bug this boundary guards against: a strict `>` would disable (with no warning)
     the integrator at exactly the minimum allowed ti).
     ti == 0.01 ちょうどでも両実装が積分すること（この境界が防ぐバグ: 厳密な
     `>` だと許容最小値ちょうどで積分が警告なしに無効化される）。"""

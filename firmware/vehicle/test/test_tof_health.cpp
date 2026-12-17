@@ -288,7 +288,7 @@ TEST(trust_returns_after_an_invalid_only_flight_even_when_the_stream_is_older_th
 {
     // The ToF has been delivering samples for longer than 2^31 us (35.8 min), and than 2^32 us (71.6 min) in the second case, with
     // continuous samples. A flight then ends in the "invalid only" verdict, the craft is disarmed, and the ground samples
-    // agree again: the trust must return with them (a stream that keeps arriving keeps arriving; no new silence happened).
+    // agree again: the ToF must be used again with them (a stream that keeps arriving keeps arriving; no new silence happened).
     // ToF は連続したサンプルで 2^31 us（35.8 分）より長く、2 つ目の場合は 2^32 us（71.6 分）より長く届き続けている。その後の飛行が
     // 「無効サンプルだけ」の判定で終わり、DISARM し、地上のサンプルがまた一致する: 信頼は一緒に戻らなければならない
     // （届き続けているストリームは届き続ける。新しい出力停止は起きていない）。

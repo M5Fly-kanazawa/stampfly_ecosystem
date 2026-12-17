@@ -17,7 +17,7 @@
 | `torque_budget.py` | duty→推力逆変換によるヨートルク収支再構成、外乱 τ_d = I_z·ṙ − τ_yaw、CW/CCW定常非対称の定量 |
 | `yaw_cm_sim.py` | 実測 τ_d 駆動の閉ループ・ヨー軸シミュレーション（対策シナリオ S0〜S6 比較） |
 | `audit_recalc.py` | シミュレーションの独立再実装による検算（監査用） |
-| `skeptic_attack4.py` / `skeptic_attack5.py` | 反証攻撃: ゲイン仮説の反証 / E0 のネイティブ解像度飽和解析 |
+| `skeptic_attack4.py` / `skeptic_attack5.py` | 反証の試験: ゲイン仮説の反証 / E0 のネイティブ解像度飽和解析 |
 | `yaw_events.json` | 抽出イベント一覧（E0〜E5、修正済みモードラベル付き） |
 | `cm_sim_results.json` | 対策シミュレーションの数値結果一式 |
 

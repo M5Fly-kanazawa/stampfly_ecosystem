@@ -20,10 +20,10 @@ order "Transition: ARMED_GROUND → TAKEOFF" "in TAKEOFF/POS_HOLD → LANDING"
 order "in TAKEOFF/POS_HOLD → LANDING" "Blind landing: ToF silent"
 order "Blind landing: ToF silent" "Transition: LANDING → IDLE_GROUND"
 order "Transition: LANDING → IDLE_GROUND" "ARM rejected: downward ToF is silent"
-# The silent climb stays low: measured alt_max 0.231 m (ToF stops 8.39 s, LANDING ~8.7 s). Bound 0.30 m. The ground-contact flag is not trusted
+# The silent climb stays low: measured alt_max 0.231 m (ToF stops 8.39 s, LANDING ~8.7 s). Bound 0.30 m. The ground-contact flag is not used
 # once the ToF is silent, so the estimator does not pin the climb.
 # 出力停止した上昇は低く収まる: 実測 alt_max 0.231 m（ToF 停止 8.39 s、LANDING 約 8.7 s）。上限 0.30 m。ToF が出力停止すると
-# 接地フラグは信用されないので、推定器は上昇を固定しない。
+# 接地フラグは採用されないので、推定器は上昇を固定しない。
 metric alt_max < 0.30 in 7.5 20.0
 # Descent speed of the velocity-loop descent (target 0.4 m/s): measured 0.91 m/s (truth). Bound 1.15 m/s. The thrust of the descent without a ToF is at most 0.95 x the support thrust
 # (it cannot climb whatever the velocity estimate says), so once the velocity target is reached the descent speed is set by that ceiling (0.05 g), not by the PI.

@@ -63,7 +63,7 @@ private:
     EskfCore core_;
     StateEstimate cached_state_ = {};
     // Last flow timestamp [us], kept as uint32 (NOT float): a float loses µs
-    // resolution after ~17 min of uptime (24-bit mantissa), corrupting the flow
+    // resolution after ~17 min of uptime (24-bit mantissa), putting an error into the flow
     // dt and thus the flow-velocity observation. Unsigned subtraction handles
     // the ~71.6 min uint32 wrap correctly. 0 = no sample yet.
     // 最終フロー時刻 [us]。float でなく uint32 で保持: float は稼働約17分で µs 分解能を

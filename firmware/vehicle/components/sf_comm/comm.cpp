@@ -532,7 +532,7 @@ void Comm::handleControlPacket(const ControlPacket& pkt, const uint8_t* src_mac)
         // to whichever transmitter's packet happened to arrive first, regardless
         // of which vehicle it actually addressed — the cross-pairing bug this
         // filter fixes. A mismatched packet is counted (pairing_rejected_, a
-        // diagnostic surfaced by `pair status`) and otherwise silently dropped,
+        // diagnostic surfaced by `pair status`) and otherwise dropped without a warning,
         // matching this function's "stay light in the RX callback" rule.
         // 自局宛受理: 保留バインド候補として受理してよいのは「この機体宛」の電文だけ —
         // drone_mac[0..2]（電文仕様の「宛先MAC下位3バイト」）が自MACの下位3バイト
@@ -541,7 +541,7 @@ void Comm::handleControlPacket(const ControlPacket& pkt, const uint8_t* src_mac)
         // チャンネルで送信し続けるため、このチェックが無いと「最初に届いた電文」を
         // 無条件に相手局にする（本フィルタが直すクロスペアリングの原因そのもの）。
         // 宛先が違う電文はカウントし（pairing_rejected_、`pair status` で見える診断値）、
-        // それ以外は静かに破棄する — 本関数の「RX コールバックは軽量に保つ」規約どおり。
+        // それ以外は警告なしに破棄する — 本関数の「RX コールバックは軽量に保つ」規約どおり。
         if (pkt.drone_mac[0] != own_mac_[3] ||
             pkt.drone_mac[1] != own_mac_[4] ||
             pkt.drone_mac[2] != own_mac_[5]) {
@@ -557,12 +557,12 @@ void Comm::handleControlPacket(const ControlPacket& pkt, const uint8_t* src_mac)
 
     // Not bound (and not pairing): drop. Being bound to a transmitter is the
     // precondition for accepting flight commands — an unpaired vehicle must not
-    // obey an arbitrary broadcast 14-byte packet (which carries the ARM bit).
+    // act on an arbitrary broadcast 14-byte packet (which carries the ARM bit).
     // Boot restores the bind from NVS; a fresh vehicle auto-enters Pairing on
     // the ground (StateTask) and binds there.
     // 未バインド（かつ非ペアリング中）: 破棄。送信機へのバインドは操縦コマンド受理の
     // 前提条件 — 未ペアの機体が任意のブロードキャスト 14 バイトパケット（ARM ビット
-    // 入り）に従ってはならない。起動時は NVS からバインドを復元し、新品の機体は地上で
+    // 入り）を受け付けてはならない。起動時は NVS からバインドを復元し、新品の機体は地上で
     // 自動的に Pairing へ入り（StateTask）そこでバインドする。
     if (!bound) {
         return;
@@ -904,13 +904,13 @@ void Comm::startSta()
 }
 
 // -----------------------------------------------------------------------------
-// startSoftAp — SoftAP mode (APSTA): the AP serves telemetry clients on the
-// ESP-NOW channel, the STA interface keeps carrying ESP-NOW exactly as before
+// startSoftAp — SoftAP mode (APSTA): the AP provides telemetry to clients on the
+// ESP-NOW channel, the STA interface keeps handling ESP-NOW exactly as before
 // (peers are registered on WIFI_IF_STA) — zero impact on the control link, no
 // infrastructure needed. SSID "StampFly-XXYY" from the MAC tail; default WPA2
 // password (8+ chars) overridable via the same NVS `pass` slot.
 // startSoftAp — SoftAP モード（APSTA）: AP が ESP-NOW チャネル上でテレメトリ
-// クライアントに給仕し、STA インターフェースは従来どおり ESP-NOW を運ぶ（peer は
+// クライアントへテレメトリを提供し、STA インターフェースは従来どおり ESP-NOW を送受信する（peer は
 // WIFI_IF_STA に登録）— 操縦リンクへの影響ゼロ、インフラ不要。SSID は MAC 末尾から
 // "StampFly-XXYY"。既定 WPA2 パスワード（8文字以上）は NVS の `pass` で上書き可。
 // -----------------------------------------------------------------------------

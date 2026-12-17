@@ -158,7 +158,7 @@ pytest simulator/tests/test_pid_lockstep.py -v
 
 ## 2. ロードマップ
 
-P0（更地化）→ P1（骨格）→ P2（差し替え実証）→ P3（CLI＋ダッシュボード）→ P4（共有用レビュー動画）。いずれも完了済み。各段の詳細は 2026-09-13 に削除した旧 `RESET_PLAN.md`（タグ `archive/2026-09-13`）にあり、要約は [`../../docs/architecture/simulation-policy.md`](../../docs/architecture/simulation-policy.md) §10。
+P0（既存コードの削除）→ P1（骨格）→ P2（差し替え実証）→ P3（CLI＋ダッシュボード）→ P4（共有用レビュー動画）。いずれも完了済み。各段の詳細は 2026-09-13 に削除した旧 `RESET_PLAN.md`（タグ `archive/2026-09-13`）にあり、要約は [`../../docs/architecture/simulation-policy.md`](../../docs/architecture/simulation-policy.md) §10。
 
 ---
 

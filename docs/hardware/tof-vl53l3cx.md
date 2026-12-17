@@ -197,7 +197,7 @@ StampFly の下向きと前方に付く ToF（Time of Flight、光を出して�
 | 1.90 m | 95.2 % | 0.24 |
 | 2.01 m | 100 % | 0.17 |
 
-周囲光は 0.125〜0.133 Mcps だった。手の届く最高点は約 2.0 m で、1.9 m 以上では、手前 0.5 m 付近に別の目標が見えている（持ち手の体と推定。推定であり確認していない）。
+周囲光は 0.125〜0.133 Mcps だった。手の届く最高点は約 2.0 m で、1.9 m 以上では、手前 0.5 m 付近に別の目標が検出される（持ち手の体と推定。推定であり確認していない）。
 
 ### (b) 白い壁（LONG・33 ms、静止）
 
@@ -245,7 +245,7 @@ StampFly の下向きと前方に付く ToF（Time of Flight、光を出して�
 
 ### 発光の周期から計算した範囲
 
-ToF は光の位相から距離を求める。発光の周期より遠い物は、折り返して近い距離に見える。範囲は次の式で計算した（測定を行った側が使った近似式。`fast_osc` を使う。ソースの定数から直接導いたものではなく、確認は 6 章）。
+ToF は光の位相から距離を求める。発光の周期より遠い物は、折り返して近い距離として測定される。範囲は次の式で計算した（測定を行った側が使った近似式。`fast_osc` を使う。ソースの定数から直接導いたものではなく、確認は 6 章）。
 
 $$d_{\text{pclk}} \approx 198.4 \times \frac{48332}{f_{\text{osc}}}\ \text{[mm]}$$
 
@@ -586,7 +586,7 @@ The vehicle was held by hand. The heights were the guided ones; the tables below
 | 1.90 m | 95.2 % | 0.24 |
 | 2.01 m | 100 % | 0.17 |
 
-The ambient light was 0.125-0.133 Mcps. The highest point the hand could reach was about 2.0 m; at 1.9 m and above another target is seen near 0.5 m in front (presumed to be the body of the person holding it; this is a presumption and was not confirmed).
+The ambient light was 0.125-0.133 Mcps. The highest point the hand could reach was about 2.0 m; at 1.9 m and above another target is detected near 0.5 m in front (presumed to be the body of the person holding it; this is a presumption and was not confirmed).
 
 ### (b) White Wall (LONG, 33 ms, Stationary)
 
@@ -634,7 +634,7 @@ The distance was 0.66-1.93 m.
 
 ### Range Calculated from the Emission Period
 
-ToF obtains the distance from the phase of the light. An object beyond the emission period wraps around and appears at a near distance. The range was calculated with the following expression (an approximation used by the side that made the measurement, using `fast_osc`; it was not derived directly from the constants in the source; see chapter 6).
+ToF obtains the distance from the phase of the light. An object beyond the emission period wraps around and is measured as a near distance. The range was calculated with the following expression (an approximation used by the side that made the measurement, using `fast_osc`; it was not derived directly from the constants in the source; see chapter 6).
 
 $$d_{\text{pclk}} \approx 198.4 \times \frac{48332}{f_{\text{osc}}}\ \text{[mm]}$$
 

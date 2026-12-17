@@ -6,7 +6,7 @@
 
 ### このドキュメントについて
 
-StampFly の主力ファーム `firmware/vehicle` は DJI Tello SDK 互換のテキストコマンドを UDP で話す。本書は実装（`firmware/vehicle/tasks/api_task.cpp`、`firmware/vehicle/components/sf_telemetry/`）から抽出した現行仕様であり、`djitellopy` など Tello 用 Python プログラムを StampFly で動かす際の一次参照とする。実機運用の手順は `firmware/vehicle/docs/operation_manual.md` を参照。
+StampFly の主力ファーム `firmware/vehicle` は DJI Tello SDK 互換のテキストコマンドを UDP で受け付ける。本書は実装（`firmware/vehicle/tasks/api_task.cpp`、`firmware/vehicle/components/sf_telemetry/`）から抽出した現行仕様であり、`djitellopy` など Tello 用 Python プログラムを StampFly で動かす際の一次参照とする。実機運用の手順は `firmware/vehicle/docs/operation_manual.md` を参照。
 
 ### 接続
 
@@ -45,7 +45,7 @@ Tello 実機の映像ポート（UDP 11111）は StampFly には無い（カメ�
 | `up`/`down`/`left`/`right`/`forward`/`back` | `<verb> x`（cm） | 合成移動距離 10〜300cm（Tello実機は20〜500cm。下限は屋内向けにきめ細かく設定。300cm超は方向を保ったまま300cmにクランプし `ok` を返す） | 現在の誘導目標（推定値でなく目標値）に合成し、到達until ブロック |
 | `cw`/`ccw` | `<verb> x`（度） | 1〜360度 | 直前のヨー目標に x 度を指令の向きに加算（`cw` は上から見て時計回り）。機体が x 度回って向きが揃うまでブロックする（待ち時間は x / 57.3 度毎秒 + 6 秒。360度なら最大約 12 秒）。大きな角度でも指令の向きに指令の角度だけ回る |
 | `go` | `go x y z speed` | xyz: cm（合成距離は up/down 等と同じ10〜300cmクランプ）, speed: 10〜100 cm/s | 3軸同時移動 |
-| `rc` | `rc a b c d` | 各 -100〜100 | 連続速度指令（撃ちっぱなし、応答なし）。a=ロール（右+）、b=ピッチ（前+）、c=スロットル（上+）、d=ヨーレート（時計回り+）。送信停止で自動的にその場保持へ戻る。パイロットがスティックを動かすと即解除される |
+| `rc` | `rc a b c d` | 各 -100〜100 | 連続速度指令（応答なし）。a=ロール（右+）、b=ピッチ（前+）、c=スロットル（上+）、d=ヨーレート（時計回り+）。送信停止で自動的にその場保持へ戻る。パイロットがスティックを動かすと即解除される |
 
 移動・回転・`go`・`rc` は FLYING かつ API 誘導目標が有効（`takeoff` 直後、またはパイロット介入で解除された場合は `takeoff`/`go` 等で再係合）でないと `"error not flying"` を返す（`rc` は応答なしで無視）。
 
@@ -64,7 +64,7 @@ Tello 実機の映像ポート（UDP 11111）は StampFly には無い（カメ�
 | `height?` | `"50"` | cm | 推定高度（−Down成分） |
 | `attitude?` | `"pitch:0;roll:0;yaw:0;"` | 度 | 姿勢クォータニオンから算出 |
 | `speed?` | `"30"` | cm/s | **設定済みの巡航速度**（`speed x` で設定した値。実速度は状態ストリームの `vgx/vgy/vgz`） |
-| `sdk?` | `"20"` | - | 固定値。SDK 2.0 を名乗る（`djitellopy` が最大互換で前提にするバージョン） |
+| `sdk?` | `"20"` | - | 固定値。SDK 2.0 として応答する（`djitellopy` が最大互換で前提にするバージョン） |
 | `sn?` | `"STAMPFLY-XXXXXX"` | - | STA MAC 末尾3バイトの16進。**Tello実機の `"0TQDF6GEBMB5HF"` 形式とは異なる独自形式** |
 | `time?` | `"15"` | 秒 | FLYING 開始からの経過秒 |
 | `wifi?` | `"90"` | - | 固定値（SNR取得源が機体側に無いため強信号の定数を返す） |
@@ -303,7 +303,7 @@ the pilot's responsibility.**
 | `error flip: cooldown` | Not enough time since the previous flip |
 | `error flip: rejected` | State did not enter FLIP within 0.5 s of the request |
 | `error flip: timeout` | State did not return from FLIP within 3 s |
-| `error flip: aborted <reason>` | Rotation stalled (`spin_timeout`) / gyro saturation (`gyro_limit`) / brake never settled (`brake_timeout`) / recovery settling timeout (`recover_timeout`); the first cause wins when several occur / DISARM, emergency, or an impact during the window dropped the vehicle to the ground (`disarmed`) |
+| `error flip: aborted <reason>` | Rotation stalled (`spin_timeout`) / gyro saturation (`gyro_limit`) / brake never settled (`brake_timeout`) / recovery settling timeout (`recover_timeout`); the first cause is reported when several occur / DISARM, emergency, or an impact during the window dropped the vehicle to the ground (`disarmed`) |
 
 ### Acknowledged but Not Supported in Hardware
 

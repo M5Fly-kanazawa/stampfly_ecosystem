@@ -35,7 +35,7 @@ vehicle の **POS_HOLD（位置保持）** を成立させるまでに解決し�
 
 | 制約 | 内容 |
 |--------|------|
-| **絶対位置センサが無い** | GPS 無し・屋内。位置は **オプティカルフロー（床を見るカメラ）速度の積分** と ToF 高度のみ。原理的にドリフトしやすい |
+| **絶対位置センサが無い** | GPS 無し・屋内。位置は **オプティカルフロー（床を撮影するカメラ）速度の積分** と ToF 高度のみ。原理的にドリフトしやすい |
 | **加速度センサの原理的限界** | 水平加速中に「重力の向き」を判別できなくなる（§3 で詳述） |
 | **モータの出力が小さい** | 実機モータの **トルク効きが理論値の 0.4〜0.7 倍**。制御権限そのものが足りない（§4 で詳述） |
 | **37g の軽量機** | 外乱に弱く、リミットサイクル（自励振動）を起こしやすい |
@@ -198,7 +198,7 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | # | 達成 | なぜすごいか |
 |---|------|------------|
 | 1 | **絶対位置センサ無しで定点ホバリング** | GPS/モーキャップ無し、床カメラ＋ToF＋IMU だけで ±6〜7cm。GPS を使う商用機と違い絶対位置の情報が無い |
-| 2 | **加速度センサの測定値の問題の原因を除いた** | 姿勢推定の最も深い原理的問題を、減重などの症状だけを抑える対策でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
+| 2 | **加速度センサの測定値の問題の原因を除いた** | 姿勢推定の最も深い原理的問題を、減重などの原因を除かず現象だけを抑える対策でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
 | 3 | **4段カスケードの完全成立** | 位置→速度→姿勢→レートの時間スケール分離を、出力の小さいモータという制約下で両立させた |
 | 4 | **全発見が数値裏付き** | 「Ti を縮めれば直る」式の定性推測ゼロ。軸非対称バグも実効ゲイン 0.4g もフラフラ 0.43° も、すべて数値同定とログ解析で定量特定してから対策 |
 
@@ -207,7 +207,7 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | 困難 | 中身 |
 |------|------|
 | **物理的な問題が制御に直接影響** | 加速度センサの測定値という原理が、位置制御の傾き動作と本質的に干渉する。制御だけ・推定だけでは解けず、両者をまたいで理解する必要があった |
-| **症状だけを抑える対策がすべて逆効果** | 「accel を弱める」直感は循環依存ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
+| **原因を除かず現象だけを抑える対策がすべて逆効果** | 「accel を弱める」直感は循環依存ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
 | **対称コードの非対称バグ** | ピッチだけ発散。単軸テストでは検出できず、軸別→複合の網羅テスト＋数値判定を作って初めて検出できた |
 | **SILS と実機の乖離** | SILS 完璧→実機発散。理想フロー・理想トルクの SILS は **ハード由来の権限不足を再現しない**。実機同定でプラントを作り直して設計し直す必要があった |
 | **チューニングでは解決できない限界** | 最後はモータのトルク効き 0.4〜0.7 倍というハード限界に達する。ソフトの調整で改善できなくなる地点を見極めること自体が難しい |
@@ -288,9 +288,9 @@ The gyro tracks the true (growing) tilt, but the accel update keeps pulling the 
 
 | Attempt | Idea | Why it failed |
 |---------|------|---------------|
-| Thrust-model down-weight | detect "accelerating", trust accel less | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): down-weight computed from the contaminated estimate → the estimate is closer to level than the true attitude → no down-weight |
+| Thrust-model down-weight | detect "accelerating", weight accel less | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): down-weight computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight |
 | Accel-bias freeze | freeze the bias estimate | the bias was never the source; removing a DOF destabilises further |
-| Velocity-gated down-weight | trust accel less when flow speed is high | removing the accelerometer's gravity-direction correction lets gyro drift dominate (90–260 m fly-away) |
+| Velocity-gated down-weight | weight accel less when flow speed is high | removing the accelerometer's gravity-direction correction lets gyro drift dominate (90–260 m fly-away) |
 
 **Lesson: weakening the accel always fails.** The gyro alone cannot hold attitude, so the accelerometer correction is needed; it uses the WRONG direction, so it must be CORRECTED, not weakened.
 
@@ -347,7 +347,7 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | # | Achievement | Why it's impressive |
 |---|-------------|---------------------|
 | 1 | **Fixed-point hover without an absolute position sensor** | ±6–7 cm from floor-camera + ToF + IMU only — harder than GPS-based commercial drones, which have an absolute position |
-| 2 | **Resolved the specific-force problem at its source** | Solved the deepest attitude-estimation problem with an independent-source kinematic-acceleration compensation (α-β tracker), not a down-weight that only masks the symptom; beat the old craft's "marginal hold" |
+| 2 | **Resolved the specific-force problem at its source** | Solved the deepest attitude-estimation problem with an independent-source kinematic-acceleration compensation (α-β tracker), not a down-weight that only suppresses the observed effect; beat the old craft's "marginal hold" |
 | 3 | **A complete four-stage cascade** | Meshed position→velocity→attitude→rate time-scale separation under weak-motor constraints |
 | 4 | **Every finding is numerically backed** | No "shorten Ti and it'll fix" guessing — the axis-asymmetric bug, the 0.4 g effective gain, the 0.43° wobble were all quantitatively identified before any change |
 
@@ -356,7 +356,7 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | Difficulty | Content |
 |------------|---------|
 | **A physical problem directly affects control** | The accelerometer's specific force intrinsically interferes with the position-loop's tilting action — unsolvable from control alone or estimation alone |
-| **Every symptom-only workaround backfired** | The intuitive "weaken the accel" all failed (circular dependency); the only way was to CORRECT it, requiring the independent-source (flow) reframing |
+| **Every workaround that leaves the cause in place backfired** | The intuitive "weaken the accel" all failed (circular dependency); the only way was to CORRECT it, requiring the independent-source (flow) reframing |
 | **Asymmetric bug in symmetric code** | Pitch alone diverged; not detected by single-axis tests, only the per-axis→combined matrix with numerical gates exposed it |
 | **SILS-vs-hardware gap** | Perfect in SILS, diverged on hardware; ideal flow/torque SILS does not reproduce the hardware authority shortfall — required re-identifying the plant and redesigning |
 | **A limit tuning cannot overcome** | It ends at the hardware limit of 0.4–0.7× torque effectiveness; recognising where software tuning stops improving things is itself hard |
@@ -366,7 +366,7 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | # | Symptom | Root cause | Direction |
 |---|---------|------------|-----------|
 | #6 | Horizontal ~1 Hz wobble (±0.43°) | high vel.kp amplifies flow-velocity noise into tilt commands (coherence 0.72); `vel.kp·σ_v/g = 3.0×0.025/9.81 = 0.43°` | velocity low-pass (~0.5 Hz) to strip the noise while keeping tightness; mandatory phase-margin check ([`poshold_wobble_velocity_noise.md`](poshold_wobble_velocity_noise.md)) |
-| #7 | Slow altitude bob (±6 cm) | ~110 ms motor/prop actuation lag vs under-damped altitude loop (ToF 30 Hz and ESKF vertical velocity are healthy and lag-free, measured) | `alt.kp 0.6→0.45` damped 38%; precise tuning needs a vertical identification flight Note (2026-11-23, gain update): the defaults are now `altitude.alt.kp` 0.85, `altitude.vel.kp` 0.12 and `altitude.vel.ti_hover` 2.0, the counterpart of the merge-off ToF (`detailed_design.md` §4, "Altitude control gains"). The "0.45 is optimal" and "raising vel.kp is counterproductive" above are conclusions for the merge-on condition (reading about 220 ms old). |
+| #7 | Slow altitude oscillation (±6 cm) | ~110 ms motor/prop actuation lag vs under-damped altitude loop (ToF 30 Hz and ESKF vertical velocity are healthy and lag-free, measured) | `alt.kp 0.6→0.45` damped 38%; precise tuning needs a vertical identification flight Note (2026-11-23, gain update): the defaults are now `altitude.alt.kp` 0.85, `altitude.vel.kp` 0.12 and `altitude.vel.ti_hover` 2.0, the counterpart of the merge-off ToF (`detailed_design.md` §4, "Altitude control gains"). The "0.45 is optimal" and "raising vel.kp is counterproductive" above are conclusions for the merge-on condition (reading about 220 ms old). |
 
 ## 9. Final parameters (as of 2026-06-22)
 
@@ -376,7 +376,7 @@ With fixed-point hold complete, a **velocity-command repositioning** stick schem
 | `position.vel.kp` | 3.0 | inner-loop authority (K-shortfall compensation) |
 | `position.stick_vel` | 0.4 m/s | stick reposition speed |
 | `attitude.*.ti` | 2.0 | pilot-preferred |
-| `altitude.alt.kp` | 0.45 | altitude bob damped 38% (2026-11-23: default changed to 0.85, the counterpart of the merge-off ToF; `detailed_design.md` §4) |
+| `altitude.alt.kp` | 0.45 | altitude oscillation damped 38% (2026-11-23: default changed to 0.85, the counterpart of the merge-off ToF; `detailed_design.md` §4) |
 | `eskf.accel_comp.*` | enable 1 / alpha 0.2 / beta 0.02 / max 5.0 | acceleration compensation |
 
 > Note: **Applying to hardware requires `param set` → `param save` over WiFi.** The trim learner auto-saves on each landing, so re-flashing alone is overwritten by the old NVS values.

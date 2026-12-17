@@ -38,7 +38,7 @@ StampFly Ecosystem は、StampFly 機体を中心に、ドローン制御を **�
 |------|---------|-------------|
 | `sf app` | **プログラミングツール**。自分のプログラムを作り、SILS と実機で動かす | 全階層が目標（2026-09 時点は L1 のみ） |
 | `sf lesson` | **教育補助ツール**。講師が用意したレッスンを切り替え、ビルド・書き込み・解答表示を行う | 全階層が目標（2026-09 時点は L0 の Workshop のみ） |
-| `sf blocks` | **ブロックプログラミング**。コードを書かない層（小中学生・入門者）向けの、`sf app` に相当する入口。ブラウザの Blockly で組んだブロックを Tello 互換 API（UDP 8889）で機体へ送る | 外側「ブロック」の門（2026-09-13 に位置づけを決定。実機 E2E とレッスン対応が残る） |
+| `sf blocks` | **ブロックプログラミング**。コードを書かない層（小中学生・入門者）向けの、`sf app` に相当する入口。ブラウザの Blockly で組んだブロックを Tello 互換 API（UDP 8889）で機体へ送る | 外側「ブロック」の入口（2026-09-13 に位置づけを決定。実機 E2E とレッスン対応が残る） |
 
 整備状況の全体像は §16 の表で確認する。
 
@@ -252,7 +252,7 @@ SILS と実機の両方に同じソースを組み込む（現行の仕組みは
 
 ---
 
-## 5. protocol/ : 共通言語（Single Source of Truth）
+## 5. protocol/ : 通信・ログ形式の基準（Single Source of Truth）
 
 ```
 protocol/
@@ -270,7 +270,7 @@ protocol/
 
 - 仕様の正は `spec/` に置く。**生成物は消費側に置く**（Python は `lib/sflog/schema.py`、参照文書は
   `docs/reference/`）。`protocol/generated/` は置かない
-- 「正」を名乗る仕様には整合検査を付ける。`flight_log.yaml` は `gen_flight_log.py --check`、
+- 「正」とする仕様には整合検査を付ける。`flight_log.yaml` は `gen_flight_log.py --check`、
   `messages.yaml` は `check_messages.py`、`thrust_excitation.yaml` は `gen_thrust_excitation.py --check`。いずれも CI（§14）で実行する
 - `espnow_tdma.yaml` は firmware 実装から書き起こした文書であり、生成・検査の対象ではない
 
@@ -338,14 +338,14 @@ tools/
 
 ```
 lib/
-├── sfcli/         # sf CLI 本体（commands/, utils/, assets/vendor/blockly = sf blocks の UI。UI が育てば lib/sfblocks/ へ独立）
+├── sfcli/         # sf CLI 本体（commands/, utils/, assets/vendor/blockly = sf blocks の UI。UI が大きくなれば lib/sfblocks/ へ独立）
 ├── sflog/         # フライトログ一式のスキーマと読み書き（schema.py は生成物、§5）
 └── stampfly/      # Tello 風 Python SDK（`tools/stampfly_py/` との二系統を整理中。`docs/plans/repository-cleanup-candidates.md` C1）
 ```
 
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
 
-- 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API を話す `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
+- 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。

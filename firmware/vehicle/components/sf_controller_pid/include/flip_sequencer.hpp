@@ -34,14 +34,14 @@
  *                                                                        v
  *                                                                    Recover
  *
- * Brake ALWAYS terminates (INV-2: finite-duration sequence, single exit to the
+ * Brake ALWAYS terminates (INV-2: finite-duration sequence, single hand-off to the
  * normal law). It hands off to Recover on whichever comes first: the measured
  * rate has fallen to handoff_rate_dps (at ANY rotation angle — an aborted flip
  * that stopped at 80..210 deg must still be recovered), the rotation angle
  * reached handoff_force_deg, or brake_timeout_ms elapsed. Recover levels the
  * craft from ANY attitude (quaternion-based tilt error, see levelError()) and
  * keeps thrust from pushing it down while inverted (recoverThrustN()).
- * Brake は必ず終了する（INV-2: 有限時間のシーケンス、通常則への出口は単一）。
+ * Brake は必ず終了する（INV-2: 有限時間のシーケンス、通常則への移行は 1 か所）。
  * 次のうち最初に成立したもので Recover へ引き渡す: 計測レートが
  * handoff_rate_dps まで落ちた（回転角に「関係なく」— 80〜210° で止まった
  * 打ち切りでも回復させる必要がある）、回転角が handoff_force_deg に到達、
@@ -213,7 +213,7 @@ public:
         // レートのみのフェーズ（Spin/Brake）で PidController が掛けるヨートルク
         // 上限 [N·m]（param flip.spin_yaw_torque_limit_nm）。ヨーは 1 モータあたり
         // τ/(4κ) の推力差を要するため、無制限のヨーループは回転軸に必要な
-        // ミキサーの余裕を食う（SILS: これでピッチの減速が失敗する）。
+        // ミキサーの余裕を使い切る（SILS: これでピッチの減速が失敗する）。
         // 列生成器自身ではなく PidController が使う。
         float spin_yaw_torque_limit_nm = 0.3e-3f;
 
@@ -262,7 +262,7 @@ public:
         // Attitude-loop handoff conditions (plan §3.2/§3.3/§3.5): the craft
         // leaves Brake for Recover as soon as its MEASURED rate has decayed
         // below handoff_rate_dps — at ANY rotation angle (a condition "and past
-        // 290 deg" is not used: it strands an aborted flip in Brake for good,
+        // 290 deg" is not used: it leaves an aborted flip in Brake permanently,
         // as seen in a hardware flip test) — or unconditionally past
         // handoff_force_deg (360: the rotation is complete; backstop if the rate never
         // decays), or after brake_timeout_ms (backstop in time; Brake cannot last forever).
@@ -271,7 +271,7 @@ public:
         // 姿勢ループへの引き渡し条件（plan §3.2/§3.3/§3.5）: 「計測」レートが
         // handoff_rate_dps 未満に落ちたら、回転角に「関係なく」Brake→Recover
         // （「290° 超えかつ」の条件は使わない: 打ち切り後の機体を Brake に
-        // 永久に取り残す — 実機宙返り試験で確認）。または handoff_force_deg
+        // 永久に留め続ける — 実機宙返り試験で確認）。または handoff_force_deg
         // を過ぎたら無条件（360°: 回転完了。レートが落ちない場合の安全弁）、または
         // brake_timeout_ms 経過（時間側の安全弁。Brake は永久には続かない）。計画プロファイルでは
         // 角度が 360° に達した時点でも計測レートは約 250 deg/s 残る（波形の遅れ）ため、通常は
@@ -289,7 +289,7 @@ public:
         // the IMU saturating, NOT against the commanded spin overshooting. The
         // BMI270 is configured for +-2000 deg/s (kGyroRangeDps); above that the
         // reading clips, the integrated rotation angle is underestimated and the
-        // rate loop sees a wrong error. The limit sits just under the range
+        // rate loop receives a wrong error. The limit sits just under the range
         // (97.5 %) and must be exceeded for kGyroAbortConsecutiveSamples cycles in
         // a row, so a normal overshoot (hardware: 1909 dps against a
         // 1500 dps command) or a single noisy sample does not trip it. On trip
@@ -298,12 +298,12 @@ public:
         // ジャイロ飽和の打ち切り（param flip.gyro_abort_dps）: IMU の飽和への
         // 保護であり、指令に対するスピンの行き過ぎへの保護ではない。BMI270 は
         // ±2000 deg/s 設定（kGyroRangeDps）で、これを超えると出力が上限値で固定され、
-        // 積算回転角が過小になりレートループは誤った誤差を見る。上限はレンジ
+        // 積算回転角が過小になりレートループは誤った誤差を入力として受け取る。上限はレンジ
         // 直下（97.5 %）に置き、kGyroAbortConsecutiveSamples 周期連続で超えた
         // ときだけ作動するので、通常のオーバーシュート（実機:
         // 指令 1500 dps に対し 1909 dps）や単発のノイズでは作動しない。作動時は
         // Brake へ（指令→0）: 真のレートがセンサの範囲外にあり、スピンを続けるのは
-        // 目隠し飛行になるため。
+        // 回転レートを測れないまま飛ぶことになるため。
         float gyro_abort_dps     = 1950.0f;
 
         // Execution-condition gates C2-C7 (flip-maneuver-plan.md §3.1),
@@ -385,12 +385,12 @@ public:
     /// True once the terminal Phase::Done is reached; `result` is the
     /// outcome. `result` is filled EVERY call (even before Done, and even
     /// after reset() returns this to Idle) so a caller publishing it as
-    /// telemetry (ControllerStatus.flip_result) always sees the last known
+    /// telemetry (ControllerStatus.flip_result) always reads the last known
     /// outcome, not a transient None right after Done clears.
     /// 終端 Phase::Done に達したら true。`result` は毎回書き込む（Done 到達
     /// 前でも、reset() で Idle に戻った後でも）— テレメトリ
     /// （ControllerStatus.flip_result）として発行する側が、Done 直後の
-    /// 一過性 None ではなく常に最後の結果を見られるようにするため。
+    /// 一過性 None ではなく常に最後の結果を読めるようにするため。
     bool done(FlipResult& result) const;
 
     /// Current phase (telemetry/tests). / 現在のフェーズ（テレメトリ/テスト用）。

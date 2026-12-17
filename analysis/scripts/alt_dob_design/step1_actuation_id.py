@@ -526,10 +526,10 @@ def dc_gain_check(d, flight_window):
     flight window (minus 3s edges). Independent of the noisy frequency-domain
     weighted-LS fit (no delay/phase sensitivity at all) -- used as a sanity
     bound on g, since step2b's grid-search g varies wildly (0.78-9.0 across
-    model variants / per-log subsets, see report) and is not trusted.
+    model variants / per-log subsets, see report) and is not used.
     周波数領域の重み付き最小二乗フィットに依存しない単純なDCゲイン検算
     （位相・遅れに一切依存しない）。2bのグリッドサーチgが変動大（0.78～9.0）で
-    信用できないため、gの妥当性チェックに使う。"""
+    採用できないため、gの妥当性チェックに使う。"""
     imu = d["imu"]
     t = imu["ts"]
     accel_corr = bias_corrected_accel(imu)
@@ -1188,7 +1188,7 @@ def main():
     # 遅れLは離陸イベント（大振幅・高SNR・自由落下や着地衝撃の混入なし）の平均、
     # 遅れTはtools/sysid/defaults.pyのモータ時定数実測値（データフィットでなく
     # 独立測定値）、g=1は既存d_ext_kinの流儀（推力を額面通り使う）に合わせた
-    # ——2b の周波数領域フィットは上で「信用できない」と結論しているため使わない。
+    # ——2b の周波数領域フィットは上で「採用できない」と結論しているため使わない。
     L_takeoff = [ev["delay_crossing_s"] for ev in events
                  if "takeoff" in ev["label"] and ev["delay_crossing_s"] is not None]
     L_time_domain = float(np.mean(L_takeoff)) if L_takeoff else TAU_M_REF

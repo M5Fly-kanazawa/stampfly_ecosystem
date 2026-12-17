@@ -41,7 +41,7 @@
  *
  * @design requirements.md §7 — Data Stream（解析用・全レート・UDP）       [OK]
  * @design architecture.md §5 — ログフロー: Data Stream                    [OK]
- * @design detailed_design.md §8 — Log sink: WiFi exit (text log), status packet v4  [OK]
+ * @design detailed_design.md §8 — Log sink: WiFi output (text log), status packet v4  [OK]
  */
 
 #pragma once

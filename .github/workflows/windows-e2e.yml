@@ -92,7 +92,7 @@ jobs:
       PYTHONIOENCODING: 'utf-8'
       # ESP-IDF version, extracted below into GITHUB_ENV; used as the cache
       # key so a version bump in scripts/installer.py naturally invalidates
-      # the old cache instead of silently reusing a stale toolchain.
+      # the old cache instead of reusing a stale toolchain without a warning.
       # ESP-IDFバージョンは下のステップでGITHUB_ENVへ抽出する。キャッシュ
       # キーに使うことで、scripts/installer.py側のバージョン更新が
       # 古いツールチェーンキャッシュを警告なしに使い回すことなく自然に

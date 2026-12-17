@@ -16,7 +16,7 @@
  * way round, or not at all (a 360-degree turn has error 0). The API therefore never hands the
  * controller the final heading of a large turn at once. It keeps the target a bounded LEAD ahead of the
  * measured heading, in the commanded direction, and moves it toward the final heading as the
- * craft turns; the error the controller sees stays below 180 degrees for every angle, and
+ * craft turns; the error the controller receives stays below 180 degrees for every angle, and
  * a turn of at most the lead is the single step it always was. All angles go through
  * this one rule (no special case for large angles). Headings here are UNWRAPPED: a running
  * angle that keeps counting past +-pi, so "how far is left to turn" is a plain difference.
@@ -25,7 +25,7 @@
  * 制御器は誘導ヨー目標へ「最短経路」で回る: 誤差（目標 - 向き）を [-pi, +pi] に折り返すため、
  * 180 度以上先の目標は逆回りで到達するか、到達しない（360 度の回頭は誤差 0）。そこで API は
  * 大きな回頭の最終の向きを一度に渡さない。目標を、測った向きから指令の向きへ有限の「先行量」
- * だけ先に置き、機体が回るにつれて最終の向きへ進める。制御器が見る誤差はどの角度でも 180 度
+ * だけ先に置き、機体が回るにつれて最終の向きへ進める。制御器に入力される誤差はどの角度でも 180 度
  * 未満に収まり、先行量以下の回頭はこれまでどおり 1 回の設定で済む。全ての角度がこの 1 つの規則を
  * 通る（大角度だけの特別扱いは無い）。ここでの向きは「アンラップ」した値: ±pi を越えて数え続ける
  * 角度で、「あと何度回るか」が単なる差になる。

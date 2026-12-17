@@ -59,7 +59,7 @@
  *
  * 問題3（観測の空き）: 「呼び出し側」が 35.8 分以上観測をやめる（例: 判定を ARM 中しか
  * 動かさない）と、2 回の観測の間の経過は小さなモジュラ差として有効でなくなる。そこで監視器は、
- * 時間が kClockSkewToleranceUs を超えて負に見える観測の空きと、それほど遠い未来に見える時刻印を
+ * 時間が kClockSkewToleranceUs を超えて負として現れる観測の空きと、それほど遠い未来を指す時刻印を
  * 「停止」（飽和）と扱う。最初の観測でも同じ。71.6 分以上の空きは小さな値に戻り検出できない:
  * 呼び出し側は、判定が要るときだけでなく、飛行状態（ARM/DISARM）に関わらず毎周期観測すること。
  *
@@ -144,12 +144,12 @@ public:
 
     /// True when no new sample has arrived for window_us or longer (age == window is already
     /// silent: strict "<" for fresh), or when no sample has ever arrived / observe() was never
-    /// called. Judges only WHEN samples arrive, never WHAT they say: a sensor that keeps
+    /// called. Judges only WHEN samples arrive, never WHAT they contain: a sensor that keeps
     /// delivering "out of range" samples is NOT silent (a separate judgement,
     /// detailed_design.md §3.1).
     /// window_us 以上新サンプルが無ければ true（経過 == window はすでに停止: fresh は厳密な "<"）。
     /// 一度もサンプルが無い・observe() が一度も呼ばれていない場合も true。判定するのはサンプルが
-    /// 「いつ」届くかだけで、「何を」言っているかは見ない: 「範囲外」のサンプルを出し続けるセンサは
+    /// 「いつ」届くかだけで、「何を」示しているかは判定しない: 「範囲外」のサンプルを出し続けるセンサは
     /// 出力停止ではない（別の判定。detailed_design.md §3.1）。
     bool isSilent(uint32_t window_us) const { return silent_for_us_ >= window_us; }
 
@@ -171,9 +171,9 @@ private:
     }
 
     // Silent time of a NEW sample: its signed age, 0 within the jitter tolerance ahead of now,
-    // saturated when the stamp looks further ahead (an age of 35.8 min or more wrapped negative).
+    // saturated when the stamp is further ahead (an age of 35.8 min or more wrapped negative).
     // 新サンプルの停止時間: 符号付きの経過。now より揺れの許容以内の先なら 0、それより先に
-    // 見える（35.8 分以上の経過が負に巻き戻った）なら飽和。
+    // なる（35.8 分以上の経過が負に巻き戻った）なら飽和。
     static constexpr uint32_t ageOfNewSampleUs(uint32_t now_us, uint32_t timestamp_us)
     {
         const int32_t age_us = timestampAgeUs(now_us, timestamp_us);

@@ -241,7 +241,7 @@ detailed_design.md は §8 まで・architecture.md は §7 までしか存在�
 
 | 項目 | 決定 | 実装 | コミット |
 |------|------|------|---------|
-| failsafe 安全閾値（§9, NG×3） | **コードを要件に合わせる** | impact 4.0→3.0G、gyro 1000→800dps、LiPo 警告 3.3→3.4V、連続2回デバウンス（consecutive_count=2）を実装。critical 3.0V 緊急着陸は追加安全網として維持 | `10b96d1` |
+| failsafe 安全閾値（§9, NG×3） | **コードを要件に合わせる** | impact 4.0→3.0G、gyro 1000→800dps、LiPo 警告 3.3→3.4V、連続2回デバウンス（consecutive_count=2）を実装。critical 3.0V 緊急着陸は追加の保護として維持 | `10b96d1` |
 | esp_netif STA 所有（NG×1） | **board 所有に統一** | board::init() が STA netif を生成し `sta_netif()` で公開、comm は借用に変更（自前生成を撤去）。SILS に esp_wifi_default.h shim 追加 | `a7810a3` |
 | bias freeze/unfreeze（NG×2） | 設計§3 注3（見送り）に整合 | タグを「capability retained, NOT wired (dropped)」に書き換え（コードは見送り決定どおり no-op 残置）→ [OK] | （本バッチ） |
 

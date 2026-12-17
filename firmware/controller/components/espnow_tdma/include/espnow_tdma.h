@@ -114,11 +114,11 @@ esp_err_t tdma_start(void);
 // ペアリング候補表
 //
 // While pairing is in progress the controller no longer adopts the first
-// PairingPacket it hears. Instead, every vehicle heard while scanning is
+// PairingPacket it receives. Instead, every vehicle received while scanning is
 // upserted into this small fixed-size table (keyed by MAC) so main.cpp can
 // show a selectable list on the LCD and let the user confirm which vehicle
 // to adopt.
-// ペアリング中は「最初に受信した1通」を無条件採用しない。走査中に聞こえた
+// ペアリング中は「最初に受信した1通」を無条件採用しない。走査中に受信した
 // 全ての機体をこの固定長の表（MACをキーに更新）へ集め、main.cppがLCDに
 // 選択可能な一覧として表示し、利用者がどの機体を採用するか確定できるように
 // する。

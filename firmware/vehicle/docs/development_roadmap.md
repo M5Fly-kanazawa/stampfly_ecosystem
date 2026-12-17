@@ -90,7 +90,7 @@ Model Fidelity（物理モデルが現実とどれだけ合っているか）を
 | **計測の直接性** | ジャイロ生値 = 制御対象の状態量（バイアス補正のみで使える） |
 | **励振の任意性** | パイロットが任意波形で軸を励振できる。Step / Sine / Doublet を手動で打てる |
 | **誤差の即時可観測性** | 機体の挙動 = スティック指令 か否かが、観測者にも操縦者にも瞬時に分かる |
-| **被疑成分の少なさ** | 不一致が出たら原因は (a) プラント (Ixx/モータ) か (b) レート PID のどちらか。切り分けが容易 |
+| **原因候補の少なさ** | 不一致が出たら原因は (a) プラント (Ixx/モータ) か (b) レート PID のどちらか。切り分けが容易 |
 
 ### 段階的同定（Layer-by-Layer Identification）
 
@@ -123,15 +123,15 @@ Layer 4: POSITION_HOLD                 ← + Flow + 位置PID
 
 ## 4. フェーズ計画
 
-> vehicle 開発全体の順序は **① SILS を作る → ② vehicle 開発を再開 → ③ SILS 上で飛ばす → ④ 実機テスト**。Phase 0 は更地化（達成済み）、Phase 1 が物理ベース SILS の再構築（最優先）、Phase 2 以降が実機ブリングアップと飛行・教材化である。
+> vehicle 開発全体の順序は **① SILS を作る → ② vehicle 開発を再開 → ③ SILS 上で飛ばす → ④ 実機テスト**。Phase 0 は旧実装の削除（達成済み）、Phase 1 が物理ベース SILS の再構築（最優先）、Phase 2 以降が実機ブリングアップと飛行・教材化である。
 
-### Phase 0: クリーンスレート（達成済みの確認）
+### Phase 0: 旧実装の削除状態（達成済みの確認）
 
 - 設計6文書完成（requirements / architecture / detailed_design / coding_and_education / hardware_init / 本書）
 - vehicle スケルトン + 全14タスク + 全コンポーネントの代替実装 + ESKF/PID 新規実装
 - **旧 SILS の実績は含めない（RESET_PLAN §12 / P0）。** 旧 SILS（`quad_physics`／`sils_main.cpp`／`flight_scenario_test.cpp` 等）に紐づく実績（L1〜L4 検証、姿勢2.27°／高度44mm など）は、現在の SILS のものではないので**現在の実績には含めない**。旧 SILS の記録は git 履歴と `implementation_log.md` にある。
 
-**合格基準:** 達成済み（更地・workshop 無傷・sf CLI 健全・ビルド可）。
+**合格基準:** 達成済み（旧実装の削除・workshop 変更なし・sf CLI 健全・ビルド可）。
 
 ---
 
@@ -139,7 +139,7 @@ Layer 4: POSITION_HOLD                 ← + Flow + 位置PID
 
 **本フェーズの作り方の詳細は `simulator/sils/RESET_PLAN.md`（P1〜P4）が正。** ここでは vehicle 開発全体の中での位置づけと合格基準だけを示す。
 
-**目的:** まだ一度も飛んでいない vehicle を、ハードを壊さず PC 上で検証できる、**物理ベース・アルゴリズム非依存**の SILS ベンチを更地から作る。
+**目的:** まだ一度も飛んでいない vehicle を、ハードを壊さず PC 上で検証できる、**物理ベース・アルゴリズム非依存**の SILS ベンチを旧実装の削除後に作る。
 
 | ID | 作業 | 対応（RESET_PLAN） |
 |----|------|------------------|
@@ -210,7 +210,7 @@ Layer 4: POSITION_HOLD                 ← + Flow + 位置PID
    - 低周波残差 → プラントモデル誤差（Ixx, motor τ, mixer 係数）
    - 高周波残差 → センサノイズモデル誤差
    - DC オフセット → バイアスキャリブレーション誤差
-4. SILS で再現する → ソフトが原因。SILS で再現しない → ハード/タイミング/通信（SILS で扱えない範囲）、または物理モデルが甘い → Phase 5（Model Fidelity 向上）へ
+4. SILS で再現する → ソフトが原因。SILS で再現しない → ハード/タイミング/通信（SILS で扱えない範囲）、または物理モデルの精度が足りない → Phase 5（Model Fidelity 向上）へ
 
 **合格基準:** ACRO ホバーでの gyro RMS が SILS 予測 ±50% 以内、ステップ応答の立ち上がり時定数が ±20% 以内。
 
@@ -366,7 +366,7 @@ Raising Model Fidelity (how well the physics matches reality) begins **only afte
 
 ---
 
-## 3. Plant Identification Strategy — ACRO Rate Control as Foundation
+## 3. Plant Identification Strategy — ACRO Rate Control as the Starting Point
 
 ### Core Idea
 
@@ -374,17 +374,17 @@ Raising Model Fidelity (how well the physics matches reality) begins **only afte
 
 ### Why
 
-| Aspect | Why ACRO wins |
+| Aspect | Why ACRO comes first |
 |--------|--------------|
 | **Simplest control structure** | Inner-loop rate PID only. No estimator, outer loop, or cascade coupling |
 | **Direct measurement** | Raw gyro = controlled state. Bias correction is the only post-processing |
 | **Arbitrary excitation** | Pilot can hand-inject step / sine / doublet on any axis |
 | **Immediate observability** | Mismatch between stick command and aircraft motion is obvious to pilot and observer |
-| **Few suspects** | If something is off, it is either (a) plant (Ixx / motor) or (b) rate PID. Easy to localize |
+| **Few candidate causes** | If something is off, it is either (a) plant (Ixx / motor) or (b) rate PID. Easy to localize |
 
 ### Layer-by-Layer Identification
 
-ACRO confirms the foundation; higher layers stack one at a time. Each layer's pass is the next layer's prerequisite.
+ACRO confirms the starting point; higher layers stack one at a time. Each layer's pass is the next layer's prerequisite.
 
 ```
 Layer 1: ACRO (rate)             ← plant + rate PID + gyro
@@ -410,7 +410,7 @@ Each layer is first validated against the **physics-truth SILS** (RESET_PLAN) an
 
 Overall order: **① build the SILS → ② resume vehicle development → ③ fly in SILS → ④ real flight.**
 
-- **Phase 0**: Clean slate (achieved) — design docs + skeleton + ESKF/PID done; results of the old SILS (L1–L4, 2.27°/44 mm) are not part of the current results.
+- **Phase 0**: Old code removed (achieved) — design docs + skeleton + ESKF/PID done; results of the old SILS (L1–L4, 2.27°/44 mm) are not part of the current results.
 - **Phase 1**: Rebuild the physics-based SILS (highest priority) — per RESET_PLAN P1–P4: integrate MuJoCo, rebuild the ESP-IDF shim, run the real loop on the host, finish the firmware last mile (mixer, motor output, estimator/controller factory, `@design` → `[OK]`). Gate: current ESKF+PID hovers in SILS + a complementary filter swaps in with no bench change.
 - **Phase 2**: HAL connection (hardware starts operating)
 - **Phase 3**: First real flight — ACRO identification (key milestone)

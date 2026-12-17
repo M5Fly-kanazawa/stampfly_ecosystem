@@ -306,7 +306,7 @@
     // transforms never touch, so they stay in the same fixed design-
     // canvas units as availableH (body.clientHeight) regardless of the
     // actual browser window size. Comparing a GBCR height (viewport-
-    // scaled) against a clientHeight (design-canvas units) silently
+    // scaled) against a clientHeight (design-canvas units)
     // shrunk slides that didn't need it whenever the capture window
     // wasn't exactly 1280x720.
     // getBoundingClientRect().height ではなく offsetHeight を使う:

@@ -16,7 +16,7 @@
  * Everything ELSE about the control cycle — IMU-notify wait + watchdog, the
  * ARM safety gate, and the 400Hz Data Stream — follows vehicle/tasks/control_task.cpp
  * as closely as possible, because that pipeline is what the rest of the reused
- * vehicle tasks (ImuTask, TelemetryTask, ...) expect to exchange data with.
+ * vehicle tasks (ImuTask, TelemetryTask, ...) assume when exchanging data.
  *
  * vehicle の ControlTask（sf::PidController）を、学習者の setup()/loop_400Hz()
  * （workshop_api.hpp / user_code.cpp）を呼ぶ薄いシェルに置き換える。制御周期の
@@ -139,11 +139,11 @@ static bool s_failsafe_latch = false;
 
 /// Consume controller_command FACTs (StateManager transition callbacks,
 /// architecture.md §4). WorkshopControlTask has no controller object to reset/
-/// reconfigure — it only cares about the two verbs that affect the motor
+/// reconfigure — it only handles the two verbs that affect the motor
 /// safety gate below.
 /// controller_command の事実を消費する（StateManager 遷移コールバック,
 /// architecture.md §4）。WorkshopControlTask にはリセット/再構成すべき制御器
-/// オブジェクトが無い — 下のモータ安全判定に関わる 2 つの verb だけを見る。
+/// オブジェクトが無い — 下のモータ安全判定に関わる 2 つの verb だけを扱う。
 static void processControllerCommands()
 {
     sf::ControllerCommand cmd;

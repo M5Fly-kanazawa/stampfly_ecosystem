@@ -257,10 +257,10 @@ sf build vehicle && sf flash vehicle -m
 
 ### WiFi テレメトリー
 
-機体は WiFi 上で UDP だけを話す（WebSocket・HTTP のサーバは無い）。接続のしかたと全ポートは
+機体は WiFi 上で UDP だけに対応する（WebSocket・HTTP のサーバは無い）。接続のしかたと全ポートは
 [Tello 互換 API リファレンス](architecture/tello-api-reference.md)を参照。
 
-| 用途 | ポート | PC 側の入口 |
+| 用途 | ポート | PC 側のコマンド |
 |-----|-------|------------|
 | 飛行コマンド・問い合わせ（Tello 風テキスト） | UDP 8889 | `sf takeoff`・`sf land`・`sf battery` など（[飛行コマンド](commands/flight-commands.md)） |
 | 状態の表示（50Hz） | UDP 5005 | `sf telemetry`（`--web` でブラウザ表示） |
