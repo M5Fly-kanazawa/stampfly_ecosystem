@@ -89,12 +89,12 @@ sf::SensorHealth buildSensorHealth(uint32_t now_us)
     // present once running; its timestamp comes from its RingBuffer topic, whose
     // latest() does NOT consume (safe to read here). The 6 Optional sensors use the
     // BSP last-update registry (set_sensor_update) because their Queue-policy topics
-    // are consumed by the fusion task — a second reader would consume data (R5).
+    // are consumed by the fusion task — a second reader would take samples away from the fusion task (R5).
     // （発行ビット, 最終 publish 時刻 [us], present）。IMU は Critical で起動中は常在。
     // タイムスタンプは RingBuffer トピックから取得し、その latest() は消費しない
     // (ここで読んで安全)。Optional な6センサは BSP の last-update レジストリ
     // (set_sensor_update) を使う — Queue 方式トピックは融合タスクが消費するため、
-    // 2番目の読者がデータを消費する (R5)。
+    // 2 番目の読み手が融合タスクの分のサンプルを取ってしまう (R5)。
     const struct { SensorId id; uint32_t ts; bool present; } entries[] = {
         {SensorId::Imu,   sf::sensor_imu.latest().timestamp,        true},
         {SensorId::Mag,   board::sensor_last_update_us(BoardId::Mag),      board::sensor_present(BoardId::Mag)},

@@ -13,7 +13,7 @@
  *        ログシンク（log_sink.hpp 参照）: ESP_LOG の呼び出し側はコピーするだけ。コンソールへ書くのは
  *        LogTask、WiFi 取得を送るのは TelemetryTask
  *
- * Time added to an ESP_LOG caller by the WiFi output, worst case: one more memcpy of at most
+ * Time added to an ESP_LOG caller by the WiFi output path, worst case: one more memcpy of at most
  * kMaxLineBytes + 8 bytes (about 2 microseconds at the ESP32-S3 copy speed of 200 MB/s, well under 1
  * microsecond for a typical 100-byte line) and one read of esp_timer (below 1 microsecond), inside the
  * critical section that already exists. Both are bounded by the line length limit; with no capture
@@ -24,7 +24,7 @@
  * 取得が有効でない間に足されるのは真偽値の読み出し 1 回だけ。
  *
  * @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console or the network  [OK]
- * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two outputs of one sink     [OK]
+ * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two output paths of one sink     [OK]
  */
 
 #include "log_sink.hpp"

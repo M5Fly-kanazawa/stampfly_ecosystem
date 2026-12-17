@@ -60,7 +60,7 @@
 | 項目 | 事実 |
 |------|------|
 | MCU | ESP32-S3-WROOM-1U-N16R8（外部アンテナ、フラッシュ 16MB）+ STM32G031G8U6（I2C スレーブ、電源管理） |
-| STM32 の自律性 | 起動時に I2C 初期化より前に ESP32 電源・LED 電源・充電を ON。側面ボタン（単押し = ESP32 リセット、二度押し = 電源 OFF、3 秒長押し = ダウンロードモード）を自律処理。ESP32 からの動作確認の信号は不要 |
+| STM32 の自律性 | 起動時に I2C 初期化より前に ESP32 電源・LED 電源・充電を ON。側面ボタン（単押し = ESP32 リセット、二度押し = 電源 OFF、3 秒長押し = ダウンロードモード）を自律処理。ESP32 からのハートビート信号は不要 |
 | 公式 ESP32 ファーム | `m5stack/M5PowerHub-UserDemo`（MIT）。ESP-IDF v5.4.1、自前コード約 6,200 行。`app`（表示・ボタン・設定）と `main/hal`（ESP32 固有）に層分け。依存: arduino-esp32 3.2.0（IDF コンポーネント）、asynctcp、espasyncwebserver、mooncake（独自スクリプトで取得） |
 | 無線の使い方 | 未設定時: AP「PowerHub-XXXX」（チャンネル 1 固定）+ BLE（BluFi）で 10 秒間設定を待つ。設定済み: 家庭ルータへ STA 接続しクラウド（MQTT）へ送信。Wi-Fi スキャンあり。**ESP-NOW は 0 件** |
 | ボタン UI | SELECT/OK で設定モードに入り、USB/UART/BUS/I2C の電源を巡回選択して ON/OFF。LED で状態表示。SELECT 4 秒長押しで工場出荷状態 |

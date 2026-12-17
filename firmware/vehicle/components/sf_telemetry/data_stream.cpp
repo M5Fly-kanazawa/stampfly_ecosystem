@@ -65,7 +65,7 @@
 #include "topics.hpp"
 #include "params.hpp"
 #include "failsafe_status_guard.hpp"   // isFailsafeStatusStaleForDisplay()
-#include "log_sink.hpp"   // text-log output of the log sink / ログシンクのテキストログ側の出力
+#include "log_sink.hpp"   // text-log output path of the log sink / ログシンクのテキストログ側の出力経路
 
 static const char* TAG = "DataStream";
 
@@ -136,7 +136,7 @@ void DataStream::update()
 
     // Drain the ring: nominal 8 samples per 50Hz cycle; a delayed cycle has
     // more samples and emits several packets (catch-up, loss-prevention #4).
-    // リング排出: 公称は 50Hz 周期あたり 8 件。遅れた周期は多めに溜まっていて複数
+    // リング排出: 公称は 50Hz 周期あたり 8 件。遅れた周期ではリングに多めに溜まっていて複数
     // パケットを送る（追いつき、欠損防止④）。
     LogStreamSample sample;
     while (log_stream.read(sample)) {
@@ -223,9 +223,9 @@ void DataStream::startStream(const sockaddr_in& client)
     // リングは誰も排出しない間（取得なし）も溢れを数える: ここから先の欠落だけを報告する。
     log_stream_overflow_base_ = log_stream.overflowCount();
 
-    // The WiFi output of the log sink starts empty, BEFORE the next line is logged, so the capture's
+    // The WiFi output path of the log sink starts empty, BEFORE the next line is logged, so the capture's
     // first text line is the one below.
-    // ログシンクの WiFi 側の出力は空から始める。次の行を出す「前」に行うので、取得の最初のテキスト行は下の行になる。
+    // ログシンクの WiFi 側の出力経路は空から始める。次の行を出す「前」に行うので、取得の最初のテキスト行は下の行になる。
     log_sink::setWifiCapture(true);
 
     ESP_LOGI(TAG, "Capture START → client registered (50 pkt/s, ~48 KB/s)");

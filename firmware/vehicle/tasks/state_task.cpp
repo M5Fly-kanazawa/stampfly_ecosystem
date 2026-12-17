@@ -1175,10 +1175,10 @@ void StateTask(void* pvParameters)
 
             // Mirror battery alerts onto notify_command so NotifyTask can sound the
             // buzzer. Notify cannot read system_alert (this task owns that shared
-            // queue; a second reader would consume failsafe events), so we forward.
+            // queue; a second reader would take failsafe events away from the consumer), so we forward.
             // 電池アラートを notify_command に転送し NotifyTask がブザーを鳴らせるように
             // する。Notify は system_alert を読めない (本タスクが所有する共有キューで、
-            // 二重消費は failsafe イベントの一部を取得できなくする) ため、ここで転送する。
+            // 2 番目の読み手が failsafe のイベントを取ってしまい本来の受け手に届かない) ため、ここで転送する。
             if (alert.type == static_cast<uint8_t>(sf::AlertType::LOW_BATTERY) ||
                 alert.type == static_cast<uint8_t>(sf::AlertType::USB_POWER)) {
                 sf::notify_command.publish(

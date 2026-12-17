@@ -21,7 +21,7 @@
  *     barometer interface, the magnitude limit.
  *  3. BlindDescent (PI under a thrust ceiling below the weight) on a 1-D vertical plant with a motor lag: the thrust never
  *     exceeds the ceiling whatever the velocity estimate says, landing for a support-thrust error up to the margin,
- *     the constant ceiling after the time for using the estimate, an old estimate, a support thrust above the margin ending by the late fall,
+ *     the constant ceiling after the kVerticalVelocityTrustS time limit, an old estimate, a support thrust above the margin ending by the late fall,
  *     the thrust limits and the anti-windup, the late-fall time over one landing, the thrust ratio the touchdown detector reads.
  *  4. BlindTouchdownDetector: impact alone, stillness alone, steady descent, impact then stillness,
  *     each of the three stillness conditions, the bounce, reset, in-flight vibration, and the second path (the floor holding
@@ -38,7 +38,7 @@
  *     固定されたまま）、ESKF の引き継ぎ（整定時間だけ自由になるまで従わず、その後従い、B を学習）、ToF の出力停止で積分に
  *     戻ること、使えない読み、気圧計のインタフェース、大きさの制限。
  *  3. BlindDescent（重さ未満の推力の上限の下での PI）をモータの遅れ付きの 1 次元鉛直プラントで: 速度推定が何でも推力が
- *     上限を超えないこと、余裕までの支持推力の誤差での着地、推定を使う時間を過ぎた後の一定の上限、古い推定、余裕を超えた
+ *     上限を超えないこと、余裕までの支持推力の誤差での着地、kVerticalVelocityTrustS の時間を過ぎた後の一定の上限、古い推定、余裕を超えた
  *     支持推力が後半の低下で終わること、推力の制限とアンチワインドアップ、後半の低下の時間が 1 回の LANDING で通算
  *     されること、接地検出器が読む推力比。
  *  4. BlindTouchdownDetector: 衝撃だけ、静止だけ、定常の降下、衝撃のあとの静止、静止の 3 条件それぞれ、

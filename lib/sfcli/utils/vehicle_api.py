@@ -45,7 +45,7 @@ API_PORT = 8889  # kApiPort in api_task.cpp
 # 機体が受け付ける範囲
 # ---------------------------------------------------------------------------
 MOVE_MIN_CM = 10          # kMoveMinCm: below this the vehicle answers "error out of range"
-MOVE_MAX_CM = 300         # kMoveMaxCm: above this the vehicle shortens the move without any reply
+MOVE_MAX_CM = 300         # kMoveMaxCm: above this the vehicle shortens the move and still replies "ok"
 ROTATE_MIN_DEG = 1        # kRotateMinDegrees
 ROTATE_MAX_DEG = 360      # kRotateMaxDegrees
 ALTITUDE_CEILING_CM = 120  # kAltitudeCeilingM = 1.2 m (flight_limits.hpp)

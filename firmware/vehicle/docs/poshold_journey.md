@@ -198,7 +198,7 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | # | 達成 | なぜすごいか |
 |---|------|------------|
 | 1 | **絶対位置センサ無しで定点ホバリング** | GPS/モーキャップ無し、床カメラ＋ToF＋IMU だけで ±6〜7cm。GPS を使う商用機と違い絶対位置の情報が無い |
-| 2 | **加速度センサの測定値の問題の原因を除いた** | 姿勢推定の最も深い原理的問題を、減重などの原因を除かず現象だけを抑える対策でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
+| 2 | **加速度センサの測定値の問題の原因を除いた** | 姿勢推定の最も深い原理的問題を、減重などの原因を残したまま現象だけを抑える対策でなく独立情報源からの運動加速度補償（α-β トラッカ）で解いた。旧実績機の「かろうじて保持」を越えた |
 | 3 | **4段カスケードの完全成立** | 位置→速度→姿勢→レートの時間スケール分離を、出力の小さいモータという制約下で両立させた |
 | 4 | **全発見が数値裏付き** | 「Ti を縮めれば直る」式の定性推測ゼロ。軸非対称バグも実効ゲイン 0.4g もフラフラ 0.43° も、すべて数値同定とログ解析で定量特定してから対策 |
 
@@ -207,7 +207,7 @@ K∈[2.8,7]・τ∈[50,300ms] でロバスト安定。実機検証：
 | 困難 | 中身 |
 |------|------|
 | **物理的な問題が制御に直接影響** | 加速度センサの測定値という原理が、位置制御の傾き動作と本質的に干渉する。制御だけ・推定だけでは解けず、両者をまたいで理解する必要があった |
-| **原因を除かず現象だけを抑える対策がすべて逆効果** | 「accel を弱める」直感は循環依存ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
+| **原因を残したまま現象だけを抑える対策がすべて逆効果** | 「accel を弱める」直感は循環依存ですべて失敗。**正しく直す** しかなく、独立情報源（フロー）という発想転換が必要だった |
 | **対称コードの非対称バグ** | ピッチだけ発散。単軸テストでは検出できず、軸別→複合の網羅テスト＋数値判定を作って初めて検出できた |
 | **SILS と実機の乖離** | SILS 完璧→実機発散。理想フロー・理想トルクの SILS は **ハード由来の権限不足を再現しない**。実機同定でプラントを作り直して設計し直す必要があった |
 | **チューニングでは解決できない限界** | 最後はモータのトルク効き 0.4〜0.7 倍というハード限界に達する。ソフトの調整で改善できなくなる地点を見極めること自体が難しい |
@@ -288,9 +288,9 @@ The gyro tracks the true (growing) tilt, but the accel update keeps pulling the 
 
 | Attempt | Idea | Why it failed |
 |---------|------|---------------|
-| Thrust-model down-weight | detect "accelerating", weight accel less | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): down-weight computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight |
+| Thrust-model down-weight | detect "accelerating", give accel less weight | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): down-weight computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight |
 | Accel-bias freeze | freeze the bias estimate | the bias was never the source; removing a DOF destabilises further |
-| Velocity-gated down-weight | weight accel less when flow speed is high | removing the accelerometer's gravity-direction correction lets gyro drift dominate (90–260 m fly-away) |
+| Velocity-gated down-weight | give accel less weight when flow speed is high | removing the accelerometer's gravity-direction correction lets gyro drift dominate (90–260 m fly-away) |
 
 **Lesson: weakening the accel always fails.** The gyro alone cannot hold attitude, so the accelerometer correction is needed; it uses the WRONG direction, so it must be CORRECTED, not weakened.
 

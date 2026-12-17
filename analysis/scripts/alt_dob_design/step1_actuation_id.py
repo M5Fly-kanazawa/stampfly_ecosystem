@@ -526,7 +526,7 @@ def dc_gain_check(d, flight_window):
     flight window (minus 3s edges). Independent of the noisy frequency-domain
     weighted-LS fit (no delay/phase sensitivity at all) -- used as a sanity
     bound on g, since step2b's grid-search g varies wildly (0.78-9.0 across
-    model variants / per-log subsets, see report) and is not used.
+    model variants / per-log subsets, see report) and is not adopted as an estimate (used only to check g).
     周波数領域の重み付き最小二乗フィットに依存しない単純なDCゲイン検算
     （位相・遅れに一切依存しない）。2bのグリッドサーチgが変動大（0.78～9.0）で
     採用できないため、gの妥当性チェックに使う。"""

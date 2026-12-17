@@ -562,7 +562,7 @@ void Comm::handleControlPacket(const ControlPacket& pkt, const uint8_t* src_mac)
     // the ground (StateTask) and binds there.
     // 未バインド（かつ非ペアリング中）: 破棄。送信機へのバインドは操縦コマンド受理の
     // 前提条件 — 未ペアの機体が任意のブロードキャスト 14 バイトパケット（ARM ビット
-    // 入り）を受け付けてはならない。起動時は NVS からバインドを復元し、新品の機体は地上で
+    // 入り）に従って動作してはならない。起動時は NVS からバインドを復元し、新品の機体は地上で
     // 自動的に Pairing へ入り（StateTask）そこでバインドする。
     if (!bound) {
         return;

@@ -202,7 +202,7 @@ N0 ノイズ下でも drift ≤ 1.3m。決定論的（同シードで byte-ident
 
 **真因**: 同定（`analysis/scripts/poshold_loop_design.py`）で、実機の「指令傾き→実測水平速度」の実効ゲインが**約 0.4 g しかない**（傾き未達＋フロー速度の過小読み）。これが内側(速度)ループ帯域を外側(位置)ループより下げ、カスケードの時間スケール分離を壊して発散。**SILS は理想フロー（K=g, ノイズ無し）ゆえ安定 = 残課題#1「入口過渡」の実機での原因はこのゲイン不足による不安定**だった。
 
-**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントに対する、原因を除かず現れた現象だけを抑える対策**。真の tight hold には**ゲイン不足の原因を除くこと**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
+**暫定対策（実装済み・SILS で既存動作の破壊なし）**: 同定プラント上で `position.vel.kp 0.8→2.0`（≈0.8·g/K、速度ループの権限回復）＋`position.pos.kp 1.0→0.3`（外ループを遅く）。K∈[2.4,9.8]・τ∈[50,300]ms でロバスト安定。実機の外乱 0.19 m/s² へのピーク偏差は約0.27m。**ただしこれは不足プラントに対する、原因を残したまま現象だけを抑える対策**。真の tight hold には**ゲイン不足の原因を除くこと**（姿勢ループの傾き達成度の確認・フロー速度スケール/ToF高さの校正）が必要 = 残課題#5（新規）。
 
 | # | 課題 | 方向性 |
 |---|------|--------|
@@ -263,9 +263,9 @@ The position cascade acts on that wrong attitude and commands more tilt → more
 
 | Attempt | Idea | Result | Why it failed |
 |---------|------|--------|---------------|
-| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, weight accel less | worse at all gains | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): the down-weight is computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight → accel keeps pulling to level |
+| **A. thrust-model down-weight** | detect "accelerating" from a thrust model, give accel less weight | worse at all gains | circular dependency (the down-weight depends on the estimate, and the estimate on the down-weight): the down-weight is computed from the estimate that already contains the error → the estimate is closer to level than the true attitude → no down-weight → accel keeps pulling to level |
 | **B. accel-bias freeze** | freeze the accel-bias estimate in flight | worse | the bias was never the source (H1); removing a DOF destabilises further |
-| **D. velocity-gated down-weight** | weight accel less when flow speed is high | diverges (90–260 m) | removing the accel REFERENCE lets the gyro drift dominate |
+| **D. velocity-gated down-weight** | give accel less weight when flow speed is high | diverges (90–260 m) | removing the accel REFERENCE lets the gyro drift dominate |
 
 **Lesson: every "weaken the accel" approach fails.** The gyro alone cannot hold attitude,
 so the accelerometer's gravity-direction correction is needed; the problem is that it points the WRONG WAY, so it must be

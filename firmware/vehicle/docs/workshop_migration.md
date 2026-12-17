@@ -177,7 +177,7 @@ bool is_armed() {
 |-----|-----|
 | HAL コピー廃止 | 30+ ファイルの二重メンテ解消、バグ修正・新機能追加が片方だけで済む |
 | 同一 estimator | Workshop と vehicle で同じ ESKF を使うため、Lesson 9 の「相補フィルタ vs ESKF 比較」が常に最新の挙動と一致 |
-| Examples への移行 | Workshop で L0 を経験した学習者が、Examples Level 1〜4 で L1/L2 へ進む流れが滑らか |
+| Examples から L1/L2 への移行 | Workshop で L0 を経験した学習者が、Examples Level 1〜4 を経て L1/L2 へ進む流れが滑らか |
 | 設計改善の伝播 | vehicle の `@design`、横断ルール R1〜R16、Topic SSOT 等が Workshop にも適用される |
 
 ---

@@ -167,7 +167,7 @@ jobs:
         # the PairingPacket constants). check_messages.py cross-checks
         # message sizes, per-field layout (name/type/offset), and flag-bit
         # constants between the two, so a hand-edit to one side that
-        # drifts from the other without a warning is caught here instead of at
+        # makes it differ from the other without any warning is caught here instead of at
         # flight time.
         # protocol/spec/messages.yaml は ESP-NOW 電文形式の SSOT（唯一の
         # 正）であり、firmware/common/protocol/include/espnow_protocol.hpp

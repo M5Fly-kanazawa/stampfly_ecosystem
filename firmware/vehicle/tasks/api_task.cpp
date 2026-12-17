@@ -1973,7 +1973,7 @@ bool publishAndAcknowledgeThrustExcitation(sf::ThrustExcitationCommand command)
         return sf::controller_status.latest().thrust_excitation_ack >= sequence;
     }, true);
     if (!acknowledged) {
-        cancelThrustExcitation();   // a request that was not received must not start later / 受理されなかった要求が後から始まってはならない
+        cancelThrustExcitation();   // a request that was not processed must not start later / 処理されなかった要求が後から始まってはならない
         reply(waitFailureText("error excitation timeout"));
     }
     return acknowledged;
@@ -2282,7 +2282,7 @@ void ApiTask(void* /*pvParameters*/)
         // 0. Guidance-cancel sync (M-3): the controller self-cancels guidance on
         // pilot stick movement or a mode change. Release our API target on the
         // FALLING edge so a subsequent move/stop/rotate is rejected until the
-        // operator re-engages with takeoff/go — keeps "the pilot has priority".
+        // operator re-engages with takeoff/go — keeps "the pilot input always takes priority".
         // 0. 誘導解除の同期 (M-3): 制御器はスティック動作やモード変更で誘導を自発解除する。
         // 立下りエッジで API 目標を解放し、operator が takeoff/go で再係合するまで後続の
         // move/stop/rotate を拒否する —「パイロット優先」を保つ。

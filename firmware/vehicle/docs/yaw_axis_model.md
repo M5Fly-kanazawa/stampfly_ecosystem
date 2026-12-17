@@ -31,7 +31,7 @@
 
 ### このドキュメントについて
 
-本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に固定され残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
+本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に達したまま動かず残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
 
 ### 対象読者
 
@@ -262,7 +262,7 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 ### About This Document
 
-This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau fixed at its lower bound, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
+This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau stuck at its lower bound, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
 
 ### Related
 

@@ -99,9 +99,9 @@ $$
 | 機構 | 何をするか | なぜ要るか |
 |------|-----------|-----------|
 | **χ² 外れ値判定（カイ二乗判定）** | 3次元観測で正規化イノベーション二乗 `rᵀS⁻¹r` が χ²(3,0.95)=7.81 を超えたら**棄却** | 衝撃・外れ値・一時的な不整合が状態に急変を与えるのを防ぐ |
-| **適応 R** | accel 姿勢更新で `R ← R·(1 + k·|a−g|²)`（k=10）。**運動加速度が大きいほど重みを下げる** | ホバー中は重みを置き、マニューバ中は弱める（急な遮断でなく連続減重） |
+| **適応 R** | accel 姿勢更新で `R ← R·(1 + k·|a−g|²)`（k=10）。**運動加速度が大きいほど重みを下げる** | ホバー中は重みを大きくし、マニューバ中は小さくする（急な遮断でなく連続減重） |
 | **active_mask による P 隔離** | off のセンサ群が触る状態は P 行列で**隔離**し、観測のたびに復活しないようにする | 観測 ON/OFF が共分散構造を壊さない |
-| **ジャイロバイアス偏差クランプ** | `b_g` を起動校正値の **±0.03 rad/s** 内にのみ更新許可（PX4流） | 磁気外乱・悪い床のフローがレートループに使うバイアスが引かれるのを有界化。上限の根拠: BMI270 温度ドリフト ~0.01rad/s に対し3倍の余裕 |
+| **ジャイロバイアス偏差クランプ** | `b_g` を起動校正値の **±0.03 rad/s** 内にのみ更新許可（PX4流） | 磁気外乱・悪い床のフローによって、レートループに使うバイアスが偏るのを有界化。上限の根拠: BMI270 温度ドリフト ~0.01rad/s に対し3倍の余裕 |
 
 **設計思想**：可観測性のために全観測をバイアスへ結合させる（クロス共分散）が、その結合が同時に誤差の混入経路にもなる。だから**結合は保ちつつ誤差の影響を有界化する**（クランプ・減重・隔離）。これが「弱めるのでなく直す／有界化する」という本プロジェクト一貫の方針。
 
@@ -338,7 +338,7 @@ A textbook ESKF breaks on hardware: the KF's weakness is that **a misbehaving "i
 | Mechanism | What it does | Why |
 |-----------|--------------|-----|
 | **χ² outlier gate** | reject a 3-D update if `rᵀS⁻¹r > χ²(3,0.95)=7.81` | stops shocks/outliers from kicking the state |
-| **Adaptive R** | accel-attitude `R ← R·(1+k·|a−g|²)` (k=10): weight less the larger the kinematic accel | weight at hover, down-weight in maneuvers (continuous, not a hard gate) |
+| **Adaptive R** | accel-attitude `R ← R·(1+k·|a−g|²)` (k=10): give less weight the larger the kinematic accel | full weight at hover, less weight in maneuvers (continuous, not a hard gate) |
 | **active_mask P-isolation** | states touched by OFF sensors are isolated in P, not revived each update | observation ON/OFF can't corrupt the covariance structure |
 | **Gyro-bias deviation clamp** | `b_g` may move only ±0.03 rad/s from the boot calibration (PX4-style) | bounds an error-affected rate-feedback bias; 3× headroom over BMI270 thermal drift |
 

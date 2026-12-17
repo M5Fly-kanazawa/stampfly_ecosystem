@@ -319,7 +319,7 @@ void TakeoffLandingMgr::trackRest(const TofData& tof)
 // path (2) cannot detect. No velocity condition: the craft's own velocity estimate is not reliable there.
 // 着陸降下が指令されている ∧ dead_zone_band_m 以内の有効な読みの後に、無効サンプルだけが dead_zone_hold_ms 続く。
 // センサは約 0.031 m より近いと「目標なし」を返すので、床に着いた機体は有効範囲を出る。確実な接地の経路 (1) と降下停滞
-// の経路 (2) では検出できない柔らかい接触（3 G 未満）の接地。速度の条件は無い: そこでは機体自身の速度推定を採用できない。
+// の経路 (2) では検出できない柔らかい接触（3 G 未満）の接地。速度の条件は無い: そこでは機体自身の速度推定は当てにならない。
 //
 // @design detailed_design.md §3 注7 — dead-zone touchdown, the third path of the landing detector [OK]
 // -----------------------------------------------------------------------------

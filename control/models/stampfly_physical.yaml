@@ -477,7 +477,7 @@ calibration_sets:
   # 2026-07-26 (backlog #2, motor ODE) simulator/sils/plant/plant.hpp sources
   # Ct/Cq/Jmp/Dm/Qf/Rm/Km/kappa directly from this set via
   # generated_params.hpp (sils_params::adopted::*) -- the legacy_motor_curve
-  # set below (Am/Bm/Cm static V-omega curve) is discontinued in plant.hpp
+  # set below (Am/Bm/Cm static V-omega curve) is removed from plant.hpp
   # entirely, replaced by the electromechanical ODE.
   # firmware/vehicle/components/sf_actuator/actuator.cpp's MOTOR_CT now
   # matches this set's adopted (provisional) Ct value -- numerically

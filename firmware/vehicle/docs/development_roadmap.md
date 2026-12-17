@@ -366,7 +366,7 @@ Raising Model Fidelity (how well the physics matches reality) begins **only afte
 
 ---
 
-## 3. Plant Identification Strategy — ACRO Rate Control as the Starting Point
+## 3. Plant Identification Strategy — ACRO Rate Control as Foundation
 
 ### Core Idea
 
@@ -384,7 +384,7 @@ Raising Model Fidelity (how well the physics matches reality) begins **only afte
 
 ### Layer-by-Layer Identification
 
-ACRO confirms the starting point; higher layers stack one at a time. Each layer's pass is the next layer's prerequisite.
+ACRO confirms the foundation; higher layers stack one at a time. Each layer's pass is the next layer's prerequisite.
 
 ```
 Layer 1: ACRO (rate)             ← plant + rate PID + gyro

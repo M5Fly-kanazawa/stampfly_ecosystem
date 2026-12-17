@@ -8,8 +8,8 @@
 
 /**
  * @file log_sink.hpp
- * @brief The log sink: one ESP_LOG entry, two outputs (the USB console and the WiFi capture)
- *        ログシンク: ESP_LOG の入力は 1 つ、出力先は 2 つ（USB コンソールと WiFi 取得）
+ * @brief The log sink: one ESP_LOG entry, two output paths (the USB console and the WiFi capture)
+ *        ログシンク: ESP_LOG の入力は 1 つ、出力経路は 2 つ（USB コンソールと WiFi 取得）
  *
  * Every ESP_LOG line of the firmware goes through one output function (sinkVprintf in log_sink.cpp).
  * A caller — any task, ImuTask and ControlTask included — only formats the line on its own stack and
@@ -19,7 +19,7 @@
  *     the Data Stream socket) takes the lines out and sends them, at most every 100 ms and a bounded
  *     number of bytes per packet, with a non-blocking sendto.
  * Both copies are made inside the same short critical section (a spin lock, not a mutex, never held
- * across a console write or a send). So the console and the WiFi capture are two outputs of the same
+ * across a console write or a send). So the console and the WiFi capture are two output paths of the same
  * sink, not two logging mechanisms.
  *
  * Loss is always reported: a ring that is full rejects the line and counts it; the count is stored with
@@ -39,7 +39,7 @@
  *   - WiFi 用リングへ、取得が有効な間だけ（`sf log wifi`）。TelemetryTask（Data Stream のソケットの
  *     持ち主）が行を取り出し、最大 100 ms ごとに、1 パケットあたり有限のバイト数を、ノンブロッキングの sendto で送る。
  * 2 つのコピーは同じ短いクリティカルセクション（スピンロック。ミューテックスではなく、コンソールへの
- * 書き込みや送信をまたいで保持しない）の中で行う。つまりコンソールと WiFi 取得は同じシンクの 2 つの出力先で
+ * 書き込みや送信をまたいで保持しない）の中で行う。つまりコンソールと WiFi 取得は同じシンクの 2 つの出力経路で
  * あり、2 つのログ機構ではない。
  *
  * 欠落は通知なしには起こさない: 満杯のリングは行を受け付けずに数える。数は次にリングへ入る行と一緒に格納され
@@ -52,7 +52,7 @@
  * 報告されない。
  *
  * @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console or the network  [OK]
- * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two outputs of one sink     [OK]
+ * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two output paths of one sink     [OK]
  */
 
 #pragma once

@@ -264,8 +264,8 @@ bool tunePid(const Plant& plant, float wc, float pm_deg, float ti_factor,
     // header states it mirrors. Wrapping would diverge from the host and could fold a
     // >180° requirement into a spurious td=0 "success".
     // phi_needed をそのまま使う（wrap しない）: 実現可能な PID リードは < 90°（eta で
-    // 上限）ゆえ phase_max が可否を仕切り、範囲外は false を返す — ヘッダが「同一」と
-    // 定めるホスト rate_sysid.py と一致。wrap はホストと乖離し、>180° の要求を誤って
+    // 上限）ゆえ phase_max が可否を仕切り、範囲外は false を返す — ヘッダが
+    // 合わせると述べているホスト rate_sysid.py と一致。wrap はホストと乖離し、>180° の要求を誤って
     // td=0 の偽「成功」に畳み込みうる。
     float td;
     const float needed = phi_needed;

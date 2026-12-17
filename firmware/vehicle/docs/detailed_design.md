@@ -186,7 +186,7 @@ v3 設計で 4 つの Topic を予約定義した。実装は後続マイルス�
 検証: SILS `acro_crash_relevel`（①の固定）、`api_flight`（FLYING 不一致の無視＝API保護）、
 `modeswitch`/`alt_flight`（FLYING エッジ適用）、`alt_auto_takeoff`（IDLE_GROUND API設定）。
 
-**CLI の入力列（`arm`・`disarm`・`emergency`・`mode`、2026-11-22）:** USB と WiFi（TCP 23）の CLI は、飛行の要求を `api_command`（既存のトピック。StateTask の入力）に 1 件出す。これは「操作者が求めた」という事実で、判断と実行は StateTask が StateManager を通して行う（INV-3）。送信機の電文（`command_setpoint`・`pilot_request`）には触れないので、通信途絶の監視（R16）に影響しない。スティック入力は含めない。CLI は要求の後、`system_mode` を最長 `CLI_REQUEST_WAIT_MS`（120 ms = StateTask 6 周期）参照して、結果を 1 行で返す（`ok: …` / `refused: <理由>` / `no change: …`）。拒否の理由は、StateManager が判断する順（状態、飛行モード、ARM 前判定 = `status` の `prearm` 行と同じ文言）に並べる。この表示用の検査は判断ではない。
+**CLI の入力列（`arm`・`disarm`・`emergency`・`mode`、2026-11-22）:** USB と WiFi（TCP 23）の CLI は、飛行の要求を `api_command`（既存のトピック。StateTask の入力）に 1 件出す。これは「操作者が求めた」という事実で、判断と実行は StateTask が StateManager を通して行う（INV-3）。送信機の電文（`command_setpoint`・`pilot_request`）には触れないので、通信途絶の監視（R16）に影響しない。スティック入力は含めない。CLI は要求の後、`system_mode` を最長 `CLI_REQUEST_WAIT_MS`（120 ms = StateTask 6 周期）の間監視して、結果を 1 行で返す（`ok: …` / `refused: <理由>` / `no change: …`）。拒否の理由は、StateManager が判断する順（状態、飛行モード、ARM 前判定 = `status` の `prearm` 行と同じ文言）に並べる。この表示用の検査は判断ではない。
 
 | 状態 | `arm`（`ApiCmd::ArmManual`） | `disarm`（`ApiCmd::Disarm`） | `emergency`（`ApiCmd::Emergency`） | `mode stabilize` / `mode acro`（`ApiCmd::SetManualMode`） |
 |------|------|------|------|------|

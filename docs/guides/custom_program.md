@@ -990,7 +990,7 @@ Concretely, by the end you will have written code that does the following:
 - Deflecting the roll stick makes the craft keep rotating on the roll axis by a matching amount (full deflection reaches the maximum angular rate; releasing the stick stops the rotation)
 - Pitch and yaw work the same way
 - The throttle stick directly commands thrust (how hard the craft lifts)
-- If the link to the transmitter is lost, the craft lands slowly and safely instead of holding the last command
+- If the link to the transmitter is lost, the craft lands slowly and safely without losing control
 
 You will build this up one chapter at a time, ending with feedback control closed on all three axes (roll, pitch, yaw) — a controller that can genuinely fly the craft.
 
@@ -1059,7 +1059,7 @@ sf_actuator automatically mixes it (converts it into duty for the 4 motors)
 
 **Mixing** (the calculation that turns the overall thrust/torque command into per-motor spin commands for the 4 motors) is handled automatically by a component called `sf_actuator`. How many motors there are, where each one sits, which way it spins — none of that hardware-level detail is something you need to think about here. What you write stops at "how much total thrust and torque the craft should produce."
 
-Everything below `ControlOutput` in the diagram is the Pub/Sub example from section 2 in action. `ControlTask` takes the `ControlOutput` your `compute()` returns and `publish()`es it to a Topic named `control_output`. `sf_actuator` subscribes to `control_output`; every time a new value is posted, it mixes it into duty (PWM on-time ratio) for the 4 motors. Your code (the `IController`) and `sf_actuator` hold no reference to each other directly — they are connected only through the single `control_output` board.
+Everything below `ControlOutput` in the diagram is the Pub/Sub example from section 2 in action. `ControlTask` takes the `ControlOutput` your `compute()` returns and `publish()`es it to a Topic named `control_output`. `sf_actuator` subscribes to `control_output`; every time a new value is posted, it mixes it into duty (PWM on-time ratio) for the 4 motors. Your code (the `IController`) and `sf_actuator` do not depend on each other directly — they are connected only through the single `control_output` board.
 
 ### Why Not Call `publish()` Yourself?
 
@@ -1606,7 +1606,7 @@ void AppController::reset()
 
 If you forget to reset the integral, whatever value built up during the previous flight fires the instant the craft ARMs again, tilting it unexpectedly. `reset()` is always called on ARM, so any variable holding integrator state must be zeroed there.
 
-### The Windup Problem
+### A Note on Windup
 
 If you naively keep accumulating the integral, it keeps growing even while the output is already pinned at its clamp — this is called **windup** (the integral "winding up"). When the error's sign flips, the wound-up integral only unwinds slowly, so the output swings hard the other way and **overshoots**.
 
@@ -1622,7 +1622,7 @@ PI control (proportional + integral) removes the steady-state error, but it does
 
 Here too, verify on real hardware only with the props off or the craft restrained, and only after confirming in SILS first, per chapter 7's notice. The derivative term tends to amplify sensor noise, and depending on the gain you pick, high-frequency oscillation can show up abruptly.
 
-### The Derivative-Kick Problem
+### A Note on Derivative Kick
 
 If you naively differentiate "the error," every time the target (the stick value) steps to a new value, the error also jumps instantaneously, and the derivative spikes — this is called a **derivative kick**. ACRO's rate target is built directly from a 12-bit stick reading, so it is constantly stepping in tiny increments; differentiating the error directly would turn the derivative term into a constant source of noisy commands.
 

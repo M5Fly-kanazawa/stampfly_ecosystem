@@ -1,8 +1,8 @@
 """
 convert.py - JSONL <-> flight-log v1 bundle conversion, and bundle -> aligned
-CSV (the compatibility paths the plan keeps for old data and one-off scripts).
+CSV (the fallback paths the plan keeps for old data and one-off scripts).
 convert.py - JSONL <-> フライトログ v1 一式の変換、および 一式 -> 整列 CSV
-（計画書が旧データ・使い捨てスクリプト向けに残す互換用の手段）。
+（計画書が旧データ・使い捨てスクリプト向けに残す代替の出力経路）。
 
 `jsonl_to_bundle` reads the legacy per-sample JSONL written by
 `tools/log_analyzer/udp_capture.py`'s `save_jsonl()` (one JSON object per
@@ -504,7 +504,7 @@ def _nz(value):
 def bundle_to_jsonl(log: FlightLog, out_path) -> int:
     """Write `log` back out as legacy per-sample JSONL, byte-for-byte
     compatible in id/field-name/list-shape with `udp_capture.py`'s
-    `save_jsonl()` -- the compatibility path for `analysis/scripts/` and other
+    `save_jsonl()` -- the fallback path for `analysis/scripts/` and other
     one-off research scripts not migrated to `lib/sflog`.
 
     Only streams present in `log.streams` contribute lines (a stream
@@ -519,7 +519,7 @@ def bundle_to_jsonl(log: FlightLog, out_path) -> int:
 
     `log` をレガシーな1サンプル1行 JSONL へ書き戻す。id・フィールド名・
     リスト形状は `udp_capture.py` の `save_jsonl()` とバイト単位で互換 --
-    `lib/sflog` へ未移行の `analysis/scripts/` 等のための互換用の手段。
+    `lib/sflog` へ未移行の `analysis/scripts/` 等のための代替の出力経路。
 
     `log.streams` に存在するストリームだけが行を出す（無いストリームは
     何も書かない -- 本パッケージ全体の「無いものは無い」規約に合わせる）。

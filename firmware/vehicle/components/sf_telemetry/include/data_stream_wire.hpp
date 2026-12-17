@@ -511,7 +511,7 @@ static_assert(sizeof(WireStatusPayload) == 52, "wire drift");
 struct WireTextRecord {
     uint32_t timestamp_us;      // [us] vehicle esp_timer time (low 32 bits) when the line entered the sink / 行がシンクに入った時刻（esp_timer の下位 32 ビット）
     uint8_t  flags;             // kTextFlag* bits / kTextFlag* のビット
-    uint8_t  dropped_before;    // lines the sink did not accept just before this one (saturates at 255; the exact total is in the status packet) / 直前にシンクが受け入れなかった行数（255 で飽和。正確な合計はステータスパケット）
+    uint8_t  dropped_before;    // lines the sink rejected just before this one (saturates at 255; the exact total is in the status packet) / 直前にシンクが受け付けなかった行数（255 で飽和。正確な合計はステータスパケット）
     uint16_t length;            // bytes of text that follow / 続く本文のバイト数
 };
 static_assert(sizeof(WireTextRecord) == kTextRecordHeaderBytes, "wire drift");
@@ -567,8 +567,8 @@ static_assert(sizeof(WireNonFinite) == 37, "wire drift");
 struct WireLinkHealth {
     uint32_t log_stream_overflow_count;   // 400 Hz samples the log_stream ring dropped (the Data Stream did not drain it in time) / log_stream リングが落とした 400 Hz サンプル数（Data Stream が間に合って取り出せなかった）
     uint32_t send_drops;                  // sendto failures (the PC observes the gap as a sequence jump) / sendto の失敗数（PC 側では通し番号の飛びとして現れる）
-    uint32_t entry_drops;                 // entries the unified packet could not accept because it was full / 統合パケットが満杯で受け付けなかったエントリ数
-    uint32_t text_dropped_lines;          // text lines the WiFi ring did not accept (exact; the per-line count saturates at 255) / WiFi 用リングが受け入れなかったテキストの行数（正確。行ごとの数は 255 で飽和）
+    uint32_t entry_drops;                 // entries the unified packet rejected because it was full / 統合パケットが満杯で受け付けなかったエントリ数
+    uint32_t text_dropped_lines;          // text lines the WiFi ring rejected (exact; the per-line count saturates at 255) / WiFi 用リングが受け付けなかったテキストの行数（正確。行ごとの数は 255 で飽和）
 };
 static_assert(sizeof(WireLinkHealth) == 16, "wire drift");
 
@@ -838,7 +838,7 @@ inline size_t buildStatusPacketV4(uint8_t* buffer, uint16_t sequence, const Wire
 /// the last entries (barometer, magnetometer) of this one. 4 leaves the worst packet 23 B under the cap and still drains
 /// the ring at 4 per 20 ms against the 2 per 20 ms that arrive.
 /// 1 つの統合パケットが運ぶフロー標本の最大数（4）。100 Hz のフローは、タスクが遅れなければ 1 パケットに 2 件。遅れた
-/// TelemetryTask はリング（深さ 8）にそれ以上を読み出す対象があるが、超過分はこのパケットの最後のエントリ（気圧・磁気）を欠落させず、
+/// TelemetryTask ではリング（深さ 8）に 2 件より多く溜まっているが、超過分はこのパケットの最後のエントリ（気圧・磁気）を欠落させず、
 /// リングに残して次のパケットへ回す。4 件なら最悪のパケットは上限の 23 B 下に収まり、しかも到着の 2 件／20 ms に対して
 /// 4 件／20 ms で排出できる。
 inline constexpr size_t kMaxFlowEntriesPerPacket = 4;

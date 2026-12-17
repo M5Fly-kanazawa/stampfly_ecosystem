@@ -20,7 +20,7 @@
  *
  *        VL53L3CX ToF（I2C 0x29->bottom 0x30）。ST ベアドライバをホストで無改変稼働。
  *        16bit BE レジスタポインタ。実ドライバが boot/init（NVMはゼロ返しで fast_osc
- *        0xBCCC へ自動で補正）->HISTOGRAM_LONG->測定ループで data-ready(0x0031,
+ *        0xBCCC へ自動で回復）->HISTOGRAM_LONG->測定ループで data-ready(0x0031,
  *        ACTIVE_LOW)をポーリングし 0x0088 の83バイト histogram を読む。それを下向き
  *        距離から合成（距離=0.094*位相, 1bin=192.5mm）。
  *

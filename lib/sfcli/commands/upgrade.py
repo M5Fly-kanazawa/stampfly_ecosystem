@@ -97,7 +97,7 @@ UPGRADING_DOC_PATH = "docs/guides/upgrading.md"
 # （scripts/installer.py:670、既にgitignore済み）。
 FLASHER_OFFER_MARKER_FILENAME = "flasher_install_offered"
 
-# Test-only workaround (spec C1 test item (d)): when set, dependency
+# Test-only bypass (spec C1 test item (d)): when set, dependency
 # resync prints what it *would* run instead of invoking pip, so
 # tools/ci/check_upgrade.py can verify the step is reached without a real
 # network / pip call.
@@ -534,7 +534,7 @@ def _ensure_plot_backend_after_sync(root: Path) -> None:
     display, which keeps a headless CI run of `sf upgrade` free of output here).
 
     Reuses _run_pip_install() as the installer callback so this inherits
-    its SF_UPGRADE_SKIP_PIP test workaround (see that function's
+    its SF_UPGRADE_SKIP_PIP test bypass (see that function's
     docstring) -- tools/ci/check_upgrade.py's dependency-resync check
     stays a real pip-free run even though this step was added.
 
@@ -1010,10 +1010,10 @@ def _bootstrap_hop_to_updated_upgrade(
 
         tmp_dir = tempfile.mkdtemp(prefix="sf_upgrade_boot_")
         with tarfile.open(fileobj=io.BytesIO(archive_result.stdout)) as archive:
-            # Accepted content: extracted from `origin`, the same remote
-            # this checkout already uses as a merge source.
-            # 採用してよい内容: このチェックアウトが既にマージ元として
-            # 使っている`origin`から取得したもの。
+            # Trusted content: extracted from `origin`, the same remote
+            # this checkout already trusts enough to merge from.
+            # 信頼済みの内容: このチェックアウトが既にマージ元として
+            # 信頼している`origin`から取得したもの。
             archive.extractall(tmp_dir)
         bootstrapped_lib_dir = str(Path(tmp_dir) / "lib")
 
@@ -1126,7 +1126,7 @@ def run(args: argparse.Namespace) -> int:
     # =======================================================================
     # FROZEN MINIMAL CORE -- everything from Step 1 (repository check) above
     # down through the self-bootstrap hop immediately below must stay
-    # backward-compatible. This is the exact code path an OLD, already
+    # robust even when run from an OLD version. This is the exact code path an OLD, already
     # -installed copy of `sf upgrade` runs before it gets a chance to hand
     # off to a fixed/updated copy of itself; if this segment breaks, users
     # stuck on a buggy old `sf upgrade` have no way to ever reach the fix.

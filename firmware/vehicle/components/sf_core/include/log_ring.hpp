@@ -23,7 +23,7 @@
  * push/pop in a short critical section). A line is stored as an eight-byte prefix (a two-byte
  * length, a one-byte count of the lines dropped just before it, a one-byte flag byte, a
  * four-byte time stamp) followed by its text, so a line is at most kMaxLineBytes long. The time
- * stamp and the truncation flag are what the WiFi output of the sink sends with the line; the
+ * stamp and the truncation flag are what the WiFi output path of the sink sends with the line; the
  * console output ignores them.
  *
  * 理由: ESP_LOG は USB コンソールへ書き、コンソールは呼び出し側を待たせうる（送信バッファは小さく、
@@ -35,7 +35,7 @@
  * （test_log_ring.cpp）で動く。排他は呼び出し側の責務（log_task.cpp が push/pop を短い
  * クリティカルセクションで包む）。1 行は「接頭辞 8 バイト（長さ 2 バイト・直前に落とした行数 1 バイト・
  * フラグ 1 バイト・時刻 4 バイト）＋本文」で格納するので、1 行は最大 kMaxLineBytes 文字。時刻と切り詰めの
- * フラグは、シンクの WiFi 側の出力先が行と一緒に送るもの。コンソール側の出力先は使わない。
+ * フラグは、シンクの WiFi 側の出力経路が行と一緒に送るもの。コンソール側の出力経路は使わない。
  *
  * @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console  [OK]
  */
