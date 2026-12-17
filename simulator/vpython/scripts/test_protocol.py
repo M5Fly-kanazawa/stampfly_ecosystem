@@ -61,7 +61,7 @@ def test_checksum():
     data = bytes([0xFF, 0x02])
     assert checksum_sum(data) == 0x01, "SUM checksum wraparound failed"
 
-    print("  ✓ Checksum tests passed")
+    print("  [OK] Checksum tests passed")
 
 
 def test_control_packet():
@@ -101,7 +101,7 @@ def test_control_packet():
     assert packet2.roll == 600
     assert packet2.pitch == 400
 
-    print("  ✓ ControlPacket tests passed")
+    print("  [OK] ControlPacket tests passed")
 
 
 def test_telemetry_packet():
@@ -136,7 +136,7 @@ def test_telemetry_packet():
     assert unpacked.state == FlightState.FLYING
     assert unpacked.flags & WarningFlags.LOW_BATTERY
 
-    print("  ✓ TelemetryPacket tests passed")
+    print("  [OK] TelemetryPacket tests passed")
 
 
 def test_telemetry_ws_packet():
@@ -178,7 +178,7 @@ def test_telemetry_ws_packet():
     assert unpacked.sensor_status & SensorStatus.IMU_OK
     assert unpacked.heartbeat == 100
 
-    print("  ✓ TelemetryWSPacket tests passed")
+    print("  [OK] TelemetryWSPacket tests passed")
 
 
 def test_pairing_and_beacon():
@@ -207,7 +207,7 @@ def test_pairing_and_beacon():
     unpacked = TDMABeacon.unpack(data)
     assert unpacked is not None
 
-    print("  ✓ PairingPacket and TDMABeacon tests passed")
+    print("  [OK] PairingPacket and TDMABeacon tests passed")
 
 
 def test_packet_identification():
@@ -234,7 +234,7 @@ def test_packet_identification():
     beacon = TDMABeacon().pack()
     assert identify_packet(beacon) == 'TDMABeacon'
 
-    print("  ✓ Packet identification tests passed")
+    print("  [OK] Packet identification tests passed")
 
 
 def test_protocol_bridge():
@@ -277,7 +277,7 @@ def test_protocol_bridge():
     telem2 = bridge.state_to_telemetry(state)
     assert telem2.sequence == 1
 
-    print("  ✓ ProtocolBridge tests passed")
+    print("  [OK] ProtocolBridge tests passed")
 
 
 def test_binary_logging():
@@ -319,7 +319,7 @@ def test_binary_logging():
         assert len(data['timestamp_ms']) == 100
         assert data['heartbeat'][50] == 50
 
-        print("  ✓ Binary logging tests passed")
+        print("  [OK] Binary logging tests passed")
 
     finally:
         log_path.unlink()
@@ -367,7 +367,7 @@ def test_sils_interface():
 
     sils.stop()
 
-    print("  ✓ SILS interface tests passed")
+    print("  [OK] SILS interface tests passed")
 
 
 def main():
@@ -395,10 +395,10 @@ def main():
         return 0
 
     except AssertionError as e:
-        print(f"\n✗ Test failed: {e}")
+        print(f"\n[NG] Test failed: {e}")
         return 1
     except Exception as e:
-        print(f"\n✗ Error: {e}")
+        print(f"\n[NG] Error: {e}")
         import traceback
         traceback.print_exc()
         return 1

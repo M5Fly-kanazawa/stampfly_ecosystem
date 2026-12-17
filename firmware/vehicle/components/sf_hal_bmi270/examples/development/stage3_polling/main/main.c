@@ -81,10 +81,10 @@ void app_main(void)
 
     ret = bmi270_spi_init(&dev, &config);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ SPI initialization failed");
+        ESP_LOGE(TAG, "[NG] SPI initialization failed");
         return;
     }
-    ESP_LOGI(TAG, "✓ SPI initialized successfully");
+    ESP_LOGI(TAG, "[OK] SPI initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Step 2: Activate SPI mode
@@ -100,10 +100,10 @@ void app_main(void)
     ESP_LOGI(TAG, "Step 3: Initializing BMI270...");
     ret = bmi270_init(&dev);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ BMI270 initialization failed");
+        ESP_LOGE(TAG, "[NG] BMI270 initialization failed");
         return;
     }
-    ESP_LOGI(TAG, "✓ BMI270 initialized successfully");
+    ESP_LOGI(TAG, "[OK] BMI270 initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Step 4: Configure sensor settings
@@ -141,7 +141,7 @@ void app_main(void)
         ESP_LOGI(TAG, "Gyroscope configured: 200Hz, Performance mode");
     }
 
-    ESP_LOGI(TAG, "✓ Sensor configuration complete");
+    ESP_LOGI(TAG, "[OK] Sensor configuration complete");
     ESP_LOGI(TAG, "");
 
     // Step 5: Start continuous data reading

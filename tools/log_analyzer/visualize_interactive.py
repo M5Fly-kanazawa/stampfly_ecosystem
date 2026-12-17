@@ -910,7 +910,7 @@ function addPlot() {{
             <span style="color:#4363d8;font-size:11px;margin-right:6px">[${{plotCounter}}]</span>
             <span id="title_${{id}}">${{title}}</span>
             <span id="cursor_${{id}}" style="font-family:monospace;font-size:11px;color:#888;margin-left:auto;margin-right:12px"></span>
-            <button class="danger" onclick="event.stopPropagation();removePlot('${{id}}')" style="font-size:11px;padding:2px 8px">✕ Remove</button>
+            <button class="danger" onclick="event.stopPropagation();removePlot('${{id}}')" style="font-size:11px;padding:2px 8px">Remove</button>
         </div>
         <div id="${{id}}" class="plot-div"></div>
     `;

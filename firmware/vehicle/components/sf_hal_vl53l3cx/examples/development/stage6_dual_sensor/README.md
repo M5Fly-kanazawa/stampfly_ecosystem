@@ -119,9 +119,9 @@ Front ToF: GPIO9 [DISABLED]
 INT pins initialized
 Bottom INT: GPIO6
 Initializing BOTTOM sensor...
-BOTTOM: ✓ Device booted
-BOTTOM: ✓ Data initialized
-BOTTOM: ✓ Product Type: 0xAA, Rev: 1.1
+BOTTOM: [OK] Device booted
+BOTTOM: [OK] Data initialized
+BOTTOM: [OK] Product Type: 0xAA, Rev: 1.1
 Using default measurement parameters
 ==================================
 Starting dual sensor measurements
@@ -158,9 +158,9 @@ INT pins initialized
 Bottom INT: GPIO6
 Front INT: GPIO8
 Initializing BOTTOM sensor...
-BOTTOM: ✓ Product Type: 0xAA, Rev: 1.1
+BOTTOM: [OK] Product Type: 0xAA, Rev: 1.1
 Initializing FRONT sensor...
-FRONT: ✓ Product Type: 0xAA, Rev: 1.1
+FRONT: [OK] Product Type: 0xAA, Rev: 1.1
 ==================================
 Starting dual sensor measurements
 Interrupt mode, 20 measurements per sensor

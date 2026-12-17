@@ -89,7 +89,7 @@ I (xxx) BMI270_SPI: SPI bus initialized on host 1
 I (xxx) BMI270_SPI: BMI270 SPI device added successfully
 I (xxx) BMI270_SPI: GPIO - MOSI:14 MISO:43 SCLK:44 CS:46
 I (xxx) BMI270_SPI: SPI Clock: 10000000 Hz
-I (xxx) BMI270_TEST: ✓ SPI initialized successfully
+I (xxx) BMI270_TEST: [OK] SPI initialized successfully
 
 I (xxx) BMI270_TEST: Step 2: Activating SPI mode...
 I (xxx) BMI270_TEST: Performing dummy read to activate SPI mode...
@@ -98,17 +98,17 @@ I (xxx) BMI270_TEST: SPI mode activated
 I (xxx) BMI270_TEST: Step 3: Testing CHIP_ID...
 I (xxx) BMI270_TEST: Reading CHIP_ID...
 I (xxx) BMI270_TEST: CHIP_ID = 0x24 (expected: 0x24)
-I (xxx) BMI270_TEST: ✓ CHIP_ID verification SUCCESS
+I (xxx) BMI270_TEST: [OK] CHIP_ID verification SUCCESS
 
 I (xxx) BMI270_TEST: Step 4: Testing communication stability...
 I (xxx) BMI270_TEST: Testing communication stability (100 iterations)...
 I (xxx) BMI270_TEST: Communication test results:
 I (xxx) BMI270_TEST:   Success: 100/100 (100.0%)
 I (xxx) BMI270_TEST:   Failed:  0/100
-I (xxx) BMI270_TEST: ✓ Communication stability test PASSED
+I (xxx) BMI270_TEST: [OK] Communication stability test PASSED
 
 I (xxx) BMI270_TEST: ========================================
-I (xxx) BMI270_TEST:  ✓ ALL TESTS PASSED
+I (xxx) BMI270_TEST:  [OK] ALL TESTS PASSED
 I (xxx) BMI270_TEST: ========================================
 I (xxx) BMI270_TEST: Stage 1 completed successfully!
 I (xxx) BMI270_TEST: BMI270 SPI communication is working correctly.

@@ -112,7 +112,7 @@ static void test_device_initialization(void)
         ESP_LOGE(TAG, "Device boot failed (status: %d)", status);
         return;
     }
-    ESP_LOGI(TAG, "✓ Device booted successfully");
+    ESP_LOGI(TAG, "[OK] Device booted successfully");
 
     // Step 2: Initialize device data structures
     ESP_LOGI(TAG, "Step 2: Initializing device data...");
@@ -121,7 +121,7 @@ static void test_device_initialization(void)
         ESP_LOGE(TAG, "Data initialization failed (status: %d)", status);
         return;
     }
-    ESP_LOGI(TAG, "✓ Device data initialized successfully");
+    ESP_LOGI(TAG, "[OK] Device data initialized successfully");
 
     // Step 3: Get device information
     ESP_LOGI(TAG, "Step 3: Reading device information...");
@@ -143,16 +143,16 @@ static void test_device_initialization(void)
 
     // Verify Product Type (Module Type in datasheet)
     if (device_info.ProductType == 0xAA) {
-        ESP_LOGI(TAG, "✓ VL53L3CX device confirmed (Product Type: 0xAA)");
+        ESP_LOGI(TAG, "[OK] VL53L3CX device confirmed (Product Type: 0xAA)");
     } else if (device_info.ProductType == 0xCC) {
-        ESP_LOGW(TAG, "✗ VL53L1 device detected (Product Type: 0xCC)");
+        ESP_LOGW(TAG, "[NG] VL53L1 device detected (Product Type: 0xCC)");
         ESP_LOGW(TAG, "  This is not a VL53L3CX sensor!");
     } else {
         ESP_LOGW(TAG, "? Unknown product type: 0x%02X", device_info.ProductType);
     }
 
     ESP_LOGI(TAG, "==================================");
-    ESP_LOGI(TAG, "✓ Device initialization complete!");
+    ESP_LOGI(TAG, "[OK] Device initialization complete!");
     ESP_LOGI(TAG, "==================================");
 }
 

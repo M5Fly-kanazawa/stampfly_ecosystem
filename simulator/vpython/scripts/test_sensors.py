@@ -49,7 +49,7 @@ def test_barometer():
               f"Pressure: {reading['pressure_pa']:.1f} Pa, "
               f"Measured Alt: {reading['altitude_m']:.2f} m")
 
-    print("\n✓ Barometer test passed / 気圧計テスト完了")
+    print("\n[OK] Barometer test passed / 気圧計テスト完了")
     return True
 
 
@@ -110,7 +110,7 @@ def test_optical_flow():
     print(f"  Original velocity: [{velocity_body[0]:.3f}, {velocity_body[1]:.3f}]")
     print(f"  Recovered velocity: [{recovered_vel[0]:.3f}, {recovered_vel[1]:.3f}]")
 
-    print("\n✓ Optical flow test passed / オプティカルフローテスト完了")
+    print("\n[OK] Optical flow test passed / オプティカルフローテスト完了")
     return True
 
 
@@ -152,7 +152,7 @@ def test_noise_models():
     print(f"  Gyro bias:  {noise_gen.gyro_bias} rad/s")
     print(f"  Accel bias: {noise_gen.accel_bias} m/s²")
 
-    print("\n✓ Noise models test passed / ノイズモデルテスト完了")
+    print("\n[OK] Noise models test passed / ノイズモデルテスト完了")
     return True
 
 
@@ -168,19 +168,19 @@ def main():
     try:
         all_passed &= test_barometer()
     except Exception as e:
-        print(f"\n✗ Barometer test failed: {e}")
+        print(f"\n[NG] Barometer test failed: {e}")
         all_passed = False
 
     try:
         all_passed &= test_optical_flow()
     except Exception as e:
-        print(f"\n✗ Optical flow test failed: {e}")
+        print(f"\n[NG] Optical flow test failed: {e}")
         all_passed = False
 
     try:
         all_passed &= test_noise_models()
     except Exception as e:
-        print(f"\n✗ Noise models test failed: {e}")
+        print(f"\n[NG] Noise models test failed: {e}")
         all_passed = False
 
     print("\n" + "=" * 60)

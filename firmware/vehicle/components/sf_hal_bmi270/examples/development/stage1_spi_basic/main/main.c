@@ -83,10 +83,10 @@ static esp_err_t test_chip_id(bmi270_dev_t *dev) {
     ESP_LOGI(TAG, "CHIP_ID = 0x%02X (expected: 0x%02X)", chip_id, BMI270_CHIP_ID);
 
     if (chip_id == BMI270_CHIP_ID) {
-        ESP_LOGI(TAG, "✓ CHIP_ID verification SUCCESS");
+        ESP_LOGI(TAG, "[OK] CHIP_ID verification SUCCESS");
         return ESP_OK;
     } else {
-        ESP_LOGE(TAG, "✗ CHIP_ID verification FAILED");
+        ESP_LOGE(TAG, "[NG] CHIP_ID verification FAILED");
         return ESP_FAIL;
     }
 }
@@ -127,10 +127,10 @@ static esp_err_t test_communication_stability(bmi270_dev_t *dev, int iterations)
     ESP_LOGI(TAG, "  Failed:  %d/%d", fail_count, iterations);
 
     if (success_rate == 100.0f) {
-        ESP_LOGI(TAG, "✓ Communication stability test PASSED");
+        ESP_LOGI(TAG, "[OK] Communication stability test PASSED");
         return ESP_OK;
     } else {
-        ESP_LOGE(TAG, "✗ Communication stability test FAILED");
+        ESP_LOGE(TAG, "[NG] Communication stability test FAILED");
         return ESP_FAIL;
     }
 }
@@ -229,7 +229,7 @@ void app_main(void) {
         ESP_LOGE(TAG, "SPI initialization failed!");
         return;
     }
-    ESP_LOGI(TAG, "✓ SPI initialized successfully");
+    ESP_LOGI(TAG, "[OK] SPI initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Wait for BMI270 power-on (450µs min, 5ms for safety)
@@ -261,7 +261,7 @@ void app_main(void) {
 
     // All tests passed
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, " ✓ ALL TESTS PASSED");
+    ESP_LOGI(TAG, " [OK] ALL TESTS PASSED");
     ESP_LOGI(TAG, "========================================");
     ESP_LOGI(TAG, "Stage 1 completed successfully!");
     ESP_LOGI(TAG, "BMI270 SPI communication is working correctly.");
@@ -296,7 +296,7 @@ void app_main(void) {
         ESP_LOGI(TAG, "Testing %lu µs...", delay);
         float success_rate = test_delay_optimization(&dev, delay, iterations_per_test);
 
-        const char *status = (success_rate == 100.0f) ? "PASS ✓" : "FAIL ✗";
+        const char *status = (success_rate == 100.0f) ? "PASS" : "FAIL";
         ESP_LOGI(TAG, "│ %5lu µs │ %6.1f%% │ %8s │", delay, success_rate, status);
     }
 

@@ -44,16 +44,16 @@ class ValidationResult:
         if self.errors:
             print("Errors:")
             for e in self.errors:
-                print(f"  ✗ {e}")
+                print(f"  [NG] {e}")
 
         if self.warnings:
             print("Warnings:")
             for w in self.warnings:
-                print(f"  ⚠ {w}")
+                print(f"  [WARN] {w}")
 
         print("\nChecks:")
         for name, check in self.checks.items():
-            status = "✓" if check.get('passed', False) else "✗"
+            status = "[OK]" if check.get('passed', False) else "[NG]"
             print(f"  {status} {name}: {check.get('message', '')}")
 
 
