@@ -52,7 +52,7 @@ Covers / 対象（仕様C1テスト項目 (a)〜(g)）:
         native flasher installed, since the branch under test could
         never trigger for real.
         フラッシャ未導入時、`sf upgrade`はチェックアウトにつき一回だけ
-        インストールを提案する: 初回は表示（stdin EOFで辞退＝既定Noに
+        インストールを提案する: 初回は表示（stdin EOFで断った扱い＝既定Noに
         フォールバック）、2回目はマーカーファイルにより抑止される。
         このマシンに実際にネイティブフラッシャが導入済みの場合はSKIP
         （失敗ではない）-- 未導入分岐が実際には発生し得ないため。
@@ -562,7 +562,7 @@ def check_flasher_first_time_offer(tmp_root: Path) -> None:
     初回実行（--yes無し）: 更新プレビューの確認プロンプト
     （"Proceed with upgrade?"）がstdinの"y"を消費し、続くフラッシャ提案の
     プロンプトはstdinのEOFに達して既定値（No）にフォールバックする --
-    辞退となるため`flasher_install.install()`（＝ネットワーク）には
+    断った扱いとなるため`flasher_install.install()`（＝ネットワーク）には
     到達しない。提案文言と"sf flasher install"への案内が表示されること、
     マーカーファイルが書かれることを確認する。
 
@@ -585,7 +585,7 @@ def check_flasher_first_time_offer(tmp_root: Path) -> None:
     # No --yes: the proceed-prompt consumes "y"; the flasher offer prompt
     # then hits EOF -> declined -> no network is ever touched.
     # --yes無し: proceedプロンプトが"y"を消費し、続くフラッシャ提案は
-    # EOFに達する -> 辞退 -> ネットワークには一切触れない。
+    # EOFに達する -> 断った扱い -> ネットワークには一切触れない。
     result = _run_upgrade(clone_dir, [], stdin_text="y\n")
     assert result.returncode == 0, (
         f"expected exit 0, got {result.returncode}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"

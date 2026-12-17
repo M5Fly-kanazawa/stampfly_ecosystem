@@ -157,13 +157,13 @@ struct EskfConfig {
     // Acceleration-compensated accel-attitude (POS_HOLD). The accelerometer measures the
     // specific force f = a_kin − g; the plain accel-attitude update assumes a_kin = 0, so
     // during a horizontal maneuver it mistakes the kinematic term a_kin for a tilt and the
-    // estimate sticks at the "apparent gravity" angle atan(a/g) → POS_HOLD flies away. We
+    // estimate stays at the "apparent gravity" angle atan(a/g) → POS_HOLD position diverges. We
     // estimate a_kin from the OPTICAL-FLOW velocity (independent of attitude-from-accel) with
     // an α-β tracker, and updateAccelAttitude predicts f = g_expected + R^T·a_kin so the
     // residual is the TRUE attitude error. SILS Layer-4: all of roll/pitch/diagonal/yaw hold
     // (clean + N0). 運動加速度補償の accel-attitude（POS_HOLD）。加速度計は f=a_kin−g（加速度計の測定値）を
-    // 測り、素の更新は a_kin=0 を仮定するので水平マニューバ中に a_kin を傾きと誤認し推定が
-    // 「見かけの重力」角 atan(a/g) に張付き POS_HOLD が飛び去る。a_kin を（姿勢-加速度と独立な）
+    // 測り、素の更新は a_kin=0 を仮定するので水平マニューバ中に a_kin を傾きとして扱い推定が
+    // 「見かけの重力」角 atan(a/g) に固定され POS_HOLD の位置が発散する。a_kin を（姿勢-加速度と独立な）
     // オプティカルフロー速度から α-β トラッカで推定し、updateAccelAttitude が
     // f = g_expected + R^T·a_kin と予測 → 残差が真の姿勢誤差に。SILS Layer-4 で roll/pitch/斜め/
     // yaw すべて保持（clean + N0）。

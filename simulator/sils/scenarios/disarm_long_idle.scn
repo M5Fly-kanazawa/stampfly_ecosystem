@@ -3,7 +3,7 @@
 #
 # The stamp watchers (sf::SilenceWatch: link liveness in the controller, comm loss in the
 # failsafe / state manager, sensor health) judge silence from 32-bit microsecond stamps, which
-# are ambiguous beyond 2^31 us (35.8 min). Here the RC link goes silent while DISARMED for
+# are ambiguous beyond 2^31 us (35.8 min). Here the RC link stops sending while DISARMED for
 # 38 min (> 35.8 min; virtual time, so the run takes a few minutes of wall time), then resumes
 # and the pilot flies a normal ALT_HOLD auto-takeoff / hover / auto-land.
 # What this checks: after the long gap the watchers must neither stay stuck "silent"

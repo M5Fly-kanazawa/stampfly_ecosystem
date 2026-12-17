@@ -554,11 +554,11 @@ def _run_version_probe(executable: Path) -> str:
 def _confirm(prompt: str, assume_yes: bool) -> bool:
     """Ask a Y/n question on the console; always True when assume_yes
     (the --yes flag, used by CI / scripts/installer.py). In a
-    non-interactive terminal without --yes, refuses (returns False)
+    non-interactive terminal without --yes, returns False
     rather than blocking forever on input().
-    コンソールで Y/n を尋ねる。assume_yes(--yes フラグ。CI /
+    コンソールに Y/n の確認を表示する。assume_yes(--yes フラグ。CI /
     scripts/installer.py 用)なら常に True。--yes 無しの非対話端末では
-    input() で無限に待つのではなく False を返して拒否する。"""
+    input() で無限に待つのではなく False を返す。"""
     if assume_yes:
         return True
     if not sys.stdin.isatty():

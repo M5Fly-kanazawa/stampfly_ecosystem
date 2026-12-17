@@ -1114,7 +1114,7 @@ def _py_launcher_python_dir() -> Optional[Path]:
     Windows: `py` ランチャーに実際に実行する python.exe を問い合わせる。
     `python`/`python3` ではなく `py` だけを PATH に登録したインストール
     (一部の python.org インストール等)でも見つけられるようにする。
-    `py` は Windows上で「システムの Python は何か」を尋ねる最も権威ある
+    `py` は Windows上で「システムの Python は何か」を調べる最も確実な
     手段のため、_find_system_python_dir() は最優先でこれを確認する。
 
     Returns None (never raises) on any failure: `py` absent, the subprocess
@@ -1970,7 +1970,7 @@ def _offer_python_auto_install(auto_install_python: bool) -> bool:
     own docstring).
     同意の取り方(モジュールdocstringの「安定契約」参照): 対話モード
     (SF_INSTALLER_NONINTERACTIVE 無し)では、`auto_install_python` の値に
-    関わらず既存の prompt() で常に y/n を尋ねる。非対話モードでは
+    関わらず既存の prompt() で常に y/n の確認を表示する。非対話モードでは
     (Windows/macOSのみ)`auto_install_python` が True の場合に限り進める --
     これが --auto-install-python / Installer.run(...,
     auto_install_python=True) が制御する内容。Linuxのsudo経路は
@@ -3914,7 +3914,7 @@ class Installer:
         runs unattended).
         `auto_install_python`: 非対話モード(SF_INSTALLER_NONINTERACTIVE=1)
         でのみ効果を持つ -- _offer_python_auto_install() 参照。対話モードは
-        この値に関わらず常にプロンプトで y/n を尋ねる。Linuxのsudo判定
+        この値に関わらず常にプロンプトで y/n の確認を表示する。Linuxのsudo判定
         付きインストール経路はこの値を一切無視する(無人実行は絶対にしない)。
 
         `dedicated`/`sf_home` (see docs/plans/dedicated-environment-plan.md):
@@ -4588,7 +4588,7 @@ class Installer:
 
         非対話契約は auto_install_python 型ではなく _install_flasher_gui()型:
         対話モードは `with_sils_toolchain` の値に関わらず常にy/nプロンプト
-        （既定Yes）で尋ねる。非対話モードは `with_sils_toolchain` がFalse
+        （既定Yes）で確認を表示する。非対話モードは `with_sils_toolchain` がFalse
         （--no-sils-toolchain）の時のみスキップする。
 
         Windows での実際の導入（MSYS2 + MinGW-w64ツールチェーン）はここで

@@ -346,8 +346,8 @@ def is_commented_out(text: str, pos: int) -> bool:
     {frame}` inside a docstring is never mistaken for a real frame
     boundary. `pos` がその行内で（エスケープされていない）'%' より後に
     あるかどうかを判定する。コメント未除去のテキストでフレーム境界を
-    探す際の防御用（docstring中の`% \\begin{frame}`等を実境界と誤認
-    しないため）。"""
+    探す際の防御用（docstring中の`% \\begin{frame}`等を実境界として扱わ
+    ないため）。"""
     line_start = text.rfind("\n", 0, pos) + 1
     i = line_start
     while i < pos:
@@ -592,7 +592,7 @@ class Parser:
                 # Must be checked BEFORE the generic '\\' dispatch below,
                 # or "\[" is mistaken for an escaped literal '['.
                 # 汎用の'\\'分岐より先に判定しないと "\[" がエスケープ
-                # されたリテラル'['と誤認識される。
+                # されたリテラル'['と解釈される。
                 node, pos = self._parse_math(pos, display=True)
                 nodes.append(node)
                 continue

@@ -4,7 +4,7 @@ poshold_attID.py — root-cause the POS_HOLD effective tilt->velocity gain defic
 (~0.4 g) from an ALT_HOLD tilt-wobble identification flight.
 
 ALT_HOLD では roll/pitch スティック = 直接の傾き指令（位置ループに上書きされない）。
-大振幅・単軸ウォブルから、K≈0.4g の主犯を切り分ける:
+大振幅・単軸ウォブルから、K≈0.4g の主な原因を切り分ける:
 
   cmd_tilt (angle_ref) --att loop--> true_tilt (gyro) --physics g*sin--> accel
                                        est_tilt (ESKF quat, contamination?)

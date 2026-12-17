@@ -226,7 +226,7 @@ static void on_data_recv(const esp_now_recv_info_t *recv_info, const uint8_t *da
         // 確定済み機体からの電文（テレメトリ等）はペアリング成立の証拠とみなす。
         // ただし機体はバインド後も（StateManagerがPairing状態を抜けるまでの間）
         // PairingPacketの広報を続けることがあるため、その形（11バイト+署名）は
-        // 除外する（バインド前から広報しているだけの電文を成立と誤認しないため）
+        // 除外する（バインド前から広報しているだけの電文を成立と誤判定しないため）
         // Any packet from the adopted vehicle (telemetry included) counts as
         // pairing-link confirmation, EXCEPT a still-broadcasting PairingPacket
         // (the vehicle can keep advertising it for a while after binding, until

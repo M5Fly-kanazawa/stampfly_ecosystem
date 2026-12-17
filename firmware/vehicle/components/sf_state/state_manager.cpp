@@ -1004,9 +1004,9 @@ void StateManager::handleBlindLandingTimeout(uint32_t now_us)
 void StateManager::update(uint32_t now_us)
 {
     // Observe the ToF-silence verdict through the staleness guard EVERY cycle (isToFSilent() also
-    // does at every call; this keeps the watch observed when nothing else asks).
+    // does at every call; this keeps the watch observed when nothing else calls it).
     // ToF 出力停止の判定を鮮度のガードを通して「毎周期」観測する（isToFSilent() も呼ぶたびに観測する。
-    // 他に誰も尋ねなくても監視器が観測され続けるようにする）。
+    // 他から呼び出されなくても監視器が観測され続けるようにする）。
     (void)isToFSilent();
 
     // Keep the published ARM-block reason current (LED / CLI read it).

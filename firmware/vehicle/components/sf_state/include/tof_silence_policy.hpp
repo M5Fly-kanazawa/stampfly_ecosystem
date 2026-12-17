@@ -8,7 +8,7 @@
 
 /**
  * @file tof_silence_policy.hpp
- * @brief What the state machine does when the downward ToF goes silent (pure decision)
+ * @brief What the state machine does when the downward ToF stops sending (pure decision)
  *        下向き ToF が出力停止したとき状態機械が何をするか（純粋な判断関数）
  *
  * "Silent" = a ToF-silence EPISODE is in progress (failsafe_status.tof_silent). It starts when the
@@ -252,8 +252,8 @@ private:
 // 下向き ToF の再初期化（純粋な判断 + TofTask が与える時計）
 // =============================================================================
 
-/// What TofTask observed, and what Failsafe has declared, when it asks "may I re-initialise the downward ToF now?".
-/// TofTask が「今、下向き ToF を再初期化してよいか」と尋ねるときの、TofTask の観測と Failsafe の宣言。
+/// What TofTask observed, and what Failsafe has declared, when it checks whether the downward ToF may be re-initialised now.
+/// TofTask が「今、下向き ToF を再初期化してよいか」を確認するときの、TofTask の観測と Failsafe の宣言。
 struct ToFReinitFacts {
     FlightState state;              ///< Flight state (system_mode)                                       / 飛行状態（system_mode）
     bool        no_sample_episode;  ///< Failsafe has declared the episode with the reason "no new sample"

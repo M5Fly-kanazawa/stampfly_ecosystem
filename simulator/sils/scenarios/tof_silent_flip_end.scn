@@ -1,4 +1,4 @@
-# tof_silent_flip_end.scn — the ToF goes silent DURING a flip: the response is applied the moment the flip ends
+# tof_silent_flip_end.scn — the ToF stops sending DURING a flip: the response is applied the moment the flip ends
 #                           宙返りの「最中」に ToF が出力停止: 宙返りが終わった瞬間に応答を適用する
 #
 # The TOF_SILENT alerts raised while the state is FLIP are ignored (the maneuver is not

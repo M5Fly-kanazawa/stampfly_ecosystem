@@ -117,10 +117,10 @@ def _has_msys2_root() -> bool:
 
 
 def _confirm(prompt: str, assume_yes: bool) -> bool:
-    """Ask a Y/n question; always True when assume_yes. In a non-interactive
-    terminal without assume_yes, refuses rather than blocking on input().
-    Y/n を尋ねる。assume_yes なら常に True。--yes 無しの非対話端末では
-    input() で待たず False を返して拒否する。"""
+    """Show a Y/n prompt; always True when assume_yes. In a non-interactive
+    terminal without assume_yes, returns False rather than blocking on input().
+    Y/n の確認を表示する。assume_yes なら常に True。--yes 無しの非対話端末では
+    input() で待たず False を返す。"""
     if assume_yes:
         return True
     if not sys.stdin.isatty():

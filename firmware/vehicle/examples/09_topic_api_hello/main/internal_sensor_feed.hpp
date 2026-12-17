@@ -10,7 +10,7 @@
  * @file internal_sensor_feed.hpp
  * @brief Tier L2 boilerplate — feeds real sensor data into the Topics this
  *        example reads at Tier L1. NOT part of the L1 lesson itself.
- *        Tier L2 の下ごしらえ — 本サンプルが L1 で読む Topic に実センサデータを
+ *        Tier L2 の準備処理 — 本サンプルが L1 で読む Topic に実センサデータを
  *        流し込む。L1 の学習対象そのものではない。
  *
  * WHY THIS FILE EXISTS (read this first)

@@ -1,4 +1,4 @@
-# baro_height_tof_silent.scn — after the ToF goes silent the barometric height keeps tracking the true height with the held offset
+# baro_height_tof_silent.scn — after the ToF stops sending the barometric height keeps tracking the true height with the held offset
 #                             ToF が出力停止したあと、保持したオフセットで気圧高度が真の高さに追従し続ける
 #
 # Same flight as tof_silent_hover.scn (ToF stops at 14.0 s while hovering at 0.5 m, blind landing) with `baro typical`. baro_height is observation only: the blind descent

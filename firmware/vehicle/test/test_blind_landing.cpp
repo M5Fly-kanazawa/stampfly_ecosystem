@@ -284,7 +284,7 @@ TEST(estimator_follows_the_eskf_and_learns_the_offset_while_the_tof_is_healthy)
     ASSERT_TRUE(e.source() == sf::VerticalVelocitySource::Eskf);
     ASSERT_NEAR(e.velocityUp(), 0.0f, 0.01f);
     ASSERT_NEAR(e.offsetUp(), 0.2f, 0.02f);
-    // The ToF goes silent: B is frozen, the integral continues, and it does NOT drift.
+    // The ToF stops sending: B is frozen, the integral continues, and it does NOT drift.
     // ToF が出力停止: B は固定されたまま積分を続け、ドリフトしない。
     veRun(e, 3.0f, kG + 0.2f, false, false, 0.0f);
     ASSERT_TRUE(e.source() == sf::VerticalVelocitySource::Integrated);
