@@ -569,7 +569,7 @@ private:
     // sf::limits::kBlindLandingTimeoutUs). Runs while LANDING, whether the ToF is in use or silent.
     // LANDING のタイマ: 状態が LANDING に入った時刻からの経過時間（ToF が無いと高さで接地を検出できないため、
     // 出力停止した ToF に出会った着陸は時間で終える。sf::limits::kBlindLandingTimeoutUs 参照）。
-    // ToF が動作していても出力停止でも、LANDING の間は計時する。
+    // ToF を使っていても出力停止でも、LANDING の間は計時する。
     LandingClock landing_clock_;   // time since the state entered LANDING (tof_silence_policy.hpp) / 状態が LANDING に入ってからの時間
     LandingEnd last_landing_end_     = LandingEnd::None;
 

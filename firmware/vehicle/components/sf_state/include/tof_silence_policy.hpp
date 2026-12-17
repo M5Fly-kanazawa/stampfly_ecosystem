@@ -208,7 +208,7 @@ inline constexpr ToFSilenceAction decideToFSilenceAction(FlightState state, Flig
 /// (kBlindLandingTimeoutUs). It restarts only when LANDING has ended, so a ToF that returns and stops again does not extend it.
 /// It also counts the time the ToF has been continuously silent in this LANDING (the descent without a ToF): the minimum time that a
 /// ToF that stops responding after a long LANDING gets before the motors are cut (kBlindLandingMinSilentUs).
-/// 状態が LANDING に「入った」時刻からの経過時間（下向き ToF が動作していても出力停止でも）: 着陸の時間切れ
+/// 状態が LANDING に「入った」時刻からの経過時間（下向き ToF を使っていても出力停止でも）: 着陸の時間切れ
 /// （kBlindLandingTimeoutUs）の時計。LANDING が終わったときだけ数え直すので、ToF が戻ってまた止まっても延びない。
 /// この LANDING の中で ToF が連続して出力停止している時間（ToF なしの降下）も数える: 長い LANDING の後に ToF が止まったときに、
 /// モータを切る前に与える最低時間（kBlindLandingMinSilentUs）。

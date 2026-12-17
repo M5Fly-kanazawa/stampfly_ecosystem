@@ -981,7 +981,7 @@ void StateManager::handleBlindLandingTimeout(uint32_t now_us)
 
     // LANDING clock: counted from the moment the state ENTERED LANDING, whether the ToF is in use or silent, and
     // cleared only when LANDING ends. A ToF that returns and stops again therefore does not extend it.
-    // LANDING の時計: 状態が LANDING に「入った」時刻から、ToF が動作していても出力停止でも数え、LANDING が終わる
+    // LANDING の時計: 状態が LANDING に「入った」時刻から、ToF を使っていても出力停止でも数え、LANDING が終わる
     // ときだけクリアする。ToF が戻ってまた止まっても延びない。
     landing_clock_.update(state_ == FlightState::LANDING, silent, now_us);
     const uint32_t blind_elapsed_us = landing_clock_.elapsedUs();

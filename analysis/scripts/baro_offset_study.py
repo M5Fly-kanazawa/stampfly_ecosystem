@@ -254,7 +254,7 @@ def command_eval(taus: list[float], min_age_s: float) -> None:
 VELOCITY_WINDOW_S = 0.25                # reference velocity: slope of a line fitted to the ToF heights within +-this of each sample
 VELOCITY_MIN_POINTS = 8
 VELOCITY_HORIZONS_S = (1, 2, 4, 6, 8, 10)
-TOF_ALIVE_AGE_S = 0.3                   # the ToF counts as responding (eskf_trusted) while its newest valid sample is this young
+TOF_ALIVE_AGE_S = 0.3                   # the ToF counts as in use (eskf_trusted) while its newest valid sample is this young
 
 
 def reference_velocity(d: dict) -> list[tuple[float, float]]:
