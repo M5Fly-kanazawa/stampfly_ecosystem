@@ -88,7 +88,7 @@ I (xxx) BMI270_TEST: ========================================
 I (xxx) BMI270_TEST: Step 1: Initializing SPI...
 I (xxx) BMI270_SPI: SPI bus initialized on host 1
 I (xxx) BMI270_SPI: BMI270 SPI device added successfully
-I (xxx) BMI270_TEST: ✓ SPI initialized successfully
+I (xxx) BMI270_TEST: [OK] SPI initialized successfully
 
 I (xxx) BMI270_TEST: Step 2: Activating SPI mode...
 I (xxx) BMI270_TEST: SPI mode activated
@@ -120,30 +120,30 @@ I (xxx) BMI270_INIT: Signaling config upload complete (INIT_CTRL = 0x01)...
 I (xxx) BMI270_INIT: Step 3: Wait for initialization complete
 I (xxx) BMI270_INIT: Waiting for initialization to complete (max 20 ms)...
 I (xxx) BMI270_INIT: INTERNAL_STATUS = 0x01, message = 0x01
-I (xxx) BMI270_INIT: ✓ Initialization complete (message = 0x01)
+I (xxx) BMI270_INIT: [OK] Initialization complete (message = 0x01)
 
 I (xxx) BMI270_INIT: Step 4: Enable sensors
 I (xxx) BMI270_INIT: Accelerometer and gyroscope enabled (PWR_CTRL = 0x06)
 I (xxx) BMI270_SPI: BMI270 initialization complete - switched to normal mode timing
 
 I (xxx) BMI270_INIT: ========================================
-I (xxx) BMI270_INIT:  ✓ BMI270 Initialization Complete
+I (xxx) BMI270_INIT:  [OK] BMI270 Initialization Complete
 I (xxx) BMI270_INIT: ========================================
 
 I (xxx) BMI270_TEST: Step 4: Verifying initialization...
 I (xxx) BMI270_TEST: Verifying initialization status...
 I (xxx) BMI270_TEST: INTERNAL_STATUS = 0x01, message = 0x01
-I (xxx) BMI270_TEST: ✓ Initialization status: OK (message = 0x01)
+I (xxx) BMI270_TEST: [OK] Initialization status: OK (message = 0x01)
 
 I (xxx) BMI270_TEST: Step 5: Verifying sensor power...
 I (xxx) BMI270_TEST: Verifying sensor power status...
 I (xxx) BMI270_TEST: PWR_CTRL = 0x06
 I (xxx) BMI270_TEST:   Accelerometer: ENABLED
 I (xxx) BMI270_TEST:   Gyroscope:     ENABLED
-I (xxx) BMI270_TEST: ✓ Both sensors enabled
+I (xxx) BMI270_TEST: [OK] Both sensors enabled
 
 I (xxx) BMI270_TEST: ========================================
-I (xxx) BMI270_TEST:  ✓ ALL TESTS PASSED
+I (xxx) BMI270_TEST:  [OK] ALL TESTS PASSED
 I (xxx) BMI270_TEST: ========================================
 I (xxx) BMI270_TEST: Stage 2 completed successfully!
 I (xxx) BMI270_TEST: BMI270 is initialized and ready for data reading.

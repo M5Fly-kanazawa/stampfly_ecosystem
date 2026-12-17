@@ -34,7 +34,7 @@
  * ネットワーク: CubaLifLayer(6→32, 再帰あり) 1つ + LinearReadout(32→3) 1つで
  * 毎サイクル [roll, pitch, yaw] を出力しクォータニオンへ変換する。全重みは
  * 未学習の固定シードプレースホルダー（sf::snn::fillUniformRandom）—意味のある
- * 姿勢追従は期待できない。Stage1のゴールは SILS が本ネットワークを 400Hz で
+ * 姿勢追従は実現できない。Stage1のゴールは SILS が本ネットワークを 400Hz で
  * クラッシュせず動かすことのみ（Stage2/3 の申し送りはタスク報告参照）。
  *
  * @design estimator.hpp — IEstimator contract implemented                [OK]

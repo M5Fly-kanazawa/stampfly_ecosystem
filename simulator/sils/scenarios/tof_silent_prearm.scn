@@ -20,7 +20,7 @@
 # Run: sf sils scenario simulator/sils/scenarios/tof_silent_prearm.scn --target vehicle --duration 15000000
 #
 #  <t>  ch        <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz>
-   0    rc         2048  2048   2048    2048  0     3000      50      # A: boot at rest, ToF alive for 3 s
+   0    rc         2048  2048   2048    2048  0     3000      50      # A: boot at rest, ToF samples arriving for 3 s
    +    tof_silent 1                                                  # B: 3.0 s — ToF output stops
    +    rc         2048  2048   2048    2048  0     4000      50      # C: calibration completes (~5 s), silence persists
    +    rc         2048  2048   2048    2048  1     1000      50      # D: ARM attempt (7 s) → REFUSED (downward ToF silent)

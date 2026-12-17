@@ -67,7 +67,7 @@ void Button::tick()
     // Simple debounce - only consider stable readings (state lives in members,
     // see button.hpp — function-local statics would be shared across instances)
     // 単純デバウンス - 安定した読みのみ採用（状態はメンバ。button.hpp 参照 —
-    // 関数ローカル static はインスタンス間で共有されてしまう）
+    // 関数ローカル static はインスタンス間で共有される）
     uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
 
     // If raw state changed, start debounce timer

@@ -79,7 +79,7 @@ static bool silent(uint32_t now_us, uint32_t last_sample_us)
 TEST(threshold_boundary)
 {
     // age == threshold is silent (complement of the strict "<" freshness test);
-    // threshold - 1 us is still alive.
+    // threshold - 1 us is still not silent.
     // age == しきい値 は出力停止（厳密な "<" の鮮度判定の補集合）。しきい値 - 1 us はまだ動作している。
     const uint32_t now_us = 50000000u;
     ASSERT_TRUE(!silent(now_us, now_us - (kSilenceUs - 1)));
@@ -98,7 +98,7 @@ TEST(normal_sample_interval_is_not_silent)
 TEST(timestamp_newer_than_now_is_not_silent)
 {
     // Read-order inversion across tasks: the ToF stamp can be newer than "now". The
-    // difference is signed, so this is alive (the unsigned form would be ~4.29e9 = silent).
+    // difference is signed, so this is not silent (the unsigned form would be ~4.29e9 = silent).
     // タスク間の読み出し順序の逆転: ToF の時刻印が「現在」より新しいことがある。差は
     // 符号付きなので動作している（符号なしだと ~4.29e9 で出力停止と誤判定される）。
     ASSERT_TRUE(!silent(10000000u, 10000001u));
@@ -118,9 +118,9 @@ TEST(uint32_wraparound_cases)
 {
     // now just after the 2^32 wrap, sample just before it.
     // now が 2^32 の巻き戻り直後、サンプルがその直前。
-    ASSERT_TRUE(!silent(100u, 0xFFFFFF00u));                     // age 356 us, alive
+    ASSERT_TRUE(!silent(100u, 0xFFFFFF00u));                     // age 356 us, not silent
     ASSERT_TRUE(silent(kSilenceUs - 1u, 0xFFFFFFFFu));           // age == threshold -> silent
-    ASSERT_TRUE(!silent(kSilenceUs - 2u, 0xFFFFFFFFu));          // age == threshold - 1 -> alive
+    ASSERT_TRUE(!silent(kSilenceUs - 2u, 0xFFFFFFFFu));          // age == threshold - 1 -> not silent
     // Newer than now across the wrap.
     // 巻き戻りをまたいだ「新しい」時刻印。
     ASSERT_TRUE(!silent(0xFFFFFFFEu, 3u));
@@ -129,7 +129,7 @@ TEST(uint32_wraparound_cases)
 TEST(out_of_range_samples_are_not_silent)
 {
     // 2 s of samples at 30 Hz that all say "out of range" (status != 0): the function only
-    // sees WHEN samples arrive, so the sensor is alive at every tick. The status never
+    // sees WHEN samples arrive, so the sensor is never silent at any tick. The status never
     // reaches it — out-of-range is a different judgement.
     // 2 s ぶんの 30 Hz サンプルがすべて「範囲外」（status != 0）: この関数はサンプルが「いつ」
     // 届くかだけを見るので、どの時点でも動作している。status はここに届かない — 範囲外は別の判定。
@@ -156,7 +156,7 @@ TEST(stream_that_stops_is_silent_after_threshold)
 TEST(tof_silent_for_more_than_36_minutes_stays_silent)
 {
     // Failsafe observes the ToF stamp at 10 Hz. After the last sample the
-    // watch must say "silent" from 0.3 s on and never go back to "alive" — not at 35.8 min
+    // watch must say "silent" from 0.3 s on and never go back to "not silent" — not at 35.8 min
     // (signed 32-bit difference turns negative) and not at the 71.6 min uint32 wrap.
     // Failsafe は ToF の時刻印を 10 Hz で観測する。最後のサンプルの後、0.3 s
     // 以降は「停止」で、35.8 分（符号付き 32bit 差が負になる）でも 71.6 分の uint32 巻き戻りでも
@@ -270,7 +270,7 @@ TEST(landing_completes_only_after_the_blind_time_in_every_mode)
 
 TEST(landing_after_a_long_live_tof_gets_the_minimum_silent_time_before_the_motors_are_cut)
 {
-    // A LANDING with a live ToF that lasted longer than the limit, and then the ToF dies: the limit alone would cut the motors at once, in the air.
+    // A LANDING with ToF samples arriving that lasted longer than the limit, and then the ToF stops: the limit alone would cut the motors at once, in the air.
     // The time limit needs BOTH the LANDING time and the continuous silent time.
     // ToF が動作したまま上限より長く続いた LANDING の後に ToF が停止する: 上限だけなら、空中で即座にモータを切る。時間切れには
     // LANDING の時間と連続した出力停止の時間の「両方」が要る。
@@ -306,7 +306,7 @@ TEST(ground_states_do_nothing_here)
 TEST(altitude_modes_are_refused_while_silent)
 {
     // Switching INTO ALT_HOLD / POS_HOLD is refused while silent; ACRO / STABILIZE never are,
-    // and nothing is refused while the ToF is alive.
+    // and nothing is refused while the ToF is not silent.
     // 出力停止中は ALT_HOLD / POS_HOLD への切り替えを拒否する。ACRO / STABILIZE は拒否しない。
     // ToF が動作していれば何も拒否しない。
     ASSERT_TRUE(sf::toFSilenceRefusesMode(FlightMode::ALT_HOLD, true));
@@ -320,17 +320,17 @@ TEST(altitude_modes_are_refused_while_silent)
 
 TEST(landing_time_is_counted_from_the_entry_into_landing_and_not_extended_by_a_returning_tof)
 {
-    // The clock runs from the entry into LANDING whether the ToF is silent or alive, and restarts only after LANDING ended:
-    // a ToF that returns for a while and stops again (silent -> alive -> silent) does not extend the time limit.
+    // The clock runs from the entry into LANDING whether the ToF is silent or not, and restarts only after LANDING ended:
+    // a ToF that returns for a while and stops again (silent -> not silent -> silent) does not extend the time limit.
     // 時計は LANDING に入った時点から、ToF が出力停止でも動作していても進み、LANDING が終わった後でだけ数え直す: ToF が
-    // しばらく戻ってまた止まっても（出力停止 → 生存 → 出力停止）、時間切れは延びない。
+    // しばらく戻ってまた止まっても（出力停止 → 復帰 → 出力停止）、時間切れは延びない。
     sf::LandingClock clock;
     uint32_t now = 1000000u;
     clock.update(false, false, now);
     ASSERT_TRUE(clock.elapsedUs() == 0u);
     const uint32_t entry = now;
     clock.update(true, true, now);                    // the first update in LANDING: the entry / LANDING での最初の更新: 入った時点
-    for (int i = 0; i < 4; ++i) {                     // 4 s: ToF silent, then alive for 1.5 s, silent again / 4 s: 出力停止 → 生存 1.5 s → 出力停止
+    for (int i = 0; i < 4; ++i) {                     // 4 s: ToF silent, then arriving for 1.5 s, silent again / 4 s: 出力停止 → 復帰 1.5 s → 出力停止
         now += 1000000u;
         clock.update(true, true, now);
     }
@@ -360,7 +360,7 @@ TEST(landing_time_is_counted_from_the_entry_into_landing_and_not_extended_by_a_r
 
 TEST(landing_clock_counts_the_continuous_silence_of_this_landing)
 {
-    // A live ToF for 12 s in LANDING, then the ToF dies: the silent time starts at the silence (not at the entry) and restarts if the ToF returns and stops again.
+    // ToF samples arriving for 12 s in LANDING, then the ToF stops: the silent time starts at the silence (not at the entry) and restarts if the ToF returns and stops again.
     // LANDING で 12 s ToF が動作していて、その後に ToF が停止する: 出力停止の時間は出力停止から（入った時点からでなく）数え、ToF が戻ってまた止まれば数え直す。
     sf::LandingClock clock;
     uint32_t now = 5000000u;
@@ -368,7 +368,7 @@ TEST(landing_clock_counts_the_continuous_silence_of_this_landing)
     now += 12000000u;
     clock.update(true, false, now);
     ASSERT_TRUE(clock.elapsedUs() == 12000000u && clock.silentElapsedUs() == 0u);
-    clock.update(true, true, now);                     // the ToF dies / ToF が停止する
+    clock.update(true, true, now);                     // the ToF stops / ToF が停止する
     ASSERT_TRUE(clock.silentElapsedUs() == 0u);
     now += 2000000u;
     clock.update(true, true, now);
@@ -379,7 +379,7 @@ TEST(landing_clock_counts_the_continuous_silence_of_this_landing)
     clock.update(true, false, now);                    // the ToF returns: the silent time is cleared / ToF が戻る: 出力停止の時間はクリア
     ASSERT_TRUE(clock.silentElapsedUs() == 0u);
     now += 500000u;
-    clock.update(true, true, now);                     // and dies again: restarts / また停止する: 数え直す
+    clock.update(true, true, now);                     // and stops again: restarts / また停止する: 数え直す
     now += kMinSilentUs;
     clock.update(true, true, now);
     ASSERT_TRUE(clock.silentElapsedUs() == kMinSilentUs);

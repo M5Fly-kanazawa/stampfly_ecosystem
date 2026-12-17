@@ -91,7 +91,7 @@ def _create_https_context() -> ssl.SSLContext:
     CI ランナーはビルド時の証明書パスがたまたま存在したため通っていた）。
     certifi は自己完結の CA バンドルを持ち、PyInstaller がアプリに同梱する。
     certifi が無い場合は既定コンテキストへフォールバックし、検証パスが
-    生きている Python（venv 実行や、OS の証明書ストアを使う Windows）では
+    機能している Python（venv 実行や、OS の証明書ストアを使う Windows）では
     従来どおり動作する。
     """
     try:
@@ -301,7 +301,7 @@ def fetch_latest_release_info():
 
     ブロッキングするネットワークI/Oを行うため、必ずワーカースレッドから
     呼び出すこと。Tk のメインスレッドから呼ぶと、ネットワーク応答待ちの
-    間 GUI 全体が固まってしまう。
+    間 GUI 全体が応答しなくなる。
     """
     headers = {"User-Agent": HTTP_USER_AGENT, "Accept": HTTP_ACCEPT_HEADER}
     # Use an authenticated request when a CI token is available. GitHub-hosted
@@ -1462,7 +1462,7 @@ def _ensure_stdio_streams():
        ビルドには接続先のコンソールが無く、Python は両ストリームを
        未設定のままにするため、print() の呼び出し(print_version_info()
        や run_selftest() 内のものを含む)は何かを表示する前に
-       AttributeError を送出してしまう。
+       AttributeError を送出する。
        -> os.devnull へリダイレクトする。
 
     2. ストリームの文字コードが UTF-8 以外で、本アプリのバイリンガル
@@ -1534,7 +1534,7 @@ def main(argv=None):
         # CLI 例外バリア: --windowed ビルドでは main() の外へ漏れた
         # 例外が PyInstaller bootloader のモーダルなエラーダイアログを
         # 表示させる。ヘッドレスな CI ランナーでは誰もそれを押せない
-        # ため、あらゆるクラッシュが無限ハングに化けてしまう。予期
+        # ため、あらゆるクラッシュが無限ハングになる。予期
         # しない例外はすべて traceback の表示 + 終了コード 1 に変換し、
         # ヘッドレスな呼び出し元が実際に扱える形にする。
         try:

@@ -21,7 +21,7 @@
  *
  * ST ドライバは環境固有関数（I2C・WaitMs・tick）を integrator のプラットフォーム層へ
  * 委譲する。ファームの vl53lx_platform.c は GetTickCount だけ未実装ゆえ ToF ドライバが
- * host でも実機でもリンクしない＝**エミュレータが炙り出した実ファームのギャップ**。
+ * host でも実機でもリンクしない＝**エミュレータが検出した実ファームの不足**。
  * ファームが platform.c に足すまで、host port を SILS 仮想時計から供給する（決定論的）。
  *
  * @design simulator/sils/RESET_PLAN.md §3 — SILS surfaces firmware gaps  [--]

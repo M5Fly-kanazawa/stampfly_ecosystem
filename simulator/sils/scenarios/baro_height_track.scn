@@ -1,5 +1,5 @@
-# baro_height_track.scn — barometric height above the floor tracks the true height while the ToF is alive (observation only)
-#                        ToF が生きている間、床からの気圧高度が真の高さに追従する（観測専用）
+# baro_height_track.scn — barometric height above the floor tracks the true height while the ToF is in use (observation only)
+#                        ToF を使っている間、床からの気圧高度が真の高さに追従する（観測専用）
 #
 # `baro typical` makes the simulated BMP280 read like the real one (an absolute offset of 35 m, drift, a propeller-wash term, noise; plant/baro_model.hpp).
 # The firmware zeroes the barometer on the floor while disarmed, learns the offset from the ToF in flight, and publishes baro_height (nothing in control reads it).

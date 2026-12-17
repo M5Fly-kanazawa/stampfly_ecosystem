@@ -321,7 +321,7 @@ def ensure_gui_backend(pip_install: Callable[[List[str]], bool], log: Any) -> Ba
     「この」Pythonに導入し、再プローブする。これがインストール時/アップ
     グレード時の根本対処であり、select_backend()のPNGフォールバック
     （モジュールdocstring参照）はこれが省略・辞退・失敗した場合の
-    実行時の安全網に過ぎない。
+    実行時の代替手段に過ぎない。
 
     log: info/success/warning/print メソッドを持つオブジェクト（sfの
     コンソール、またはインストーラのシム）。
@@ -474,7 +474,7 @@ def _main(argv: List[str]) -> int:
     別のPythonから、このモジュールを直接importせずにバックエンドプローブ
     結果を取得できるようにするCLIエントリポイント -- 実際に使うのは
     scripts/installer.py で、`sf` が実際に動くESP-IDF venvのpythonを
-    プローブする必要があり、自分自身の(システム)インタプリタでは
+    プローブする必要があり、自身の(システム)インタプリタでは
     ないため。JSONオブジェクトを1つ標準出力に印字し、プローブが実際に
     動いた時点で常にexit 0とする（ヘッドレスという結果自体は正常な
     回答）-- exit 1は「matplotlibがそもそも未インストール」という

@@ -199,7 +199,7 @@ def version_sort_key(version: str) -> Tuple[int, int, int]:
     (the character '1' sorts before '5'), which made find_all() rank an
     older v5.5.2 ahead of a newer v5.10.0. Comparing (5, 10, 0) against
     (5, 5, 2) as tuples of ints sorts them correctly.
-    単純な文字列比較では "v5.10.0" < "v5.5.2" になってしまう(文字'1'が
+    単純な文字列比較では "v5.10.0" < "v5.5.2" になる(文字'1'が
     '5'より前にソートされるため)。これによりfind_all()が新しいv5.10.0を
     古いv5.5.2より下位にランク付けしていた。(5, 10, 0)と(5, 5, 2)を
     整数タプルとして比較すれば正しい順序になる。
@@ -405,10 +405,10 @@ PRIVATE_PYTHON_ASSETS = {
 }
 
 SF_HOME_ENV = "SF_HOME"
-# ESP-IDF's toolchain dislikes non-ASCII/space paths; a Japanese username
+# ESP-IDF's toolchain cannot handle non-ASCII/space paths; a Japanese username
 # makes %LOCALAPPDATA% non-ASCII, so the dedicated root defaults to C:\
 # directly (see sf_home_default()).
-# ESP-IDFのツールチェーンは非ASCII/空白パスを嫌う。日本語ユーザー名では
+# ESP-IDFのツールチェーンは非ASCII/空白パスを扱えない。日本語ユーザー名では
 # %LOCALAPPDATA% が非ASCIIになるため、専用ルートの既定はC:\直下とする
 # (sf_home_default()参照)。
 SF_HOME_WINDOWS_DEFAULT = Path("C:/StampFly")
@@ -1114,7 +1114,7 @@ def _py_launcher_python_dir() -> Optional[Path]:
     Windows: `py` ランチャーに実際に実行する python.exe を問い合わせる。
     `python`/`python3` ではなく `py` だけを PATH に登録したインストール
     (一部の python.org インストール等)でも見つけられるようにする。
-    `py` は Windows上で「システムの Python は何か」を尋ねる最も権威ある
+    `py` は Windows上で「システムの Python は何か」を調べる最も確実な
     手段のため、_find_system_python_dir() は最優先でこれを確認する。
 
     Returns None (never raises) on any failure: `py` absent, the subprocess
@@ -1311,7 +1311,7 @@ def _macos_python_exe_candidates() -> list[Path]:
     non-keg-only `python3`) and as the keg-only `opt/python@3.1x/bin`
     layout Homebrew actually uses for versioned python@3.x formulas (these
     are deliberately NOT symlinked into Homebrew's main bin/ to avoid
-    fighting over which python3 wins); python.org's framework installs;
+    conflicts over which python3 is used); python.org's framework installs;
     and explicit python3.12/3.11/3.10 command names for a pyenv or
     similar version manager that only shims the versioned names.
     対象: PATH上の `python3` が指す先、Homebrew の Apple Silicon
@@ -1571,7 +1571,7 @@ def _resolve_venv_seed(python_exe: Path) -> Optional[Path]:
             base_exe = candidate
             break
     if base_exe is None:
-        return None  # home's interpreter is gone -- a dead venv seed / homeのインタプリタが消失 -- 破棄
+        return None  # home's interpreter is gone -- a broken venv seed / homeのインタプリタが消失 -- 破棄
 
     if _venv_root_if_any(base_exe) is not None:
         # One hop already used; a venv-of-a-venv beyond this is discarded.
@@ -1625,7 +1625,7 @@ def _find_system_python_dir() -> Optional[Path]:
     以前は3.13+を警告付きで受理していたが、実際に動作しない事例が報告
     されたため(2026-07-22の方針変更)、対応外の古いバージョンと同様の
     扱いに変更した。呼び出し元(_run_install_script())は、未対応の
-    インタプリタで黙って続行する代わりに自動インストール(winget/brew/apt
+    インタプリタで警告なしに続行する代わりに自動インストール(winget/brew/apt
     経由、3.12を導入)を提案する。見つかった候補が3.13+のみだった場合は、
     None を返す前に不採用としたバージョンを名指しした英日併記の警告を
     出すことで、後続の自動インストール提案に脈絡を持たせる。
@@ -1664,7 +1664,7 @@ def _find_system_python_dir() -> Optional[Path]:
             continue
         resolved = _resolve_venv_seed(exe)
         if resolved is None:
-            continue  # dead / doubly-nested venv seed -- discard candidate
+            continue  # broken / doubly-nested venv seed -- discard candidate
         if resolved != exe:
             # A venv seed was resolved to its base Python: rank by the
             # "least deliberate discovery" tier regardless of the
@@ -1970,7 +1970,7 @@ def _offer_python_auto_install(auto_install_python: bool) -> bool:
     own docstring).
     同意の取り方(モジュールdocstringの「安定契約」参照): 対話モード
     (SF_INSTALLER_NONINTERACTIVE 無し)では、`auto_install_python` の値に
-    関わらず既存の prompt() で常に y/n を尋ねる。非対話モードでは
+    関わらず既存の prompt() で常に y/n の確認を表示する。非対話モードでは
     (Windows/macOSのみ)`auto_install_python` が True の場合に限り進める --
     これが --auto-install-python / Installer.run(...,
     auto_install_python=True) が制御する内容。Linuxのsudo経路は
@@ -2180,7 +2180,7 @@ def _env_with_python3_steering() -> dict:
     エントリを一切持たず、OS既定の PATH のみで動く。素の macOS ではこの
     PATH で `python3` は /usr/bin/python3(3.9)に解決されるため、
     ESP-IDF の install.sh が本エコシステムの検証範囲外である
-    ~/.espressif/python_env/idf5.5_py3.9_env を作成してしまい、後続の
+    ~/.espressif/python_env/idf5.5_py3.9_env を作成し、後続の
     sfcli の `pip install -e` がその `requires-python >=3.10,<3.13` で
     失敗した。_run_install_script() の Windows 分岐は
     _clean_env_for_cmd() の PATH 誘導で既に同種の問題を回避済みであり、
@@ -2280,7 +2280,7 @@ def _report_git_not_found() -> None:
     steps are cross-platform), so the URL/hint must not be Windows-only.
     git 自体が PATH に無い場合、対処可能な英日併記エラーを表示する
     (subprocess の素の FileNotFoundError だけでは、初めてこの
-    インストーラーを実行する初心者には不可解なクラッシュに見えてしまう)。
+    インストーラーを実行する初心者には不可解なクラッシュに見える)。
     全OSで実行されうる経路のため(ESP-IDFのgit clone/submodule手順は
     クロスプラットフォーム)、URL/案内をWindows専用にしてはならない。
     """
@@ -2328,7 +2328,7 @@ class _OutputRelay:
     ending. A `\\r` at the very end of a chunk is held back until the
     next chunk shows what follows it.
 
-    子プロセスのデコード済み出力を自分自身の標準出力へ転送する。`\\r` の扱いを
+    子プロセスのデコード済み出力を自身の標準出力へ転送する。`\\r` の扱いを
     標準出力の種類ごとに分ける。
 
     端末（isatty）: そのまま書き出す。`\\r` で行を書き直す進捗表示は、
@@ -2442,14 +2442,14 @@ def _stream_subprocess(
     unlike a plain non-zero exit code, which this function reports
     through its return value rather than an exception.
 
-    cmd を実行し、標準出力+標準エラーを結合して黙って捕捉するのではなく
+    cmd を実行し、標準出力+標準エラーを結合して出力を表示せずに捕捉するのではなく
     1行ずつ自身の標準出力へ流し、終了コードを返す。
 
     理由: 凍結/リダイレクトされた呼び出し元(GUIインストーラーの標準出力
     捕捉、本ファイル冒頭の安定契約を参照)は、素の
     `subprocess.run(..., capture_output=True)` だとコマンド全体が終わる
     まで何も見えない -- 数分かかる `git clone` や `install.bat` では、
-    進捗ではなく無期限のフリーズに見えてしまう。`print(..., flush=True)`
+    進捗ではなく無期限のフリーズに見える。`print(..., flush=True)`
     で1行ずつ流すことで、呼び出し元自身の標準出力リダイレクト(例:
     contextlib.redirect_stdout でキューへ流す)が発生と同時に各行を
     表示できる。
@@ -2567,7 +2567,7 @@ def _find_idf_python(idf_path: Path, tools_path: Optional[Path] = None) -> Optio
         # Without a confirmed version we cannot pick a venv safely; a wrong
         # guess would silently install into the wrong ESP-IDF's venv.
         # バージョン不明時に推測で venv を返すと別 ESP-IDF の venv に
-        # 誤って install してしまうため、fail closed する
+        # 誤って install するため、fail closed する
         return None
     prefix = f"idf{target}_py"
 
@@ -2603,7 +2603,7 @@ def _find_idf_python(idf_path: Path, tools_path: Optional[Path] = None) -> Optio
         # `sorted(candidates, reverse=True)` はディレクトリ名
         # (例: "idf5.5_py3.9_env" と "idf5.5_py3.12_env")を文字列として
         # 1文字ずつ比較するため、"9" > "1" となり py3.9 が py3.12 より
-        # 前に来てしまう -- これがまさに 2026-07-22 に観測した実障害:
+        # 前に来る -- これがまさに 2026-07-22 に観測した実障害:
         # PATH に pyenv/Homebrew が無いマシンで ESP-IDF 自身の install.sh
         # (内部の tools/detect_python.sh は素の `python3` を最初に試す)が
         # idf5.5_py3.9_env を新規作成し、この辞書順ソートが既存の正しい
@@ -2644,17 +2644,17 @@ def _find_idf_venv_dirs(idf_path: Path) -> list[Path]:
     _find_idf_python(), which silently skips a directory whose interpreter
     is missing.
 
-    Needed by the dead-venv detector (_is_idf_venv_dir_dead() /
-    _recreate_dead_idf_venvs()), which must be able to say "this venv
+    Needed by the broken-venv detector (_is_idf_venv_dir_dead() /
+    _recreate_dead_idf_venvs()), which must be able to report "this venv
     folder is still here, but its interpreter or base Python is gone"
     rather than just "no venv found" -- the latter is the pre-existing,
     unrelated "ESP-IDF's own install.sh has never been run yet" case.
     idf_path の ESP-IDF バージョン接頭辞(``idf<メジャー.マイナー>_py*_env``)
     に一致する既存 venv ディレクトリを全て新しい順に返す。中の
     python インタプリタの有無にかかわらず対象とする点が _find_idf_python()
-    と異なる(あちらはインタプリタが無いディレクトリを黙ってスキップする)。
+    と異なる(あちらはインタプリタが無いディレクトリを何も出力せずスキップする)。
 
-    壊死検出器(_is_idf_venv_dir_dead() / _recreate_dead_idf_venvs())が
+    破損検出処理(_is_idf_venv_dir_dead() / _recreate_dead_idf_venvs())が
     「venv フォルダはあるがインタプリタ/ベースPythonが消えている」状態を、
     単なる「venv が見つからない」(= ESP-IDF自身のinstall.shが未実行という
     既存の別ケース)と区別できるようにするために必要。
@@ -2681,7 +2681,7 @@ def _find_idf_venv_dirs(idf_path: Path) -> list[Path]:
 
 
 def _is_idf_venv_dir_dead(venv_dir: Path) -> bool:
-    """Return whether the ESP-IDF-managed venv at `venv_dir` looks dead:
+    """Return whether the ESP-IDF-managed venv at `venv_dir` looks broken:
     its pyvenv.cfg is missing/malformed, the base ("seed") Python recorded
     in pyvenv.cfg's `home =` line no longer exists, or the venv's own
     python interpreter is missing or fails to report a version.
@@ -2691,7 +2691,7 @@ def _is_idf_venv_dir_dead(venv_dir: Path) -> bool:
     later removed/upgraded out from under it: the venv directory survives,
     but every invocation of its python.exe silently fails to find its
     stdlib/DLLs.
-    `venv_dir` の ESP-IDF 管理 venv が壊死しているように見えるかを返す:
+    `venv_dir` の ESP-IDF 管理 venv が破損しているように見えるかを返す:
     pyvenv.cfg が欠落/破損している、pyvenv.cfg の `home =` 行が指す
     ベース("種")Pythonが既に存在しない、あるいは venv 自身の python
     インタプリタが欠落しているかバージョンを報告できない、のいずれか。
@@ -2725,14 +2725,14 @@ def _is_idf_venv_dir_dead(venv_dir: Path) -> bool:
 
 
 def _recreate_dead_idf_venvs(idf_path: Path, version: str, auto_install_python: bool) -> None:
-    """Detect any dead ESP-IDF-managed venv matching idf_path's version
+    """Detect any broken ESP-IDF-managed venv matching idf_path's version
     (see _is_idf_venv_dir_dead()) and recreate it by deleting the venv
     directory and re-running ESP-IDF's own install script (idempotent --
     it only (re)creates whatever is missing; healthy sibling venvs for
     other ESP-IDF versions are untouched).
 
     Runs unconditionally at the top of every Step 2/4 (both a normal run
-    and a --clean/repair run), so a dead venv left over from a removed/
+    and a --clean/repair run), so a broken venv left over from a removed/
     upgraded system Python self-heals without the user needing to know
     this check exists. Does nothing if no matching venv directory exists
     at all yet -- that is the pre-existing, unrelated "install.sh has
@@ -2744,14 +2744,14 @@ def _recreate_dead_idf_venvs(idf_path: Path, version: str, auto_install_python: 
     deleted -- sfcli is reinstalled by Step 3 immediately after this
     Step 2 call site returns -- but the deletion is always announced,
     bilingually, BEFORE it happens.
-    idf_path のバージョンに一致する壊死 ESP-IDF 管理 venv を検出し
+    idf_path のバージョンに一致する破損 ESP-IDF 管理 venv を検出し
     (_is_idf_venv_dir_dead() 参照)、venv ディレクトリを削除して ESP-IDF
     自身の install スクリプトを再実行することで再作成する(冪等 --
     欠けているものだけを(再)作成する。他の ESP-IDF バージョン向けの
     健全な兄弟 venv には触れない)。
 
     毎回の Step 2/4 の先頭(通常実行・--clean/修復実行のいずれも)で無条件に
-    実行するため、削除/更新されたシステム Python に起因する壊死 venv は、
+    実行するため、削除/更新されたシステム Python に起因する破損 venv は、
     ユーザーがこのチェックの存在を意識せずとも自己修復する。一致する venv
     ディレクトリがそもそも存在しない場合は何もしない -- それは既存の別
     ケース(「install.sh がまだ一度も実行されていない」)であり、呼び出し元
@@ -2773,25 +2773,25 @@ def _recreate_dead_idf_venvs(idf_path: Path, version: str, auto_install_python: 
             shutil.rmtree(venv_dir, ignore_errors=True)
             ESPIDFInstaller._run_install_script(idf_path, version, auto_install_python=auto_install_python)
             continue
-        # Alive but possibly built on an unsupported Python -- warn only,
+        # Usable but possibly built on an unsupported Python -- warn only,
         # never recreate (see _warn_if_idf_venv_python_too_new()'s docstring).
-        # 生存しているが未対応のPythonを基盤にしている可能性 -- 警告のみで
+        # 使用できるが未対応のPythonを基盤にしている可能性 -- 警告のみで
         # 再作成はしない(_warn_if_idf_venv_python_too_new() のdocstring参照)。
         _warn_if_idf_venv_python_too_new(venv_dir)
 
 
 def _warn_if_idf_venv_python_too_new(venv_dir: Path) -> None:
-    """If a healthy (not dead) ESP-IDF venv's own Python is newer than
+    """If a healthy (not broken) ESP-IDF venv's own Python is newer than
     PYTHON_PREFERRED_MAX (3.13+), print a bilingual warning but take no
-    further action. This venv is not "dead" -- _is_idf_venv_dir_dead()
+    further action. This venv is not "broken" -- _is_idf_venv_dir_dead()
     already confirmed it responds -- and the 2026-07-22 policy change to
     reject 3.13+ outright applies to NEW seed selection
     (_find_system_python_dir()), not to recreating an already-working
     venv purely because of its Python version. Recreating a working venv
     on version grounds alone would be disruptive and is out of scope here.
-    健全な(壊死していない)ESP-IDF venv 自身の Python が
+    健全な(破損していない)ESP-IDF venv 自身の Python が
     PYTHON_PREFERRED_MAX(3.13+)より新しい場合、英日併記の警告のみ表示し
-    それ以上は何もしない。この venv は「壊死」ではない --
+    それ以上は何もしない。この venv は「破損」ではない --
     _is_idf_venv_dir_dead() が既に応答することを確認済み -- また、3.13+を
     無条件に不採用とする2026-07-22の方針変更は新規の種選択
     (_find_system_python_dir())に対するものであり、バージョンのみを理由に
@@ -3103,7 +3103,7 @@ def _run_in_idf_env(idf_path: Path, pip_args: list[str]) -> int:
         # subprocess.run() で無言実行するのではなく pip の出力を1行ずつ
         # 流す: ここで素の subprocess.run() を使うと GUI インストーラには
         # pip 終了まで何も見えず、数分かかる依存関係インストール
-        # (-r requirements.txt 等) が進捗停止に見えてしまう。
+        # (-r requirements.txt 等) が進捗停止に見える。
         # _stream_subprocess() の docstring 参照。
         return _stream_subprocess(cmd, env=env)
 
@@ -3383,11 +3383,11 @@ class ESPIDFInstaller:
         # Stage 2: Clone main repository (without submodules)
         # ステージ2: メインリポジトリのクローン（サブモジュールなし）
         # --progress and _stream_subprocess() together surface live clone
-        # progress instead of a multi-minute silence in a frozen/redirected
+        # progress instead of a multi-minute period with no output in a frozen/redirected
         # caller (e.g. the GUI installer's captured stdout).
         # --progress と _stream_subprocess() の組み合わせで、凍結/
         # リダイレクトされた呼び出し元(GUIインストーラーの捕捉した標準
-        # 出力など)でも数分間の沈黙ではなくクローンの進捗が見えるようにする。
+        # 出力など)でも数分間出力が無い状態ではなくクローンの進捗が見えるようにする。
         info("Cloning ESP-IDF repository (main repo)...")
         try:
             rc = _stream_subprocess(
@@ -3465,11 +3465,11 @@ class ESPIDFInstaller:
         # 全てで動く。
         #
         # Dedicated-environment mode (see set_dedicated_context()) skips
-        # this gate entirely: the dedicated Python IS the interpreter that
+        # this check entirely: the dedicated Python IS the interpreter that
         # will be on PATH for install.bat/install.sh (see
         # _clean_env_for_cmd()/_env_with_python3_steering()), so there is
         # nothing to discover or auto-install here.
-        # 専用環境モード(set_dedicated_context() 参照)ではこの関門を完全に
+        # 専用環境モード(set_dedicated_context() 参照)ではこの判定を完全に
         # スキップする: install.bat/install.sh の PATH に載るインタプリタは
         # 専用Python自身であり
         # (_clean_env_for_cmd()/_env_with_python3_steering() 参照)、ここで
@@ -3489,9 +3489,9 @@ class ESPIDFInstaller:
         info("Installing ESP-IDF tools (this may take a while)...")
         # Streamed via _stream_subprocess() (not subprocess.run(capture_output))
         # so a frozen/redirected caller sees live progress instead of a
-        # multi-minute silence -- see that function's docstring.
+        # multi-minute period with no output -- see that function's docstring.
         # _stream_subprocess() 経由で流す(subprocess.run(capture_output) では
-        # ない) -- 凍結/リダイレクトされた呼び出し元でも数分間の沈黙では
+        # ない) -- 凍結/リダイレクトされた呼び出し元でも数分間出力が無い状態では
         # なく進捗が見えるようにする。詳細は同関数の docstring 参照。
         try:
             if sys.platform == "win32":
@@ -3653,7 +3653,7 @@ class Installer:
         (self.root) に解決されることも検証する。editable インストールは
         venv にディレクトリパスを記録するため、別クローンから構築された
         venv は古いコードを参照し続け、正しいクローンからインストーラを
-        再実行しても「インストール済み」でスキップされてしまう
+        再実行しても「インストール済み」でスキップされる
         (2026-07-24 実例: has_solution 修正前の tmp クローンを参照し続け
         sf doctor が警告を出し続けた)。本プローブは _verify_sfcli_import
         の別名でもあるため、インストール直後の検証でも参照先ずれを検出
@@ -3676,7 +3676,7 @@ class Installer:
             # `import sfcli` だけでは不十分: __init__.py はサードパーティ
             # 依存を一切読まないため、sfcliパッケージ自体はあるが依存が
             # 欠けている venv (`pip install -e` が部分失敗した後など) でも
-            # ここは「インストール済み」と誤診断してしまう。sfcli.cli を
+            # ここは「インストール済み」と誤診断する。sfcli.cli を
             # import し（全コマンドモジュールをimportする）、
             # assert_all_commands_loadable()（C2の依存耐性対応でcli.pyに
             # 追加）を呼ぶことで、依存欠落時はこのプローブが正しく
@@ -3706,18 +3706,18 @@ class Installer:
             # SF_ROOT_OVERRIDE を使ったテスト --
             # docs/plans/dedicated-environment-plan.md Phase F 参照)、その
             # パスが venv 本来の site-packages/editable インストールより
-            # sys.path で先に来てしまい、ここでの `import sfcli.cli` は
+            # sys.path で先に来て、ここでの `import sfcli.cli` は
             # このvenvが実際に持っている状態ではなく PYTHONPATH 経由で
-            # 解決されてしまう。これは本プローブの存在意義を静かに
+            # 解決される。これは本プローブの存在意義を静かに
             # 無効化する: 既存の専用venvを再利用する移行を、そのような
             # PYTHONPATH の下で実行すると、誤って「インストール済み」と
-            # 一致してしまい再インストールをスキップし、venvのeditable
-            # リンクが古いまま残ってしまう(2026-09-11、専用環境計画の
+            # 一致し再インストールをスキップし、venvのeditable
+            # リンクが古いまま残る(2026-09-11、専用環境計画の
             # Phase F 実施中に発見: SF_ROOT_OVERRIDE と PYTHONPATH を両方
             # 新しいチェックアウトに向けて `sf upgrade --migrate` を実行
             # したところ、共有venvのsfcli editableインストールが実際には
             # 別の、以前に移行した別チェックアウトを指したままであった
-            # ことが隠れてしまった)。
+            # ことが隠れた)。
             probe_env = dict(os.environ)
             probe_env.pop("PYTHONPATH", None)
             result = subprocess.run(
@@ -3914,7 +3914,7 @@ class Installer:
         runs unattended).
         `auto_install_python`: 非対話モード(SF_INSTALLER_NONINTERACTIVE=1)
         でのみ効果を持つ -- _offer_python_auto_install() 参照。対話モードは
-        この値に関わらず常にプロンプトで y/n を尋ねる。Linuxのsudo判定
+        この値に関わらず常にプロンプトで y/n の確認を表示する。Linuxのsudo判定
         付きインストール経路はこの値を一切無視する(無人実行は絶対にしない)。
 
         `dedicated`/`sf_home` (see docs/plans/dedicated-environment-plan.md):
@@ -4081,11 +4081,11 @@ class Installer:
         # Step 2: Get ESP-IDF Python environment
         header("Step 2/4: Python Environment")
 
-        # Self-heal a dead venv (its seed system Python was removed/
+        # Self-heal a broken venv (its seed system Python was removed/
         # upgraded out from under it) BEFORE trying to use it, in both a
         # normal run and a --clean/repair run -- see
         # _recreate_dead_idf_venvs()'s docstring.
-        # 使用を試みる前に、壊死した venv(それを seed したシステム Python
+        # 使用を試みる前に、破損した venv(それを seed したシステム Python
         # が後から削除/更新された状態)を自己修復する。通常実行・
         # --clean/修復実行のいずれでも行う -- _recreate_dead_idf_venvs()
         # のdocstring参照。
@@ -4404,7 +4404,7 @@ class Installer:
         # 再インストールを実行する。削除した設定が専用環境だった場合は、
         # run() が sf_home_default() にフォールバックするのではなく、
         # 同じルートに対して専用モードで再実行する -- そうしないと、
-        # ユーザーが元々選んだ非既定の SF_HOME と黙って食い違ってしまう。
+        # ユーザーが元々選んだ非既定の SF_HOME と警告なしに食い違う。
         dedicated: Optional[bool] = None
         sf_home: Optional[Path] = None
         if dedicated_root_value and idf_path is None:
@@ -4429,7 +4429,7 @@ class Installer:
         `--uninstall` / `--clean` flow.
         ベストエフォート: `idf_path` に対応するESP-IDF venvが見つからない
         場合(sfcliのインストールが既に半分消えている、あるいはESP-IDFが
-        一度も設定されていない等)は、エラーにせず黙ってスキップする —
+        一度も設定されていない等)は、エラーにせず何も出力せずスキップする —
         アンインストールする対象のフラッシャ自体が存在しない。それ以外の
         失敗(フラッシャが未インストールだった、アンインストール処理自体が
         エラーになった等)は警告に留め、周囲の`--uninstall`/`--clean`の
@@ -4588,7 +4588,7 @@ class Installer:
 
         非対話契約は auto_install_python 型ではなく _install_flasher_gui()型:
         対話モードは `with_sils_toolchain` の値に関わらず常にy/nプロンプト
-        （既定Yes）で尋ねる。非対話モードは `with_sils_toolchain` がFalse
+        （既定Yes）で確認を表示する。非対話モードは `with_sils_toolchain` がFalse
         （--no-sils-toolchain）の時のみスキップする。
 
         Windows での実際の導入（MSYS2 + MinGW-w64ツールチェーン）はここで
@@ -4680,7 +4680,7 @@ class Installer:
                 # Unknown platform: no well-defined "double-click launcher"
                 # concept here, so skip quietly rather than guess.
                 # 未知プラットフォーム: 「ダブルクリックランチャー」の概念が
-                # 定まらないため、推測せず黙ってスキップする
+                # 定まらないため、推測せず何も出力せずスキップする
                 info(f'Skipping "{TERMINAL_LAUNCHER_NAME}" launcher (unsupported platform: {sys.platform}).')
                 return
         except Exception as e:
@@ -4718,7 +4718,7 @@ class Installer:
         iteration sourced setup_env.sh in the worker and then exec'd
         `$SHELL -i`, which let .zshrc's pyenv init prepend its shims OVER
         the ESP-IDF venv on PATH -- idf.py's `#!/usr/bin/env python`
-        shebang then resolved to a bare interpreter and died with
+        shebang then resolved to a bare interpreter and exited with
         "No module named 'click'" (observed 2026-07-22, macOS). Sourcing
         setup_env.sh after the user's rc keeps the venv first.
         ワーカースクリプトは、rc ラッパーがユーザー自身の設定
@@ -4726,7 +4726,7 @@ class Installer:
         source する対話シェルへ引き継ぐ。この順序が本質: 初期実装は
         ワーカー内で setup_env.sh を source してから `$SHELL -i` に exec
         していたため、.zshrc の pyenv init が ESP-IDF venv より前に shims
-        を PATH へ積んでしまい、idf.py の `#!/usr/bin/env python` shebang
+        を PATH へ積み、idf.py の `#!/usr/bin/env python` shebang
         が素のインタプリタに解決されて「No module named 'click'」で停止した
         (2026-07-22, macOS で観測)。ユーザー rc の後に setup_env.sh を
         source することで venv が先頭を維持する。
@@ -5396,7 +5396,7 @@ class Installer:
 
 
 def _guard_console_encoding() -> None:
-    """Keep the installer alive on consoles that cannot encode every character.
+    """Keep the installer running on consoles that cannot encode every character.
 
     Windows consoles use a code page (cp932 on Japanese Windows, cp1252 on
     English) that cannot represent all UTF-8 text; the installer prints

@@ -725,8 +725,8 @@ TEST(api_takeoff_refused_arm_restores_the_previous_mode)
 
 TEST(api_takeoff_refused_arm_restores_the_previous_mode_through_the_mode_callbacks)
 {
-    // The controller learns the mode only through the mode callbacks: both the switch and the restore must be announced.
-    // 制御器はモードをモードのコールバック経由でしか知らない: 切り替えと復元の両方を通知しなければならない。
+    // The controller receives the mode only through the mode callbacks: both the switch and the restore must be announced.
+    // 制御器はモードをモードのコールバック経由でしか受け取らない: 切り替えと復元の両方を通知しなければならない。
     Fixture fixture;
     fixture.driveTo(FlightState::IDLE_GROUND, FlightMode::ACRO);
     std::vector<std::pair<FlightMode, FlightMode>> changes;
@@ -962,8 +962,8 @@ TEST(arm_is_refused_while_pairing)
 
 TEST(impact_disarms_every_armed_state)
 {
-    // Every armed state, ARMED_GROUND and FLIP included. With a live ToF, LANDING is cut as well.
-    // 武装している全状態（ARMED_GROUND と FLIP を含む）。ToF が生きていれば LANDING も停止する。
+    // Every armed state, ARMED_GROUND and FLIP included. While the ToF is in use, LANDING is cut as well.
+    // 武装している全状態（ARMED_GROUND と FLIP を含む）。ToF を使っている間は LANDING も停止する。
     for (FlightState state : kAllStates) {
         Fixture fixture;
         fixture.driveTo(state);
@@ -1319,8 +1319,8 @@ TEST(blind_landing_ends_by_time_only_after_both_limits)
 
 TEST(landing_with_a_live_tof_never_ends_by_time)
 {
-    // With a live ToF the touchdown comes from the detector (ImuTask), not from a time limit.
-    // ToF が生きていれば接地は検出器（ImuTask）が決める。時間切れでは終わらない。
+    // While the ToF is in use, the touchdown comes from the detector (ImuTask), not from a time limit.
+    // ToF を使っている間は接地は検出器（ImuTask）が決める。時間切れでは終わらない。
     Fixture fixture;
     fixture.driveTo(FlightState::FLYING, FlightMode::ALT_HOLD);
     fixture.manager.notifyLandingRequest();
@@ -1331,7 +1331,7 @@ TEST(landing_with_a_live_tof_never_ends_by_time)
 
 TEST(blind_landing_ends_by_the_silent_time_when_the_tof_dies_late)
 {
-    // A ToF that dies late in a long LANDING still gets the minimum silent time before the motors are cut.
+    // A ToF that stops late in a long LANDING still gets the minimum silent time before the motors are cut.
     // 長い LANDING の終わりごろに ToF が止まっても、モータを切るまでに最低の出力停止時間を与える。
     Fixture fixture;
     fixture.driveTo(FlightState::FLYING, FlightMode::ALT_HOLD);
@@ -1383,7 +1383,7 @@ TEST(last_landing_end_is_recorded_and_cleared)
     fixture.manager.requestArm();
     fixture.manager.notifyTakeoff();
     fixture.manager.notifyTakeoffComplete();
-    fixture.manager.notifyLandingRequest();   // the next LANDING forgets the last end / 次の LANDING は直近の終わり方を忘れる
+    fixture.manager.notifyLandingRequest();   // the next LANDING clears the last end / 次の LANDING は直近の終わり方を消す
     ASSERT_TRUE(fixture.manager.lastLandingEnd() == StateManager::LandingEnd::None);
 }
 
@@ -1451,7 +1451,7 @@ TEST(altitude_modes_are_refused_on_the_ground_and_the_edge_persists)
 TEST(altitude_modes_are_refused_in_flight_and_the_edge_is_consumed)
 {
     // FLYING row: the refused edge is CONSUMED; the mode does not switch by itself when the ToF recovers, the pilot flips the switch again.
-    // FLYING の行: 拒否したエッジは「消費」する。ToF が復帰してもモードは自分では切り替わらず、パイロットがスイッチを入れ直す。
+    // FLYING の行: 拒否したエッジは「消費」する。ToF が復帰してもモードは自動では切り替わらず、パイロットがスイッチを入れ直す。
     Fixture fixture;
     fixture.driveTo(FlightState::FLYING, FlightMode::STABILIZE);
     fixture.setToFSilent(true);

@@ -190,7 +190,7 @@ Python プログラムからは `tools/stampfly_py/` に2つの入口がある�
 
 ### About This Document
 
-The main `firmware/vehicle` firmware speaks DJI Tello SDK-compatible text commands over UDP. This document is the current specification extracted from the implementation (`firmware/vehicle/tasks/api_task.cpp`, `firmware/vehicle/components/sf_telemetry/`), and is the primary reference for running Tello Python programs such as `djitellopy` against StampFly. See `firmware/vehicle/docs/operation_manual.md` for real-vehicle operating procedures.
+The main `firmware/vehicle` firmware accepts DJI Tello SDK-compatible text commands over UDP. This document is the current specification extracted from the implementation (`firmware/vehicle/tasks/api_task.cpp`, `firmware/vehicle/components/sf_telemetry/`), and is the primary reference for running Tello Python programs such as `djitellopy` against StampFly. See `firmware/vehicle/docs/operation_manual.md` for real-vehicle operating procedures.
 
 ### Connection
 
@@ -219,7 +219,7 @@ Until `command` is sent to enter SDK mode, every other command returns `"error n
 | `command` | `command` | Enter SDK mode | None |
 | `takeoff` | `takeoff` | Auto takeoff (POS_HOLD, the same path as manual RC takeoff). Blocks up to 12 s until FLYING. The altitude held is the auto-takeoff target altitude, 0.5 m (not the altitude reached) | On the ground (IDLE_GROUND/ARMED_GROUND) and stillness-calibrated |
 | `land` | `land` | Auto land. Blocks up to 20 s until IDLE_GROUND | Airborne |
-| `emergency` | `emergency` | Kill all motors immediately; processed ahead of every other gate | Always |
+| `emergency` | `emergency` | Kill all motors immediately; processed ahead of every other check | Always |
 | `stop` | `stop` | Re-target the current position and hover | FLYING with an active API guidance target |
 
 ### Movement and Rotation

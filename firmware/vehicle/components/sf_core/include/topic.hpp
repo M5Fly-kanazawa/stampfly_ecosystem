@@ -13,7 +13,7 @@
  *
  * Provides a type-safe, compile-time topic system for inter-component
  * communication. Publishers and subscribers are decoupled — neither
- * knows the other. Data is exchanged via typed shared buffers.
+ * depends on the other. Data is exchanged via typed shared buffers.
  *
  * コンポーネント間通信のための型安全なコンパイル時トピックシステム。
  * 発行者と購読者は疎結合 — 互いの情報を持たない。

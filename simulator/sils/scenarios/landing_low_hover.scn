@@ -14,7 +14,7 @@
 # range below 0.08 m and the craft lands by itself before the DISARM press (alt_min 0.021 m in 20.4-20.7 s). 3.4 s leaves a steady hover at about 0.13 m, still inside the 0.07-0.15 m band that this
 # scenario asserts (the band and the other bounds are unchanged). The hover height quoted above (0.106 m, -0.003 m/s) is the old value; 3.5 s also passes (0.127 m), 3.6 s does not.
 # スティック時間を 3.7 s から 3.4 s に変更（2026-11-25）: 高さのゲインの引き上げ（ff179724）と推定器の解除 0.08 m（b7ba8a8c）の後は、3.7 s では 0.08 m 未満の ToF 無効の範囲まで行き過ぎ、
-# DISARM の押下より前に機体が自分で着地する（20.4〜20.7 s の alt_min が 0.021 m）。3.4 s なら約 0.13 m の定常ホバーが残り、このシナリオが確認する 0.07〜0.15 m の帯の中に入る
+# DISARM の押下より前に機体が着地する（20.4〜20.7 s の alt_min が 0.021 m）。3.4 s なら約 0.13 m の定常ホバーが残り、このシナリオが確認する 0.07〜0.15 m の帯の中に入る
 # （帯とほかの条件は変えていない）。上に書いたホバーの高さ（0.106 m、-0.003 m/s）は変更前の値。3.5 s も合格（0.127 m）、3.6 s は不合格。
 #
 # Run: sf sils scenario simulator/sils/scenarios/landing_low_hover.scn --target vehicle --duration 26000000

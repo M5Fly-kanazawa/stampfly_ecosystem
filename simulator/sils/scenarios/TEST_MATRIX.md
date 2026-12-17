@@ -71,7 +71,7 @@ vehicle の飛行を SILS（物理真値）で検証するシナリオスイー�
 | `flip_disabled` | **FLIP は既定で無効**（`flip.enable` = 0。実機初回の宙返りの失敗が理由）: 既定 param で宙返り高度に達し、API `flip r` が `error flip: disabled`、FLIP ボタンが `Flip button: rejected (Disabled)` で拒否され、FLIP 状態に入らない。宙返り系シナリオ（`api_flip_*`・`rc_flip`）は `--param flip.enable=1` 付きで実行。`--duration 30000000` 必須 | vehicle |
 | `flip_abort_recover` | 途中で打ち切られた宙返り（`flip.gyro_abort_dps=1000`）: 実機初回の失敗（Brake が終わらない）の再確認試験。Brake が終了し Recover が機体を水平に戻して FLYING で終わる（`error flip: aborted gyro_limit`、傾き最大 > 51°、正味の回転 < 150°、最低高度 > 0.6 m、26 s 以降 15° 未満）→ 着陸。`--param flip.enable=1 --param flip.gyro_abort_dps=1000` | vehicle |
 | `flip_brake_timeout` | Brake のタイムアウト経路（INV-2）: 通常の出口を無効化（`handoff_rate_dps=50`、`handoff_force_deg=360`）し `brake_timeout_ms=50`、`brake_ramp_rps2=250` にして、約 1500 °/s のまま Recover に入る。`error flip: aborted brake_timeout`、約 1 回転、その後水平で FLYING → 着陸 | vehicle |
-| `flip_test2_repro` | **実機の flip_test2 の失敗の再現**（SILS が実機の失敗で成功してしまわないための歯止め）: ロール宙返りを実機と同じ param（`flip.rate_ramp_rps2=300`・`brake_ramp_rps2=500`・`gyro_abort_dps=1800`、ホバー時の基板電圧は SILS 約 3.88 V ＝ ログ 3.90 V）と追加遅れ `--motor-delay 4`（飛行データが示す約 4 ms。プラント既定では打ち切りが紙一重のため頑健さのために付ける）で飛ばし、ジャイロ上限で**打ち切られる**ことを必須とする（フライトログの `flip_result` = 3、打ち切り時のファーム積算回転角 80〜130°＝ログ 90.0°（SILS 91°）、Spin 開始から 0.08〜0.20 s ＝ログ 0.1225 s（SILS 0.120 s）。console の応答は衝撃検知の DISARM が先に起きるため `aborted disarmed`）。D×V プラント（V0）では打ち切りなしで完走する（ピーク 1577 deg/s）。既定（145/145/1950）の宙返りは別（`api_flip_roll`）。`--duration 36000000` 必須 | vehicle |
+| `flip_test2_repro` | **実機の flip_test2 の失敗の再現**（SILS が実機の失敗で成功と判定されないことの確認）: ロール宙返りを実機と同じ param（`flip.rate_ramp_rps2=300`・`brake_ramp_rps2=500`・`gyro_abort_dps=1800`、ホバー時の基板電圧は SILS 約 3.88 V ＝ ログ 3.90 V）と追加遅れ `--motor-delay 4`（飛行データが示す約 4 ms。プラント既定では打ち切りの成否の差がごくわずかなため頑健さのために付ける）で飛ばし、ジャイロ上限で**打ち切られる**ことを必須とする（フライトログの `flip_result` = 3、打ち切り時のファーム積算回転角 80〜130°＝ログ 90.0°（SILS 91°）、Spin 開始から 0.08〜0.20 s ＝ログ 0.1225 s（SILS 0.120 s）。console の応答は衝撃検知の DISARM が先に起きるため `aborted disarmed`）。D×V プラント（V0）では打ち切りなしで完走する（ピーク 1577 deg/s）。既定（145/145/1950）の宙返りは別（`api_flip_roll`）。`--duration 36000000` 必須 | vehicle |
 | `rc_flip_latch` | FLIP ボタン保持: スロットルパルス上昇の終わり（|vz| > 0.2 m/s、NotSteady）でボタンを押す → `Flip button: waiting up to 1000 ms` → 落ち着いたら自動で `Flip requested`、1 回だけ宙返り（右ロール約 360°）、拒否ログなし。`--param flip.enable=1` | vehicle |
 | `sysid_rate` | 飛行中レートループ同定励振（API `sysid roll chirp 25 4`: POS_HOLD ホバーで ±25dps 対数チャープ、有界・定点維持・正常終了）。`--duration 32000000` 必須 | vehicle |
 | `acro_crash_relevel` | 墜落復帰リセット後、保持されたモードスイッチが IDLE_GROUND で再適用される（実機 LED バグの固定） | vehicle |
@@ -186,7 +186,7 @@ vehicle の飛行を SILS（物理真値）で検証するシナリオスイー�
 | `api_parked_takeoff_abort` | **離陸の自動中止（TAKEOFF → IDLE_GROUND）でも、後回しの `takeoff`・`up 50` は捨てられる**（弱いモータ健全度 0.85・`tof_deadzone 0`、`--duration 34000000`）: 約 11.3 s の `Auto-takeoff aborted` の後に `error cancelled: flight ended`。修正前は `takeoff` が 12 s 待って timeout、`up 50` は `error not flying` | vehicle |
 | `api_takeoff_refused_tilt_pending` | **ARM 前判定（姿勢確認中 TiltPending）が拒否する `takeoff` は、すぐ `error attitude check pending - wait a moment` を返す**（`--duration 22000000`）: DISARM の 0.2 s 後の `takeoff` は 12 s 待たず（`error takeoff timeout` なし）、4 s 後の `takeoff` は通常どおり FLYING（`alt_max` 0.64 m） | vehicle |
 
-**P8 ロバスト再飛行（`crash_refly`）が炙り出した2つのファーム欠陥（修正済）:**
+**P8 ロバスト再飛行（`crash_refly`）が検出した2つのファーム欠陥（修正済）:**
 1. **ESKF 姿勢の latch**: 墜落で姿勢推定が真値から大きく外れると accel-attitude χ² 判定（カイ二乗判定）が補正自体を棄却し続け自己復帰しない。設置時（IDLE_HELD→IDLE_GROUND、機体が level・静止と既知）に ESKF を Reset して姿勢を level へ再初期化することで解決。
 2. **モード未伝播**: 接地時の飛行モード STABILIZE リセットが `StateManager::mode_` を変えるだけで制御器に伝わらず（制御器は `ControllerCmd::ModeChange` 経由でのみモードを知る）、ALT/POS 飛行後の再離陸が古いホバー推力モードのまま上昇しない。リセット時に onModeChange を作動させて解決。
 
@@ -210,7 +210,7 @@ vehicle の飛行を SILS（物理真値）で検証するシナリオスイー�
 
 #### 2. main との比較
 
-比較の相手「main」は、これらの対策を入れる前の main のファームウェア。ToF 無効の注入（`tof_invalid`・`tof_deadzone`）などのシナリオ入力は SILS 側の機能なので、main のファームウェアにも同じシナリオを与えた。数値はすべて SILS（物理真値）で、実機は未確認。
+比較対象の「main」は、これらの対策を入れる前の main のファームウェア。ToF 無効の注入（`tof_invalid`・`tof_deadzone`）などのシナリオ入力は SILS 側の機能なので、main のファームウェアにも同じシナリオを与えた。数値はすべて SILS（物理真値）で、実機は未確認。
 
 ##### TAKEOFF の間や直後に `land` を出す場合
 
@@ -306,7 +306,7 @@ sf sils scenario simulator/sils/scenarios/pos_flight.scn --target vehicle --vide
 ## 4. カバレッジ状況（2026-06-06）
 
 - **L1〜L4 全シナリオが G1（ログ）＋ G2/G3/G4（数値）で PASS**（`SILS_EMU_NOISE=off`、決定論）。
-- **L4 POS_HOLD は roll/pitch/斜め/yaw の全4軸がタイトに保持**（採用した運動加速度補償 `eskf.accel_comp.enable=1` ＋ 位置速度ループ `position.vel.kp=0.8`）。drift ≤ 1.1m・終端オフセット ≤ 1.0m、N0 センサノイズ下でも保持（drift ≤ 1.3m）。推定器の汚染が無いので速度ゲインを 0.8 にできる（推定器が汚染されていると 0.3 が限界で、斜めで発散する）。
+- **L4 POS_HOLD は roll/pitch/斜め/yaw の全4軸がタイトに保持**（採用した運動加速度補償 `eskf.accel_comp.enable=1` ＋ 位置速度ループ `position.vel.kp=0.8`）。drift ≤ 1.1m・終端オフセット ≤ 1.0m、N0 センサノイズ下でも保持（drift ≤ 1.3m）。推定器への誤差の混入が無いので速度ゲインを 0.8 にできる（推定器に誤差が混入していると 0.3 が限界で、斜めで発散する）。
 - **残課題:** n1/n2（過酷な振動）下の POS_HOLD は baseline 同様に飛び去る（振動処理は別課題）。実機 ESP-IDF ビルドは未検証（host SILS は全ソース通過）。
 
 ## 5. 2026-10-31 R_out プラントに伴うシナリオ入力・閾値の変更
@@ -318,7 +318,7 @@ sf sils scenario simulator/sils/scenarios/pos_flight.scn --target vehicle --vide
 | STABILIZE/ACRO 開ループのスロットルを使う 18 シナリオ（`acro_flight`・`alt_flight`・`alt_inflight_switch` 行E・`boot_motion`・`calib`・`commloss`・`commloss_land_level`・`crash_refly` 行C/N・`modeswitch`・`pairing_held`・`pos_flight`・`pos_pitch`・`pos_roll`・`pos_yaw`・`stab_flight`・`stab_ground_windup`・`sysid_roll_step`・`yaw_hold`） | 生値 3243 → 3171（離陸）、3176 → 3108（ホバー付近）。2048 からの偏差を一律 ×0.94 | (a) 旧値は 2026-08-22 の再較正（ホバー生値 3154 を基準に ×0.8386）で旧プラントに合わせたもの。R_out プラントの開ループ・ホバー生値は 3088（SILS で生値を掃引し、上昇加速度が 0 になる点を求めた。電池 3.87 V、局所傾き 0.0045 m/s² 毎 生値、ホバー近傍の誤差は約 ±5 生値）。係数 = (3088−2048)/(3154−2048) = 0.94。離陸トリガ（生値 3072）を下回るため、ホバー以下の「ゆるい離陸」行（3123・3106・3090: `acro_crash_relevel`・`pairing`・`attitude_trim_test`・`autotrim_learn`・`disturb`）は変更しない（実測の上昇加速度は 3090 で +0.02、3106 で +0.09、3123 で +0.17 m/s²。意図の「小さな正の上昇」を満たす） | 実機の対応値なし（実機 14 ログに STABILIZE のホバー区間がない）。係数は SILS の掃引による |
 | `rc_flip`・`rc_flip_latch`（スロットルパルスによる事前上昇） | `rc_flip`: 行D 5000→4300 ms、行E 2000→2700 ms、行R 5000→4300 ms、行S 2000→2700 ms、再上昇パルス（生値 3600）を行H2（500 ms）・行J2（600 ms）に追加。`rc_flip_latch`: 行D 5000→4300 ms、行E 1800→2500 ms。時刻表は不変（D と E、R と S の合計は同じ） | (a) 上昇入力が旧プラントに合わせたものだった。ボタン押下の高度を 1.2 m 以上にする（R_out では 0.93〜0.98 m で拒否された）。意図は不変。R_out では宙返りと解放のたびに約 0.1 m/s で沈むため、2・3 回目の押下の前に再上昇パルスを入れた。押下の高度は `rc_flip` で 1.204 / 1.274 / 1.232 / 1.223 m、`rc_flip_latch` で 1.244 m | 実機の宙返り開始高度 1.41 m・1.70 m（`logs/flip_test1/2.sflog.zip`）と矛盾しない |
 | `rc_flip.expect` の `alt_mean` 上限（窓 13.5〜16.5 s と 45.3〜48.3 s） | 1.35 → 1.75 | (a)+(b) 上昇入力の延長で窓の平均高度が約 1.39 m になるため。上限は実機の宙返り開始高度の最大 1.70 m を切り上げた値 | 実機 2 回（1.41 m・1.70 m） |
-| `alt_auto_takeoff`・`pos_auto_takeoff` の `alt_band`（窓 12〜16 s） | < 0.20 → < 0.55（SILS の値 0.2668）。さらに下限 > 0.05 を追加 | (b) 旧閾値は旧プラントの値 0.008 に合わせたもので、実機の 14 回の離陸（ALT_HOLD 5・POS_HOLD 9、離陸から +4.2〜+8.2 s の ESKF 高度）はいずれも 0.062 以上。実機の最大 0.521 を切り上げた。p90 の 0.443 では実機の 2/14 回（0.500・0.521）を不合格にしてしまうため採らない | 実機 14 回: p50 0.164、p90 0.443、最大 0.521 |
+| `alt_auto_takeoff`・`pos_auto_takeoff` の `alt_band`（窓 12〜16 s） | < 0.20 → < 0.55（SILS の値 0.2668）。さらに下限 > 0.05 を追加 | (b) 旧閾値は旧プラントの値 0.008 に合わせたもので、実機の 14 回の離陸（ALT_HOLD 5・POS_HOLD 9、離陸から +4.2〜+8.2 s の ESKF 高度）はいずれも 0.062 以上。実機の最大 0.521 を切り上げた。p90 の 0.443 では実機の 2/14 回（0.500・0.521）を不合格にするため採らない | 実機 14 回: p50 0.164、p90 0.443、最大 0.521 |
 | `api_flight` の `alt_mean` 下限（窓 14〜17.5 s） | > 0.42 → > 0.30（SILS の値 0.4130） | (b) 旧閾値は旧プラントの値 0.518 に合わせたもので、実機の 4/14 回が下回る。実機の最小 0.326 を切り下げた | 実機 14 回（離陸から +7.7〜+11.2 s）: 最小 0.326、p10 0.348、p50 0.473 |
 | `calib.expect` の xfail 印 | 削除 | xfail の理由（0.6〜0.7 Hz の自励振動）が出なくなり、再確認試験 2 回で XPASS、直接実行 2 回で PASS（att_rmse 0.55 deg） | 実機の対応値なし |
 | SILS の下向き ToF 模擬の最大距離（`simulator/sils/devices/vl53_device.cpp` の `MAX_MM`） | 1400 → 1630 mm | (b) 実機ログ（121 本＋flip_test1/2、約 15 万サンプル）では 1.4〜1.7 m で 95〜99 % が有効（status 0）、1.7〜1.8 m で 91 %、1.8〜2.0 m で 66〜70 %、2.0〜2.1 m で 22 %（無効時の status は 255 が大半。SILS も 255）。模擬の上限は 24 bin バッファが決める 1636 mm で、1630 は 2 bin 分割がバッファに収まる値（プローブで 1.63 m まで有効・誤差 17 mm 以内）。1.63〜2.0 m は未模擬のまま | 実機の有効率（高度は ESKF 高度） |

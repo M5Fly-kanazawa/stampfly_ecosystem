@@ -169,7 +169,7 @@ C_TYPE_SIZES: dict[str, int] = {
 
 # yaml base type name -> expected C type. "bytes" fields map to an array of
 # uint8_t and are handled separately (they always carry an explicit length).
-# yaml の基底型名 -> 期待される C 型。"bytes" 型は uint8_t の配列にマップされ、
+# yaml の基底型名 -> 想定される C 型。"bytes" 型は uint8_t の配列にマップされ、
 # 別途処理する（常に明示的な長さを伴う）。
 YAML_TO_C_TYPE: dict[str, str] = {
     "uint8": "uint8_t",

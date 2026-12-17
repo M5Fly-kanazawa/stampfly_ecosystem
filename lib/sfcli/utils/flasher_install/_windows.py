@@ -54,7 +54,7 @@ PUBLISHER_NAME = "StampFly Ecosystem (M5Fly-kanazawa)"
 # Delay (seconds) uninstall.cmd waits before removing its own directory, so
 # the parent `sf flasher uninstall` (or double-clicking the .cmd) has time
 # to exit and release its file handles on the script itself.
-# uninstall.cmd が自分自身のディレクトリを削除するまでの待機秒数。呼び出し元
+# uninstall.cmd が自身のディレクトリを削除するまでの待機秒数。呼び出し元
 # （`sf flasher uninstall` やダブルクリックしたシェル）がスクリプト自身への
 # ファイルハンドルを解放できるよう猶予を与える
 SELF_DELETE_DELAY_SECONDS = 2
@@ -239,7 +239,7 @@ def _write_uninstall_cmd(install_dir: Path) -> Path:
     アンインストーラで、Windows の「アプリと機能」から
     （レジストリに登録した UninstallString 経由で）実行されるほか、`sf` が
     使えないユーザーでも動作する。両方のショートカット・レジストリエントリを
-    削除し、最後に定石の遅延自己削除トリックで自分自身を含むインストール
+    削除し、最後に定石の遅延自己削除の手法で自身を含むインストール
     ディレクトリを削除する: 分離した `cmd /c` を起動し数秒待って
     （このプロセスが終了しファイルハンドルを解放できるように）から
     `rmdir /s` を実行する。
@@ -282,7 +282,7 @@ def _write_uninstall_cmd(install_dir: Path) -> Path:
     # 書く。理由は2つ: (1) 日本語版 Windows のように ユーザープロファイルが
     # 非ASCII（例: C:\Users\山田）でもファイルが純ASCIIのままになる —
     # コードページ不一致のバッチは非ASCIIバイトを誤解釈するし、下の
-    # .encode("ascii") がインストール時に落ちてしまう。(2) インストールと
+    # .encode("ascii") がインストール時に落ちる。(2) インストールと
     # アンインストールの間にプロファイルが移動されても動き続ける。
     start_menu_dir_cmd = (
         f"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\{START_MENU_FOLDER_NAME}"

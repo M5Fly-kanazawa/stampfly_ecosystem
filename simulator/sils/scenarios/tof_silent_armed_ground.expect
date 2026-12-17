@@ -1,4 +1,4 @@
-# tof_silent_armed_ground.expect — ToF goes silent just before ARM: the craft never launches
+# tof_silent_armed_ground.expect — ToF stops sending just before ARM: the craft never launches
 # ARM の直前に ToF が出力停止: 機体は離陸しない
 #
 # ARM pressed 0.2 s into the silence is accepted (not yet judged silent); when the silence

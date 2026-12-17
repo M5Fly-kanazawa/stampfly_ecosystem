@@ -144,7 +144,7 @@ struct EskfConfig {
     // レートループに使うバイアスを引きずる経路にもなる。クランプは被害を有界化する:
     // 飛行中の推定は静止確認済み起動測定値の ± この値の範囲でのみバイアスを更新
     // できる。上限の根拠: BMI270 の温度ドリフトは ~0.02 dps/K → 30 K の昇温で ~0.6 dps ≈
-    // 0.01 rad/s。0.03 rad/s（~1.7 dps）は 3 倍の余裕を残しつつ、汚染時のレート
+    // 0.01 rad/s。0.03 rad/s（~1.7 dps）は 3 倍の余裕を残しつつ、誤差混入時のレート
     // フィードバックのオフセットを 0.03 rad/s に制限する（PX4 流バイアス制限）。
     float bg_deviation_max   = 0.03f;
 
@@ -157,13 +157,13 @@ struct EskfConfig {
     // Acceleration-compensated accel-attitude (POS_HOLD). The accelerometer measures the
     // specific force f = a_kin − g; the plain accel-attitude update assumes a_kin = 0, so
     // during a horizontal maneuver it mistakes the kinematic term a_kin for a tilt and the
-    // estimate sticks at the "apparent gravity" angle atan(a/g) → POS_HOLD flies away. We
+    // estimate stays at the "apparent gravity" angle atan(a/g) → POS_HOLD position diverges. We
     // estimate a_kin from the OPTICAL-FLOW velocity (independent of attitude-from-accel) with
     // an α-β tracker, and updateAccelAttitude predicts f = g_expected + R^T·a_kin so the
     // residual is the TRUE attitude error. SILS Layer-4: all of roll/pitch/diagonal/yaw hold
     // (clean + N0). 運動加速度補償の accel-attitude（POS_HOLD）。加速度計は f=a_kin−g（加速度計の測定値）を
-    // 測り、素の更新は a_kin=0 を仮定するので水平マニューバ中に a_kin を傾きと誤認し推定が
-    // 「見かけの重力」角 atan(a/g) に張付き POS_HOLD が飛び去る。a_kin を（姿勢-加速度と独立な）
+    // 測り、素の更新は a_kin=0 を仮定するので水平マニューバ中に a_kin を傾きとして扱い推定が
+    // 「見かけの重力」角 atan(a/g) に固定され POS_HOLD の位置が発散する。a_kin を（姿勢-加速度と独立な）
     // オプティカルフロー速度から α-β トラッカで推定し、updateAccelAttitude が
     // f = g_expected + R^T·a_kin と予測 → 残差が真の姿勢誤差に。SILS Layer-4 で roll/pitch/斜め/
     // yaw すべて保持（clean + N0）。
@@ -360,9 +360,9 @@ private:
     // re-calibration cannot silently re-admit an uncalibrated mag (code_review
     // L-5). updateMag fuses only when (cfg_.use_mag && mag_calib_gate_).
     // 磁気校正判定。param 由来の cfg_.use_mag とは独立。起動磁気ポリシー(ImuTask)が
-    // 未校正時にこれを下ろし、eskf.use_mag に関わらずハードアイアンがヨーを汚染しない
+    // 未校正時にこれを下ろし、eskf.use_mag に関わらずハードアイアンの影響がヨーに混入しない
     // ようにする。setConfig()/reloadParams() では触らないので、ライブチューニングや再校正で
-    // 未校正磁気が黙って復帰しない (L-5)。updateMag は (cfg_.use_mag && mag_calib_gate_)
+    // 未校正磁気が通知なしに復帰しない (L-5)。updateMag は (cfg_.use_mag && mag_calib_gate_)
     // のときのみ融合する。
     bool mag_calib_gate_ = true;
 

@@ -157,7 +157,7 @@ void Plant::primeMotors()
         // duty 自体には遅れが無い（一次遅れ段 motor_tau は 2026-07-26 バックログ#2 で撤去）
         // — 残るスプールアップ動特性は ODE 状態 omega のみなので、これを目標 duty の
         // 定常回転数へ直接プライムする（R_out モデル、2026-10-30）。これをしないと、静止から
-        // の暖機起動が primeMotors() 本来の目的である電気機械的立上りを見せてしまう。
+        // の暖機起動が primeMotors() 本来の目的である電気機械的立上りが現れる。
         motor_omega_[i] = steadyStateOmega(motor_target_[i], v_batt_);
 
         // Also pre-fill the transport-delay ring buffer (if enabled) with the target

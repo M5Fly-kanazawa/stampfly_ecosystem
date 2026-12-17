@@ -137,9 +137,9 @@ def transform_ned_to_display(p):
     Display: X'=-X (South), Y'=Y (East), Z'=-Z (Up in matplotlib = Down visually)
 
     When viewed from azim=180 (from -X' = +X_NED = North side):
-    - Y appears to the right (East) ✓
-    - Z appears down ✓
-    - Right-hand rule preserved ✓
+    - Y appears to the right (East): OK
+    - Z appears down: OK
+    - Right-hand rule preserved: OK
     """
     return np.array([-p[0], p[1], -p[2]])
 

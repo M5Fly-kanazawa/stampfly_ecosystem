@@ -140,7 +140,7 @@ constexpr float    MIN_MM            = 31.0f;
 // Then (1) no overflow and (2) consecutive p_011 differ only by the per-frame MOTION, so
 // phase-consistency passes up to ~192 mm/frame (1 bin) and gen4 returns RANGECOMPLETE(9)
 // directly — no fragile UWR, so dynamic flight stays VALID.
-// デュアル VCSEL period の wrap 分解能（動的 valid 性の鍵）。ドライバは rd_timing_status を
+// デュアル VCSEL period の wrap 分解能（動的 valid 性に必要な条件）。ドライバは rd_timing_status を
 // 毎フレーム反転し、設定A(period span 24576→zdp22528, amb4)/設定B(period span 49152→zdp30720,
 // amb0)で交互に復号。同一 histogram を両設定に送ると ①設定Bの位相窓が uint16 overflow(status4)
 // ②連続フレームの zdp が 8192 食い違い位相整合が破綻(status7, 静止でも)。実機は config 毎に

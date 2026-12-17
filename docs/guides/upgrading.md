@@ -48,12 +48,12 @@ sf upgrade
 | 3 | 更新内容のプレビュー | 取り込まれるコミットの一覧（最大15件）を表示し、`Y/n` で確認（`--yes` で省略可） | `git log --oneline HEAD..origin/main` |
 | 4 | ローカル変更の取り込み | 下記4.1参照 | 下記参照 |
 | 5 | sdkconfig陳腐化検出 | ファームウェアの既定設定（`sdkconfig.defaults` や `partitions.csv`）が変わっていたら、既存の `sdkconfig` を退避（詳細は下記） | `sf doctor --fix`（`sdkconfig.defaults` と食い違う `sdkconfig` を退避） |
-| 6 | 専用環境への移行提案 | まだ専用環境（自己完結した Python 3.12 + ESP-IDF v5.5.2 を SF_HOME 配下にまとめた環境）でなければ、移行するか尋ねる（対話時の既定は `Y`）。承諾した、または `--migrate` を指定した場合はここで移行を実行し、成功すればステップ7・8を飛ばして終了する。詳細は下記「5. インストール／アンインストールのライフサイクル」内の「専用環境への移行」を参照 | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
+| 6 | 専用環境への移行提案 | まだ専用環境（自己完結した Python 3.12 + ESP-IDF v5.5.2 を SF_HOME 配下にまとめた環境）でなければ、移行するかの確認を表示する（対話時の既定は `Y`）。承諾した、または `--migrate` を指定した場合はここで移行を実行し、成功すればステップ7・8を飛ばして終了する。詳細は下記「5. インストール／アンインストールのライフサイクル」内の「専用環境への移行」を参照 | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
 | 7 | 依存関係の再同期 | Python依存パッケージを常に再インストール（`--skip-deps` で省略可）。差分がなければ数秒で終わる。併せて、matplotlib（グラフ描画ライブラリ）のGUIバックエンド（ウィンドウ表示の仕組み）が使えるかも確認し、必要ならPyQt6（Qtバインディング）を自動導入する | `pip install -e .` |
-| 8 | GUIフラッシャの更新／インストール提案 | ネイティブGUIフラッシャ（デスクトップアプリ）が導入済みなら更新するか確認（`--no-flasher` でスキップ、`--yes` で自動承諾）。**未導入なら、チェックアウトにつき一回だけ**インストールするか確認（既定は入れない＝`n`）。`--yes` / `--no-flasher` 指定時はこの一回限りの機会を消費せずスキップし、一度尋ねたら結果を `.sf/flasher_install_offered` に記録して二度と尋ねない | `sf flasher install --yes` |
+| 8 | GUIフラッシャの更新／インストール提案 | ネイティブGUIフラッシャ（デスクトップアプリ）が導入済みなら更新するか確認（`--no-flasher` でスキップ、`--yes` で自動承諾）。**未導入なら、チェックアウトにつき一回だけ**インストールするか確認（既定は入れない＝`n`）。`--yes` / `--no-flasher` 指定時は確認を表示せずにスキップし（1 回限りの確認は表示前のまま残る）、一度確認したら結果を `.sf/flasher_install_offered` に記録して以後は表示しない | `sf flasher install --yes` |
 | 9 | サマリ表示 | 更新前後のコミットハッシュ、実施した処置、次にやるべきこと（例: `sf build vehicle`）を表示 | — |
 
-> **補足（ステップ6・専用環境）:** 既に専用環境（`kind = "dedicated"`）のチェックアウトでは何もしない。旧来環境（`kind = "legacy"`）で `--migrate` を付けない場合は、対話端末なら `Y/n` で尋ね、非対話（スクリプト等）なら尋ねずに案内だけ表示してスキップする。`--no-migrate` を付けると今回は一切尋ねない。辞退すると `.sf/config.toml` に `kind = "legacy"` が記録され、以後は `sf upgrade --migrate` を明示するまで尋ねられなくなる。
+> **補足（ステップ6・専用環境）:** 既に専用環境（`kind = "dedicated"`）のチェックアウトでは何もしない。旧来環境（`kind = "legacy"`）で `--migrate` を付けない場合は、対話端末なら `Y/n` の確認を表示し、非対話（スクリプト等）なら確認を表示せずに案内だけ表示してスキップする。`--no-migrate` を付けると今回は一切確認を表示しない。辞退すると `.sf/config.toml` に `kind = "legacy"` が記録され、以後は `sf upgrade --migrate` を明示するまで確認が表示されなくなる。
 
 > **注（ステップ2→3の間・自己ブートストラップ）:** 取得した更新に `sf` 自身（`lib/sfcli`）への
 > 変更が含まれる場合、ステップ3のプレビューへ進む前に、取得したばかりの最新版の `upgrade`
@@ -73,13 +73,13 @@ sf upgrade
   - 3.で衝突（コンフリクト）が起きた場合は [4. 衝突の解決](#conflicts) へ
 - **変更あり（`--discard-local` 指定時）** → 変更ファイル一覧を表示した上で明示確認（**`--yes` を付けていても、この確認だけは省略されません** — 元に戻せない破壊的操作のため）。承諾すると `git checkout -- <files>` で変更を破棄してからマージ
 
-**早送り（fast-forward）できない場合:** 自分のブランチにだけ存在するコミットがあり、公式の履歴と枝分かれしてしまっている状態です。`sf upgrade` は **rebase や reset を勝手に行いません**（作業を失わないため）。この場合はエラーメッセージと共に終了するので、Gitに詳しい人に相談するか、このガイドの内容を参考に手動で解決してください。
+**早送り（fast-forward）できない場合:** 自分のブランチにだけ存在するコミットがあり、公式の履歴と枝分かれしてしまっている状態です。`sf upgrade` は **rebase や reset を自動では行いません**（作業を失わないため）。この場合はエラーメッセージと共に終了するので、Gitに詳しい人に相談するか、このガイドの内容を参考に手動で解決してください。
 
 <a id="conflicts"></a>
 
 ## 4. 衝突（コンフリクト）の解決
 
-`git stash pop`（自分の変更を戻す操作）の際に、**同じ場所を公式の更新と自分の変更の両方が触っていた**場合、Gitは「どちらを採用すればいいか自動で判断できない」として衝突を報告します。`sf upgrade` はこの状態でも **何も失われません**（変更はstashに残ったままです）。
+`git stash pop`（自分の変更を戻す操作）の際に、**同じ場所を公式の更新と自分の変更の両方が触っていた**場合、Gitは自動では統合できないため、衝突として報告します。`sf upgrade` はこの状態でも **何も失われません**（変更はstashに残ったままです）。
 
 ### 4.1 何が起きているか
 
@@ -168,19 +168,19 @@ git stash drop
 |------|---------|
 | 新しい PC に何も無い（初インストール） | `git clone` → `install.bat` / `./install.sh`（Step 1〜4 一括。書き込みアプリは Y/n） |
 | 機体に書き込みたいだけ（開発環境は不要） | リリースページから書き込みアプリをダウンロード（または Web フラッシャ）。本体のインストール不要 |
-| 開発環境はあるが書き込みアプリが未導入 | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ尋ねられる） |
-| 通常の更新 | `sf upgrade`（書き込みアプリが未導入なら初回のみ入れるか尋ねられる。既定は入れない＝`n`。`--yes`/`--no-flasher` は尋ねずスキップ） |
+| 開発環境はあるが書き込みアプリが未導入 | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ確認が表示される） |
+| 通常の更新 | `sf upgrade`（書き込みアプリが未導入なら初回のみ入れるかの確認が表示される。既定は入れない＝`n`。`--yes`/`--no-flasher` は確認を表示せずスキップ） |
 | 古いチェックアウト（2026-07-19 の更新前で `sf upgrade` が無い） | 初回のみ `git pull` → 以後 `sf upgrade` |
 | 自分の編集を残したまま更新 | そのまま `sf upgrade`（自動退避・復元。衝突時は §4 へ） |
 | ローカル変更を捨てて公式最新へ（貸出 PC 整備等） | `sf upgrade --discard-local`（対象一覧を確認してから破棄） |
 | `sf` が「command(s) unavailable」警告 / `ModuleNotFoundError` | `sf upgrade`（依存を入れ直す。upgrade 自体は依存欠落でも動く設計） |
-| 環境が怪しいので確実に入れ直す | `install.bat --force` / `./install.sh --force` |
+| 環境が正常に動かないので入れ直す | `install.bat --force` / `./install.sh --force` |
 | 書き込みアプリだけ最新化 | `sf flasher update` |
 | 書き込みアプリだけ削除 | `sf flasher uninstall`（Windows は「設定 > アプリ」からも可） |
 | `sf` を環境から外す | `install.bat --uninstall`（書き込みアプリも一緒に削除。残るものは下表参照） |
 | 完全撤去 | `--uninstall` 後、下表の「手動で消す場合」を実行 |
 | 壊れた環境のリセット | `install.bat --clean`（設定+`sf` を消して入れ直し） |
-| 旧来環境（システム Python + 自分の ESP-IDF）を専用環境に切り替えたい | `sf upgrade --migrate`（対話端末で普通に `sf upgrade` を実行しても尋ねられる） |
+| 旧来環境（システム Python + 自分の ESP-IDF）を専用環境に切り替えたい | `sf upgrade --migrate`（対話端末で普通に `sf upgrade` を実行しても確認が表示される） |
 
 ### 専用環境への移行
 
@@ -195,8 +195,8 @@ git stash drop
 |------|------|
 | 何が作られるか | `SF_HOME` の下に `python/`（専用 CPython 3.12）、`esp-idf/`（専用 ESP-IDF v5.5.2）、`espressif/`（ツールチェーン・仮想環境）、`downloads/`、`manifest.json` |
 | 容量 | 約 4〜6 GB。旧来環境がある PC ではその分と二重になる |
-| 移行方法 | `sf upgrade` を実行すると尋ねられる（対話端末の既定は `Y`）。確認なしで移行したい場合は `sf upgrade --migrate`。今回だけ移行を尋ねられたくない場合は `sf upgrade --no-migrate` |
-| 辞退した場合 | `.sf/config.toml` に `kind = "legacy"` が記録され、以後の `sf upgrade` では尋ねられなくなる（`sf upgrade --migrate` でいつでも再度移行可能） |
+| 移行方法 | `sf upgrade` を実行すると確認が表示される（対話端末の既定は `Y`）。確認なしで移行したい場合は `sf upgrade --migrate`。今回だけ移行の確認を表示させたくない場合は `sf upgrade --no-migrate` |
+| 辞退した場合 | `.sf/config.toml` に `kind = "legacy"` が記録され、以後の `sf upgrade` では確認が表示されなくなる（`sf upgrade --migrate` でいつでも再度移行可能） |
 | 移行中に何が起きるか | 内部で `scripts/installer.py --dedicated --non-interactive --no-flasher` が実行され、ダウンロード・展開の進捗がそのまま表示される。時間制限は無し（回線速度によっては数分かかる） |
 | 移行後にやること | ターミナルを一度閉じ、「StampFly Terminal」を開き直す（または `setup_env.bat` / `source setup_env.sh` を再実行する）。設定ファイルが新しくなったため、開いたままのターミナルには反映されない |
 | 移行に失敗したら | 現在の環境（旧来環境）はそのまま残る。エラー内容を確認し、`sf upgrade --migrate` で再挑戦する |
@@ -226,7 +226,7 @@ git stash drop
 | udevルール（Linuxのみ） | `/etc/udev/rules.d/99-stampfly.rules` | **されない** | `sudo rm /etc/udev/rules.d/99-stampfly.rules` |
 | リポジトリ本体（clone したフォルダ） | 任意（cloneした場所） | **されない** | `rm -rf <リポジトリのパス>` |
 
-**あえて削除しない理由:** ESP-IDF本体・ツールチェーン・venv・udevルールは、他のプロジェクトや別のツールと共有されている可能性があります。`sf` が持ち主だと確信できないものを勝手に消さない設計です。消したい場合は表の「手動で消す場合」のコマンドを使ってください。
+**あえて削除しない理由:** ESP-IDF本体・ツールチェーン・venv・udevルールは、他のプロジェクトや別のツールと共有されている可能性があります。`sf` が導入したと確認できないものは削除しない設計です。消したい場合は表の「手動で消す場合」のコマンドを使ってください。
 
 この表は `./install.sh --uninstall` / `--clean` 実行時にもコンソールへ同じ内容が表示されます。専用環境の場合は `./install.sh --uninstall --purge`（`install.bat --uninstall --purge`）で `SF_HOME` ごと削除できます（確認なしで削除するため注意）。
 
@@ -242,13 +242,13 @@ sf upgrade
 pip install -e <リポジトリのルートパス>
 ```
 
-`sf` 自体が動かないほど壊れている場合でも、`sf upgrade` は標準ライブラリのみで動くよう作られているため、依存関係が全滅していても実行できます（動かない場合は `pip install -e .` を直接使ってください）。
+`sf` 自体が動かないほど壊れている場合でも、`sf upgrade` は標準ライブラリのみで動くよう作られているため、依存関係がすべて使えなくなっていても実行できます（動かない場合は `pip install -e .` を直接使ってください）。
 
 ### `sf --help` に「N個のコマンドが利用不可」という警告が出る
 
 一部のコマンドが必要とする依存パッケージだけが欠けている状態です。`sf` 自体や他のコマンドは通常どおり使えます。警告メッセージにある通り、`sf upgrade` または `pip install -e <リポジトリのルート>` で直ります。
 
-### ビルドの様子がおかしい（古いキャッシュが悪さしていそう）
+### ビルドの様子がおかしい（古いキャッシュが原因の可能性がある）
 
 ファームウェアのビルドディレクトリを消してから再ビルドしてください。
 
@@ -259,7 +259,7 @@ sf build <対象>
 
 ### 「sdkconfigを退避しました」と表示された。何が起きた？
 
-ファームウェアの既定設定ファイル（`sdkconfig.defaults` や `partitions.csv`）が更新された場合、ESP-IDFは既存の `sdkconfig`（あなたのビルド設定の実体）へ自動で反映してくれません。そこで `sf upgrade` が、古い `sdkconfig` を `sdkconfig.pre-upgrade-backup` という名前に変えて退避します。次回ビルド時に新しい既定値から `sdkconfig` が再生成されます。もし独自にカスタマイズしていた設定があれば、退避された `*.pre-upgrade-backup` ファイルを見比べて手動で反映してください。
+ファームウェアの既定設定ファイル（`sdkconfig.defaults` や `partitions.csv`）が更新された場合、ESP-IDFは既存の `sdkconfig`（あなたのビルド設定の実体）へ自動では反映しません。そこで `sf upgrade` が、古い `sdkconfig` を `sdkconfig.pre-upgrade-backup` という名前に変えて退避します。次回ビルド時に新しい既定値から `sdkconfig` が再生成されます。もし独自にカスタマイズしていた設定があれば、退避された `*.pre-upgrade-backup` ファイルを見比べて手動で反映してください。
 
 ### `sf build` が「sdkconfig does not match sdkconfig.defaults」と警告した
 
@@ -275,7 +275,7 @@ sf doctor --fix
 
 ### 「Your local changes would be overwritten」と表示された
 
-これは Git が「あなたが編集したファイルと、これから取り込む公式の変更が衝突しそうです」と警告しているものです。`sf upgrade` は通常この状況を自動でstash（一時退避）してから処理するため目にすることは少ないはずですが、`git pull` を手動で行った場合などに表示されることがあります。対処は [4. 衝突の解決](#conflicts) と同じ考え方です。まず `git stash` で自分の変更を退避し、`git pull` してから `git stash pop` してください。
+これは、編集したファイルと、これから取り込む公式の変更が衝突する可能性があるため、Git が警告として表示しているものです。`sf upgrade` は通常この状況を自動でstash（一時退避）してから処理するため目にすることは少ないはずですが、`git pull` を手動で行った場合などに表示されることがあります。対処は [4. 衝突の解決](#conflicts) と同じ考え方です。まず `git stash` で自分の変更を退避し、`git pull` してから `git stash pop` してください。
 
 ---
 
@@ -319,10 +319,10 @@ This guide targets **teachers and students who are not software-development spec
 | 5 | sdkconfig staleness check | If firmware defaults (`sdkconfig.defaults` / `partitions.csv`) changed, backs up any existing `sdkconfig` (details below) | `sf doctor --fix` (backs up an `sdkconfig` that disagrees with `sdkconfig.defaults`) |
 | 6 | Dedicated-environment migration offer | If this checkout is not already the dedicated environment (a self-contained Python 3.12 + ESP-IDF v5.5.2 under SF_HOME), asks whether to migrate (default `Y` when interactive). If accepted, or `--migrate` was passed, migration runs here and, on success, steps 7-8 are skipped. See "Migrating to the dedicated environment" under "5. Install / Uninstall Lifecycle" below | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
 | 7 | Dependency resync | Always reinstalls Python dependencies (skip with `--skip-deps`); a no-op pull still finishes in a couple of seconds. Also checks whether matplotlib (the plotting library) has a working GUI backend (window-display mechanism) and installs PyQt6 (a Qt binding) automatically if needed | `pip install -e .` |
-| 8 | Native GUI Flasher update / install offer | If the desktop Flasher app is installed, offers to update it (skip with `--no-flasher`, auto-accept with `--yes`). If **not** installed, offers to install it **once per checkout** (default No). `--yes`/`--no-flasher` skip this without consuming the one-time chance; once asked, the answer is recorded in `.sf/flasher_install_offered` and never asked again | `sf flasher install --yes` |
+| 8 | Native GUI Flasher update / install offer | If the desktop Flasher app is installed, offers to update it (skip with `--no-flasher`, auto-accept with `--yes`). If **not** installed, offers to install it **once per checkout** (default No). `--yes`/`--no-flasher` skip this without showing the prompt (the one-time prompt is still pending); once shown, the answer is recorded in `.sf/flasher_install_offered` and the prompt is never shown again | `sf flasher install --yes` |
 | 9 | Summary | Shows the before/after commit hash, actions taken, and the recommended next step (e.g. `sf build vehicle`) | — |
 
-> **Note (step 6, dedicated environment):** a checkout already in the dedicated environment (`kind = "dedicated"`) does nothing here. A legacy checkout (`kind = "legacy"`) without `--migrate` is asked `Y/n` at an interactive terminal, or, non-interactively (e.g. from a script), just shown guidance and skipped without asking. `--no-migrate` skips the offer entirely for this run. Declining records `kind = "legacy"` in `.sf/config.toml`, so future runs stop asking unless you explicitly run `sf upgrade --migrate`.
+> **Note (step 6, dedicated environment):** a checkout already in the dedicated environment (`kind = "dedicated"`) does nothing here. A legacy checkout (`kind = "legacy"`) without `--migrate` is asked `Y/n` at an interactive terminal, or, non-interactively (e.g. from a script), just shown guidance and skipped without asking. `--no-migrate` skips the offer entirely for this run. Declining records `kind = "legacy"` in `.sf/config.toml`, so future runs no longer show the prompt unless you explicitly run `sf upgrade --migrate`.
 
 > **Note (between steps 2 and 3 — self-bootstrap):** if the fetched update includes changes
 > to `sf` itself (`lib/sfcli`), execution automatically hands off to the just-fetched, updated
@@ -346,7 +346,7 @@ Changes to **tracked files** as reported by `git status --porcelain` (untracked 
 
 ## 4. Resolving Conflicts
 
-If the same spot in a file was touched by both the official update and your own edit during `git stash pop` (restoring your changes), Git cannot automatically decide which to keep and reports a conflict. Even in this state, `sf upgrade` **loses nothing** — your changes remain safely in the stash.
+If the same spot in a file was touched by both the official update and your own edit during `git stash pop` (restoring your changes), Git cannot merge them automatically and reports a conflict. Even in this state, `sf upgrade` **loses nothing** — your changes remain safely in the stash.
 
 ### 4.1 What You'll See
 
@@ -441,7 +441,7 @@ Two things are managed: the **ecosystem itself** (repository + ESP-IDF + `sf`) a
 | Update while keeping your local edits | Just run `sf upgrade` (auto-stash and restore; conflicts → §4) |
 | Discard local changes and take the official latest (loaner-PC maintenance) | `sf upgrade --discard-local` (lists the files, then confirms) |
 | `sf` warns "command(s) unavailable" / `ModuleNotFoundError` | `sf upgrade` (reinstalls dependencies; upgrade itself runs even with them missing) |
-| Environment feels broken — reinstall for sure | `install.bat --force` / `./install.sh --force` |
+| Environment is not working correctly — reinstall | `install.bat --force` / `./install.sh --force` |
 | Update only the flashing app | `sf flasher update` |
 | Remove only the flashing app | `sf flasher uninstall` (Windows: also possible from Settings > Apps) |
 | Remove `sf` from the environment | `install.bat --uninstall` (also removes the flashing app; leftovers listed below) |
@@ -463,7 +463,7 @@ before that (system Python + your own ESP-IDF checkout, the "legacy environment"
 | What gets created | Under `SF_HOME`: `python/` (a private CPython 3.12), `esp-idf/` (a dedicated ESP-IDF v5.5.2 checkout), `espressif/` (toolchain + virtual environment), `downloads/`, and `manifest.json` |
 | Disk space | About 4-6 GB. On a machine that also has a legacy environment, that space is duplicated |
 | How to migrate | Just run `sf upgrade` -- it asks (default `Y` at an interactive terminal). To migrate without being asked, use `sf upgrade --migrate`. To skip the question for this run only, use `sf upgrade --no-migrate` |
-| If you decline | `.sf/config.toml` records `kind = "legacy"`, so future `sf upgrade` runs stop asking (run `sf upgrade --migrate` any time to migrate later) |
+| If you decline | `.sf/config.toml` records `kind = "legacy"`, so future `sf upgrade` runs no longer show the prompt (run `sf upgrade --migrate` any time to migrate later) |
 | What happens during migration | Internally runs `scripts/installer.py --dedicated --non-interactive --no-flasher` and streams its download/extraction progress directly. No time limit (a slow connection can take several minutes) |
 | After migrating | Close this terminal and reopen "StampFly Terminal" (or re-run `setup_env.bat` / `source setup_env.sh`). A terminal that is already open will not pick up the new config |
 | If migration fails | Your current (legacy) environment is left untouched. Check the error, then retry with `sf upgrade --migrate` |
@@ -493,7 +493,7 @@ The following describes the **legacy environment** (system Python + your own ESP
 | udev rules (Linux only) | `/etc/udev/rules.d/99-stampfly.rules` | **No** | `sudo rm /etc/udev/rules.d/99-stampfly.rules` |
 | Repository checkout (your cloned folder) | Wherever you cloned it | **No** | `rm -rf <path-to-repo>` |
 
-**Why these are left alone:** ESP-IDF itself, its toolchain, the venv, and the udev rules may be shared with other projects or tools. The design deliberately never deletes things `sf` cannot be certain it solely owns. Use the "Manual removal" column if you want them gone.
+**Why these are left alone:** ESP-IDF itself, its toolchain, the venv, and the udev rules may be shared with other projects or tools. The design deliberately never deletes things `sf` cannot confirm it installed. Use the "Manual removal" column if you want them gone.
 
 The same table is printed to the console when you run `./install.sh --uninstall` / `--clean`. For a dedicated environment, `./install.sh --uninstall --purge` (`install.bat --uninstall --purge`) also deletes `SF_HOME` entirely (no further confirmation, so use it deliberately).
 
@@ -515,7 +515,7 @@ pip install -e <path-to-repo-root>
 
 Only the dependency needed by those specific commands is missing; `sf` itself and every other command keep working normally. As the message says, fix it with `sf upgrade` or `pip install -e <repo-root>`.
 
-### The build looks wrong / a stale cache seems to be interfering
+### The build looks wrong / a stale cache may be the cause
 
 Remove the firmware build directory and rebuild.
 
@@ -542,4 +542,4 @@ sf doctor --fix
 
 ### I see "Your local changes would be overwritten"
 
-This is Git warning that a file you edited and the incoming official changes touch the same content. `sf upgrade` normally stashes your changes automatically before this can happen, so you're unlikely to see it from `sf upgrade` itself — but you might if you ran `git pull` manually. The fix follows the same idea as [4. Resolving Conflicts](#4-resolving-conflicts): stash your changes with `git stash`, `git pull`, then `git stash pop`.
+This is a Git warning that a file you edited and the incoming official changes touch the same content. `sf upgrade` normally stashes your changes automatically before this can happen, so you're unlikely to see it from `sf upgrade` itself — but you might if you ran `git pull` manually. The fix follows the same idea as [4. Resolving Conflicts](#4-resolving-conflicts): stash your changes with `git stash`, `git pull`, then `git stash pop`.

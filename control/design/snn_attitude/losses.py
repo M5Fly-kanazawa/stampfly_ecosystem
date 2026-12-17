@@ -32,7 +32,7 @@ def pearson_corr(x: torch.Tensor, y: torch.Tensor, dim: int = 1, eps: float = 1e
     with `dim` removed.
     `dim` に沿ったピアソン相関係数を、他の次元（バッチ・チャネル等）ごとに
     独立に計算する。x, y は同形状、通常 (batch, time, channel) で dim=1（時間軸）。
-    `dim` を潰した形状のテンソルを返す。
+    `dim` を除いた形状のテンソルを返す。
     """
     x_c = x - x.mean(dim=dim, keepdim=True)
     y_c = y - y.mean(dim=dim, keepdim=True)

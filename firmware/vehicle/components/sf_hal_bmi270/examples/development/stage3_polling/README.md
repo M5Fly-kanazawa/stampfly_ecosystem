@@ -109,7 +109,7 @@ I (xxx) BMI270_STAGE3: ========================================
 I (xxx) BMI270_STAGE3: Step 1: Initializing SPI...
 I (xxx) BMI270_SPI: SPI bus initialized on host 1
 I (xxx) BMI270_SPI: BMI270 SPI device added successfully
-I (xxx) BMI270_STAGE3: ✓ SPI initialized successfully
+I (xxx) BMI270_STAGE3: [OK] SPI initialized successfully
 
 ...
 

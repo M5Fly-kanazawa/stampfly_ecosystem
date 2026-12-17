@@ -1,4 +1,4 @@
-# tof_silent_armed_ground.scn — downward ToF goes silent right BEFORE ARM: the craft never launches
+# tof_silent_armed_ground.scn — downward ToF stops sending right BEFORE ARM: the craft never launches
 #                               ARM の直前に下向き ToF が出力停止する: 機体は離陸しない
 #
 # The pre-arm gate judges silence only after 0.3 s without a sample, so an ARM pressed inside

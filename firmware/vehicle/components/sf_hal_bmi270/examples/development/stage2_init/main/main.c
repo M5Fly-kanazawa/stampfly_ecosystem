@@ -91,10 +91,10 @@ static esp_err_t verify_sensor_power(bmi270_dev_t *dev) {
     ESP_LOGI(TAG, "  Gyroscope:     %s", gyr_enabled ? "ENABLED" : "DISABLED");
 
     if (acc_enabled && gyr_enabled) {
-        ESP_LOGI(TAG, "✓ Both sensors enabled");
+        ESP_LOGI(TAG, "[OK] Both sensors enabled");
         return ESP_OK;
     } else {
-        ESP_LOGE(TAG, "✗ Sensors not properly enabled");
+        ESP_LOGE(TAG, "[NG] Sensors not properly enabled");
         return ESP_FAIL;
     }
 }
@@ -122,13 +122,13 @@ static esp_err_t verify_init_status(bmi270_dev_t *dev) {
     ESP_LOGI(TAG, "INTERNAL_STATUS = 0x%02X, message = 0x%02X", internal_status, message);
 
     if (message == BMI270_INTERNAL_STATUS_MSG_INIT_OK) {
-        ESP_LOGI(TAG, "✓ Initialization status: OK (message = 0x01)");
+        ESP_LOGI(TAG, "[OK] Initialization status: OK (message = 0x01)");
         return ESP_OK;
     } else if (message == BMI270_INTERNAL_STATUS_MSG_INIT_ERR) {
-        ESP_LOGE(TAG, "✗ Initialization status: ERROR (message = 0x02)");
+        ESP_LOGE(TAG, "[NG] Initialization status: ERROR (message = 0x02)");
         return ESP_FAIL;
     } else {
-        ESP_LOGW(TAG, "⚠ Unexpected message: 0x%02X", message);
+        ESP_LOGW(TAG, "[WARN] Unexpected message: 0x%02X", message);
         return ESP_FAIL;
     }
 }
@@ -160,7 +160,7 @@ void app_main(void) {
         ESP_LOGE(TAG, "SPI initialization failed!");
         return;
     }
-    ESP_LOGI(TAG, "✓ SPI initialized successfully");
+    ESP_LOGI(TAG, "[OK] SPI initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Wait for BMI270 power-on (450µs min)
@@ -205,7 +205,7 @@ void app_main(void) {
 
     // All tests passed
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, " ✓ ALL TESTS PASSED");
+    ESP_LOGI(TAG, " [OK] ALL TESTS PASSED");
     ESP_LOGI(TAG, "========================================");
     ESP_LOGI(TAG, "Stage 2 completed successfully!");
     ESP_LOGI(TAG, "BMI270 is initialized and ready for data reading.");

@@ -83,7 +83,7 @@ docstring、一式形式そのものは docs/plans/flight-log-format-plan.md
         （推力[N]・トルク[Nm]）の B^-1 配分＋非線形モータ曲線
         （duty = f(√(T/Ct)) / Vbat）。`sf app`（firmware/vehicle ベースの
         自作コントローラ）のログにはこちらが必須 —
-        "legacy" 逆算のまま使うと誤った信号を静かにフィットしてしまう
+        "legacy" 逆算のまま使うと誤った信号を警告なしにフィットする
         （実際にはフィット失敗や物理的にありえない K・tau_m として現れる）。
         _duty_differential_vehicle() 参照。
     CSV の列構成はどちらの由来でも同一（同じ LogStreamSample 電文構造体）
@@ -95,7 +95,7 @@ docstring、一式形式そのものは docs/plans/flight-log-format-plan.md
     一式形式はこの1種類のスキーマしか持たない -- このモードがかつて併せて
     自動判別していた移行前の "legacy" 分析用 CSV スキーマ（正規化スティック
     × rate_max、廃止済みの _detect_csv_format() 経由）はリポジトリのどこにも
-    もう存在せず、この関数を守っていた2つの独立した CSV 形式判別と共に削除
+    もう存在せず、この関数の入力を検査していた2つの独立した CSV 形式判別と共に削除
     した（tools/sysid/loader.py のモジュール docstring 参照）。
   "auto"（既定）-- duty_FR/RR/RL/FL 列があり、かつ --kp 未指定なら "duty"。
     それ以外は "kp"（この場合 --kp が必須）。
@@ -154,7 +154,7 @@ from ._generated_params import EXPECTED_ARM, EXPECTED_FW_KAPPA, EXPECTED_FW_CT, 
 # gain K_yaw 19 -> 8.0 to match the current kappa」）が lesson_06/07 の
 # READMEに対して行ったのと同じ導出だが、あのコミットはこのファイルには
 # 触れなかったため、REFERENCE_PLANT_GAINS['yaw'] は3日間、古い値
-# （2026-07-17以前のkappa=9.71e-3由来の19.0）のまま黙って残り、学習者に
+# （2026-07-17以前のkappa=9.71e-3由来の19.0）のまま残り、学習者に
 # 誤った理論基準値を見せていた（2026-09-10、実際のlesson_07フライトで
 # テスト中に発見 -- 'ref' 列が19.0のままで、他の全ての最新文書は8.0と
 # 言っていた）。EXPECTED_FW_KAPPA/EXPECTED_ARM/EXPECTED_IZZ（物理モデルが
@@ -168,7 +168,7 @@ from ._generated_params import EXPECTED_ARM, EXPECTED_FW_KAPPA, EXPECTED_FW_CT, 
 # 2026-11-23 に機体慣性を部品の STL と実測質量からの試算値へ替えた
 # （9.16/13.3/20.4e-6 -> 11.5/15.3/22.6e-6）。手書きの K = 102 / 70 は旧（2点吊り法の）
 # 慣性を固定して当てはめた値なので、下のトルク定数は旧 Ixx に、ヨーの参照ゲインは
-# 旧 Izz に結びつけたまま残す（ここを新しい値に追従させると参照ゲインが黙って変わる）。
+# 旧 Izz に結びつけたまま残す（ここを新しい値に追従させると参照ゲインが警告なしに変わる）。
 _LEGACY_IXX_FOR_KM = 9.16e-6  # [kg m^2] inertia held fixed when K=102 was fitted
 _LEGACY_IZZ_FOR_K_YAW = 20.4e-6  # [kg m^2] yaw inertia of the reference derivation
 _ROLL_K_LEGACY = 102.0  # [rad/s^2 per duty] -- hand value, unchanged since L06
@@ -197,7 +197,7 @@ REFERENCE_PLANT_GAINS: Dict[str, float] = {
 # ゲインは単純に 1/I_axis（回転のニュートンの第2法則:
 # domega/dt = torque / I）—— 上の duty単位版 REFERENCE_PLANT_GAINS とは別物。
 # 最適化の初期値（fit_plant() の K_init）にも使う: duty単位の基準値は
-# Nm換算で桁が何桁も違い、L-BFGS-B に無意味な初期点を与えてしまう。
+# Nm換算で桁が何桁も違い、L-BFGS-B に無意味な初期点を与える。
 # I_axis は `sf params check`（tools/params_audit/params_manifest.py の
 # "Ixx"/"Iyy"/"Izz" グループ）が追跡しているのと同じ EXPECTED_IXX/IYY/IZZ
 # なので、確定済みの機体慣性実測値と自動的に同期する。
@@ -359,7 +359,7 @@ def _duty_differential_legacy_linear(
 # control/models/stampfly_physical.yaml から機械生成）—— `sf params check`
 # が actuator.cpp の ARM_D/KAPPA と照合しているのと同じ値（
 # tools/params_audit/params_manifest.py の "arm"/"kappa" グループ）なので、
-# 手書きリテラルのように黙ってファームからずれることがない。
+# 手書きリテラルのように警告なしにファームからずれることがない。
 _ARM_D: float = EXPECTED_ARM
 _KAPPA: float = EXPECTED_FW_KAPPA
 
@@ -389,7 +389,7 @@ _MOTOR_CM: float = EXPECTED_FW_CM    # V           -- flight_anchored_motor_curv
 # the bundle DataFrame has no `voltage` column (no `status` stream in the
 # bundle) or the voltage is implausible. A short flight's real cell
 # voltage stays close enough to this for the fit to remain useful; it is
-# reported (duty_reason) whenever used so the caller knows the accuracy
+# reported (duty_reason) whenever used so the caller can tell the accuracy
 # caveat applies.
 # 公称 1S LiPo 電圧（actuator.cpp の V_BATT_NOMINAL）—— バンドルの DataFrame
 # に `voltage` 列が無い（一式に `status` ストリームが無い）か値が非現実的な
@@ -543,7 +543,7 @@ _VOLTAGE_COL = 'voltage'
 # 使えないとき）のヒューリスティック閾値 -- tools/log_analyzer/
 # rate_sysid.py と全く同じものを変更せず共有する（_classify_duty_source()
 # の docstring 参照。両呼び出し元とも今は常に duty_rate_hz 配列を合成して
-# 渡すため、実際にはこのフォールバック分岐は休眠状態だが、関数自体は特別
+# 渡すため、実際にはこのフォールバック分岐は実行されない状態だが、関数自体は特別
 # 扱いせずそのままにする）。直前行と4 duty が完全一致する行の割合がこれを
 # 超えたら、50Hz前方補完の階段状データ（本物の50Hz CtrlRef エントリは
 # 400Hz中約8行連続で同一値、重複率約87.5%）とみなす（本物の400Hz duty は
@@ -611,7 +611,7 @@ def _classify_duty_source(
     staircase (would silently identify off a stale/quantized signal -- must
     NOT be auto-selected).
     duty_FR/RR/RL/FL の系列が本物の400Hz モータduty（'duty'入力モードで
-    安全）か、50Hz前方補完の階段状データ（黙って使うと古い/粗い信号で
+    安全）か、50Hz前方補完の階段状データ（警告なしに使うと古い/粗い信号で
     誤同定する -- 自動選択してはならない）かを判別する。
 
     `duty_rate_hz_col` is the per-row duty rate [Hz]. For a flight-log
@@ -894,7 +894,7 @@ def _fit_segment(
             --mixer vehicle の K はトルクゲイン単位 [rad/s^2 / Nm] で
             桁が何桁も大きい（REFERENCE_PLANT_GAINS_VEHICLE ~ 1e5）—— この
             モードの呼び出し側は対応する K_bounds を渡すこと。渡さないと
-            真の最適値が既定境界の外にあり、フィットが境界に張り付いて
+            真の最適値が既定境界の外にあり、フィットが境界に固定されて
             縮退する。
 
     Returns:
@@ -925,7 +925,7 @@ def _fit_segment(
     # （REFERENCE_PLANT_GAINS_VEHICLE ~1e5、bounds (1, 1e9)）—— L-BFGS-B の
     # 数値差分勾配ステップは O(1) スケール変数向けに設計されているため、
     # 変換なしの K がこの桁だと勾配が数値的に無視できるほど小さくなり、
-    # 最適化器が K_init から全く動かず黙って失敗する（2026-09-10発見: K_init
+    # 最適化器が K_init から全く動かず警告なしに失敗する（2026-09-10発見: K_init
     # を意図的に K_true と違えた合成データのフィットが、真の最適値ではなく
     # K_init そのものに収束した —— 従来の 'vehicle' モードのselftestは
     # たまたま K_init == K_true で種付けしていたためこれを検出できなかった）。
@@ -991,7 +991,7 @@ def _simulate_closed_loop(
 
     2026-09-10 rationale (see docs/events/sci_tutorial_2026, rate-sysid
     design memo addendum): fitting G_p directly against the RECONSTRUCTED
-    u=kp*(target-gyro) (the "direct"/'kp' input mode) is a naive open-loop
+    u=kp*(target-gyro) (the "direct"/'kp' input mode) is a plain open-loop
     fit applied to closed-loop data -- textbook biased/ill-conditioned
     whenever the reference doesn't dominate the feedback term, which real
     human-piloted flight essentially never achieves (a human cannot produce
@@ -1139,7 +1139,7 @@ def _fit_segment_indirect(
 # Minimum fit quality for _estimate_kp_fir()'s result to be trusted as a
 # stand-in for a manually-typed --kp. Calibrated against real lesson_07
 # flights (2026-09-10): well-excited logs scored R^2 0.84-0.99; a log with
-# no real proportional relationship between e and u (wrong axis, dead
+# no real proportional relationship between e and u (wrong axis, constant
 # duty column, near-zero excitation) scores far below this.
 # _estimate_kp_fir() の結果を、手入力の --kp の代わりとして信頼してよい
 # 最低フィット品質。実際の実習7フライト（2026-09-10）で較正: 十分に励振
@@ -1198,7 +1198,7 @@ def _estimate_kp_fir(
     するため、taps>1 にすると e(t-1), e(t-2), ... のラグ列が e(t) とほぼ
     共線になる。最小二乗（リッジ込みでも）は真の関係が瞬時のみ
     （h(0)=Kp、h(k>0)=0）だと判別する術が無く、真の h(0) の重みを複数の相関
-    ラグへ分散させてしまう -- 例えばこのセルフテストが使う厳密な合成閉ループ
+    ラグへ分散させる -- 例えばこのセルフテストが使う厳密な合成閉ループ
     （真のKp=0.5、構成上ラグ0）で、taps=8 は h(0)=0.434（13%低）を復元した
     のに対し taps=1 は h(0)=0.4999...（0.03%低）だった。今日先に行った
     制御器同定の実験（fir_vs_pid.json /「実習7 同定ログ比較」アーティファクト
@@ -1542,7 +1542,7 @@ def _load_axis_data(
     # never actually WRITES torque[] (see workshop_control_task.cpp -- it
     # fills only .thrust, from its own duty-scale MotorRequest.thrust, not
     # physical N), so a captured bundle's ctrl_output.csv can carry a
-    # `torque_<axis>` column that is present but constant zero. A naive
+    # `torque_<axis>` column that is present but constant zero. A plain
     # presence-only check would then make 'auto' PREFER an all-zero,
     # meaningless control_output torque over the (working) duty-based
     # reconstruction for every workshop log -- a regression, not an
@@ -1557,7 +1557,7 @@ def _load_axis_data(
     # しかも物理量Nではなく自前のduty尺度のMotorRequest.thrust）ため、取得
     # した一式の ctrl_output.csv は `torque_<axis>` 列が存在しつつ定数ゼロ
     # ということがあり得る。存在チェックだけだと、'auto' が全ての workshop
-    # ログで意味の無い全ゼロトルクを、動作する duty 逆算より優先してしまう
+    # ログで意味の無い全ゼロトルクを、動作する duty 逆算より優先する
     # -- 改善ではなく既存動作の破壊になる。そこで値が非退化（定数ゼロでない）ことも
     # 合わせて要求する。
     torque_col = f'torque_{axis}'
@@ -1594,7 +1594,7 @@ def _load_axis_data(
     # P制御の過渡応答すら含め）では絶対に出ない大きさまで急増させるが、
     # throttle は大抵 0.3 を超えたままなので（モータは回り続ける）、
     # _find_flight_segments() のスロットルのみの判定では除外されない。
-    # 放置すると、クラッシュ区間にまたがるセグメントを静かに汚染する（まさに
+    # 放置すると、クラッシュ区間にまたがるセグメントを警告なしに結果へ影響する（まさに
     # 以前手作業で見つけて回避した現象 -- test7_2.csv を t<21.5s に手動制限、
     # 「実習7 同定ログ比較」アーティファクト参照）。それを自動化する: 最初に
     # あり得ない値が出たサンプル以降を全て切り捨てる。_GYRO_CRASH_MAX_RAD_S
@@ -1808,7 +1808,7 @@ def fit_plant(
     # 回帰、PID構造の仮定なし、h(0)が実効比例ゲイン）で自動推定を試みる。
     # Kp が（手入力・自動推定とも）一切得られない場合のみ、直接法へ縮退する
     # -- 'duty'/'control_output' は従来通り duty_quality=='duty50' ガード
-    # （50Hz前方補完の階段状データを黙ってフィットしない）を維持する。
+    # （50Hz前方補完の階段状データを警告なしにフィットしない）を維持する。
     #
     # 2026-09-10 第2/3弾（「ミキサーゲインとプラントゲインを分けられるはずで
     # は」という鋭い指摘、その後 peer session の stampfly-ecosystem-40 が
@@ -1823,8 +1823,8 @@ def fit_plant(
     # ではない -- 今日の実習カリキュラム（lesson_06/07、スライドS4）は、
     # 慣性モーメントを一切教えずに導出するその legacy スケールK
     # （REFERENCE_PLANT_GAINS）を前提に完全に組み立てられている。vehicle/Nm
-    # スケール（〜100ではなく〜1e5）へ無条件で切り替えてしまうと、全受講者の
-    # 自動推定結果が実習資料の期待値と全く違って見えてしまう。したがって
+    # スケール（〜100ではなく〜1e5）へ無条件で切り替えると、全受講者の
+    # 自動推定結果が実習資料の期待値と全く違って見える。したがって
     # --mixer は、duty逆算方式**と**自動Kp推定が使うトルク信号の**両方**を
     # 決める単一の明示的なスイッチである -- 呼び出し側がどのファームで
     # 録ったログかを判別できる必要があるのは、'duty'/'control_output' の
@@ -1869,8 +1869,8 @@ def fit_plant(
             # 一切教えずに導出する legacy の duty差動スケールK
             # （REFERENCE_PLANT_GAINS、〜100）を前提に完全に組み立てられて
             # いる -- （より「物理的に正しい」）vehicle/Nm スケールK
-            # （〜1e5）を無条件で返してしまうと、まさに今日、全受講者の
-            # 結果が実習資料の期待値と全く違って見えてしまう。
+            # （〜1e5）を無条件で返すと、まさに今日、全受講者の
+            # 結果が実習資料の期待値と全く違って見える。
             # mixer=='vehicle'（オプトイン、--input duty が同じスケールに
             # 既に要求しているのと同じ）が、actual_torque_diag ベースの
             # 推定への唯一正しいトリガーである。
@@ -2100,7 +2100,7 @@ def fit_plant(
     # Vehicle-scale K sits ~1e5 (1/I_axis); bound wide around it rather than
     # the legacy (1.0, 1000.0) default, which would clip the true optimum.
     # ヴィークル尺度の K はおよそ1e5（1/I_axis）に位置する。legacy の既定
-    # (1.0, 1000.0) では真の最適値を境界で切り詰めてしまうため、その周囲を
+    # (1.0, 1000.0) では真の最適値を境界で切り詰めるため、その周囲を
     # 広く取る。
     K_bounds = (1.0, 1.0e9) if use_vehicle_scale else (1.0, 1000.0)
     # min_activity is a floor on std(u_plant); the caller's default (0.01) is
@@ -2144,9 +2144,9 @@ def fit_plant(
     # 参照信号（target/rate_ref）がほぼ動いていない区間は、u_plant 自体は
     # 上の活動量フィルタを通過していても除外する。閉ループP制御では
     # u = Kp*(target - y) であり、target がその区間でほぼ一定だと u は
-    # (定数 - Kp*y) に潰れてしまう。その結果 u と y はプラントの動特性とも
+    # (定数 - Kp*y) になる。その結果 u と y はプラントの動特性とも
     # ハードウェアの符号とも無関係に、構造的に強く・誤解を招くほど負に
-    # 相関する（閉ループ同定の典型的な落とし穴）。y だけのノイズ/振動でも
+    # 相関する（閉ループ同定の典型的な問題）。y だけのノイズ/振動でも
     # std(u) は高いままになり得るため、std(u_plant) 単独ではこれを検出
     # できない。
     # 'indirect' mode is EXEMPT from this filter: its rationale (u=Kp*
@@ -2158,12 +2158,12 @@ def fit_plant(
     # here would reject genuinely good indirect fits. The R^2>0.3 filter a
     # few lines below is 'indirect's own, outcome-based quality gate.
     # 'indirect' モードはこのフィルタの対象外: その根拠（target がほぼ一定の
-    # ときに u=Kp*(target-y) が -Kp*y に潰れる）がそもそも当てはまらない --
+    # ときに u=Kp*(target-y) が -Kp*y になる）がそもそも当てはまらない --
     # 'indirect' はその u を一切構成せず、target->gyro を直接フィットする。
     # 実測でも、このフィルタの閾値を大きく下回る std(target) のセグメントから
     # 良好なフィット（R^2 0.35〜0.82）を得ている（2026-09-10、実際の実習7
     # フライト）-- ここで直接法向けのガードを適用すると、間接法の正しい
-    # フィットまで棄却してしまう。数行下の R^2>0.3 フィルタが、間接法自身の
+    # フィットまで棄却する。数行下の R^2>0.3 フィルタが、間接法自身の
     # 結果に基づく品質判定として働く。
     excitation_check_applies = resolved_mode != 'indirect'
     excitation_ok_segments = []
@@ -2679,7 +2679,7 @@ def selftest(verbose: bool = True) -> bool:
     # 旧来の手作業の階段状データ（duty_fr[start] を [start, start+8) の間
     # 保持）と厳密に一致する（`start` の50Hz標本に対する backward-asof は
     # その範囲の全基準行に同じ値を返すため）。'auto' はこの古い/粗い信号で
-    # 黙ってフィットしてはならない -- （'indirect' ラダー経由で）'kp' へ
+    # 警告なしにフィットしてはならない -- （'indirect' ラダー経由で）'kp' へ
     # フォールバックし --kp を要求すること。
     ctrl_ref_idx = np.arange(0, n, 8)
     df_stair = _selftest_bundle_df({
@@ -2792,7 +2792,7 @@ def selftest(verbose: bool = True) -> bool:
     # _ARM_D/_MOTOR_AM/_MOTOR_BM/_MOTOR_CM/_MOTOR_CT 定数を使う）で4モータ
     # duty に変換する。vehicle 逆算が自身の順方向モデルを正しく逆算できる
     # こと（符号・スケール・**電圧** -- vbat_true は意図的に
-    # V_BATT_NOMINAL からずらしてあるので、一式の `voltage` 列を使わず黙って
+    # V_BATT_NOMINAL からずらしてあるので、一式の `voltage` 列を使わず警告なしに
     # ノミナルへフォールバックするバグがあればここでスケール誤差として
     # 現れる）を証明する -- 上の "duty" ケースが順方向 ws_internal ミキサー
     # で得ているのと同じ健全性チェック。
@@ -3036,7 +3036,7 @@ def selftest(verbose: bool = True) -> bool:
     # 参照）。そのためストリーム自体は存在していても torque_<axis> は
     # 定数ゼロのまま読める。この修正（2026-09-10）が無ければ 'auto' は
     # この全ゼロで無意味な control_output を、動作する legacy duty
-    # 逆算より優先してしまう -- 本物の workshop/実習7 ログすべてにとって
+    # 逆算より優先する -- 本物の workshop/実習7 ログすべてにとって
     # 改善ではなく既存動作の破壊になる。上の 'kp'/'duty'/'auto' ブロックの
     # legacy スケール合成飛行（u, gyro_meas, duty_fr/rr/rl/fl）を再利用する。
     ctrl_output_ws = pd.DataFrame({
@@ -3062,9 +3062,9 @@ def selftest(verbose: bool = True) -> bool:
 
     # 2026-09-10: since 'auto' now prefers 'indirect' (via FIR auto-Kp) over
     # any direct fit, this regression's bar is now stricter: it must not
-    # only avoid the dead all-zero control_output, but resolve all the way
+    # only avoid the all-zero control_output, but resolve all the way
     # to 'indirect' -- the SAME accuracy check as ok_auto above, on the SAME
-    # legacy-scale flight, just with a dead-but-present `ctrl_output`
+    # legacy-scale flight, just with an all-zero-but-present `ctrl_output`
     # stream.
     # 2026-09-10: 'auto' が（FIR自動Kp経由で）直接法より 'indirect' を優先
     # するようになったため、この再確認試験の基準はより厳しくなった -- 全ゼロで

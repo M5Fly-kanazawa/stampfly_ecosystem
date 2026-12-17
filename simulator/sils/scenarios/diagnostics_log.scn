@@ -7,7 +7,7 @@
 # flight (ARM, auto-takeoff, hover, DISARM-to-auto-land, touchdown), so a hardware capture over WiFi carries the same
 # facts. The scenario is the flight of alt_disarm_land.scn (the same pilot input); the assertions are in
 # diagnostics_log.expect.
-# 守るもの: 実際の飛行（ARM・自動離陸・ホバー・DISARM→自動着陸・接地）の間に、ログシンクの WiFi 側の出口と 1 Hz の診断値の
+# 検証するもの: 実際の飛行（ARM・自動離陸・ホバー・DISARM→自動着陸・接地）の間に、ログシンクの WiFi 側の出口と 1 Hz の診断値の
 # ストリームが一式に届くこと。これにより、WiFi 経由の実機取得も同じ事実を運ぶ。シナリオは alt_disarm_land.scn の飛行
 # （同じ操縦入力）。判定は diagnostics_log.expect。
 #

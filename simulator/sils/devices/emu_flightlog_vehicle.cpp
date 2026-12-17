@@ -602,7 +602,7 @@ extern "C" void sils_emu_flightlog_firmware_sample(int64_t now_us)
     // control loop itself has stopped (see write_rate_ref_and_ctrl_output_rows).
     // ctrl_ref.csv は生の IMU エッジ数でなく、実際に新しい制御周期が起きた回数
     // （g_ctrl_ref_edge）で間引く -- でなければ制御ループが止まった後も IMU/推定器が
-    // 動き続ける限り凍結行を50Hzで出し続けてしまう。
+    // 動き続ける限り凍結行を50Hzで出し続ける。
     if (write_rate_ref_and_ctrl_output_rows(seq, ctrl)) {
         if (g_ctrl_ref_edge % kCtrlRefDecimation == 0) write_ctrl_ref_row(ctrl, motor);
         ++g_ctrl_ref_edge;

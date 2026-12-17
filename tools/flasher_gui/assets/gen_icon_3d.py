@@ -315,7 +315,7 @@ def compose_small_variant(render_px=256):
     collapses into noise, so color + bolt alone carry the icon identity
     (standard small-size icon practice on Windows/macOS).
     小サイズ(16〜32px)用の簡略アートワーク: 同じ紺グラデーションに大きな
-    稲妻1本。このサイズでは3D機体が潰れてノイズになるため、配色+稲妻
+    稲妻1本。このサイズでは3D機体の細部が判別できずノイズになるため、配色+稲妻
     だけでアイコンの同一性を担う（Windows/macOSの小サイズ定石）。"""
     s = render_px
     bg = radial_gradient(s, (46, 88, 164), (10, 22, 52), cy=0.30).convert("RGBA")

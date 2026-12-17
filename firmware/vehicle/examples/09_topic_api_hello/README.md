@@ -44,7 +44,7 @@ float yaw_degrees   = euler_radians.z * config::kRadToDeg;
 `estimate_state` の姿勢はクォータニオン `[w,x,y,z]`（`data_types.hpp:127`）で保持される
 ため、`sf_math.hpp` の `Quat::to_euler()` で roll/pitch/yaw（ラジアン）に変換し、度に
 換算して表示する。他のファイル（`internal_sensor_feed.cpp`、`main.cpp` のこの関数より
-前の部分）は、この5〜10行に「読むべき本物のデータ」を用意するための下ごしらえに
+前の部分）は、この5〜10行に「読むべき本物のデータ」を用意するための準備用のコードに
 過ぎない（次節参照）。
 
 ## 4. ビルド・書き込み・実行
@@ -85,8 +85,8 @@ roll= +14.37 deg  pitch=  -1.66 deg  yaw=  +0.01 deg   ← 機体を傾けると
 切替を含む）がその役目を担うが、これは `main` コンポーネントに直接コンパイルされる
 差し替え不可能なコードで、単体サンプルからそのまま再利用することはできない。
 
-そこで本サンプルは `internal_sensor_feed.cpp`（**L2 相当の下ごしらえ**）で、設計が許す
-最小の、実態に合った代替を実装した:
+そこで本サンプルは `internal_sensor_feed.cpp`（**L2 相当の準備用コード**）で、設計が許す
+最小の代替を実装した:
 
 | 行っていること | 行っていないこと |
 |---|---|
@@ -94,7 +94,7 @@ roll= +14.37 deg  pitch=  -1.66 deg  yaw=  +0.01 deg   ← 機体を傾けると
 | `ComplementaryEstimator`（`IEstimator` 実装、Mahony型相補フィルタ）で predict() を1ステップ実行 | フェイルセーフ・衝撃検知 |
 | `sensor_imu` と `estimate_state` の2つの Topic に publish | 離着陸ロジック、モーター制御 |
 
-つまり **publish される数値は缶詰ではなく実際に動くセンサ由来**だが、この構成は
+つまり **publish される数値は固定値ではなく実際に動くセンサ由来**だが、この構成は
 意図的にフライト不可能である。L1 学習者は `internal_sensor_feed.cpp` のようなコードを
 自分で書く必要はない — 実ファームでは `ImuTask` が既に用意している。
 
@@ -133,10 +133,10 @@ smallest possible first step for a Tier L1 learner.
 Components in the StampFly vehicle firmware never call each other's
 functions directly; they communicate through **Topics** (typed data
 containers) using a **Pub-Sub** (Publish / Subscribe) pattern
-(`docs/architecture.md` §3). A publisher just calls `publish()` — "here is
-the newest value" — without knowing who reads it. A subscriber just calls
-`latest()` — "give me whatever is newest right now" — without knowing who
-published it. The two sides are decoupled.
+(`docs/architecture.md` §3). A publisher just calls `publish()` with the
+newest value, independent of who reads it. A subscriber just calls
+`latest()` to get the newest value, independent of who published it.
+The two sides are decoupled.
 
 This example reads the `estimate_state` Topic (fused attitude / position /
 velocity estimate, 400 Hz, latest-value only). `sf::api::estimate_latest()`
@@ -210,7 +210,7 @@ switching) does that job, but it compiles straight into the non-swappable
 `main` component and cannot be reused as-is from a standalone example
 project.
 
-So this example implements the smallest honest substitute the design allows
+So this example implements the smallest substitute the design allows
 in `internal_sensor_feed.cpp` (**L2-level boilerplate**):
 
 | What it does | What it does NOT do |

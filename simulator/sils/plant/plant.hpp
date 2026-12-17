@@ -26,7 +26,7 @@
  * a trusted answer-check. Coordinate transforms happen ONLY in frames.hpp.
  *
  * 設計方針（RESET_PLAN §6）: モータ/センサモデルは自作。MuJoCo 内蔵の
- * <accelerometer>/<gyro> を合成の土台かつ信頼できる答え合わせに使う。座標変換は
+ * <accelerometer>/<gyro> を合成のもとにし、かつ信頼できる照合基準に使う。座標変換は
  * frames.hpp の中だけで行う。
  *
  * @design simulator/sils/docs/coordinate_frames.md §4.1-4.5                 [OK]
@@ -123,7 +123,7 @@ public:
         /// 電池電圧低下）。2026-07-26（バックログ#2）既定 1.0 に変更: 旧 1/1.12（「摩耗モータ」
         /// ファッジ係数）は2026-07-14以前のCt(1.00e-8)が、当時直接配線した2026-07-15の
         /// thrust stand実測(6.7e-9)より約1.49倍過大だったことを打ち消すためのものだった
-        /// — その（当時は正確と信じられていた）小さいCtを配線した状態では、補正は物理的に
+        /// — その（当時は正確とされていた）小さいCtを配線した状態では、補正は物理的に
         /// もう不要と判断された。注記（2026-08-03）: その2026-07-15のthrust stand Ct自体が
         /// 撤回（新プロペラでの電圧/回転数/推力の有効な同時計測が存在しないため）され、
         /// 上のCtは暫定値1.00e-8に戻った——旧1/1.12ファッジ係数がまさに打ち消そうとして
@@ -440,7 +440,7 @@ public:
     /// NED の外乱風力 [N] を設定（既定ゼロ）。
     void setWind(const sf::math::Vec3& force_ned);
 
-    /// Set per-motor thrust health gain at runtime (1=healthy, 0=dead). Used by the
+    /// Set per-motor thrust health gain at runtime (1=healthy, 0=failed). Used by the
     /// P7 disturbance scenarios to degrade a motor mid-flight and watch the mixer
     /// compensate. Out-of-range motor index is ignored; gain is clamped to [0,1].
     /// 各モータの推力健全度ゲインを実行時設定（1=正常, 0=停止）。P7 外乱シナリオが飛行中に

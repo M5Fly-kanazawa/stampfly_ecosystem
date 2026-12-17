@@ -1,4 +1,4 @@
-# sysid_thrust_abort_tof.scn — a running thrust excitation is stopped when the downward ToF goes silent
+# sysid_thrust_abort_tof.scn — a running thrust excitation is stopped when the downward ToF stops sending
 #                            実行中の推力励振が、下向き ToF の出力停止で止まる
 #
 # A 20 s multisine is running when the downward ToF stops sending samples: the controller sees the ToF unusable for 0.1 s and ramps the signal out (reason tof, or flight_ended when the failsafe landing wins), and the ToF-silence landing follows.

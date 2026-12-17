@@ -37,9 +37,9 @@ const I18N = {
     builder_hint: '在时间轴上添加事件来编排飞机的动作。<code>+</code> = 紧接上一个事件之后。',
     ev_rc: 'rc（摇杆）', ev_rc_ramp: 'rc_ramp（扫描）', ev_wind: 'wind（阵风扰动）',
     ev_fault: 'fault（电机故障）', ev_bias: 'bias（IMU 零偏）', ev_handle: 'handle（拿起放下）',
-    add_event: '＋ 添加事件', save_name_ph: '保存名（例如 my_test）', save_scn: '💾 保存 .scn',
+    add_event: '＋ 添加事件', save_name_ph: '保存名（例如 my_test）', save_scn: '保存 .scn',
     show_scn: '查看 .scn', params_hint: '只有改过的参数会用于本次运行（无需重新编译）。',
-    clear_changes: '清除修改', param_search_ph: '🔍 按参数名筛选',
+    clear_changes: '清除修改', param_search_ph: '按参数名筛选',
     anim_title: '飞行动画', anim_hint: '（拖动旋转视角 / 双指缩放）',
     scene_idle: '选择剧本后点"▶ 运行"即可回放', trail: '轨迹',
     exag_title: '机体实际尺寸 82mm，相对飞行范围很小，可以放大显示', airframe: '机体', actual_size: '实际尺寸',
@@ -56,7 +56,7 @@ const I18N = {
     pg_rate: '角速度控制', pg_attitude: '姿态控制', pg_altitude: '高度控制', pg_position: '位置控制',
     pg_eskf: '估计器 ESKF', pg_safety: '安全', pg_calibration: '校准', pg_estimator: '估计器选择', pg_other: '其他',
     running: '运行中…', running_msg: '运行中… 正在进行物理仿真', error: '错误', request_error: '通信错误：',
-    failed: '失败', no_expect: '（没有 .expect → 按退出码判定）', no_checks: '无检查项',
+    failed: '失败', verdict_pass: '合格', verdict_fail: '不合格', no_expect: '（没有 .expect → 按退出码判定）', no_checks: '无检查项',
     alt_true: '高度 真值', estimate: '估计', roll_true: 'roll 真值', roll_est: 'roll 估计',
     pitch_true: 'pitch 真值', pitch_est: 'pitch 估计',
     plot_alt: '高度 [m]', plot_att: '姿态 roll/pitch [deg]', plot_motor: '电机 duty [0-1]',
@@ -70,9 +70,9 @@ const I18N = {
     builder_hint: 'Add events to the timeline to script the flight. <code>+</code> = right after the previous event.',
     ev_rc: 'rc (sticks)', ev_rc_ramp: 'rc_ramp (sweep)', ev_wind: 'wind (gust)',
     ev_fault: 'fault (motor failure)', ev_bias: 'bias (IMU bias)', ev_handle: 'handle (pick up & place)',
-    add_event: '+ Add event', save_name_ph: 'Save as (e.g. my_test)', save_scn: '💾 Save .scn',
+    add_event: '+ Add event', save_name_ph: 'Save as (e.g. my_test)', save_scn: 'Save .scn',
     show_scn: 'Show .scn', params_hint: 'Only changed parameters apply to the run (no rebuild needed).',
-    clear_changes: 'Clear changes', param_search_ph: '🔍 Filter by parameter name',
+    clear_changes: 'Clear changes', param_search_ph: 'Filter by parameter name',
     anim_title: 'Flight animation', anim_hint: '(drag to orbit / pinch to zoom)',
     scene_idle: 'Pick a scenario and press "▶ Run" to play it', trail: 'Trail',
     exag_title: 'The airframe is 82 mm, small next to the flight; you can enlarge it', airframe: 'Airframe',
@@ -91,7 +91,7 @@ const I18N = {
     pg_position: 'Position control', pg_eskf: 'Estimator ESKF', pg_safety: 'Safety',
     pg_calibration: 'Calibration', pg_estimator: 'Estimator select', pg_other: 'Other',
     running: 'Running…', running_msg: 'Running… physics simulation in progress', error: 'Error',
-    request_error: 'Request error: ', failed: 'Failed', no_expect: '(no .expect → judged by exit code)',
+    request_error: 'Request error: ', failed: 'Failed', verdict_pass: 'PASS', verdict_fail: 'FAIL', no_expect: '(no .expect → judged by exit code)',
     no_checks: 'No checks',
     alt_true: 'alt true', estimate: 'estimate', roll_true: 'roll true', roll_est: 'roll est',
     pitch_true: 'pitch true', pitch_est: 'pitch est',
@@ -107,9 +107,9 @@ const I18N = {
     builder_hint: 'タイムラインにイベントを足して機体の動きを作ります。<code>+</code>＝直前イベントの後。',
     ev_rc: 'rc（スティック）', ev_rc_ramp: 'rc_ramp（掃引）', ev_wind: 'wind（外乱風）',
     ev_fault: 'fault（モータ故障）', ev_bias: 'bias（IMUバイアス）', ev_handle: 'handle（拾い上げ）',
-    add_event: '＋ イベント追加', save_name_ph: '保存名 (例 my_test)', save_scn: '💾 .scn 保存',
+    add_event: '＋ イベント追加', save_name_ph: '保存名 (例 my_test)', save_scn: '.scn 保存',
     show_scn: '.scn を表示', params_hint: '変更したパラメータだけが走行に反映されます（再ビルド不要）。',
-    clear_changes: '変更をクリア', param_search_ph: '🔍 パラメータ名で絞り込み',
+    clear_changes: '変更をクリア', param_search_ph: 'パラメータ名で絞り込み',
     anim_title: '飛行アニメーション', anim_hint: '（ドラッグで視点回転 / 2本指でズーム）',
     scene_idle: 'シナリオを選んで「▶ 実行」を押すと再生されます', trail: '軌跡',
     exag_title: '機体は実寸82mm。飛行に対し小さいので拡大表示も選べます', airframe: '機体', actual_size: '実寸',
@@ -126,7 +126,7 @@ const I18N = {
     pg_rate: 'レート制御', pg_attitude: '姿勢制御', pg_altitude: '高度制御', pg_position: '位置制御',
     pg_eskf: '推定器 ESKF', pg_safety: '安全', pg_calibration: '校正', pg_estimator: '推定器選択', pg_other: 'その他',
     running: '実行中…', running_msg: '実行中… 物理シミュレーションを動かしています', error: 'エラー',
-    request_error: '通信エラー: ', failed: '失敗', no_expect: '（.expect 無し → exit code 判定）',
+    request_error: '通信エラー: ', failed: '失敗', verdict_pass: '合格', verdict_fail: '不合格', no_expect: '（.expect 無し → exit code 判定）',
     no_checks: 'チェックなし',
     alt_true: '高度 真値', estimate: '推定', roll_true: 'roll 真', roll_est: 'roll 推',
     pitch_true: 'pitch 真', pitch_est: 'pitch 推',
@@ -243,7 +243,7 @@ function eventCard(e, i) {
       <span class="grip" title="${L('drag_reorder')}" draggable="true">⠿</span>
       <input class="at" value="${e.at ?? '+'}" title="${L('at_title')}"/>
       <span class="ch">${chLabel(e.ch)}</span>
-      <button class="del" title="${L('delete')}">✕</button>
+      <button class="del" title="${L('delete')}">×</button>
     </div>
     <div class="event-fields">${fields.map(([k, lbl, dv]) =>
       `<label>${L(lbl)}<input data-k="${k}" value="${e[k] ?? dv}"/></label>`).join('')}</div>
@@ -352,7 +352,7 @@ function renderResults(r) {
   const passN = checks.filter(c => c.pass && !c.skipped).length;
   const total = checks.filter(c => !c.skipped).length;
   const pass = r.results && r.results.pass;
-  setVerdict(pass ? 'ok' : 'bad', pass ? `✅ ${passN}/${total}` : (r.ok ? `❌ ${passN}/${total}` : '❌ ' + L('failed')));
+  setVerdict(pass ? 'ok' : 'bad', pass ? `${L('verdict_pass')} ${passN}/${total}` : (r.ok ? `${L('verdict_fail')} ${passN}/${total}` : L('failed')));
   $('gateSummary').textContent = total ? `${passN}/${total} PASS` : L('no_expect');
   $('checks').innerHTML = checks.map(c => {
     const cls = c.skipped ? 'skip' : (c.pass ? 'pass' : 'fail');
@@ -409,7 +409,7 @@ let renderer, scene, camera, controls, worldGroup, drone, props = [], trailLine,
 // size relative to the flight, so altitudes/drifts read honestly (the chase cam + zoom keep
 // the small craft in view). The toolbar "機体" selector can EXAGGERATE it (×3…×20) to make
 // attitude/props easier to read — that is an optional aid, not the default. 既定は実寸(×1)。
-// 飛行に対し正直なスケール。ツールバーの選択で拡大は任意に。
+// 飛行の実寸に合ったスケール。ツールバーの選択で拡大は任意に。
 let modelScale = 1.0;
 
 // Dolly the camera toward/away from the orbit target by `factor` (<1 = zoom in), clamped to

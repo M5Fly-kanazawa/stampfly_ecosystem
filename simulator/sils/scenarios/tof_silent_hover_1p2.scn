@@ -1,4 +1,4 @@
-# tof_silent_hover_1p2.scn — downward ToF goes silent while hovering at the 1.2 m ceiling (ALT_HOLD)
+# tof_silent_hover_1p2.scn — downward ToF stops sending while hovering at the 1.2 m ceiling (ALT_HOLD)
 #                            1.2 m（高度上限）でホバー中に下向き ToF が出力停止する（ALT_HOLD）
 #
 # Same chain as tof_silent_hover.scn, from the highest altitude the auto-takeoff / API allow

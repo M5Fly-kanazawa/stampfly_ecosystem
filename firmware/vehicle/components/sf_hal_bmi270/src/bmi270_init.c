@@ -237,17 +237,17 @@ esp_err_t bmi270_wait_init_complete(bmi270_dev_t *dev) {
 
         // Check initialization status
         if (message == BMI270_INTERNAL_STATUS_MSG_INIT_OK) {
-            ESP_LOGI(TAG, "✓ Initialization complete (message = 0x01) after %d polls", poll_count);
+            ESP_LOGI(TAG, "[OK] Initialization complete (message = 0x01) after %d polls", poll_count);
             return ESP_OK;
         } else if (message == BMI270_INTERNAL_STATUS_MSG_INIT_ERR) {
-            ESP_LOGE(TAG, "✗ Initialization error (message = 0x02)");
+            ESP_LOGE(TAG, "[NG] Initialization error (message = 0x02)");
             return ESP_FAIL;
         }
 
         // Check timeout
         uint32_t elapsed_ms = (xTaskGetTickCount() * portTICK_PERIOD_MS) - start_time_ms;
         if (elapsed_ms >= BMI270_TIMEOUT_INIT_MS) {
-            ESP_LOGE(TAG, "✗ Initialization timeout after %lu ms (%d polls)", elapsed_ms, poll_count);
+            ESP_LOGE(TAG, "[NG] Initialization timeout after %lu ms (%d polls)", elapsed_ms, poll_count);
             return ESP_ERR_TIMEOUT;
         }
 
@@ -338,7 +338,7 @@ esp_err_t bmi270_init(bmi270_dev_t *dev) {
     ESP_LOGI(TAG, "Default ranges: ACC=0x%02X, GYR=0x%02X", dev->acc_range, dev->gyr_range);
 
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, " ✓ BMI270 Initialization Complete");
+    ESP_LOGI(TAG, " [OK] BMI270 Initialization Complete");
     ESP_LOGI(TAG, "========================================");
 
     return ESP_OK;

@@ -9,7 +9,7 @@ Three things are checked:
   (a) load_bundle() flattens a full-stream synthetic bundle correctly,
       including the explicit signal->time-axis map (`_signal_axis`) that
       keeps same-rate streams (pilot / ctrl_ref, both 50 Hz) from being
-      confused by length-matching alone.
+      mixed up by length-matching alone.
   (b) generate_html() carries that same explicit map into the page's
       SIGNAL_TIME_MAP JS constant.
   (c) the real-vehicle reference bundle (which lacks motor/ctrl_output/

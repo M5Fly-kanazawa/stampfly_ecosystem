@@ -186,10 +186,10 @@ void Actuator::init()
     }
 
     // Motor HAL is Critical (R4, hardware_init.md §5): no PWM means no thrust.
-    // Do not return and let control_task run a dead motor path — halt loudly
+    // Do not return and let control_task run with a non-functional motor path — halt with an error log
     // (no esp_restart, so the cause stays observable; LED pattern is Phase 6).
     // モータ HAL は Critical (R4, §5): PWM 不能＝推力ゼロ。control_task に機能しない
-    // モータ経路を回させず大きく停止する (esp_restart せず原因を保つ。LED は Phase 6)。
+    // モータ経路を実行させず、エラーログを出して停止する (esp_restart せず原因を保つ。LED は Phase 6)。
     ESP_LOGE(TAG, "CRITICAL: Motor HAL init failed: %s — vehicle cannot fly. Halting.",
              esp_err_to_name(err));
     for (;;) {

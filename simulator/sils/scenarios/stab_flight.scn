@@ -42,7 +42,7 @@
 #
 # Expectation: log shows "Transition: ARMED_GROUND → TAKEOFF" then "TAKEOFF → FLYING";
 # trajectory roll/pitch track the commanded ±8° steps and return to ~0° on centre,
-# bounded (no divergence, no motor saturation runaway). DISARM cuts motors.
+# bounded (no divergence, no sustained motor saturation). DISARM cuts motors.
 # 期待: ログに ARMED_GROUND→TAKEOFF→FLYING、trajectory の roll/pitch が指令±8°に追従し
 # 中央復帰で~0°、有界（発散・モータ飽和による増大なし）。DISARM でモータ停止。
 #
@@ -61,7 +61,7 @@
 # の高い（~0.72-0.78）基準 duty 下で機体を空中に保つどのスロットルでも、その torque だけで
 # mixerCompute() の ±ik·ur 配分が2モータの duty を 1.0 まで/超えて押し上げる（解析的に
 # 確認済み、かつホバー未満〜+16%マージンまで raw スロットルを掃引しても duty_max は
-# 常に 1.0 に張り付く＝スロットル非依存＝較正の産物ではない）。duty_max 判定は
+# 常に 1.0 で飽和する＝スロットル非依存＝較正の産物ではない）。duty_max 判定は
 # stab_flight.expect 参照。次点候補: 必然的に高い
 # 基準 duty のもとでのヨー・レートループの挙動、または
 # config::rate_yaw_max_torque の余裕の再検討。

@@ -158,7 +158,7 @@ static constexpr size_t kMotorCount = 4;
 /// A motor whose bit is set, or whose final duty is not finite, gets duty 0. Finite duties are left
 /// untouched. Returns the mask of the motors that were set to 0.
 /// モータ出力の保護。upstream_mask はモータ i の値が上下限の前にすでに有限でないと分かっていればビット i が
-/// 立つ（上下限は +無限大を有限の最大値にしてしまい、検出を隠すため）。ビットが立つモータ、または最終の duty が
+/// 立つ（上下限は +無限大を有限の最大値にし、検出を隠すため）。ビットが立つモータ、または最終の duty が
 /// 有限でないモータは duty 0 にする。有限な duty には触れない。0 にしたモータのマスクを返す。
 inline uint32_t guardMotorDuties(float duties[kMotorCount], uint32_t upstream_mask)
 {

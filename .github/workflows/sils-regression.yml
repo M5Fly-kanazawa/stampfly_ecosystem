@@ -115,7 +115,7 @@ jobs:
         # test_pid_lockstep.py`（PID ロックステップ — ファーム pid.hpp と
         # rate_sysid replay_pid の Code Identity）を子プロセスで呼ぶため、
         # ここで pytest を import 可能にしておかないと全シナリオの前でこの
-        # 判定が失敗してしまう。
+        # 判定が失敗する。
         run: |
           pip install -e .
           pip install "pytest>=7.0.0"

@@ -157,7 +157,7 @@ def app_build_dir(name: str) -> Path:
     configure — see build_app_emulator()).
     組み込み型 `sf app` プロジェクト自身の SILS エミュレータのビルドディレクトリ。
     app ごとに分離する（simulator/sils/build/apps/<name>）ことで、app を切り替えても
-    CMake ビルドキャッシュを共有・汚染しない。
+    CMake ビルドキャッシュを共有・混在させない。
     """
     return _sils_dir() / "build" / "apps" / name
 
@@ -763,7 +763,7 @@ def run_build(args: argparse.Namespace) -> int:
     # skips the confirmation prompt (for CI/scripts).
     # Windows には MinGW-w64 無しで使える C++17 コンパイラが無い（MSVC は
     # ファームが使う指定初期化子を拒否する — README の「Windows ネイティブ
-    # ビルド」節）。ビルドを黙って MSVC に流し後で分かりにくいコンパイル
+    # ビルド」節）。ビルドを検査せずに MSVC に渡し後で分かりにくいコンパイル
     # エラーで失敗させるより、ここで自動導入する。`--no-auto-toolchain` で
     # 無効化（警告のみ）、`--yes` で確認プロンプトを省略（CI/スクリプト向け）。
     if (platform.is_windows() and mingw_bin() is None
@@ -824,7 +824,7 @@ def build_app_emulator(app_dir: Path, build_dir: Path, jobs: int = 8) -> Path:
     する: `sf sils build` と同じ基本 configure（初回のみ MinGW/Ninja選択、
     _sils_generator_flags() 参照）に -DSF_APP_DIR を追加し（CMake に app 自身の
     ソースを指す）、`build_dir`（app ごとに分離。app_build_dir() 参照 —
-    app を切り替えてもビルドキャッシュを共有・汚染しない）に emu_vehicle
+    app を切り替えてもビルドキャッシュを共有・混在させない）に emu_vehicle
     ターゲットをビルドする。ビルド済み exe のパスを返す。失敗の検出は
     呼び出し側が `.exists()` で行う（成功/失敗は本関数が自前で console
     出力済み）。
@@ -973,7 +973,7 @@ def run_run(args: argparse.Namespace) -> int:
     # hover_smoke writes its own flight-log v1 CSVs directly under
     # <bundle>/flightlog/ (argv[2]=bundle — see simulator/sils/smoke/
     # hover_smoke.cpp); bundle them into one *.sflog.zip here.
-    # hover_smoke は自分自身で <bundle>/flightlog/ 配下にフライトログ一式 CSV を
+    # hover_smoke は自身で <bundle>/flightlog/ 配下にフライトログ一式 CSV を
     # 書く（argv[2]=bundle）。ここで1個の *.sflog.zip にまとめる。
     zip_path = _finalize_flightlog(
         bundle / "flightlog",
@@ -1796,7 +1796,7 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
         # panel, or a wrapping script) would otherwise be silently clobbered below —
         # say so explicitly rather than leaving a confusing "my env var was ignored".
         # 外部で既に設定済みの SILS_EMU_PARAMS_FILE（SILS GUI のパラメータパネルや、
-        # 呼び出し元スクリプト等）は以下で無言のまま上書きされてしまう — 「自分の環境
+        # 呼び出し元スクリプト等）は以下で無言のまま上書きされる — 「自分の環境
         # 変数が無視された」という混乱を避けるため、ここで明示的に表示する。
         if env.get("SILS_EMU_PARAMS_FILE"):
             console.info("--param overrides externally-set "
@@ -1847,7 +1847,7 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
     # ない）: エミュレータ自身のログ行は UTF-8（ファーム全体の英日併記コメント・
     # メッセージ）で cp932 として不正なため、指定しないと subprocess モジュール
     # 自身の stdout/stderr 読み取りスレッドが r.stdout に値が入る前に
-    # UnicodeDecodeError でクラッシュする。errors="replace" は迷い込んだ単発の
+    # UnicodeDecodeError でクラッシュする。errors="replace" は混入した単発の
     # 非 UTF-8 バイトでも同様に落ちないようにする。
     run_started_at = datetime.now()
     with open(os.devnull) as devnull:
@@ -2325,9 +2325,9 @@ def run_fly(args: argparse.Namespace) -> int:
 # the .scn file is the single source of truth for how it must be run, so this parses
 # that line instead of hand-maintaining a duplicate table that would drift.
 # 各シナリオは自身のヘッダコメント内の "sf sils scenario .../<name>.scn ..." 行で
-# 自分自身の必要な呼び出し(target/duration/unpaired等)を宣言する（例:
+# 自身に必要な呼び出し(target/duration/unpaired等)を宣言する（例:
 # api_flight.scn の "# Run: ... --target vehicle --duration 40000000"）。.scn 自身が
-# 自分自身の呼び出し方法を基準とするので、重複管理で陳腐化するテーブルを持たず、この行を
+# 自身の呼び出し方法を基準とするので、重複管理で陳腐化するテーブルを持たず、この行を
 # 解析する。
 _RUN_LINE_RE = re.compile(r"sf sils scenario\s+\S*?scenarios/(?P<name>[\w.]+)\.scn(?P<rest>.*)")
 
@@ -2413,8 +2413,8 @@ def _check_pid_lockstep() -> tuple:
     （development_roadmap.md の3原則）の前提 — `sf sysid` が出すレート系
     ゲインフィットは、両者が同一である限りにおいてのみ実ファームに対して
     意味を持つ。どちらか（pid.hpp か replay_pid()）が編集されて乖離した瞬間、
-    `sf sysid` は黙って「もうファームが実行していないプラント」に対する
-    ゲインを算出し続けてしまう。上の _check_param_consistency() と同様、
+    `sf sysid` は警告なしに「もうファームが実行していないプラント」に対する
+    ゲインを算出し続ける。上の _check_param_consistency() と同様、
     *.scn シナリオを1本も動かす前に再確認試験全体を判定する。
 
     Run as its own subprocess (not in-process pytest.main()) so a hard crash
@@ -2466,7 +2466,7 @@ def _load_core_list(scn_dir: Path) -> list:
     Raises ValueError if a name is duplicated, has no .scn, or has no .expect, so the core set
     can never shrink silently.
     CORE.txt（1 行 1 名、# 以降は注記）を読んで名前の一覧を返す。名前の重複・.scn の欠落・
-    .expect の欠落は ValueError にし、最重要の一覧が黙って減らないようにする。"""
+    .expect の欠落は ValueError にし、最重要の一覧が警告なしに減らないようにする。"""
     path = scn_dir / CORE_LIST_FILE
     if not path.exists():
         raise ValueError(f"{path} not found")
@@ -2540,7 +2540,7 @@ def run_regression(args: argparse.Namespace) -> int:
     # （tools/params_audit — C_T/C_Q/kappa/慣性等をファーム/SILS/シミュレータへ
     # 手書きコピー。コード生成パイプライン未整備、Phase 1、simulation-policy.md
     # 参照）を判定する。ここでの食い違いを見逃すと、以下の全シナリオが
-    # 「間違った機体モデル」に対して PASS してしまう。よって最初に検査し、
+    # 「間違った機体モデル」に対して PASS する。よって最初に検査し、
     # 不合格なら再確認試験全体を即座に失敗させる — 物理基準が既に誤りと分かっている
     # のに数分かけてシナリオを回す意味が無い。
     params_ok, n_param_checks = _check_param_consistency()
@@ -2561,7 +2561,7 @@ def run_regression(args: argparse.Namespace) -> int:
     # ビルド鮮度の参考警告: ここで冒頭に1回だけ判定する（上の _check_param_consistency
     # と同じ「ループ開始前に判定」パターン）。以下のループは各シナリオを別
     # プロセスとして起動するため、これが無いと run_scenario 内の判定がシナリオ数
-    # ぶん重複表示されてしまう。再確認試験は vehicle と workshop 両方を実行し
+    # ぶん重複表示される。再確認試験は vehicle と workshop 両方を実行し
     # うるため両方の exe を、ソース走査は共有した1回分でチェックする。この
     # プロセスで環境変数を立てるだけでよい — 以下の subprocess.run(cmd) は env=
     # を指定していないため親プロセスの os.environ（この変数を含む）をそのまま
@@ -2594,7 +2594,7 @@ def run_regression(args: argparse.Namespace) -> int:
         # 明示的に flush する: tty でない場合（ファイル/CIログへリダイレクト時）
         # stdout は完全バッファリングされる一方、下の console.error() の stderr
         # 出力はされない — これが無いと、下の要約行がこの生 pytest 出力より
-        # 先にログへ現れてしまう。
+        # 先にログへ現れる。
         sys.stdout.write(lockstep_output)
         sys.stdout.flush()
         console.error("[FAIL] PID lockstep — firmware pid.hpp and rate_sysid "

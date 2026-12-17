@@ -21,7 +21,7 @@ metric horizontal_drift_max < 0.40 in 10.5 12.5
 
 # --- G3b: ROLL-RIGHT stick MOVES the craft (reposition window 12.5-16.5 s) ---
 # true planar displacement from the window start must exceed 0.30 m (it moved) and
-# stay bounded below 1.2 m (no runaway). 真値変位 >0.30 m（移動）かつ <1.2 m（発散なし）。
+# stay bounded below 1.2 m (no divergence). 真値変位 >0.30 m（移動）かつ <1.2 m（発散なし）。
 metric horizontal_drift_max > 0.30 in 12.5 16.5
 metric horizontal_drift_max < 1.20 in 12.5 16.5
 

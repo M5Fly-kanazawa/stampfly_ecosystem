@@ -23,7 +23,7 @@
 |------|------|
 | 方針 | ecosystem 専用の **Python・ESP-IDF・ツール置き場・仮想環境を 1 つのフォルダに自己完結**させ、参加者の PC にある Python や ESP-IDF に一切依存しない。`setup_env` は設定ファイルに記録したパスを無条件に使う（探索をしない） |
 | 専用 Python | python-build-standalone（以下 PBS。管理者権限なしで展開できる CPython 配布物）の `install_only` 版 3.12.14（リリース 20260901）を固定。tkinter・venv・pip・SSL を同梱。Windows 版は VC ランタイム DLL も同梱（本計画作成時に配布物の中身と macOS 版の実動作を確認済み） |
-| 専用フォルダ | Windows `C:\StampFly`（ESP-IDF は非 ASCII・空白入りパスを嫌うため `%LOCALAPPDATA%` は使わない）、macOS/Linux `~/.stampfly`。環境変数 `SF_HOME` で上書き可 |
+| 専用フォルダ | Windows `C:\StampFly`（ESP-IDF は非 ASCII・空白入りパスで不具合が出やすいため `%LOCALAPPDATA%` は使わない）、macOS/Linux `~/.stampfly`。環境変数 `SF_HOME` で上書き可 |
 | 既存環境 | 触らない。`sf upgrade` が移行を提案し、承諾すれば専用環境を横に作って切り替える。旧環境の削除は手動（手順を文書化） |
 | 容量 | 約 5 GB（Phase F 実測、macOS・`--minimal`: Python 72 MB、ESP-IDF 647 MB、ツール置き場 4.1 GB = ESP32-S3 用ツールチェーン約 3 GB + 仮想環境）。sim 一式を含む通常インストールでは仮想環境が 1〜2 GB 増える。公式 ESP-IDF がある PC ではその分が二重になる |
 | 成果 | Python の版に起因する不具合が構造的に消える。tkinter が常にあるため matplotlib のウィンドウ表示は Tk で成立し、PyQt6 自動導入（209dd05f）は保険として残るだけになる。アンインストールはフォルダ 1 つの削除で完結 |
@@ -109,7 +109,7 @@ default_target = "vehicle"
 | 環境スクリプト | `setup_env.bat`、`setup_env.sh` | 設定ファイル優先（上記）。従来処理は legacy 用に温存 |
 | sf CLI | `lib/sfcli/utils/paths.py`、`platform.py` | `.sf/config.toml` の `path` を最初に見る簡易読み取りを追加（`read_config_value(section, key)`） |
 | | `lib/sfcli/commands/doctor.py` | 「Environment」節: kind / root / 実行中 Python の `sys.base_prefix` が `root/python` か / `IDF_TOOLS_PATH` / ESP-IDF 版。legacy なら「`sf upgrade` で移行できる」と案内 |
-| | `lib/sfcli/commands/upgrade.py` | 移行の提案 `_offer_dedicated_migration()`: `[env] kind` が `dedicated` でなければ実行（`--migrate` で確認なし、`--no-migrate` で省略、対話では既定 Y、非対話は省略）。承諾時は `scripts/installer.py --non-interactive --dedicated --no-flasher`（SILS ツールチェーンは既存の冪等処理に任せる）をサブプロセスで実行し、成功したら旧仮想環境での依存関係再同期を省略して「ターミナルを開き直す」旨を表示。辞退時は `kind = "legacy"` を設定に書き、以後は尋ねない |
+| | `lib/sfcli/commands/upgrade.py` | 移行の提案 `_offer_dedicated_migration()`: `[env] kind` が `dedicated` でなければ実行（`--migrate` で確認なし、`--no-migrate` で省略、対話では既定 Y、非対話は省略）。承諾時は `scripts/installer.py --non-interactive --dedicated --no-flasher`（SILS ツールチェーンは既存の冪等処理に任せる）をサブプロセスで実行し、成功したら旧仮想環境での依存関係再同期を省略して「ターミナルを開き直す」旨を表示。辞退時は `kind = "legacy"` を設定に書き、以後は確認を表示しない |
 | GUI インストーラ | `tools/installer_gui/stampfly_installer.py` | `Installer.run(dedicated=True)` を既定に。同梱 Python（PyInstaller）で `installer.py` を同一プロセス実行するため参加者の Python は不要になるが、参加者 Python の探索コードと定数は legacy 用に残し、`scripts/test_gui_installer_parity.py` を維持。新規 stdlib import（`hashlib`、`tarfile`、`urllib.request`、`platform` 等）を hidden-import 契約に追加 |
 | テスト | `scripts/test_installer_dedicated.py`（新規） | 配布物選択（OS/CPU）、manifest 照合の冪等性（取得を偽装）、設定 v2 の書き出しと `.sh`/`.py` 読み取りの往復、`sf_home_default()` の分岐、小さな合成 tar.gz の展開、`sf upgrade` の移行提案の分岐（サブプロセス偽装） |
 | 文書 | `docs/setup/{README,windows,macos,linux}.md`、`docs/guides/upgrading.md`、`docs/guides/troubleshooting.md`、`docs/commands/sf-doctor.md`、`docs/commands/sf-upgrade.md`、`docs/guides/gui-installer.md`、`README.md` | 前提条件（参加者の Python は不要。Windows 10 1803 以降 / macOS / Linux と git、`curl`、`tar`）、配置、容量、移行手順、旧環境の手動削除、`SF_HOME` |
@@ -134,7 +134,7 @@ default_target = "vehicle"
 | Windows の置き場は `C:\StampFly` | ESP-IDF は非 ASCII・空白入りパスを公式に非推奨。日本語ユーザー名では `%LOCALAPPDATA%` が非 ASCII になる。`C:\` 直下へのフォルダ作成は標準ユーザーでも可能（Espressif も `C:\Espressif` を使う）。作成できない場合は `%LOCALAPPDATA%\StampFly` に落とし、非 ASCII なら警告 |
 | ツール置き場も専用にする | `C:\Espressif` を共用すると、公式インストーラの仮想環境名（`idf5.5_py3.11_env` 等）と衝突・再利用が起きうる。容量の二重化（約 1.5 GB）は許容と確認済み |
 | 旧環境は削除しない | どれが ecosystem 由来かを確実には判別できない。手動削除の手順を文書化する |
-| 辞退時は `kind = "legacy"` を記録 | 既存環境を意図して使う開発者に毎回尋ねない。`sf upgrade --migrate` でいつでも移行可能 |
+| 辞退時は `kind = "legacy"` を記録 | 既存環境を意図して使う開発者に毎回確認を表示しない。`sf upgrade --migrate` でいつでも移行可能 |
 | Step ヘッダは 4 段固定 | GUI の解析契約。Step 1 の中身が「Python + ESP-IDF」になるだけ |
 
 ## 6. 進捗

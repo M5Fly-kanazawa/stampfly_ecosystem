@@ -51,7 +51,7 @@ bool g_quit_requested = false;
 // and the firmware's own command-processing rate — fast enough that a wire
 // disconnect (dropped ControlPacket) never reads as "stick released" for long.
 // 再注入周期: 50Hz（*.scn の一般的な rc レート、ファーム側コマンド処理レートと
-// 揃える）。パケット欠落が「スティック中立」と誤認される時間を短く保つ。
+// 揃える）。パケット欠落が「スティック中立」と解釈される時間を短く保つ。
 constexpr int64_t kInjectPeriodUs = 20'000;
 
 // ARM pulse hold: long enough to be seen as a clean press-then-release edge

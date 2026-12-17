@@ -163,7 +163,7 @@ void MagTask(void* /*pvParameters*/)
     // driver default ODR_10HZ silently undersampled the 25Hz design rate
     // (surfaced by the Data Stream showing mag at ~10Hz on hardware).
     // ODR 25Hz — タスク周期 25Hz と config::MAG_DT(0.04s) に一致させる。ドライバ
-    // 既定の ODR_10HZ は設計レート 25Hz を黙って下回っていた（Data Stream の実機
+    // 既定の ODR_10HZ は設計レート 25Hz を警告なしに下回っていた（Data Stream の実機
     // 計測で mag が ~10Hz と判明して発覚）。
     cfg.data_rate = stampfly::BMM150DataRate::ODR_25HZ;
 

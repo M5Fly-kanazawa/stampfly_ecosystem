@@ -144,10 +144,10 @@ void app_main(void)
 
     ret = bmi270_spi_init(&g_dev, &config);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ SPI initialization failed");
+        ESP_LOGE(TAG, "[NG] SPI initialization failed");
         return;
     }
-    ESP_LOGI(TAG, "✓ SPI initialized successfully");
+    ESP_LOGI(TAG, "[OK] SPI initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Step 2: Activate SPI mode
@@ -163,10 +163,10 @@ void app_main(void)
     ESP_LOGI(TAG, "Step 3: Initializing BMI270...");
     ret = bmi270_init(&g_dev);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ BMI270 initialization failed");
+        ESP_LOGE(TAG, "[NG] BMI270 initialization failed");
         return;
     }
-    ESP_LOGI(TAG, "✓ BMI270 initialized successfully");
+    ESP_LOGI(TAG, "[OK] BMI270 initialized successfully");
     ESP_LOGI(TAG, "");
 
     // Step 4: Configure sensor settings
@@ -204,7 +204,7 @@ void app_main(void)
         ESP_LOGI(TAG, "Gyroscope configured: 200Hz, Performance mode");
     }
 
-    ESP_LOGI(TAG, "✓ Sensor configuration complete");
+    ESP_LOGI(TAG, "[OK] Sensor configuration complete");
     ESP_LOGI(TAG, "");
 
     // Step 5: Configure INT1 pin
@@ -217,36 +217,36 @@ void app_main(void)
 
     ret = bmi270_configure_int_pin(&g_dev, BMI270_INT_PIN_1, &int_config);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ Failed to configure INT1 pin");
+        ESP_LOGE(TAG, "[NG] Failed to configure INT1 pin");
         return;
     }
-    ESP_LOGI(TAG, "✓ INT1 pin configured (Active High, Push-Pull)");
+    ESP_LOGI(TAG, "[OK] INT1 pin configured (Active High, Push-Pull)");
     ESP_LOGI(TAG, "");
 
     // Step 6: Enable Data Ready interrupt
     ESP_LOGI(TAG, "Step 6: Enabling Data Ready interrupt...");
     ret = bmi270_set_int_latch_mode(&g_dev, false);  // Pulse mode (non-latched)
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ Failed to set latch mode");
+        ESP_LOGE(TAG, "[NG] Failed to set latch mode");
         return;
     }
 
     ret = bmi270_enable_data_ready_interrupt(&g_dev, BMI270_INT_PIN_1);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ Failed to enable Data Ready interrupt");
+        ESP_LOGE(TAG, "[NG] Failed to enable Data Ready interrupt");
         return;
     }
-    ESP_LOGI(TAG, "✓ Data Ready interrupt enabled on INT1 (Pulse mode)");
+    ESP_LOGI(TAG, "[OK] Data Ready interrupt enabled on INT1 (Pulse mode)");
     ESP_LOGI(TAG, "");
 
     // Step 7: Setup ESP32 GPIO interrupt
     ESP_LOGI(TAG, "Step 7: Setting up ESP32 GPIO interrupt...");
     ret = setup_gpio_interrupt();
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "✗ Failed to setup GPIO interrupt");
+        ESP_LOGE(TAG, "[NG] Failed to setup GPIO interrupt");
         return;
     }
-    ESP_LOGI(TAG, "✓ GPIO interrupt configured on GPIO %d", BMI270_INT1_GPIO);
+    ESP_LOGI(TAG, "[OK] GPIO interrupt configured on GPIO %d", BMI270_INT1_GPIO);
     ESP_LOGI(TAG, "");
 
     // Step 8: Start interrupt-driven data reading

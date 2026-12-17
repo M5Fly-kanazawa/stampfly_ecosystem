@@ -1,4 +1,4 @@
-# tof_recover_frozen_ground.scn — ToF goes silent BEFORE takeoff and returns while the craft is far above its range
+# tof_recover_frozen_ground.scn — ToF stops sending BEFORE takeoff and returns while the craft is far above its range
 #                                 離陸の「前」に ToF が出力停止し、機体がレンジのはるか上にいる間に復帰する
 #
 # STABILIZE, ARM at 4.0 s, the ToF stops at

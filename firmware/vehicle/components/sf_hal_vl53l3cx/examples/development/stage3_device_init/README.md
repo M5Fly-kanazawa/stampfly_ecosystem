@@ -32,9 +32,9 @@ SDA: GPIO3, SCL: GPIO4
 VL53LX API Initialization Sequence
 ==================================
 Step 1: Waiting for device boot...
-✓ Device booted successfully
+[OK] Device booted successfully
 Step 2: Initializing device data...
-✓ Device data initialized successfully
+[OK] Device data initialized successfully
 Step 3: Reading device information...
 ==================================
 Device Information:
@@ -42,9 +42,9 @@ Device Information:
 Product Type    : 0xAA
 Product Revision: 1.0
 ==================================
-✓ VL53L3CX device confirmed (Product Type: 0xAA)
+[OK] VL53L3CX device confirmed (Product Type: 0xAA)
 ==================================
-✓ Device initialization complete!
+[OK] Device initialization complete!
 ==================================
 ```
 
@@ -99,7 +99,7 @@ idf.py flash monitor
 ### Product Type が 0xCC の場合
 
 ```
-✗ VL53L1 device detected (Product Type: 0xCC)
+[NG] VL53L1 device detected (Product Type: 0xCC)
   This is not a VL53L3CX sensor!
 ```
 

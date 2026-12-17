@@ -52,7 +52,7 @@ stampfly::BMI270Wrapper imu_driver;
 
 /// Attitude estimator instance. ComplementaryEstimator (not the 15-state
 /// ESKF) is used here because it needs only ImuData to produce roll/pitch/
-/// yaw; the ESKF also wants ToF/Baro/Mag for its position states, which this
+/// yaw; the ESKF also requires ToF/Baro/Mag for its position states, which this
 /// "hello" example does not read.
 /// 姿勢推定器インスタンス。ここでは（15状態のESKFでなく）ComplementaryEstimator
 /// を使う — roll/pitch/yaw を出すのに ImuData だけで済むため（ESKF は位置状態の
@@ -91,7 +91,7 @@ esp_err_t init()
     // this driver owns its own SPI bus (no sf_board dependency) — the same
     // standalone pattern as examples/04_read_imu.
     // BMI270Wrapper::Config::defaultStampFly() は skip_bus_init = false のため、
-    // このドライバは自分自身の SPI バスを所有する（sf_board 不要）—
+    // このドライバは自身の SPI バスを所有する（sf_board 不要）—
     // examples/04_read_imu と同じ単体パターン。
     auto imu_config = stampfly::BMI270Wrapper::Config::defaultStampFly();
     esp_err_t result = imu_driver.init(imu_config);

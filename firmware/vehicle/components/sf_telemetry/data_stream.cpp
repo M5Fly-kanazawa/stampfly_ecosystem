@@ -257,15 +257,15 @@ void DataStream::emitUnified()
 }
 
 // -----------------------------------------------------------------------------
-// countDrop — make entry overflow LOUD. addEntry() rejects an entry when the
+// countDrop — make entry overflow produce a warning. addEntry() rejects an entry when the
 // packet would exceed kUnifiedMaxSize; silently losing it cost us the mag
 // channel once already (found only by a hardware capture). Every rejection is
 // counted and warned about, so adding future entries (front ToF, ESKF P-diag)
 // can never silently shrink the log again ("no silent caps").
-// countDrop — エントリ溢れを「大声」にする。addEntry() はパケットが
-// kUnifiedMaxSize を超えるとエントリを拒否する。黙って失うと mag チャネルを
+// countDrop — エントリ溢れを警告として出力する。addEntry() はパケットが
+// kUnifiedMaxSize を超えるとエントリを拒否する。警告なく失うと mag チャネルを
 // 丸ごと失った実績がある（実機キャプチャで偶然発見）。拒否は全て計数・警告し、
-// 将来のエントリ追加（前方 ToF・ESKF P対角）で二度と黙ってログが痩せないようにする
+// 将来のエントリ追加（前方 ToF・ESKF P対角）で二度と警告なくログの項目が減らないようにする
 // （silent caps 禁止）。
 // -----------------------------------------------------------------------------
 void DataStream::countDrop(bool added)
@@ -298,8 +298,8 @@ void DataStream::append400HzEntries(datastream::UnifiedPacketBuilder& builder)
     // （バッチ8サンプル全て、begin() が既に書いた ImuEskf/RateRef ブロックと
     // 同じ index で対応）。addEntry() のサイズ上限で最後まで拒否されないよう
     // 先頭に追加する — レートループ同定（`sf sysid fit`）には Kp から推測した
-    // 値でなく実際の duty が要る。黙って失うと誰も気づかないまま将来の同定
-    // 精度がじわじわ落ちる（countDrop() 参照）。
+    // 値でなく実際の duty が要る。警告なく失うと検出されないまま将来の同定
+    // 精度が徐々に低下する（countDrop() 参照）。
     datastream::WireDuty400 duty400[datastream::kSamplesPerPacket] = {};
     for (int i = 0; i < datastream::kSamplesPerPacket; ++i) {
         for (int m = 0; m < 4; ++m) {
@@ -310,7 +310,7 @@ void DataStream::append400HzEntries(datastream::UnifiedPacketBuilder& builder)
 
     // 400Hz control_output — the PRE-MIXER commanded thrust+torque (all 8
     // samples of the batch, same index pairing as duty400 above). Lets
-    // `sf sysid fit`/`rate-fit` identify the plant without knowing which
+    // `sf sysid fit`/`rate-fit` identify the plant regardless of which
     // mixer flew, and gives a mixer-gain diagnostic when compared against
     // duty400. Added right after duty400 for the same reason duty400 is
     // added first (see countDrop() below): both are load-bearing for
@@ -395,7 +395,7 @@ void DataStream::appendCtrlRefEntry(datastream::UnifiedPacketBuilder& builder, c
     // state are the controller's own, read from controller_status (R5: by topic). controller_status is not republished while disarmed,
     // so the targets and the excitation state are written as 0 then (the values would be those of the last armed cycle).
     // 姿勢の目標と duty はバッチの最終サンプルから。高さと水平の目標と推力励振の状態は制御器のもので、controller_status から読む（R5: トピック経由）。
-    // controller_status は disarm 中は再発行されないので、そのときは 0 を書く（値は最後の ARM 中の周期のものになってしまう）。
+    // controller_status は disarm 中は再発行されないので、そのときは 0 を書く（値は最後の ARM 中の周期のものになる）。
     const bool armed = system_mode.latest().armed;
     const ControllerStatus status = controller_status.latest();
     datastream::WireCtrlRef ctrl_ref = {};
@@ -449,7 +449,7 @@ void DataStream::appendPilotAndReferenceEntries(datastream::UnifiedPacketBuilder
     // Absolute sensors (ToF/baro/mag) below can use the snapshot safely.
     // フロー: log_flow リングから最大 kMaxFlowEntriesPerPacket 件（遅れなければ 100Hz で 1 パケット 2 件）を
     // 古い順に移す。残りは次のパケットのためにリングで待つ。フローの dx/dy は「差分量」— 前回読み出しからの
-    // 変位 — なので、latest() スナップショット方式では変位の半分が黙って失われ、オフラインの積分・再生が
+    // 変位 — なので、latest() スナップショット方式では変位の半分が警告なく失われ、オフラインの積分・再生が
     // 壊れる。全標本を送る（パケットが混んだときは遅れて送る）。上限は、遅れたタスクが多数の標本を見つけたときに
     // パケット末尾のエントリ（気圧・磁気）が押し出されるのを防ぐ（data_stream_wire.hpp）。
     // 下の絶対量センサ（ToF/気圧/磁気）はスナップショットで安全。
@@ -639,7 +639,7 @@ datastream::WireStatusV4Extension DataStream::buildStatusExtension() const
     extension.tof_bottom = datastream::toWireToFDiagnostic(snap.tof_status, snap.tof_signal_rate,
                                                            snap.tof_ambient_rate, snap.tof_sigma_mm);
     // An absent front sensor keeps timestamp 0 and status 0 (a zero status would read as "valid"): send zeros only.
-    // 前方センサが無ければ timestamp 0・status 0 のまま（status 0 は「有効」に見えてしまう）: すべて 0 のまま送る。
+    // 前方センサが無ければ timestamp 0・status 0 のまま（status 0 は「有効」に見える）: すべて 0 のまま送る。
     if (snap.tof_front_timestamp != 0) {
         extension.tof_front = datastream::toWireToFDiagnostic(snap.tof_front_status, snap.tof_front_signal_rate,
                                                               snap.tof_front_ambient_rate, snap.tof_front_sigma_mm);

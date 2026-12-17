@@ -209,6 +209,8 @@ section{position:relative}
 .compat-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .compat-card{padding:22px 24px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--panel-border)}
 .compat-card h3{font-size:1rem;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.compat-card h3 .ic{line-height:0}
+.compat-card h3 .ic svg{width:20px;height:20px}
 .compat-card.ok h3{color:var(--lime)}
 .compat-card.no h3{color:var(--muted)}
 .compat-card ul{list-style:none;margin:0;padding:0}
@@ -233,7 +235,8 @@ section{position:relative}
   display:flex;flex-direction:column;gap:14px;transition:opacity .2s,border-color .2s}
 .flash-card.muted{opacity:.6}
 .flash-card-head{display:flex;align-items:flex-start;gap:14px}
-.flash-ic{font-size:1.9rem;line-height:1}
+.flash-ic{color:var(--cyan);flex:none;line-height:0}
+.flash-ic svg{width:32px;height:32px}
 .flash-card-head h3{font-size:1.12rem}
 .flash-sub{color:var(--muted);font-size:.86rem;margin:2px 0 0;font-family:"Space Grotesk",sans-serif}
 .fw-version-chip{margin-left:auto;font-family:"Space Grotesk",sans-serif;font-size:.78rem;font-weight:700;
@@ -258,7 +261,10 @@ esp-web-install-button [slot="not-allowed"]{
    ============================================================ */
 .notice{border-radius:14px;border:1px solid var(--panel-border);background:var(--panel);
   padding:16px 18px;display:flex;gap:12px;align-items:flex-start;font-size:.92rem}
-.notice .ic{font-size:1.2rem;flex:none;line-height:1.4}
+.notice .ic{flex:none;color:var(--cyan);line-height:0;padding-top:2px}
+.notice .ic svg{width:22px;height:22px}
+.notice-warn .ic{color:var(--amber)}
+.notice-muted .ic{color:var(--muted)}
 .notice-warn{border-color:rgba(250,204,21,.4);background:rgba(250,204,21,.08)}
 .notice-info{border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.08)}
 .notice-muted{border-color:var(--panel-border);background:rgba(154,166,194,.1);color:var(--muted)}
@@ -389,7 +395,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
     </div>
     <div class="compat-grid">
       <div class="compat-card ok">
-        <h3><span>✅</span><span data-i18n="compatOkTitle">対応</span></h3>
+        <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><span data-i18n="compatOkTitle">対応</span></h3>
         <ul>
           <li data-i18n="compatOk1">Chrome ・ Edge（最新版）</li>
           <li data-i18n="compatOk2">Windows ・ macOS ・ Linux</li>
@@ -397,7 +403,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
         </ul>
       </div>
       <div class="compat-card no">
-        <h3><span>🚫</span><span data-i18n="compatNoTitle">非対応</span></h3>
+        <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span><span data-i18n="compatNoTitle">非対応</span></h3>
         <ul>
           <li data-i18n="compatNo1">Safari</li>
           <li data-i18n="compatNo2">Firefox</li>
@@ -425,7 +431,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
          既定では非表示。訪問者のOSがmacOSの場合のみ initMacCrashNotice()
          （スクリプト側）が表示する（理由はスクリプトのコメント参照）。 -->
     <div class="notice notice-warn" id="macCrashNotice" hidden>
-      <span class="ic">⚠️</span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/></svg></span>
       <p>
         <span data-i18n="macCrashWarn">既知の問題（macOS）: macOS の Chrome/Edge では、書き込み中にブラウザごとクラッシュする既知の不具合があります（Chromium の Web Serial 実装のバグ）。機体側のファームウェアが壊れることはありませんが、Mac では esptool / sf CLI での書き込みを推奨します。Windows・Chromebook・Linux では報告されていません。どのOSでも使える<a href="#desktop">デスクトップ版 StampFly Flasher</a>もあります。</span>
         <!-- Issue links are language-independent, so they live outside the
@@ -441,7 +447,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
       <!-- Vehicle card / StampFly本体カード -->
       <div class="flash-card" data-manifest="manifest_vehicle.json" data-release-prefix="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/tag/">
         <div class="flash-card-head">
-          <span class="flash-ic">🚁</span>
+          <span class="flash-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M9.5 9.5 7 7M14.5 9.5 17 7M9.5 14.5 7 17M14.5 14.5 17 17"/></svg></span>
           <div>
             <h3 data-i18n="cardVehicleTitle">StampFly 本体</h3>
             <p class="flash-sub">M5StampS3</p>
@@ -450,11 +456,11 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
         </div>
         <p class="flash-card-desc" data-i18n="cardVehicleDesc">機体側の飛行制御ファームウェア。ACRO・STABILIZE・ALT HOLD・POS HOLDの4モードを搭載。</p>
         <div class="notice notice-muted fw-notice" hidden>
-          <span class="ic">ℹ️</span>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
           <p data-i18n="previewNotice">ファームウェアはデプロイ時に添付されます（ローカルプレビュー）。</p>
         </div>
         <esp-web-install-button manifest="manifest_vehicle.json">
-          <button slot="activate" class="btn btn-primary install-btn" data-i18n="installBtn">⚡ インストール</button>
+          <button slot="activate" class="btn btn-primary install-btn" data-i18n="installBtn">インストール</button>
           <span slot="unsupported" data-i18n="unsupportedMsg">お使いのブラウザは Web Serial に対応していません。パソコンの Chrome または Edge をお使いください。</span>
           <span slot="not-allowed" data-i18n="notAllowedMsg">このページを HTTPS または localhost で開いてください。</span>
         </esp-web-install-button>
@@ -464,7 +470,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
       <!-- Controller card / コントローラカード -->
       <div class="flash-card" data-manifest="manifest_controller.json" data-release-prefix="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/tag/">
         <div class="flash-card-head">
-          <span class="flash-ic">🎮</span>
+          <span class="flash-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12a4 4 0 0 1 4 4v1a3.5 3.5 0 0 1-6.2 2.2L14.5 14h-5l-1.3 1.2A3.5 3.5 0 0 1 2 13v-1a4 4 0 0 1 4-4z"/><path d="M7 10.5v3M5.5 12h3M16.5 11h.01M18 13h.01"/></svg></span>
           <div>
             <h3 data-i18n="cardControllerTitle">コントローラー</h3>
             <p class="flash-sub">Atom JoyStick (AtomS3)</p>
@@ -473,11 +479,11 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
         </div>
         <p class="flash-card-desc" data-i18n="cardControllerDesc">送信機側のファームウェア。スティック値をESP-NOWで機体へ送信します。</p>
         <div class="notice notice-muted fw-notice" hidden>
-          <span class="ic">ℹ️</span>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
           <p data-i18n="previewNotice">ファームウェアはデプロイ時に添付されます（ローカルプレビュー）。</p>
         </div>
         <esp-web-install-button manifest="manifest_controller.json">
-          <button slot="activate" class="btn btn-primary install-btn" data-i18n="installBtn">⚡ インストール</button>
+          <button slot="activate" class="btn btn-primary install-btn" data-i18n="installBtn">インストール</button>
           <span slot="unsupported" data-i18n="unsupportedMsg">お使いのブラウザは Web Serial に対応していません。パソコンの Chrome または Edge をお使いください。</span>
           <span slot="not-allowed" data-i18n="notAllowedMsg">このページを HTTPS または localhost で開いてください。</span>
         </esp-web-install-button>
@@ -530,7 +536,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
     </div>
 
     <div class="notice notice-info" style="margin-top:18px">
-      <span class="ic">🔓</span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg></span>
       <p data-i18n="desktopGatekeeper">macOS では初回起動時にセキュリティ警告が表示されます。アイコンをダブルクリックせず、右クリック（または control キーを押しながらクリック）→「開く」を選んでください（Apple の Gatekeeper 機能によるものです）。</p>
     </div>
   </div>
@@ -573,7 +579,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
       </li>
     </ol>
     <div class="notice notice-warn" style="margin-top:18px">
-      <span class="ic">⚠️</span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/></svg></span>
       <p data-i18n="calibWarn">再起動時にジャイロ校正が実行されます。起動メロディが鳴り終わるまで、機体を水平な場所に置いたまま動かさないでください。</p>
     </div>
   </div>
@@ -606,7 +612,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
       <h2 class="section-title" data-i18n="whatTitle">書き込まれる内容</h2>
       <p class="section-lead" data-i18n="whatBody">GitHub Release の最新「full」イメージ（bootloader + パーティションテーブル + アプリ本体）をオフセット 0x0 から書き込みます。Releaseページと同じ成果物で、整合性は同梱の SHA256SUMS.txt で確認できます。</p>
     </div>
-    <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases" target="_blank" rel="noopener" data-i18n="whatLink">📦 GitHub Releases を見る</a>
+    <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases" target="_blank" rel="noopener" data-i18n="whatLink">GitHub Releases を見る</a>
   </div>
 </section>
 
@@ -698,7 +704,7 @@ const I18N = {
     cardControllerTitle:'Controller',
     cardControllerDesc:'The transmitter firmware. Sends stick values to the vehicle over ESP-NOW.',
     previewNotice:'Firmware is attached at deploy time (local preview).',
-    installBtn:'⚡ Install',
+    installBtn:'Install',
     unsupportedMsg:'Your browser does not support Web Serial. Please use Chrome or Edge on a computer.',
     notAllowedMsg:'Please open this page over HTTPS or localhost.',
     releaseLinkText:'View GitHub release →',
@@ -719,7 +725,7 @@ const I18N = {
     eraseUpdateLabel:'Update (to keep your settings)', eraseUpdateVal:'OFF recommended',
     whatTitle:'What gets flashed',
     whatBody:'The latest "full" image from the GitHub Release (bootloader + partition table + app), written from offset 0x0. It is the same artifact as on the release page; integrity can be checked against the release\'s SHA256SUMS.txt.',
-    whatLink:'📦 View GitHub Releases',
+    whatLink:'View GitHub Releases',
     troubleTitle:'Troubleshooting',
     troubleQ1:'The port does not show up',
     troubleQ1a:'Try a different USB cable (make sure it supports data)',
@@ -758,7 +764,7 @@ const I18N = {
     cardControllerTitle:'遥控器',
     cardControllerDesc:'发射机侧固件，通过 ESP-NOW 将摇杆数值发送给机体。',
     previewNotice:'固件将在部署时附加（本地预览模式）。',
-    installBtn:'⚡ 安装',
+    installBtn:'安装',
     unsupportedMsg:'您的浏览器不支持 Web Serial，请在电脑上使用 Chrome 或 Edge。',
     notAllowedMsg:'请通过 HTTPS 或 localhost 打开此页面。',
     releaseLinkText:'查看 GitHub 发行版 →',
@@ -779,7 +785,7 @@ const I18N = {
     eraseUpdateLabel:'更新（希望保留设置时）', eraseUpdateVal:'建议关闭',
     whatTitle:'刷写的内容',
     whatBody:'刷写 GitHub Release 中最新的 "full" 镜像（bootloader + 分区表 + 应用本体），从偏移地址 0x0 开始写入。与发行页面上的构件相同，可通过发行版附带的 SHA256SUMS.txt 校验完整性。',
-    whatLink:'📦 查看 GitHub Releases',
+    whatLink:'查看 GitHub Releases',
     troubleTitle:'故障排除',
     troubleQ1:'端口没有出现在列表中',
     troubleQ1a:'尝试更换 USB 数据线（确认支持数据传输）',
@@ -961,7 +967,7 @@ function initDesktopDownloads(){
         // 静的フォールバックリンクと同じ挙動（新規タブ + noopener）に揃える。
         a.target = '_blank';
         a.rel = 'noopener';
-        a.textContent = '⬇ ' + label;
+        a.textContent = label;
         row.appendChild(a);
       });
       if (data.tag_name) {

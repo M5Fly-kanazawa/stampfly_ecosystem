@@ -66,7 +66,7 @@ def test_pid_basic():
     pid.reset()
     assert pid.integral == 0.0, "Integral should reset to 0"
 
-    print("  ✓ PID basic tests passed")
+    print("  [OK] PID basic tests passed")
 
 
 def test_pid_derivative_filter():
@@ -92,7 +92,7 @@ def test_pid_derivative_filter():
     max_output = max(abs(o) for o in outputs)
     assert max_output < 100, f"Derivative filter should limit spikes: {max_output}"
 
-    print("  ✓ PID derivative filter tests passed")
+    print("  [OK] PID derivative filter tests passed")
 
 
 def test_pid_antiwindup():
@@ -115,7 +115,7 @@ def test_pid_antiwindup():
     integral_after_saturation = pid.integral
     assert abs(integral_after_saturation) < 100, f"Anti-windup should limit integral: {integral_after_saturation}"
 
-    print("  ✓ PID anti-windup tests passed")
+    print("  [OK] PID anti-windup tests passed")
 
 
 def test_rate_controller():
@@ -153,7 +153,7 @@ def test_rate_controller():
     # Test reset
     ctrl.reset()
 
-    print("  ✓ Rate controller tests passed")
+    print("  [OK] Rate controller tests passed")
 
 
 def test_motor_mixer():
@@ -200,7 +200,7 @@ def test_motor_mixer():
     motors2 = mix_motors(0.5, 0.0, 0.0, 0.0)
     assert len(motors2) == 4
 
-    print("  ✓ Motor mixer tests passed")
+    print("  [OK] Motor mixer tests passed")
 
 
 def test_attitude_controller():
@@ -241,7 +241,7 @@ def test_attitude_controller():
     # Test reset
     ctrl.reset()
 
-    print("  ✓ Attitude controller tests passed")
+    print("  [OK] Attitude controller tests passed")
 
 
 def test_altitude_controller():
@@ -288,7 +288,7 @@ def test_altitude_controller():
     ctrl.disable()
     assert not ctrl.is_enabled
 
-    print("  ✓ Altitude controller tests passed")
+    print("  [OK] Altitude controller tests passed")
 
 
 def test_integrated_control():
@@ -324,7 +324,7 @@ def test_integrated_control():
     # With positive roll input and zero gyro, roll output should be positive
     assert roll_out > 0, "Positive roll stick should give positive roll output"
 
-    print("  ✓ Integrated control tests passed")
+    print("  [OK] Integrated control tests passed")
 
 
 def main():
@@ -351,10 +351,10 @@ def main():
         return 0
 
     except AssertionError as e:
-        print(f"\n✗ Test failed: {e}")
+        print(f"\n[NG] Test failed: {e}")
         return 1
     except Exception as e:
-        print(f"\n✗ Error: {e}")
+        print(f"\n[NG] Error: {e}")
         import traceback
         traceback.print_exc()
         return 1

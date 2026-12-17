@@ -136,7 +136,7 @@ q_nb = q_we ⊗ q_mj ⊗ q_bf        # ⊗ は Hamilton 積（左が後から作
 
 - **ドライバ出力（機体 FRD、重力を −9.8 として返す）**: `out_frd = R_bn·(a_world_ned − g_ned)`、`g_ned=[0,0,+9.81]`、`R_bn = inv_rotate(q_nb)`。水平静止で `[0,0,−9.81]`（重力が下軸 −9.8）。
 - a_world_ned は機体 CG の運動加速度（MuJoCo の機体加速度を §3.1 で NED へ）。
-- **MuJoCo `<accelerometer>` と直接一致**: MuJoCo の加速度計は a−g を site(FLU) 系で返す。FLU site・水平静止で `[0,0,+9.81]`、これを §3.2 で FRD にすると `[0,0,−9.81]` ＝ **ドライバ出力と符号まで一致**（新方針は MuJoCo の加速度計規約と整合 → 検算が素直）。
+- **MuJoCo `<accelerometer>` と直接一致**: MuJoCo の加速度計は a−g を site(FLU) 系で返す。FLU site・水平静止で `[0,0,+9.81]`、これを §3.2 で FRD にすると `[0,0,−9.81]` ＝ **ドライバ出力と符号まで一致**（新方針は MuJoCo の加速度計規約と整合 → 検算が容易）。
 - `ba_z≈+2g` の起動時補正は**不要**（ドライバが −9.8 を直接返す）。SILS の sim ドライバも `out_frd` を直接返す。
 
 ### 4.2 ジャイロ

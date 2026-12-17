@@ -4,7 +4,7 @@ poshold_attID.py — root-cause the POS_HOLD effective tilt->velocity gain defic
 (~0.4 g) from an ALT_HOLD tilt-wobble identification flight.
 
 ALT_HOLD では roll/pitch スティック = 直接の傾き指令（位置ループに上書きされない）。
-大振幅・単軸ウォブルから、K≈0.4g の主犯を切り分ける:
+大振幅・単軸ウォブルから、K≈0.4g の主な原因を切り分ける:
 
   cmd_tilt (angle_ref) --att loop--> true_tilt (gyro) --physics g*sin--> accel
                                        est_tilt (ESKF quat, contamination?)
@@ -164,7 +164,7 @@ def main(path, out="analysis/reports/poshold"):
         ee = eul_est[idx, est_col]
         # de-mean (AC) — gyro integration carries slow drift; wobble is the AC part
         cu = cu - cu.mean(); ge = ge - ge.mean(); ee = ee - ee.mean()
-        # bandpass around wobble band 0.2-3 Hz to kill drift + HF noise
+        # bandpass around wobble band 0.2-3 Hz to remove drift + HF noise
         cu_b = bandpass(cu, fs, 0.15, 3.0)
         ge_b = bandpass(ge, fs, 0.15, 3.0)
         ee_b = bandpass(ee, fs, 0.15, 3.0)

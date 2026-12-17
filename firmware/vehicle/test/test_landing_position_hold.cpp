@@ -12,14 +12,14 @@
  *        LANDING で位置保持が動く条件と、古いスティックを使わないことの host 試験
  *
  * 2026-12-06: in LANDING with the mode POS_HOLD or above, the position cascade keeps running above the cutoff height
- * (kLandingPositionHoldCutoffM, 0.08 m) while the downward ToF is alive. On a stale or never-received link (an API-only flight with no
+ * (kLandingPositionHoldCutoffM, 0.08 m) while the downward ToF is in use. On a stale or never-received link (an API-only flight with no
  * transmitter) it runs with CENTRED sticks, so a stale stick is never used (INV-2). Below the cutoff, with the ToF silent, or in a mode
  * below POS_HOLD, the old law stays: the pilot's stick tilt with a live link, levelled with a stale link. The roll/pitch tilt setpoint is
  * read from ControlOutput::angle_ref (what the Data Stream logs). A craft displaced from the hold target by 0.3 m makes the cascade command
  * a tilt; a levelled craft commands exactly 0.
  * 2026-12-06（V3）: モードが POS_HOLD 以上の LANDING では、下向き ToF が動作している間、打ち切り高度（kLandingPositionHoldCutoffM、0.08 m）より
  * 上で位置カスケードが動き続ける。リンクが途絶、または一度も来ていない（送信機のない API だけの飛行）ときは中立のスティックで動くので、古い
- * スティックは使わない（INV-2）。打ち切り高度より下・ToF が出力停止・POS_HOLD 未満のモードでは従来の則: リンク生存ならスティックの傾き、
+ * スティックは使わない（INV-2）。打ち切り高度より下・ToF が出力停止・POS_HOLD 未満のモードでは従来の則: リンク継続中ならスティックの傾き、
  * 途絶なら水平。roll/pitch の傾きの目標は ControlOutput::angle_ref（Data Stream が記録する値）から読む。保持目標から 0.3 m ずれた機体では
  * カスケードが傾きを指令し、水平化された機体はちょうど 0 を指令する。
  *
@@ -134,7 +134,7 @@ struct Rig {
         sticks.throttle = 0.6f;
     }
 
-    /// Run cycles with a LIVE link (the stick stamp follows the clock). / リンク生存のまま周期を進める。
+    /// Run cycles with a CONTINUING link (the stick stamp follows the clock). / リンク継続中のまま周期を進める。
     void run(int cycles)
     {
         for (int n = 0; n < cycles; ++n) {
@@ -144,7 +144,7 @@ struct Rig {
         }
     }
 
-    /// Run cycles with a DEAD link (the stick stamp stays where it was). / リンク途絶のまま進める。
+    /// Run cycles with a LOST link (the stick stamp stays where it was). / リンク途絶のまま進める。
     void runWithStaleLink(int cycles)
     {
         for (int n = 0; n < cycles; ++n) {
@@ -165,7 +165,7 @@ struct Rig {
         run(kSettleCycles);
     }
 
-    /// Displace the craft north of the hold target and run with the link live or stale. / 機体を保持目標の北へずらし、リンク生存または途絶で進める。
+    /// Displace the craft north of the hold target and run with the link continuing or stale. / 機体を保持目標の北へずらし、リンク継続中または途絶で進める。
     void displaceAndRun(bool link_live)
     {
         state.position[0] = kDisplacementM;

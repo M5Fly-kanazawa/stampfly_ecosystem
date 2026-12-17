@@ -7,7 +7,7 @@ Each module in this package implements a CLI command.
 Modules are imported individually, each in its own try/except, instead of
 one big `from . import a, b, c, ...` block. A single missing third-party
 dependency (e.g. PyYAML for `sysid`, NumPy for `trim`) used to raise while
-this package's own __init__ ran, which killed `sf` entirely for every
+this package's own __init__ ran, which stopped `sf` entirely for every
 command -- not just the one that actually needed the missing package
 (V3 finding). This mirrors the same defense cli.py applies when it loads
 commands (see cli.py's module docstring); keeping both layers resilient

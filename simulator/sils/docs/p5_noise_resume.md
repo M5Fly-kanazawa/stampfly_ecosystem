@@ -29,7 +29,7 @@
 
 **知見（→P6 動機）**: ALTITUDE_HOLD は水平位置を保持しないため、N0 残留 accel バイアスが ESKF 姿勢に~4°
 チルトを生み機体が水平に数十m ドリフトする（高度・姿勢は有界＝G2満たす）。`hover_long` 着地での 12m 上昇は
-接地衝撃検出→crash DISARM 後の MuJoCo 剛体接触の数値爆発（モータ disarm 済み）で P5 欠陥ではない。
+接地衝撃検出→crash DISARM 後の MuJoCo 剛体接触の数値発散（モータ disarm 済み）で P5 欠陥ではない。
 
 ---
 
@@ -77,7 +77,7 @@ source setup_env.sh; cmake --build simulator/sils/build --target emu_vehicle noi
 
 # (2) ノイズONでホバー（hover_long で長時間の有界性を見る）
 sf sils scenario simulator/sils/scenarios/hover_long.scn --duration 116000000 --noise n0 --seed 12345
-#   合格(G2): ホバー中 ESKF alt が真値の数cm以内で有界、発散/runaway 無し、disarm/crash 無し。
+#   合格(G2): ホバー中 ESKF alt が真値の数cm以内で有界、発散無し、disarm/crash 無し。
 #   姿勢が乱れすぎない（sensor_noise.hpp の警告: 大きな accel バイアスは ESKF 姿勢を発散させる。
 #   N0 の残留 accel バイアス1σ=0.02 は小さく設計。傾き 0.02→5°/0.05→13° の感度に注意）。
 
@@ -111,7 +111,7 @@ diff <trajectory or console>  # 完全一致なら決定論OK
 
 ## 5. 関連
 - メモリ: `project_sils_architecture`(P5はN0)、`project_stampfly_emulator`、`project_eskf_vertical_divergence`
-  (時間基準修正・ホバー成立)、`project_estimator_attitude_comparison`(相補 vs ESKF 姿勢の宿題=P6で追求)。
+  (時間基準修正・ホバー成立)、`project_estimator_attitude_comparison`(相補 vs ESKF 姿勢の残課題=P6で追求)。
 - 文書: `RESET_PLAN.md` §10(ロードマップ)/§13(P5-P10 検証能力)、`plant_timebase_bug.md`、
   `firmware/vehicle/docs/noise_and_vibration_model.md`。
 - 主要ファイル: `plant/sensor_noise.hpp`(モデル)、`plant/plant.cpp`(適用)、`emu/emu_main_generic.cpp`(配線先)、
@@ -168,7 +168,7 @@ RESET_PLAN §10/§13 P6。**ゴール**: スロットル依存・帯域制限ノ
 - 比較動画 `viz/out_p6/p6_compare.mp4`（`sf sils compare -m P6 --noise n2`、合否判定 pass=true）。
 - **将来課題**: emu_vehicle 上の完全忠実比較（airborne シナリオ＋estimator 切替 env）はデータ駆動フェーズと統合。
 
-- **P5 が炙り出した宿題（P6 で追う）**: N0 残留 accel バイアスで ESKF 姿勢が~4°チルト→水平ドリフト。
+- **P5 で検出した残課題（P6 で追う）**: N0 残留 accel バイアスで ESKF 姿勢が~4°チルト→水平ドリフト。
   **起動校正（水平静止 ba_z≈2g, `noise_and_vibration_model.md` §3）を再現**して全オフセットを捕え、
   チルト/ドリフトを抑える。`project_estimator_attitude_comparison`（相補の方が姿勢安定）の原因究明もここ。
 - **着手前に確認**: ノイズモデル（`sensor_noise.hpp`）は N0 のみ。N1/N2 は密度の duty 依存項・帯域制限

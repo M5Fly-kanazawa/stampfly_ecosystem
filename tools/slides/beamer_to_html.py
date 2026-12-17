@@ -299,11 +299,11 @@ def parse_web_marker_fields(content: str) -> dict:
     """Parse one '@web:' line's "k=v k=v ..." content into a dict. A value
     runs until the next recognized key= token (or end of line), so
     `caption=実習 5（P のみ）` can freely contain spaces/parentheses without
-    a naive whitespace split cutting it short.
+    a plain whitespace split cutting it short.
     '@web:' 1行分の "k=v k=v ..." を辞書へ変換する。値は次の既知キーの
     key= が現れるまで（無ければ行末まで）を1つの値として読む — 単純な
     空白区切りでは `caption=実習 5（P のみ）` のような値が途中で
-    切れてしまうため。"""
+    切れるため。"""
     matches = list(WEB_MARKER_KEY_RE.finditer(content))
     fields = {}
     for i, m in enumerate(matches):
@@ -346,8 +346,8 @@ def is_commented_out(text: str, pos: int) -> bool:
     {frame}` inside a docstring is never mistaken for a real frame
     boundary. `pos` がその行内で（エスケープされていない）'%' より後に
     あるかどうかを判定する。コメント未除去のテキストでフレーム境界を
-    探す際の防御用（docstring中の`% \\begin{frame}`等を実境界と誤認
-    しないため）。"""
+    探す際の防御用（docstring中の`% \\begin{frame}`等を実境界として扱わ
+    ないため）。"""
     line_start = text.rfind("\n", 0, pos) + 1
     i = line_start
     while i < pos:
@@ -399,7 +399,7 @@ def next_inline_tikz_name(chapter: str) -> str:
 # here falls through to the "todo_cmd" branch — nothing is ever silently
 # eaten without at least a chance to be flagged.
 # コマンド分配表。ここに載っていないコマンドは todo_cmd 分岐へ落ち、
-# 黙って消えることはない（必ずTODOとして拾える）。
+# 警告なしに消えることはない（必ずTODOとして拾える）。
 VERBATIM_INLINE_CMDS = {"code", "api", "texttt", "url"}
 RECURSIVE_INLINE_CMDS = {
     "textbf": "strong",
@@ -592,7 +592,7 @@ class Parser:
                 # Must be checked BEFORE the generic '\\' dispatch below,
                 # or "\[" is mistaken for an escaped literal '['.
                 # 汎用の'\\'分岐より先に判定しないと "\[" がエスケープ
-                # されたリテラル'['と誤認識される。
+                # されたリテラル'['と解釈される。
                 node, pos = self._parse_math(pos, display=True)
                 nodes.append(node)
                 continue
@@ -788,7 +788,7 @@ class Parser:
         # Unknown command: never silently discard — surface it as a TODO
         # marker. Any following {...} is left for the main loop to parse
         # as an ordinary (transparent) group, so its content still shows.
-        # 未知コマンドは黙って捨てずTODOとして表面化する。後続の{...}は
+        # 未知コマンドは警告なしに捨てずTODOとして表面化する。後続の{...}は
         # 通常のグループとして扱われ、中身は表示され続ける。
         STATS["todo_total"] += 1
         return Node("todo_cmd", name=name), pos
@@ -1260,7 +1260,7 @@ def parse_chapter_frames(path: Path) -> list[Frame]:
         # whole-file strip since '%' comments never span a newline.
         # コメント除去より前にフレーム境界を探す（str.findではなく
         # find_uncommented）— こうしないとフレーム本文内の`% @web:`行が
-        # 消えてしまう（extract_web_markers参照）。各フレームのテキストは
+        # 消える（extract_web_markers参照）。各フレームのテキストは
         # 直後に個別クリーニングする — '%'コメントは改行を越えないため、
         # 旧来のファイル全体一括クリーニングと結果は同じになる。
         start = find_uncommented(extracted, begin_tag, pos)

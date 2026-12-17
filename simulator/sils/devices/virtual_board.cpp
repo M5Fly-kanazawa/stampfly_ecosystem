@@ -46,7 +46,7 @@ float g_motor_duty[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 // Raised box under the craft (scenario `surface`), NED horizontal plane [m], top height above the floor [m].
 // Written by the scenario thread, read by the sensor paths: guarded by a mutex.
 // 機体の下の持ち上がった箱（シナリオ `surface`）。NED の水平面 [m]、床からの上面の高さ [m]。
-// シナリオのスレッドが書き、センサの経路が読む: mutex で守る。
+// シナリオのスレッドが書き、センサの経路が読む: mutex で保護する。
 struct SurfaceBox {
     bool  enabled = false;
     float x_min = 0.0f, x_max = 0.0f, y_min = 0.0f, y_max = 0.0f, height = 0.0f;

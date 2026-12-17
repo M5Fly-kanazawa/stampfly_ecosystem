@@ -9,7 +9,7 @@
 % before chapters/sci_intro.tex has run. In the full deck sci_intro defines the
 % real \scisessionmap (five-session map, N highlighted) first, so this no-ops there.
 % chapters/sci_intro.tex 読み込み前でも単体ビルドできるようにするフォールバック。
-% フルビルドでは sci_intro が本物の \scisessionmap（5セッション地図、N強調）を
+% フルビルドでは sci_intro が本物の \scisessionmap（5セッション全体図、N強調）を
 % 先に定義するため、ここでは何もしない。
 \providecommand{\scisessionmap}[1]{}
 
@@ -18,7 +18,7 @@
 % ==============================================================================
 
 % ------------------------------------------------------------------
-\begin{frame}{開発サイクルの地図と今の位置（セッション4）}
+\begin{frame}{開発サイクルの全体図と現在位置（セッション4）}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \centering
@@ -536,7 +536,7 @@ ws::motor_mixer(ws::rc_throttle(),
 \end{frame}
 
 % ------------------------------------------------------------------
-\begin{frame}{実習 6 の振り返り: 軸ごとに最適な $K_p$ は違う\later}
+\begin{frame}{実習 6 の振り返り: 軸ごとに適切な $K_p$ は違う\later}
   {\footnotesize 実習5の $K_p$（Roll/Pitch 0.5，Yaw 2.0）での $\zeta$ と，$\zeta$ を指定した設計の $K_p$ を，3軸まとめて比べる}
 
   \vspace{0.3em}
@@ -899,7 +899,7 @@ sf sysid fit flight.sflog.zip --plot
     \code{param set} での即時反映（ライブチューニング）は，飛行中に
     WiFi 経由で \code{param set rate.roll.kp ...} のようにゲインを送ると
     次の制御周期から即座に反映される（セッション2「WiFi 接続」参照）。ゲイン変更の
-    たびに積分器をリセットすると，そのたびに機体がガクッと動いてしまう
+    たびに積分器をリセットすると，そのたびに制御出力が不連続に変わり，機体の姿勢が急に変わる
     ため，ゲイン変更だけでは積分状態は保持する
   \end{block}
 

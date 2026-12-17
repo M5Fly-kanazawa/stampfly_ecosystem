@@ -80,7 +80,7 @@ ACRO_SCN = paths.root() / "simulator" / "sils" / "scenarios" / "acro_flight.scn"
 # バイト列に続けて imu.csv のバイト列（この順で連結）の sha256 とする
 # （下のハッシュ計算コード参照）。下記(c)は新規env変数を一切設定せずにこの値を
 # 厳密再現しなければならない — docstring (c) 参照。この基準値は旧
-# trajectory.csv ハッシュが守っていたのと同じ性質（SILS_EMU_REALTIME/
+# trajectory.csv ハッシュで確認していたのと同じ性質（SILS_EMU_REALTIME/
 # SILS_EMU_RC_STDIN が両方未設定なら、P6 stage 1 機能追加前とbyte-identical）
 # を保護する。
 ACRO_FLIGHT_BASELINE_SHA256 = (

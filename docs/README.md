@@ -56,7 +56,7 @@ docs/
 ## 4. 公開サイト
 
 `landing/index.html` が GitHub Pages のルート、`docs/` は `.mkdocs/mkdocs.yml` で組版して `/docs/` に配信する
-（`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は生きている文書だけを指す。
+（`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は現行の文書だけを指す。
 
 ---
 

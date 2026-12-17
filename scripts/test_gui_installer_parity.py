@@ -31,7 +31,7 @@ docstring は既に相互参照コメント（"Mirrors scripts/installer.py's X(
 手動同期の規約を示している。
 
 本テストはその重複自体を解消しない（一本化不可能 -- 上記計画のPhase C参照）;
-将来のドリフトを黙って見逃さずCIで検知するための安全網に過ぎない
+将来のドリフトを警告なしに見逃さずCIで検知するための安全網に過ぎない
 （今回の調査で見つかった MSYS2/winget の重複——lib/sfcli/utils/msys2_install.py
 と scripts/installer.py（コミット 57a85e5a / 3c4b85f2）で実際に起きたのと
 同種のドリフトを、一本化できない Python 自動導入の重複について検知する）。
@@ -80,7 +80,7 @@ def test_python_version_band_matches(installer: ModuleType, gui_installer: Modul
     a mismatch means one file would accept/reject a system Python the
     other file disagrees on.
     受理するPythonバージョン帯（両端含む）は一致していなければならない --
-    不一致は、一方が受理し他方が拒否するシステムPythonが生まれることを
+    不一致は、一方が受理し他方が拒否するシステムPythonが生じることを
     意味する。"""
     assert installer.PYTHON_PREFERRED_MIN == gui_installer.PYTHON_PREFERRED_MIN
     assert installer.PYTHON_PREFERRED_MAX == gui_installer.PYTHON_PREFERRED_MAX

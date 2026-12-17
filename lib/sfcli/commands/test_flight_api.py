@@ -2,7 +2,7 @@
 """
 test_flight_api.py - tests for the UDP API of `sf takeoff/land/up/.../emergency/stop`, `sf rc` and
 `sf battery/height/...` (lib/sfcli/utils/vehicle_api.py, commands/flight.py, rc.py, query.py).
-A fake vehicle listens on 127.0.0.1 and speaks the Tello-style text API of
+A fake vehicle listens on 127.0.0.1 and implements the Tello-style text API of
 firmware/vehicle/tasks/api_task.cpp; no real vehicle and no other address is used.
 `sf takeoff/land/up/.../emergency/stop`・`sf rc`・`sf battery/height/...` の UDP API の試験。
 偽の機体が 127.0.0.1 で api_task.cpp の Tello 風テキスト API を話す。実機も他のアドレスも使わない。

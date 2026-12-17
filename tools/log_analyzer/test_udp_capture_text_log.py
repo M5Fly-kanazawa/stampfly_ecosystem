@@ -132,7 +132,7 @@ def test_golden_text_packet_matches_the_builder_and_decodes():
 # ---- status decoding across versions / バージョンをまたぐステータスのデコード --------------------------
 
 def test_status_v4_prefix_is_identical_to_v3():
-    """An older reader that only knows 57 B reads the same first 56 bytes (v3 prefix layout kept)."""
+    """An older reader that only supports 57 B reads the same first 56 bytes (v3 prefix layout kept)."""
     v4 = build_status_v4()
     v3_body = v4[:56]
     v3 = v3_body + bytes([_xor(v3_body)])

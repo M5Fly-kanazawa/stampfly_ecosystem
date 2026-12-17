@@ -317,7 +317,7 @@
     // availableH（body.clientHeight）と同じ固定デザインキャンバス単位に
     // 揃う。GBCR（表示倍率込み）とclientHeight（デザイン単位）を比較すると、
     // キャプチャ時のウィンドウがちょうど1280x720でない限り、縮小不要な
-    // スライドまで無言で縮小してしまっていた。
+    // スライドまで警告なしに縮小していた。
     var naturalH = inner.offsetHeight;
     // body.clientHeight is the PADDING-BOX height (content + padding), but
     // .fit-inner only occupies the CONTENT box inside that padding — the
@@ -329,7 +329,7 @@
     // body.clientHeightは「内容+パディング」を含む値だが、.fit-innerが
     // 実際に伸びられるのはそのパディングの内側（コンテンツ領域）だけ
     // （slide.cssの.slide-body参照）。clientHeightをそのまま使うと
-    // .slide-body自身の上下パディング分だけ余白を過大評価してしまい、
+    // .slide-body自身の上下パディング分だけ余白を過大評価し、
     // 縮小がその分だけ足りず、最終行がフッターバーにその分だけ食い込んで
     // いた。
     var bodyStyle = getComputedStyle(body);
@@ -394,7 +394,7 @@
   // (computeAllFits)から判定する: CSSのtransform:scale()は見た目だけを
   // 変えレイアウトは変えないため、フィットで縮小した後も
   // .slide-body.scrollHeightは縮小前の高さを返し続け、見た目には収まって
-  // いるスライドを毎回「まだはみ出している」と誤検出してしまう。本当に
+  // いるスライドを毎回「まだはみ出している」と誤検出する。本当に
   // 未解決のはみ出しが残るのは、フィット倍率が下限0.7倍で頭打ちに
   // なった場合だけ（fitReportのclamped/residualPx）。横方向は、縮小では
   // なくスクロールで逃げている2種類のコンテナ（.table-scroll、
@@ -481,7 +481,7 @@
   // above stale.
   // フィット計算（および依頼時の監査）はWebフォント読み込み完了を待つ。
   // Noto Sans JPの差し替えで初回描画後にテキストが再フローするため、
-  // それより前に測ると値が古くなってしまう。
+  // それより前に測ると値が古くなる。
   // Race against a fixed timeout rather than relying purely on
   // document.fonts.ready settling — bounds the wait even in an
   // environment with no network access (the Google Fonts request can

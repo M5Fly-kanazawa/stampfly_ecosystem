@@ -9,7 +9,7 @@
 # states remain edge-only (a parked transmitter must not override the API).
 # 実機飛行で見つかった不具合の再発防止試験: 墜落 → 接地リセットがモードを STABILIZE に強制
 # （再飛行安全則）するが、ACRO スイッチは動いていない — エッジ適用のみだとエッジが永遠に
-# 来ず、スイッチが ACRO のままなのにモード（と本体 LED）は STABILIZE に固定されてしまう。
+# 来ず、スイッチが ACRO のままなのにモード（と本体 LED）は STABILIZE に固定される。
 # そこで IDLE_GROUND では「レベル合わせ」を行う（設置・非 ARM ならスイッチが真）。
 # ARM 後・飛行中はエッジのみ＝放置送信機が API を覆せない性質は変わらない。
 #

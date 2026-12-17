@@ -48,7 +48,7 @@
 | S3 | `firmware/vehicle/docs/` の必読 6 文書以外 21 件（実装ログ・調査メモ・運用手引・トピック一覧 等） | 記録と生きた資料が混在 | 「生きた資料」「無害な記録」「害悪（削除）」に仕分け中。害悪は削除（タグ `archive/2026-09-13`） | 調査 |
 | S4 | `docs/commands/README.md` の一覧（12/44、英語表に `sf app` 無し）、`sf-flight.md`・`sf-query.md`（実コマンド名と不一致）、`sf blocks`・`sf sils`・`sf trim`・`sf params` の専用ページ無し | 索引の欠落 | 索引を 44 コマンドで再構築（日英）。2 ページを `flight-commands.md`・`query-commands.md` に改名。専用ページ無しは `--help` を案内 | 済 |
 | S5 | `landing/index.html` の「制御を自作できる」訴求 | 入口へのリンク無し | 入口の設計が決まったら導線を付ける | 入口の設計に従属 |
-| S6 | `.mkdocs/mkdocs.yml` の目次「計画 > 現行」 | 2 本のみ | 生きている計画 10 本を掲載 | 済 |
+| S6 | `.mkdocs/mkdocs.yml` の目次「計画 > 現行」 | 2 本のみ | 現行の計画 10 本を掲載 | 済 |
 | S7 | `docs/assets/presentation.md`・`firmware/workshop/lessons/lesson_12_python_sdk/README.md` に `sf flight takeoff` 等の記述 | `takeoff`/`land` はトップレベルの sf コマンドで、`sf flight` というグループは無い。`hover`/`jump` は API に対応する文字列が無く削除した（`docs/commands/flight-commands.md`） | 実コマンド名に直す（Lesson 12 は Workshop の L0 更新時） | 要 |
 | S8 | スライド `docs/events/sci_tutorial_2026/slides/chapters/sci_s5_sim_analysis.tex`（`lib/stampfly` のパス誤記 1 か所）、`docs/events/stampfly_workshop/slides/chapters/python_sdk.tex`（章全体が TCP 23／WebSocket の旧 SDK 前提） | `lib/stampfly` は 2026-09-13 に削除。`.tex` の変更は PDF リビルドと目視レビューが必須（`CLAUDE.md` Slide Rules）のため今回は未修正 | スライドレビューの工程として別途実施。`python_sdk.tex` は `tools/stampfly_py`（UDP 8889/8890）前提に書き直す | 要 |
 

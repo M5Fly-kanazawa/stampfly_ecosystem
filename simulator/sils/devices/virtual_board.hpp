@@ -72,7 +72,7 @@ void sils_board_get_motor_duty(float out[4]);
 
 // P7 disturbance hooks (scenario wind/fault events → Plant). Set the external wind
 // force in NED [N], or degrade one motor's thrust health gain (motor 0..3, 1=healthy,
-// 0=dead). No-op until a Plant is attached. RESET_PLAN §13 P7.
+// 0=failed). No-op until a Plant is attached. RESET_PLAN §13 P7.
 // P7 外乱フック（シナリオの wind/fault → Plant）。NED 風力 [N] の設定、または1モータの
 // 推力健全度ゲインの劣化（motor 0..3, 1=正常/0=停止）。Plant 未接続なら no-op。
 void sils_board_set_wind(float fx, float fy, float fz);

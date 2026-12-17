@@ -3,21 +3,21 @@
 #
 # The stamp watchers (sf::SilenceWatch: link liveness in the controller, comm loss in the
 # failsafe / state manager, sensor health) judge silence from 32-bit microsecond stamps, which
-# are ambiguous beyond 2^31 us (35.8 min). Here the RC link goes silent while DISARMED for
+# are ambiguous beyond 2^31 us (35.8 min). Here the RC link stops sending while DISARMED for
 # 38 min (> 35.8 min; virtual time, so the run takes a few minutes of wall time), then resumes
 # and the pilot flies a normal ALT_HOLD auto-takeoff / hover / auto-land.
-# What this guards: after the long gap the watchers must neither stay stuck "silent"
+# What this checks: after the long gap the watchers must neither stay stuck "silent"
 # (no ARM, no spurious COMM_LOST → LANDING, level-forced landing) nor misjudge the stamps.
-# The dangerous opposite (a dead link read as alive) is covered by the host unit tests
+# The dangerous opposite (a lost link read as continuing) is covered by the host unit tests
 # (test_sensor_freshness.cpp: observation gaps of 36 / 40 / 60 min, first observation with a
 # 40 min old stamp) — a SILS flight cannot expose it, since the first packet that resumes the
 # link also refreshes the stamp.
-# タイムスタンプ監視器（sf::SilenceWatch: 制御器のリンク生存、failsafe・状態機械の通信断、
+# タイムスタンプ監視器（sf::SilenceWatch: 制御器のリンク継続の判定、failsafe・状態機械の通信断、
 # sensor_health）は 32bit マイクロ秒の時刻印で無音を判定し、2^31 us（35.8 分）を超えると曖昧になる。
 # ここでは DISARM のまま RC リンクを 38 分（> 35.8 分。仮想時間なので実時間は数分）無音にし、
-# 再開後に通常の ALT_HOLD 自動離陸・ホバー・自動着陸を行う。守るもの: 長い空きのあとで監視器が
+# 再開後に通常の ALT_HOLD 自動離陸・ホバー・自動着陸を行う。検証するもの: 長い空きのあとで監視器が
 # 「停止」に固着せず（ARM 不可・誤った COMM_LOST→LANDING・水平強制の着陸が起きない）、時刻印を
-# 誤判定しないこと。逆の危険側（途絶したリンクを生存と読む）はホスト単体試験
+# 誤判定しないこと。逆の危険側（途絶したリンクを継続中と読む）はホスト単体試験
 # （test_sensor_freshness.cpp: 36/40/60 分の観測の空き、40 分前の時刻印の初回観測）が担う —
 # リンクを再開する最初のパケットが時刻印も更新するため、SILS の飛行では顕在化しない。
 #

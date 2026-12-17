@@ -264,7 +264,7 @@ def test_load_aligned_motor_present_beats_ctrl_ref_duty(tmp_path):
     対称のケース: `motor` があるとき "duty_FR" は motor の（本物の400Hz）
     値であり、ctrl_ref 自身のコピーは "ctrl_ref_duty_FR" へ追いやられる --
     上の「full bundle」試験の中だけで確認するのではなく独立した試験として
-    再掲し、将来あちらの試験が変わってもこのケースの確認が黙って抜け
+    再掲し、将来あちらの試験が変わってもこのケースの確認が警告なしに抜け
     落ちないようにする。
     """
     path = _save_bundle(tmp_path, _full_bundle_streams(), name="with_motor.sflog.zip")

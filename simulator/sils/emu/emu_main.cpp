@@ -228,7 +228,7 @@ sils::Plant::Config plant_config_from_env()
     // バックログ#3, 下段落参照）。その前は一時期 既定 1.0（2026-07-26, バックログ#2,
     // モータODE化）: さらにその前の既定 0.893=1/1.12 は2026-07-14以前のCt(1.00e-8)が
     // 2026-07-15のthrust stand実測(6.7e-9、当時直接配線)より約1.49倍過大だったことを
-    // 打ち消すファッジ係数だった -- その（当時は正確と信じられていた）小さいCtを配線
+    // 打ち消すファッジ係数だった -- その（当時は正確とされていた）小さいCtを配線
     // した状態では補正は不要と判断された。注記（2026-08-03）: そのthrust stand Ct自体
     // が撤回（新プロペラでの電圧/回転数/推力の有効な同時計測が存在しないため）され、Ctは
     // 暫定値1.00e-8に戻った（plant.hpp の Config::thrust_efficiency コメント参照）——
@@ -444,7 +444,7 @@ int main(int argc, char** argv)
     }
 
     // Bring up the MuJoCo Plant and connect it to the virtual board (E1).
-    // MuJoCo Plant を起こし、仮想ボードに接続（E1）。
+    // MuJoCo Plant を初期化し、仮想ボードに接続（E1）。
     if (!g_plant.init(model_path, plant_config_from_env())) {
         std::fprintf(stderr, "[emu] plant init failed (model: %s)\n", model_path);
         return 1;

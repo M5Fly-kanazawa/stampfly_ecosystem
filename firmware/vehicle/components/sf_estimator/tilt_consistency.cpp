@@ -36,7 +36,7 @@ float norm3(const float v[3])
 /// (the same convention as the ESKF's expected gravity R^T * [0,0,-g], eskf_core.cpp).
 /// At rest the accelerometer reads +up (specific force), i.e. ≈ [0,0,-g] when level.
 /// body 座標の「上」方向: body→NED クォータニオン q に対する R^T * [0,0,-1]
-/// （ESKF の期待重力 R^T * [0,0,-g] と同じ規約、eskf_core.cpp）。静止時の加速度計は
+/// （ESKF が予測する重力 R^T * [0,0,-g] と同じ規約、eskf_core.cpp）。静止時の加速度計は
 /// +上（比力）を測るので、水平なら ≈ [0,0,-g]。
 void estimatedUpInBody(const float q[4], float up[3])
 {

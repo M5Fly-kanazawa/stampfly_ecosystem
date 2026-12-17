@@ -7,7 +7,7 @@
 #  1. POS_HOLD (needs the altitude) is REFUSED while silent; the reason is logged and published
 #     (SystemMode.mode_block, shown by the CLI `status`). The mode stays STABILIZE.
 #  2. ACRO (no altitude needed) is accepted.
-#  3. The refused POS_HOLD switch edge persists: once the ToF is alive the mode switches by itself.
+#  3. The refused POS_HOLD switch edge persists: once the ToF is in use again the mode switches automatically.
 #
 # 地上で ToF がサンプルを出さなくなる（バスエラー無し）。パイロットはモードスイッチを POS_HOLD、ACRO、
 # 再び POS_HOLD に倒し、その後 ToF が再びサンプルを出す。検証する仕様（detailed_design.md §3.1、

@@ -170,8 +170,8 @@ static void publishToFSampleNow(bool altitude_reliable, bool invalid_stuck)
     tof_health.publish(health);
 }
 
-/// Topics and clock reset; the pack is charged, the link is up, the ToF is alive, the craft is not armed.
-/// トピックと時計を初期化する。電池は充電済み、リンクは生きている、ToF は動作中、機体は ARM されていない。
+/// Topics and clock reset; the pack is charged, the link is up, the ToF samples are arriving, the craft is not armed.
+/// トピックと時計を初期化する。電池は充電済み、リンクは継続中、ToF のサンプルは途切れずに届いている、機体は ARM されていない。
 struct Fixture {
     Failsafe failsafe;
 
@@ -196,8 +196,8 @@ struct Fixture {
         failsafe.update();
     }
 
-    /// Run n 10 Hz cycles, the link and the ToF kept alive, and count the alerts of one type.
-    /// 10 Hz の周期を n 回実行し（リンクと ToF は生かしたまま）、ある種別のアラートを数える。
+    /// Run n 10 Hz cycles, the link and the ToF samples kept arriving, and count the alerts of one type.
+    /// 10 Hz の周期を n 回実行し（リンクと ToF のサンプルは途切れさせずに）、ある種別のアラートを数える。
     int countAlertsOverUpdates(AlertType type, uint32_t updates)
     {
         int count = 0;
@@ -278,7 +278,7 @@ TEST(comm_lost_clears_on_a_new_packet_and_a_second_loss_raises_at_once)
     fixture.stepUs((kCommTimeoutMs + 1) * 1000);
     drainAlerts(AlertType::COMM_LOST);
     // Link back: the re-raise divider restarts and nothing is raised while the link is up.
-    // リンク復帰: 再発報の分周が戻り、リンクが生きている間は発報しない。
+    // リンク復帰: 再発報の分周が戻り、リンク継続中は発報しない。
     fixture.stepUs(kTickUs);
     publishSetpointStampedNow();
     fixture.failsafe.update();
@@ -300,7 +300,7 @@ static BatteryResult runBatteryCycle(Fixture& fixture, float voltage)
 {
     publishVoltage(voltage);
     fixture.stepUs(kTickUs);
-    publishSetpointStampedNow();   // keep the link alive in the next cycle / 次の周期でもリンクを生かす
+    publishSetpointStampedNow();   // keep the link up in the next cycle / 次の周期でもリンクを継続させる
     BatteryResult result = {0, 0};
     for (const SystemAlert& alert : drainAlerts(AlertType::LOW_BATTERY)) {
         result.warnings += (alert.severity == static_cast<uint8_t>(AlertSeverity::WARNING)) ? 1 : 0;

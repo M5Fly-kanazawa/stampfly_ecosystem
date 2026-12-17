@@ -425,11 +425,11 @@ function updateMatrixDisplay() {
     // 行列式とワインディング情報を表示
     display += `Determinant: ${det}\n`;
     if (det < 0) {
-        display += '⚠ Negative det → Winding will be reversed on export\n';
-        display += '⚠ 負の行列式 → エクスポート時にワインディング反転';
+        display += '[WARN] Negative det → Winding will be reversed on export\n';
+        display += '[WARN] 負の行列式 → エクスポート時にワインディング反転';
     } else {
-        display += '✓ Positive det → Winding preserved\n';
-        display += '✓ 正の行列式 → ワインディング維持';
+        display += '[OK] Positive det → Winding preserved\n';
+        display += '[OK] 正の行列式 → ワインディング維持';
     }
 
     document.getElementById('matrix-display').textContent = display;
@@ -666,8 +666,8 @@ async function exportAllParts() {
 
         let message = 'Export completed! エクスポート完了！\n\n';
         if (reverseWinding) {
-            message += '⚠ Vertex winding was reversed to preserve correct normals.\n';
-            message += '⚠ 正しい法線を維持するため、頂点ワインディングを反転しました。\n\n';
+            message += '[WARN] Vertex winding was reversed to preserve correct normals.\n';
+            message += '[WARN] 正しい法線を維持するため、頂点ワインディングを反転しました。\n\n';
         }
         message += 'Check your Downloads folder.\nダウンロードフォルダを確認してください。';
         alert(message);

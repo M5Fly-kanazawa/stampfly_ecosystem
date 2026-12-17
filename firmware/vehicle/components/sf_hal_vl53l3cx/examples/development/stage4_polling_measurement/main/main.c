@@ -107,7 +107,7 @@ static VL53LX_Error initialize_sensor(void)
         ESP_LOGE(TAG, "Device boot failed (status: %d)", status);
         return status;
     }
-    ESP_LOGI(TAG, "✓ Device booted");
+    ESP_LOGI(TAG, "[OK] Device booted");
 
     // Initialize device data
     status = VL53LX_DataInit(&vl53lx_dev);
@@ -115,7 +115,7 @@ static VL53LX_Error initialize_sensor(void)
         ESP_LOGE(TAG, "Data init failed (status: %d)", status);
         return status;
     }
-    ESP_LOGI(TAG, "✓ Data initialized");
+    ESP_LOGI(TAG, "[OK] Data initialized");
 
     // Verify device info
     VL53LX_DeviceInfo_t device_info;
@@ -124,7 +124,7 @@ static VL53LX_Error initialize_sensor(void)
         ESP_LOGE(TAG, "Get device info failed (status: %d)", status);
         return status;
     }
-    ESP_LOGI(TAG, "✓ Product Type: 0x%02X, Rev: %d.%d",
+    ESP_LOGI(TAG, "[OK] Product Type: 0x%02X, Rev: %d.%d",
              device_info.ProductType,
              device_info.ProductRevisionMajor,
              device_info.ProductRevisionMinor);
@@ -151,7 +151,7 @@ static VL53LX_Error configure_measurement(void)
         ESP_LOGE(TAG, "Set distance mode failed (status: %d)", status);
         return status;
     }
-    ESP_LOGI(TAG, "✓ Distance mode: MEDIUM");
+    ESP_LOGI(TAG, "[OK] Distance mode: MEDIUM");
 
     // Set timing budget to 33ms (33000 microseconds)
     status = VL53LX_SetMeasurementTimingBudgetMicroSeconds(&vl53lx_dev, TIMING_BUDGET_MS * 1000);
@@ -159,7 +159,7 @@ static VL53LX_Error configure_measurement(void)
         ESP_LOGE(TAG, "Set timing budget failed (status: %d)", status);
         return status;
     }
-    ESP_LOGI(TAG, "✓ Timing budget: %d ms", TIMING_BUDGET_MS);
+    ESP_LOGI(TAG, "[OK] Timing budget: %d ms", TIMING_BUDGET_MS);
 
     return VL53LX_ERROR_NONE;
 }

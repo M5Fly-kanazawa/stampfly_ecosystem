@@ -78,8 +78,8 @@ static sf::EskfConfig quietConfig()
 // the behavior under test (only used to reach a known pre-flip height).
 // ToF 高度の収束を target_height まで `step` 以下の刻みで歩かせ、各中継点で
 // しっかり収束させてから次へ進める。判定より大きい1回のジャンプは、これらの
-// テストが検証する機構そのものによって棄却されてしまうため、高度0の事前状態から
-// 素朴に updateToF(target) を200回呼んでも収束しない — このヘルパはテストの
+// テストが検証する機構そのものによって棄却されるため、高度0の事前状態から
+// 単純に updateToF(target) を200回呼んでも収束しない — このヘルパはテストの
 // 「準備」であり、検証対象の挙動ではない（飛行前の既知高度へ到達させるためだけに使う）。
 static void convergeTofHeight(sf::EskfCore& eskf, float target_height,
                                float step, int iters_per_step)
@@ -89,10 +89,10 @@ static void convergeTofHeight(sf::EskfCore& eskf, float target_height,
     // repeated updateToF() calls at the SAME waypoint; without it the Kalman
     // gain on the NEXT waypoint would be negligible and convergence would
     // stall partway (this is test setup, not the mechanism under test).
-    // predict() を観測の合間に走らせる（水平加速度 — 正味の運動はなく、プロセス
+    // predict() を観測の合間に実行する（水平加速度 — 正味の運動はなく、プロセス
     // ノイズだけ）。これがないと同一中継点への繰り返し updateToF() で共分散が
-    // ~0 まで潰れ、次の中継点でのカルマンゲインが無視できるほど小さくなり、
-    // 収束が途中で止まってしまう（これはテストの準備であり検証対象の機構ではない）。
+    // ~0 まで小さくなり、次の中継点でのカルマンゲインが無視できるほど小さくなり、
+    // 収束が途中で止まる（これはテストの準備であり検証対象の機構ではない）。
     const sf::math::Vec3 level_accel(0.0f, 0.0f, -sf::math::kGravity);
     const sf::math::Vec3 zero_gyro(0.0f, 0.0f, 0.0f);
 

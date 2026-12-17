@@ -203,15 +203,15 @@ def print_results(result: SteadyStateResult, reference: dict | None = None):
         print("\n--- Sanity Checks ---")
         print("--- 妥当性チェック ---")
         if result.Dm < 0:
-            print(f"  ⚠ WARNING: Dm = {result.Dm:.4e} is NEGATIVE (physically invalid)")
+            print(f"  [WARN] Dm = {result.Dm:.4e} is NEGATIVE (physically invalid)")
             print(f"    Dm が負値です（物理的に不正）。Rm の値を見直してください。")
         else:
-            print(f"  ✓ Dm > 0 (OK)")
+            print(f"  [OK] Dm > 0")
 
         if result.Qf < 0:
-            print(f"  ⚠ WARNING: Qf = {result.Qf:.4e} is NEGATIVE")
+            print(f"  [WARN] Qf = {result.Qf:.4e} is NEGATIVE")
         else:
-            print(f"  ✓ Qf > 0 (OK)")
+            print(f"  [OK] Qf > 0")
 
         # Verify: reconstruct A, B, C from physical params
         # 検証: 物理パラメータから A, B, C を再構成

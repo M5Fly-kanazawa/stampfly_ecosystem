@@ -18,9 +18,9 @@
  *
  * controller() and estimator() delegate to sf::app::stock:: (stock_hooks.hpp)
  * — the SAME functions an application's own app.cpp may call when it only
- * wants to override part of the stock behavior (examples/11_app_controller,
+ * needs to override part of the stock behavior (examples/11_app_controller,
  * examples/12_app_task_hello). start() stays a plain no-op here — there is no
- * "stock start task" to delegate to; an application that wants one provides
+ * "stock start task" to delegate to; an application that needs one provides
  * its own in app.cpp.
  *
  * controller() と estimator() は sf::app::stock::（stock_hooks.hpp）へ委譲する

@@ -107,7 +107,7 @@ uhubctl -e -l 4-2 -p 2 -a on
 
 uhubctl で電源を切っても、Mac の USB 一覧（macOS の機器情報表示コマンド `ioreg`、`system_profiler`）とシリアルポート（`/dev/cu.usbmodem*`）には 30 秒以上機体が残る。ただし通信はできない（esptool は `No serial data received`）。手で抜いた場合は即座に消える。
 
-uhubctl はハブへの制御要求（USB の制御用通信であるコントロール転送）を OS の USB 管理を通さず直接送るため、OS が切断を知らないことによる（README「USB devices are not removed after port power down on Linux」と同じ現象。Linux では kernel（OS の中核部）6.0 以降で対策済み、macOS には対策なし）。電源が入っているかは `uhubctl -e -l 4-1` の表示（`off` / `power`）で判断し、USB 一覧では判断しない。電源を入れ直せば機体は正しく接続し直される。
+uhubctl はハブへの制御要求（USB の制御用通信であるコントロール転送）を OS の USB 管理を通さず直接送るため、OS が切断を検出できないことによる（README「USB devices are not removed after port power down on Linux」と同じ現象。Linux では kernel（OS の中核部）6.0 以降で対策済み、macOS には対策なし）。電源が入っているかは `uhubctl -e -l 4-1` の表示（`off` / `power`）で判断し、USB 一覧では判断しない。電源を入れ直せば機体は正しく接続し直される。
 
 ### BOOT ボタンなしで書き込める理由と限界
 

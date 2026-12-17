@@ -116,7 +116,7 @@ def is_bundle(path) -> bool:
 #: bare name that happens to contain a dot.
 #: 引数そのままでは一式に解決しない場合に順に試す拡張子
 #: （resolve_bundle_path() 参照）。引数へ単純な文字列連結で付け足す
-#: （Path.with_suffix() は既存の拡張子を置き換えてしまうため使わない --
+#: （Path.with_suffix() は既存の拡張子を置き換えるため使わない --
 #: ドットを含む裸の名前を壊しかねない）。
 _RESOLVE_SUFFIXES = (".sflog.zip", ".zip", ".sflog")
 
@@ -190,7 +190,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     ステップ1が解決し、かつ `<arg>.sflog.zip` も一式であるとき（例:
     同じ幹の zip を覆い隠すフォルダ一式）、ステップ1の一致を採用しつつ、
     `notify`（指定時）へ両方存在する旨のメッセージを1件渡す -- 解決を
-    黙って行わず、コンソールを持つ呼び出し側が利用者に知らせられるように
+    通知なしに行わず、コンソールを持つ呼び出し側が利用者に知らせられるように
     するため。
 
     Args (日本語):
@@ -251,7 +251,7 @@ def resolve_bundle_path(arg, search_dirs=(), notify=None) -> Path:
     # where a same-stemmed .sflog.zip could be silently shadowed instead
     # of simply being step 2's own match.
     # 「両方存在」通知は、勝った候補がどのルートのステップ1（そのまま）で
-    # あるときにだけ当てはまる -- 同じ幹の .sflog.zip が黙って隠れうるのは
+    # あるときにだけ当てはまる -- 同じ幹の .sflog.zip が通知なしに隠れうるのは
     # その場合だけで、そうでなければそれは単にステップ2自身の一致である。
     if notify is not None and match == match_root:
         sibling = Path(str(match_root) + ".sflog.zip")
@@ -454,7 +454,7 @@ def make_meta(
     meta.json 相当の dict を作る（protocol/spec/flight_log.yaml の
     `meta_fields` 参照）。引数の意味は英語側を参照。
 
-    `derived` は常に False（整列表などの派生物を作る側は自分自身で立てる --
+    `derived` は常に False（整列表などの派生物を作る側は自身で立てる --
     convert.aligned_to_csv 参照）。
     """
     streams = streams or {}

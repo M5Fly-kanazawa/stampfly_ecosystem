@@ -1578,8 +1578,8 @@ class UDPTelemetryCapture:
                 `{"requested_duration_s": args.duration}`), MERGED on top
                 of this method's own capture stats (`ip`, `port`,
                 `actual_duration_s`, `packets_received`, `packets_lost`) --
-                the caller only needs to supply what it alone knows (this
-                method has no idea what duration the caller originally
+                the caller only needs to supply what only the caller has (this
+                method cannot determine what duration the caller originally
                 asked for).
             notes: optional free-form string, appended to this method's own
                 default note about the `seq` column's definition.
@@ -1843,8 +1843,8 @@ def query_firmware_version(ip: str, port: int = CLI_TCP_PORT, timeout_s: float =
     or None if the CLI could not be reached within `timeout_s`.
 
     The CLI serves ONE client at a time: while someone else is connected our connection just waits
-    in the listen queue, the banner never comes, and we give up after `timeout_s` and close (the
-    vehicle then accepts and drops our dead connection when the other session ends). The session
+    in the listen queue, the banner never comes, and we stop waiting after `timeout_s` and close (the
+    vehicle then accepts and drops our abandoned connection when the other session ends). The session
     itself is one `version` line and a close, a few tens of milliseconds. Because it still occupies the
     single CLI slot, the caller makes it opt-in (`--fw-version`).
     What `version` prints is only `__DATE__ __TIME__` of cli_task.cpp (firmware/vehicle/tasks/): the
@@ -1852,8 +1852,8 @@ def query_firmware_version(ip: str, port: int = CLI_TCP_PORT, timeout_s: float =
     機体の TCP CLI（telnet のポート 23）に `version` を問い合わせ、meta.json の `firmware` オブジェクトを返す。
     `timeout_s` 以内に CLI へ届かなければ None。
 
-    CLI は同時に 1 クライアントだけを相手にする。他の人が接続中なら、こちらの接続は待ち行列で待つだけで
-    バナーは来ないので、`timeout_s` で諦めて閉じる（機体は他方の接続が終わると、こちらの死んだ接続を受けて
+    CLI は同時に 1 クライアントだけを受け付ける。他の人が接続中なら、こちらの接続は待ち行列で待つだけで
+    バナーは来ないので、`timeout_s` で待ちを打ち切って閉じる（機体は他方の接続が終わると、こちらの放棄された接続を受けて
     すぐ捨てる）。セッションは `version` 1 行と切断で数十ミリ秒。それでも唯一の CLI の枠を占有するので、
     呼び出し側は選択式（`--fw-version`）にしている。
     `version` が出すのは cli_task.cpp（firmware/vehicle/tasks/）の `__DATE__ __TIME__` だけ: そのファイル 1 つの
@@ -1956,7 +1956,7 @@ def _finish_bundle(capture, output: Path, capture_info: dict, *, tool_name: str,
     # Validate the freshly written bundle -- catches a writer bug (or a firmware wire-format drift
     # parse_packet() silently tolerated) before the user carries a bad capture into analysis.
     # 書いたばかりの一式を検証する -- 解析に持ち込む前に、書き出し側のバグ（または parse_packet() が
-    # 黙って許容したファーム側の電文形式のずれ）を検出する。
+    # 警告なしに許容したファーム側の電文形式のずれ）を検出する。
     findings = sflog.check_bundle(output)
     for finding in findings:
         emit('plain', str(finding))

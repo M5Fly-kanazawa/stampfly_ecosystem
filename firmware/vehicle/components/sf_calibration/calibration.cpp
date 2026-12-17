@@ -118,7 +118,7 @@ bool CalibrationMgr::updateStillness(const float gyro[3], const float accel[3])
     // Prime the EMAs with the first sample so the gate has no artificial
     // zero-start transient (a zero start would fake "still" at boot).
     // 初サンプルでEMAを初期化し、ゼロ始まりの偽過渡を作らない（ゼロ始まりは起動時に
-    // 偽の「静止」を見せてしまう）。
+    // 偽の「静止」を示す）。
     if (!ema_primed_) {
         gyro_mag_ema_   = gyro_mag;
         accel_norm_ema_ = accel_norm;

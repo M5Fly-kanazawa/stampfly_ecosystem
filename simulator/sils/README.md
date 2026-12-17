@@ -47,7 +47,7 @@ sf sils scenario simulator/sils/scenarios/workshop_acro.scn --target workshop
 
 **`workshop_acro.scn`（離陸+ホバー相当デモ, `simulator/sils/scenarios/`）:** ARM → 上昇バースト → 実測ホバー duty（~0.676）で巡航（スティック中立）→ 空中で DISARM して安全に沈降・着地、という構成。合格基準は緩め（`metric alt_max > 0.1`＝離陸検知、`metric tilt_max < 15.0`＝転倒なし）。開ループのスクリプト制御では真の高度保持ができない（37g級の機体はわずかな duty 過不足が1秒未満で m/s 級の昇降速度に積み上がる）ため、着陸はスロットルを絞る台本ではなく空中 DISARM 直行（`acro_flight.scn` で実証済みの安全パターン）を採用している。詳細な調査記録・スロットル値の導出はファイル冒頭のコメント参照。
 
-`sf sils regression`（CI）は `vehicle` に加え、ヘッダで `--target workshop` を宣言するシナリオ（`workshop_acro.scn`）も `*.scn`/`*.expect` の対象に含むが、**既定ではスキップする**（`[SKIP] workshop_acro (target=workshop; ...)`、結果集計は PASS/FAIL に数えない）。理由: `main/user_code.cpp` は `sf lesson switch` が所有する gitignore 対象ファイルで、新規チェックアウトでは CMake ブートストラップが Lesson 0（モータを動かさない）で種付けするため、離陸判定が、確かめたい既存動作とは無関係に構造的に失敗する。`sf lesson switch N --solution` でレッスンを切り替えた上で `sf sils regression --include-workshop` を渡すと実行される。
+`sf sils regression`（CI）は `vehicle` に加え、ヘッダで `--target workshop` を宣言するシナリオ（`workshop_acro.scn`）も `*.scn`/`*.expect` の対象に含むが、**既定ではスキップする**（`[SKIP] workshop_acro (target=workshop; ...)`、結果集計は PASS/FAIL に数えない）。理由: `main/user_code.cpp` は `sf lesson switch` が書き換える gitignore 対象ファイルで、新規チェックアウトでは CMake ブートストラップが Lesson 0（モータを動かさない）の内容で初期作成するため、離陸判定が、確かめたい既存動作とは無関係に構造的に失敗する。`sf lesson switch N --solution` でレッスンを切り替えた上で `sf sils regression --include-workshop` を渡すと実行される。
 
 ### ビルド（最小動作確認）
 
@@ -193,7 +193,7 @@ If `main/user_code.cpp` is missing (gitignored; `sf lesson switch` never run yet
 
 **`workshop_acro.scn` (liftoff/hover-equivalent demo, `simulator/sils/scenarios/`):** ARM -> climb burst -> cruise at the measured hover duty (~0.676) with sticks centered -> DISARM directly while airborne, settling safely. Gates are loose (`metric alt_max > 0.1` = liftoff detected, `metric tilt_max < 15.0` = no tumble). An open-loop scripted throttle-down landing was tried and rejected — at ~37 g, even a small sustained duty deficit compounds into m/s-scale descent rates in under a second — so landing here is a direct in-air DISARM instead (the same pattern already proven safe by `acro_flight.scn`). See the file's header comments for the full derivation and investigation notes.
 
-`sf sils regression` (CI) covers `vehicle` plus any scenario whose header declares `--target workshop` (`workshop_acro.scn`), but **skips workshop scenarios by default** (`[SKIP] workshop_acro (target=workshop; ...)`, not counted as PASS/FAIL). Reason: `main/user_code.cpp` is a gitignored file owned by `sf lesson switch`; a fresh checkout's CMake bootstrap seeds it with Lesson 0 (drives no motors), so the liftoff gate would fail there regardless of any real regression. Switch to a lesson first (`sf lesson switch N --solution`) and pass `sf sils regression --include-workshop` to run it.
+`sf sils regression` (CI) covers `vehicle` plus any scenario whose header declares `--target workshop` (`workshop_acro.scn`), but **skips workshop scenarios by default** (`[SKIP] workshop_acro (target=workshop; ...)`, not counted as PASS/FAIL). Reason: `main/user_code.cpp` is a gitignored file rewritten by `sf lesson switch`; a fresh checkout's CMake bootstrap creates it initially from Lesson 0 (drives no motors), so the liftoff gate would fail there regardless of any real regression. Switch to a lesson first (`sf lesson switch N --solution`) and pass `sf sils regression --include-workshop` to run it.
 
 ### Build (P1.0 smoke tests)
 

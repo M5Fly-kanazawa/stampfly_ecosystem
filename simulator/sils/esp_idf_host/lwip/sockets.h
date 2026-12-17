@@ -202,11 +202,11 @@ static inline int lwip_close(int s) { (void)s; return 0; }
 // Blocking receivers — the SILS has no network, so no datagram or connection
 // ever arrives. We model this faithfully: the call BLOCKS (cooperatively yields
 // for a very long virtual interval), exactly like a real blocking socket waiting
-// on a peer that never speaks. The task runs its setup + first receive, then
-// parks for the rest of the run — no busy-loop, and no spurious EAGAIN error
+// on a peer that never sends data. The task runs its setup + first receive, then
+// stays blocked for the rest of the run — no busy-loop, and no spurious EAGAIN error
 // spam from server loops that treat a non-blocking -1 as a failure to log.
 // 接続もデータも来ないので「ブロック」を忠実に再現（長時間 yield）。各タスクは
-// セットアップ＋初回受信まで動いて以後パークする（ビジーループも EAGAIN 連発もなし）。
+// セットアップ＋初回受信まで動いて以後ブロックしたままになる（ビジーループも EAGAIN 連発もなし）。
 #define SILS_SOCK_BLOCK_TICKS ((uint32_t)0x40000000)   // ~12 virtual days (1 tick = 1 ms)
 // MSG_DONTWAIT callers poll (their loop has other work — e.g. the ApiTask
 // drains scenario injections); report "no data" after a 1-tick yield instead

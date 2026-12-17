@@ -318,7 +318,7 @@ def graph_frame(traj, i, w_px, h_px):
     # microscopic) does not collapse to a degenerate 1e-5 m axis. A tight hold then
     # reads as a small central blob, a fly-away as a streak reaching the edge.
     # 経路中心の正方ウィンドウ＋下限半幅。片軸ドリフト(純ロールステップは片軸に押すので他軸の
-    # 分散が極微→1e-5m に潰れる)を防ぐ。密な保持は中央の小塊、飛び去りは端に届く筋に見える。
+    # 分散が極微→1e-5m になる)を防ぐ。密な保持は中央の小塊、飛び去りは端に届く筋に見える。
     cx0 = 0.5 * (float(np.max(px_a)) + float(np.min(px_a)))
     cy0 = 0.5 * (float(np.max(py_a)) + float(np.min(py_a)))
     half = max(2.0, 0.58 * max(float(np.ptp(px_a)), float(np.ptp(py_a))))
@@ -460,7 +460,7 @@ def render_compare(args):
     # loop) to keep it centered. Vertical stays fixed (covers the taller flight's
     # peak) so the climb/descent still reads.
     # 水平チェイス＋鉛直固定。ノイズ下で水平位置は観測不能(ToF/flow off)で数m流れるため、
-    # 各ペインが自分自身の px/py を追従（ループ内で毎フレーム設定）。鉛直は固定で上昇/下降を見せる。
+    # 各ペインが自身の px/py を追従（ループ内で毎フレーム設定）。鉛直は固定で上昇/下降を見せる。
     pz_peak = max(float(A["pz"].max()), float(B["pz"].max()))
     z_hi, z_lo = pz_peak + 0.05, -0.02
     z_center = 0.5 * (z_lo + z_hi)
@@ -512,7 +512,7 @@ def main():
     ap.add_argument("--out", required=True, help="output MP4 path")
     ap.add_argument("--fps", type=int, default=50)
     ap.add_argument("--height", type=int, default=480)
-    # Skip the dead boot/idle wait before flight: render only from --start [s] (the
+    # Skip the initial boot/idle wait before flight: render only from --start [s] (the
     # state graphs still plot the FULL trajectory, only the playhead start moves).
     # 飛行前の無為なブート/待機を飛ばす: --start[s] からのみ描画（状態グラフは全軌跡を
     # 描いたまま、再生ヘッドの開始位置だけ動く）。
@@ -594,7 +594,7 @@ def main():
     # またがり切れない（旧来のペイン内 suptitle は幅を超過して両端が切れていた）。
     banner = title_banner(title, W3 + Wg)
     # Render only the [start, end] time window (default = whole trajectory). Trims the
-    # dead boot/idle wait from the front without touching the graphs' full-flight plot.
+    # initial boot/idle wait from the front without touching the graphs' full-flight plot.
     # [start, end] 時間窓だけ描画（既定=全軌跡）。グラフの全飛行プロットは保ったまま、
     # 前方の無為なブート/待機を切り詰める。
     t_arr = traj["t"]
@@ -612,7 +612,7 @@ def main():
         # hover). Vertical framing stays fixed so the climb/descent still reads.
         # 機体を水平追従して中央に保つ。ALTITUDE_HOLD は高度＋姿勢を保持するが水平位置は
         # 保持しないため、ノイズ下では微小な残留傾きが積分され x/y が数m流れる。固定 lookat
-        # だと横方向に見失う（ホバー途中で3Dペインが空になる）。鉛直は固定で上昇/下降を見せる。
+        # だと横方向に表示範囲から外れる（ホバー途中で3Dペインが空になる）。鉛直は固定で上昇/下降を見せる。
         cam.lookat[:] = [float(traj["px"][i]), float(traj["py"][i]), z_mid]
         img3d = render_3d(model, data, renderer,
                           np.array([traj[c][i] for c in qcols]), cam)

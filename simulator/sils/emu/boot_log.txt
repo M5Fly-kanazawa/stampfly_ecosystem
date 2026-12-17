@@ -80,14 +80,14 @@
 [INFO] BMI270_INIT: Step 3: Wait for initialization complete
 [INFO] BMI270_INIT: Waiting for initialization to complete (max 150 ms)...
 [INFO] BMI270_INIT: INTERNAL_STATUS = 0x01, message = 0x01
-[INFO] BMI270_INIT: ✓ Initialization complete (message = 0x01) after 1 polls
+[INFO] BMI270_INIT: [OK] Initialization complete (message = 0x01) after 1 polls
 [INFO] BMI270_INIT: Step 4: Enable sensors
 [INFO] BMI270_INIT: Accelerometer, gyroscope, and temperature enabled (PWR_CTRL = 0x0E)
 [INFO] BMI270_SPI: BMI270 initialization complete - switched to normal mode timing
 [INFO] BMI270_INIT: Step 6: Read default range settings
 [INFO] BMI270_INIT: Default ranges: ACC=0x01, GYR=0x06
 [INFO] BMI270_INIT: ========================================
-[INFO] BMI270_INIT:  ✓ BMI270 Initialization Complete
+[INFO] BMI270_INIT:  [OK] BMI270 Initialization Complete
 [INFO] BMI270_INIT: ========================================
 [INFO] BMI270_DATA: Accelerometer range set to 0x02
 [INFO] BMI270_DATA: Gyroscope range set to 0x00

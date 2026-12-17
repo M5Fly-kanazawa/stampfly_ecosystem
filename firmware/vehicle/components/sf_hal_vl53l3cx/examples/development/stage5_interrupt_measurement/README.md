@@ -128,9 +128,9 @@ I2C master initialized successfully
 SDA: GPIO3, SCL: GPIO4
 INT pin initialized (GPIO6)
 Initializing VL53L3CX sensor...
-✓ Device booted
-✓ Data initialized
-✓ Product Type: 0xAA, Rev: 1.1
+[OK] Device booted
+[OK] Data initialized
+[OK] Product Type: 0xAA, Rev: 1.1
 Using default measurement parameters (no configuration)
 ==================================
 Starting distance measurements

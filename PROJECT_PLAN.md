@@ -40,7 +40,7 @@ StampFly Ecosystem は、StampFly 機体を中心に、ドローン制御を **�
 | `sf lesson` | **教育補助ツール**。講師が用意したレッスンを切り替え、ビルド・書き込み・解答表示を行う | 全階層が目標（2026-09 時点は L0 の Workshop のみ） |
 | `sf blocks` | **ブロックプログラミング**。コードを書かない層（小中学生・入門者）向けの、`sf app` に相当する入口。ブラウザの Blockly で組んだブロックを Tello 互換 API（UDP 8889）で機体へ送る | 外側「ブロック」の門（2026-09-13 に位置づけを決定。実機 E2E とレッスン対応が残る） |
 
-整備状況の全体像は §16 の地図で追う。
+整備状況の全体像は §16 の表で確認する。
 
 ---
 
@@ -120,7 +120,7 @@ docs/
 
 ### 公開サイト
 - `landing/index.html` が GitHub Pages のルート、`docs/` は `.mkdocs/mkdocs.yml` で組版して `/docs/` に配信する
-  （`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は生きている文書だけを指す
+  （`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は現行の文書だけを指す
 
 ---
 

@@ -262,7 +262,7 @@ def test_bundle_metric_window_filters_by_timestamp(tmp_path):
     # one -- otherwise this test could pass by accident if windowing were a
     # silent no-op.
     # 確認: 無制限（一式全体）の値は窓ありと異なる -- そうでなければ窓処理が
-    # 黙って no-op でもこのテストが偶然通ってしまう。
+    # 何も出力せず no-op でもこのテストが偶然通る。
     m_full = _bundle_metric(bundle_path, "tilt_max")
     assert m_full != pytest.approx(m, abs=1e-9)
 

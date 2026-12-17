@@ -285,7 +285,7 @@ def _md_cell(text: str) -> str:
 
     YAML 中の一部の型/単位文字列にはリテラルの `|` が含まれる
     （例: "str|null", "object|null"）。エスケープしないと表の列区切りと
-    誤認識される。
+    解釈される。
     """
     return str(text).replace("|", "\\|")
 

@@ -439,7 +439,7 @@ def load_logged_motion(path) -> LoggedMotion:
 # How rows that share one IMU time stamp are handled in a REAL log / 実機ログの同一時刻行の扱い
 REUSE_TIMESTAMP = "timestamp"   # one value per distinct stamp (last row of the group); duty rows dropped
 REUSE_SPREAD = "spread"         # all rows kept; rows of a group spread evenly back over the stall
-REUSE_RAW = "raw"               # rows taken as uniformly spaced, stale gyro kept (naive)
+REUSE_RAW = "raw"               # rows taken as uniformly spaced, stale gyro kept (plain)
 REUSE_TREATMENTS = (REUSE_TIMESTAMP, REUSE_SPREAD, REUSE_RAW)
 VOLTAGE_COLUMN = "voltage"      # 1 Hz INA3221 reading, merged on status_timestamp_us
 STATUS_STAMP_COLUMN = "status_timestamp_us"
@@ -535,7 +535,7 @@ def predict_torque_trace(
 ):
     """Run the motor simulation once; returns (trace, torque_substeps (M,3)).
     Reuse it for many delays through `accel_from_trace`.
-    モータシミュレーションを 1 回だけ走らせる。遅れを変えた複数予測は accel_from_trace で。
+    モータシミュレーションを 1 回だけ実行する。遅れを変えた複数予測は accel_from_trace で。
 
     voltage_mode: "battery" (plant battery model re-run; default), "log" (logged
     1 Hz voltage held), or a float (constant volts, e.g. plant.hpp v_batt 3.7).

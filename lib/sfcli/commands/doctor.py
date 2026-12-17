@@ -371,14 +371,14 @@ def _venv_python_version(venv_python: Path) -> Optional[Tuple[int, int]]:
 
 
 def _check_esp_idf_venv_health(idf_path: Path, idf_version: Optional[str], warnings: list) -> None:
-    """Check that the ESP-IDF-managed venv sfcli lives in has not gone
-    dead: its pyvenv.cfg / recorded base ("seed") Python still exist, and
+    """Check that the ESP-IDF-managed venv sfcli lives in has not become
+    unusable: its pyvenv.cfg / recorded base ("seed") Python still exist, and
     the venv's own python still responds. This is a DIAGNOSIS-only check
     (unlike scripts/installer.py's _recreate_dead_idf_venvs(), doctor
-    never deletes or recreates anything) -- if dead, it points the user at
+    never deletes or recreates anything) -- if unusable, it points the user at
     the installer's repair mode instead.
 
-    Also warns (but does not treat as dead) if the venv's own Python is
+    Also warns (but does not treat as unusable) if the venv's own Python is
     3.13+: that combination is untested and unsupported for NEW installs
     (see scripts/installer.py's 2026-07-22 policy change), but an
     already-working venv built on it is left alone here too, matching
@@ -691,7 +691,7 @@ def _check_dedicated_python(root: str, warnings: list) -> None:
     the dedicated environment is a common trap this catches.
     「今まさに動いている」インタプリタ(`sf doctor` 自体が実行されている
     もの)が `<root>/python` 配下の専用Pythonであることを確認する。専用
-    環境への移行前の古い`sf`がPATHに残っている、というよくある落とし穴を
+    環境への移行前の古い`sf`がPATHに残っている、というよくある問題を
     検出する。
     """
     try:
@@ -948,7 +948,7 @@ def run(args: argparse.Namespace) -> int:
             warnings.append("ESP-IDF export.sh not found")
             console.warning("  export.sh: NOT FOUND")
 
-        # Check the ESP-IDF-managed Python venv's own health (dead-seed
+        # Check the ESP-IDF-managed Python venv's own health (broken-seed
         # detection, diagnosis only -- see _check_esp_idf_venv_health()).
         # ESP-IDF管理Python venv自身の健全性を確認(壊死種の検出、診断のみ
         # -- _check_esp_idf_venv_health() 参照)。
@@ -1062,8 +1062,8 @@ def run(args: argparse.Namespace) -> int:
         except Exception:
             console.warning("  usbipd-win: could not check")
 
-        # Check for Windows PATH pollution
-        # Windows PATHの汚染チェック
+        # Check for stale entries mixed into the Windows PATH
+        # Windows PATHへの不要な項目の混入チェック
         import os
         path_dirs = os.environ.get("PATH", "").split(":")
         mnt_paths = [p for p in path_dirs if p.startswith("/mnt/")]

@@ -150,12 +150,12 @@ def main():
     # dry-run モード
     if args.dry_run:
         print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-        print(f"📝 投稿プレビュー ({len(message)}文字):")
+        print(f"投稿プレビュー ({len(message)}文字):")
         print()
         print(message)
         if media_paths:
             print()
-            print(f"📎 添付画像 ({len(media_paths)}枚):")
+            print(f"添付画像 ({len(media_paths)}枚):")
             for i, path in enumerate(media_paths, 1):
                 size_kb = os.path.getsize(path) / 1024
                 print(f"  {i}. {path} ({size_kb:.0f}KB)")
@@ -167,13 +167,13 @@ def main():
     if media_paths:
         auth = get_auth()
         for path in media_paths:
-            print(f"📤 アップロード中: {os.path.basename(path)}...")
+            print(f"アップロード中: {os.path.basename(path)}...")
             try:
                 media_id = upload_media(path, auth)
                 media_ids.append(media_id)
-                print(f"  ✓ 完了 (media_id: {media_id})")
+                print(f"  [OK] 完了 (media_id: {media_id})")
             except RuntimeError as e:
-                print(f"  ✗ {e}")
+                print(f"  [NG] {e}")
                 sys.exit(1)
 
     # 投稿
@@ -181,10 +181,10 @@ def main():
 
     if result["success"]:
         tweet_id = result["data"]["data"]["id"]
-        print("✓ 投稿成功!")
+        print("[OK] 投稿成功!")
         print(f"  https://x.com/i/status/{tweet_id}")
     else:
-        print(f"✗ 投稿失敗: {result.get('status_code')} {result['error']}")
+        print(f"[NG] 投稿失敗: {result.get('status_code')} {result['error']}")
         sys.exit(1)
 
 

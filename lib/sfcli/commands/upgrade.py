@@ -623,7 +623,7 @@ def _write_legacy_kind(config_path: Path) -> None:
 
     ユーザーが専用環境への移行提案を辞退した後、`.sf/config.toml` に
     `[env] kind = "legacy"` を記録し、以後の `sf upgrade` 実行のたびに
-    尋ねないようにする(仕様: 「辞退時は kind=legacy」)。
+    確認を表示しないようにする(仕様: 「辞退時は kind=legacy」)。
 
     `config_path` がまだ存在しない場合は何もしない -- 設定が一切無い
     チェックアウトは install.sh/install.bat 経由で導入されたことがない
@@ -788,9 +788,9 @@ def _offer_flasher_update(
     2つの分岐:
       - 導入済み: 更新するか確認する（--yesなら自動承諾）。この一回限り
         提案機能を追加する前と同じ挙動。
-      - 未導入: このチェックアウトで一回だけインストールするか尋ねる。
+      - 未導入: このチェックアウトで一回だけインストールするかの確認を表示する。
         --yes（無人実行の`sf upgrade`が新しいデスクトップアプリを勝手に
-        入れるべきではないため）または --no-flasher では絶対に尋ねない。
+        入れるべきではないため）または --no-flasher では確認を絶対に表示しない。
         マーカーファイルに回答（承諾/辞退）を記録し、以後の`sf upgrade`
         では二度と提案しない -- 辞退した場合は後で使える
         `sf flasher install` への案内だけを表示する。
@@ -832,7 +832,7 @@ def _offer_flasher_update(
 
     marker_path = paths.config_dir() / FLASHER_OFFER_MARKER_FILENAME
     if marker_path.exists():
-        # Already offered once (accepted or declined) -- stay silent.
+        # Already offered once (accepted or declined) -- print nothing.
         # 既に一度提案済み（承諾/辞退いずれか）-- 何も表示しない。
         return
 
@@ -955,8 +955,8 @@ def _bootstrap_hop_to_updated_upgrade(
     存在理由: `sf upgrade` は「アップデートがあります」と言われた
     ユーザーが実行する復旧経路そのもの。upgrade.py自身のバグが上流で
     修正されている対象の1つだった場合、その古いupgrade.pyで修正を
-    取り込んでも効果が出るのは「次回」の実行からになってしまい、
-    今まさに欲しい修正まであと1往復かかってしまう。このホップにより
+    取り込んでも効果が出るのは「次回」の実行からになり、
+    今まさに欲しい修正まであと1往復かかる。このホップにより
     それを`sf upgrade`1回に圧縮する。
 
     ホップが発生した場合は再実行したプロセスの終了コードを返す --
@@ -1137,7 +1137,7 @@ def run(args: argparse.Namespace) -> int:
     # 凍結された最小コア -- 上記のStep1（リポジトリ確認）から、直下の
     # 自己ブートストラップ・ホップまでは、後方互換性を絶対に壊さないこと。
     # ここは、既にインストール済みの「古い」`sf upgrade` が、修正/更新
-    # された自分自身へ処理を引き継げるようになる前に実行する経路そのもの。
+    # された自身へ処理を引き継げるようになる前に実行する経路そのもの。
     # この区間が壊れると、バグのある古い`sf upgrade`に留まったユーザーは
     # 修正へ辿り着く手段が無くなる。この区間の編集は特に慎重に扱うこと。
     # ホップより後（Step3以降）のロジックは相対的に自己治癒する -- バグが

@@ -131,9 +131,9 @@ Front ToF: GPIO9 [DISABLED]
 INT pins initialized
 Bottom INT: GPIO6
 Initializing BOTTOM sensor...
-BOTTOM: ✓ Device booted
-BOTTOM: ✓ Data initialized
-BOTTOM: ✓ Product Type: 0xAA, Rev: 1.1
+BOTTOM: [OK] Device booted
+BOTTOM: [OK] Data initialized
+BOTTOM: [OK] Product Type: 0xAA, Rev: 1.1
 Using default measurement parameters
 ==================================
 Starting continuous streaming

@@ -11,7 +11,7 @@
  *
  * Inert on the host: command registration is accepted and the REPL never reads a
  * real serial line (the emulator is batch, not interactive). Commands can still
- * be invoked programmatically via esp_console_run() if a future harness wants to.
+ * be invoked programmatically via esp_console_run() if a future harness needs to.
  * ホストでは inert。コマンド登録は受理、REPL は実シリアルを読まない（バッチ実行）。
  */
 

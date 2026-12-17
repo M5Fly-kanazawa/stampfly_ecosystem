@@ -104,8 +104,8 @@ static constexpr float kOldBugRate = kYawStickOffset * kMaxYawRateRadS;   ///< -
 static constexpr int kSettleCycles = 20;                        ///< cycles to let the hold capture / 捕捉を待つ周期数
 
 // =============================================================================
-// Fixture: one PidController with a hovering state and live sticks
-// 試験台: ホバー状態の PidController と、生きているスティック
+// Fixture: one PidController with a hovering state and continuously updated sticks
+// 試験台: ホバー状態の PidController と、更新が続くスティック
 // =============================================================================
 
 struct Rig {
@@ -140,7 +140,7 @@ struct Rig {
         state.attitude[3] = std::sin(yaw_rad / 2.0f);
     }
 
-    /// Run cycles with a LIVE link (the stick stamp follows the clock). / リンク生存のまま周期を進める。
+    /// Run cycles with a CONTINUING link (the stick stamp follows the clock). / リンク継続中のまま周期を進める。
     void run(int cycles)
     {
         for (int n = 0; n < cycles; ++n) {
@@ -151,7 +151,7 @@ struct Rig {
         }
     }
 
-    /// Run cycles with a DEAD link (the stick stamp stays where it was). / リンク途絶のまま進める。
+    /// Run cycles with a LOST link (the stick stamp stays where it was). / リンク途絶のまま進める。
     void runWithStaleLink(int cycles)
     {
         for (int n = 0; n < cycles; ++n) {
@@ -172,7 +172,7 @@ struct Rig {
         controller.setGuidanceTarget(target, sticks);
     }
 
-    /// Hand a position guidance that wants a different heading. / 別の方位を求める位置誘導を渡す。
+    /// Hand a position guidance that requests a different heading. / 別の方位を求める位置誘導を渡す。
     void engagePositionGuidance(float target_yaw_rad)
     {
         GuidanceTarget target{};

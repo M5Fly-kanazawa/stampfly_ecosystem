@@ -979,9 +979,9 @@ void StateManager::handleBlindLandingTimeout(uint32_t now_us)
 {
     const bool silent = isToFSilent();
 
-    // LANDING clock: counted from the moment the state ENTERED LANDING, whether the ToF is alive or silent, and
+    // LANDING clock: counted from the moment the state ENTERED LANDING, whether the ToF is in use or silent, and
     // cleared only when LANDING ends. A ToF that returns and stops again therefore does not extend it.
-    // LANDING の時計: 状態が LANDING に「入った」時刻から、ToF が動作していても出力停止でも数え、LANDING が終わる
+    // LANDING の時計: 状態が LANDING に「入った」時刻から、ToF を使っていても出力停止でも数え、LANDING が終わる
     // ときだけクリアする。ToF が戻ってまた止まっても延びない。
     landing_clock_.update(state_ == FlightState::LANDING, silent, now_us);
     const uint32_t blind_elapsed_us = landing_clock_.elapsedUs();
@@ -1004,9 +1004,9 @@ void StateManager::handleBlindLandingTimeout(uint32_t now_us)
 void StateManager::update(uint32_t now_us)
 {
     // Observe the ToF-silence verdict through the staleness guard EVERY cycle (isToFSilent() also
-    // does at every call; this keeps the watch observed when nothing else asks).
+    // does at every call; this keeps the watch observed when nothing else calls it).
     // ToF 出力停止の判定を鮮度のガードを通して「毎周期」観測する（isToFSilent() も呼ぶたびに観測する。
-    // 他に誰も尋ねなくても監視器が観測され続けるようにする）。
+    // 他から呼び出されなくても監視器が観測され続けるようにする）。
     (void)isToFSilent();
 
     // Keep the published ARM-block reason current (LED / CLI read it).
@@ -1072,7 +1072,7 @@ void StateManager::handleCommLossGrace(uint32_t now_us)
     // keep the craft on the stale setpoint with no failsafe at all. During LANDING the flag stays pending
     // (LANDING is already what we want); during FLIP it waits for FLYING.
     // 猶予経過が TAKEOFF または FLYING なら着陸（decideCommLossLanding()、takeoff_policy.hpp）。TAKEOFF も: 完了しない
-    // TAKEOFF（床がまだ支えている機体、ToF が床を示している機体）では、機体が古い目標のままフェイルセーフなしで続いてしまう。
+    // TAKEOFF（床がまだ支えている機体、ToF が床を示している機体）では、機体が古い目標のままフェイルセーフなしで続く。
     // LANDING 中はフラグを保留のまま維持（LANDING は既に目的の状態）、FLIP 中は FLYING まで待つ。
     if (decideCommLossLanding(state_, comm_lost_watch_.isSilent(kCommLossHoverUs))) {
         ESP_LOGW(TAG, "Comm lost → LANDING (hover grace elapsed)");

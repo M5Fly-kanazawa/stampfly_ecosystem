@@ -518,7 +518,7 @@ def _install_vpython_into(python_exe: str) -> bool:
     のと同じインタプリタ(`sf` はESP-IDF venv内のconsole_scripts
     エントリポイントのため。pyproject.tomlの
     `[project.scripts] sf = "sfcli.cli:main"` 参照) -- に導入することで、
-    素の `pip3 install vpython` が無関係なシステムPythonに着地してしまう
+    素の `pip3 install vpython` が無関係なシステムPythonに導入される
     (この関数が存在する契機となったずれそのもの。下のガイド文言参照)の
     ではなく、vpythonをsf環境の中に留める。
     """
@@ -642,7 +642,7 @@ def _get_python_cmd(backend: dict) -> Optional[str]:
             # sf自身の環境に無い場合、対話端末に接続されていればそこへ
             # 直接インストールするか提案して自己修復する。無関係な
             # システムPython(下記)への代替探索に無言で頼ると、sf環境
-            # 自体はvpythonが無いままになってしまう。ここで(素の
+            # 自体はvpythonが無いままになる。ここで(素の
             # `pip3 install`ではなく)sys.executableへインストールするのが、
             # この関数がかつて引き起こしていたずれそのものへの対処:
             # 旧来の「pip3 install vpython」案内に従ったユーザーはvpythonを

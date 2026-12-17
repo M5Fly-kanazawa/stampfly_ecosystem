@@ -73,7 +73,7 @@
 | L0: Workshop API | `ws::*` | Workshop 受講者・初心者 | `setup()`/`loop_400Hz(dt)` と 30+ 関数で「HW・タスク・Topic 知識ゼロでフライト制御まで」 | `sf lesson`（**廃棄・全面書き換え予定**） |
 | L1: Topic API | `sf::api::*` | 推定・制御・ガイダンス学習者 | Topic を読み書きして自分の ESKF/PID/Navigator を実装。`IEstimator`/`IController` を差替え。「入口は `sf app`」 | `sf app` |
 | L2: HAL Direct | `stampfly::*Wrapper` | HW 学習者 | センサ・アクチュエータのドライバを直接呼ぶ。Topic を介さない | 例題 01〜08（単独ビルド） |
-| L3: BSP Internal | `sf::internal::board` | ファーム実装者・拡張者 | バスハンドル取得、esp-idf 直叩き、起動順序の変更 | （道具なし） |
+| L3: BSP Internal | `sf::internal::board` | ファーム実装者・拡張者 | バスハンドル取得、esp-idf を直接操作、起動順序の変更 | （道具なし） |
 
 > 各層は **並列に共存する** — Workshop 受講者は L0 だけ、PID 学習者は L1 だけ、BMI270 の SPI 通信を理解したい学生は L2 まで降りる。**HW を「隠す」のではなく「学べる」** よう、どの層も完成度高く整備する。（`architecture.md:160`）
 
@@ -101,12 +101,12 @@
 
 | # | 入口 | 書くもの | 動かし方 | 実機／SILS | 説明文書 | 備考 |
 |---|------|---------|---------|-----------|---------|------|
-| 1 | 例題 01〜08 | ESP-IDF/C++、HAL 直叩き | 単独ビルド | 実機のみ | 各 `README.md` | Tier 表記なし。「ここを変えてみよう」節なし |
+| 1 | 例題 01〜08 | ESP-IDF/C++、HAL を直接操作 | 単独ビルド | 実機のみ | 各 `README.md` | Tier 表記なし。「ここを変えてみよう」節なし |
 | 2 | 例題 09 | `sf::api::*` 読取のみ | 単独ビルド（ベンチ） | 実機のみ、SILS 不可 | 同 | README 冒頭で設計文書との番号重複を自己申告 |
 | 3 | 例題 10 | `IController`（PidController 委譲＋1 点差替） | 合成入力ベンチ | 「実機を飛ばさない」と明記 | 同 | 実機化は `sf app` へ誘導 |
 | 4 | `sf app`（雛形 11・12） | `adjust()` 1 点、または追加タスク | `sf app new/edit/sils/build/flash` | 両対応（embedded 型のみ） | `docs/commands/sf-app.md`、`firmware/apps/README.md` | 書込系 Topic API 未実装（Phase 4） |
 | 5 | `docs/guides/custom_program.md` | `IController` をゼロから（ACRO PID 13 章） | `sf app` 一式 | SILS→実機 | 同記事 | 既定雛形の中身を「見せて丸ごと消す」迂回策を含む |
-| 6 | Blockly（`sf blocks`） | ブロック | ブラウザ＋ローカル橋渡し | 実機のみ | `docs/guides/block_programming.md` | README 本文から辿れない。`docs/commands/` に専用ページなし |
+| 6 | Blockly（`sf blocks`） | ブロック | ブラウザ＋ローカルの中継 | 実機のみ | `docs/guides/block_programming.md` | README 本文から辿れない。`docs/commands/` に専用ページなし |
 | 7 | Python SDK | Python | PC 上 | 実機のみ | `tools/stampfly_py/README.md` | `docs/next_step.md` §8 経由でのみ到達 |
 | 8 | `sf lesson`（Workshop、`ws::`） | `user_code.cpp` の `setup()`/`loop_400Hz()` | `sf lesson switch/edit/build/flash/sils` | 両対応 | `docs/commands/sf-lesson.md`、各イベント配布資料 | **講習会 3 件の実使用入口**。README 本文に `sf lesson` の語は出ない。廃棄予定 |
 | 9 | 大学シラバス系 | Python（Jupyter） | PC 上、実機なければシミュレータへ | 記載どおりなら両対応 | `docs/university/syllabus.md` 等 | README・next_step から**リンクなし**（DOCUMENT_INDEX 経由のみ） |
@@ -157,7 +157,7 @@
 | Q1 | **誰のための入口か。** 一人の利用者像を置くのか、複数の利用者像を段階（階層の連続）として置くのか | 6 通りの利用者像が別々に定義（第 2 章）。`education-outreach-strategy.md` だけが「階層の連続」として統合し、最初の重点層＝高専・学部 | 講習会の実参加者は「研究者・教育者」「高校教員」「大学生・院生」。`custom_program.md` は「C++ 既知・Pub/Sub 未経験」 |
 | Q2 | **「独自のコード」とは何を書くことか。** ブロック／Python 逐次コマンド／`setup()`+`loop()`／`IController` 差替／Pub-Sub を直接読み書き／HAL／ファーム全体、のどこからどこまでを「独自」と呼ぶか | 4 階層は「層ごとに書くものが違う」と答えた。L1 の既定は「PidController の出力を 1 点いじる」 | ゼロから `IController` を書く記事はできたが、雛形・道具はそれを前提にしていない。L3 には入口がない |
 | Q3 | **入口はいくつ必要か。** 1 本の階段として並べるのか、並列の門として置くのか | 「並列に共存する 4 階層」＋外側 2（Blockly・Python）＋別系統 1（大学） | 8 系統以上が並立し、相互関係を説明する文書がない |
-| Q4 | **到達点はどこか。** 「飛ばせるところまで一人で行ける」ことを入口の条件にするか。「将来 vehicle ファーム全体を一人で書ける」までの道筋を入口の設計に含めるか | `custom_program.md` は 3 軸 PID で飛ばすまで。`coding_and_education.md` Ch.10「自分だけのコントローラ」は未実装 | 例題 01〜10 は飛ばさない。`sf app` 既定は既存制御で飛ぶ。ゼロから飛ばすのは記事のみ |
+| Q4 | **到達点はどこか。** 「飛ばせるところまで一人で行ける」ことを入口の条件にするか。「将来 vehicle ファーム全体を一人で書ける」までの手順を入口の設計に含めるか | `custom_program.md` は 3 軸 PID で飛ばすまで。`coding_and_education.md` Ch.10「自分だけのコントローラ」は未実装 | 例題 01〜10 は飛ばさない。`sf app` 既定は既存制御で飛ぶ。ゼロから飛ばすのは記事のみ |
 | Q5 | **雛形はどういう状態で渡すか。** 空か、動くものか、動くものを削って始めるか | L1 既定は「動くもの（PidController）＋1 点差替」 | 記事は「動くものを丸ごと消して空から」 |
 | Q6 | **道具は入口の数だけ必要か。** `sf app` と `sf lesson` は同じ new→edit→build→flash を別名で持つ。ひとつの道具に統合するのか、層ごとに分けるのか | 「講習会は `sf lesson` が『どこを書けばいいか』を教えるからうまくいく」を根拠に `sf app` を同型に再構築（2026-09-07） | 2 系統が並立。README は関係を説明しない |
 | Q7 | **SILS で動くことを入口の必須条件にするか。** | `sf-app-sils-plan.md` の契機は「`sf app` の成果物が SILS で動かない」ことだった | 例題 01〜10 は SILS 不可。`sf app`（embedded）と `sf lesson` は可。Blockly・Python は実機のみ |

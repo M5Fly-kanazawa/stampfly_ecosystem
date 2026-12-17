@@ -170,11 +170,11 @@ bool ws::rc_roll_pitch_button()
 {
     // The current vehicle protocol carries no FLIP flag (only ARM/ACRO/
     // ALT/POS switches — see sf::PilotRequest). No lesson reads this
-    // function's return value, so a fixed false is a safe, honest stand-in
+    // function's return value, so a fixed false is a safe, plain stand-in
     // rather than guessing at a bit that no longer exists.
     // 現行 vehicle プロトコルには FLIP フラグが無い（ARM/ACRO/ALT/POS のみ —
     // sf::PilotRequest 参照）。この戻り値を使うレッスンは無いため、もう存在しない
-    // ビットを推測するより固定 false のほうが安全で正直。
+    // ビットを推測するより固定 false のほうが安全で単純。
     return false;
 }
 
@@ -349,7 +349,7 @@ uint32_t ws::millis()
     // through the uint32 microsecond clock (nowUs()/1000) would wrap every
     // ~71.6 minutes — inside a single workshop session.
     // 64bit のまま除算してから丸める: 桁あふれは約49.7日。uint32 のマイクロ秒時計
-    // 経由（nowUs()/1000）だと約71.6分で巻き戻り、講座1回の中で起きてしまう。
+    // 経由（nowUs()/1000）だと約71.6分で巻き戻り、講座1回の中で起きる。
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
 }
 

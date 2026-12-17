@@ -1,4 +1,4 @@
-# baro_height_tof_silent.expect — after the ToF goes silent the barometric height keeps tracking the true height (held offset)
+# baro_height_tof_silent.expect — after the ToF stops sending the barometric height keeps tracking the true height (held offset)
 # ToF が出力停止したあとも、保持したオフセットで気圧高度が真の高さに追従する
 #
 # Hover at 0.5 m, ToF stops at 14.0 s, blind descent. With `baro typical` the held-offset height stays within 0.3 m of the true height until touchdown (measured

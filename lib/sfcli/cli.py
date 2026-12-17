@@ -11,7 +11,7 @@ Command modules are loaded via sfcli.commands (see that package's
 docstring), which imports each one in its own try/except. A missing
 third-party dependency therefore disables only the one command that
 needs it -- `sf` itself, and every other command, keep working
-(V3 finding: a single missing package used to kill `sf` entirely).
+(V3 finding: a single missing package used to stop `sf` entirely).
 assert_all_commands_loadable() below exposes the same information as a
 hard failure for scripts/installer.py's post-install probe, which needs
 to tell "installed but broken" apart from "actually installed" (the
@@ -133,7 +133,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     Returns:
         Exit code (0 = success, non-zero = error)
     """
-    # Console-encoding hardening: never let an unencodable character kill a
+    # Console-encoding hardening: never let an unencodable character abort a
     # command. Windows consoles decode/encode with a code page (cp932 on
     # Japanese Windows, cp1252 on English) that cannot represent every
     # character UTF-8 content may carry -- printing a git commit title with

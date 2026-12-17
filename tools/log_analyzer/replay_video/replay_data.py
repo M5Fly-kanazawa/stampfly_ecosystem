@@ -112,7 +112,7 @@ def hemisphere_continuous(quat: np.ndarray) -> np.ndarray:
     dot product (q and -q are the same rotation; without this, linear
     interpolation can swing through the wrong half of the sphere).
     隣り合うサンプルの内積が正になるよう四元数の符号を揃える（q と -q は
-    同じ回転。揃えないと線形補間が球面の反対側を通ってしまう）。"""
+    同じ回転。揃えないと線形補間が球面の反対側を通る）。"""
     quat = np.array(quat, dtype=float)
     if len(quat) < 2:
         return quat

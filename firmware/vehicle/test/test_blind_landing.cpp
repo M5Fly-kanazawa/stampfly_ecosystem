@@ -29,7 +29,7 @@
  *  5. Support thrust (SupportThrustFilter): the window opens when the craft leaves the floor, near-hover samples only,
  *     accelerometer offset error, bounds, the lowered estimate and the early estimate without a window.
  *  6. Upward specific force from the attitude and the body reading.
- *  7. The pure pieces of the closed-loop landing (ToF alive): the base thrust bound and the rise brake.
+ *  7. The pure pieces of the closed-loop landing (on the ToF): the base thrust bound and the rise brake.
  * Own TEST/ASSERT framework and main(), same pattern as test_tof_silence.cpp.
  *
  * ESP-IDF・FreeRTOS 不要（ヘッダのみのロジック）:
@@ -46,7 +46,7 @@
  *  5. 支持推力（SupportThrustFilter）: 機体が床を離れたときに窓が開くこと、ホバー近傍のサンプルだけ、加速度計のオフセット
  *     誤差、制限、窓が無いときの低くした見積もりと早い推定。
  *  6. 姿勢と機体座標の測定値から上向きの加速度計の測定値。
- *  7. 閉ループ着陸（ToF 生存）の純関数: 基準推力の上限、上昇ブレーキ。
+ *  7. 閉ループ着陸（ToF を使う）の純関数: 基準推力の上限、上昇ブレーキ。
  * test_tof_silence.cpp と同じ自前の TEST/ASSERT フレームワークと main()。
  *
  * @design detailed_design.md §3.1 — ToF silent: blind descent by vertical-velocity loop [OK]
@@ -284,7 +284,7 @@ TEST(estimator_follows_the_eskf_and_learns_the_offset_while_the_tof_is_healthy)
     ASSERT_TRUE(e.source() == sf::VerticalVelocitySource::Eskf);
     ASSERT_NEAR(e.velocityUp(), 0.0f, 0.01f);
     ASSERT_NEAR(e.offsetUp(), 0.2f, 0.02f);
-    // The ToF goes silent: B is frozen, the integral continues, and it does NOT drift.
+    // The ToF stops sending: B is frozen, the integral continues, and it does NOT drift.
     // ToF が出力停止: B は固定されたまま積分を続け、ドリフトしない。
     veRun(e, 3.0f, kG + 0.2f, false, false, 0.0f);
     ASSERT_TRUE(e.source() == sf::VerticalVelocitySource::Integrated);
@@ -376,7 +376,7 @@ TEST(estimator_value_is_limited)
     sf::VerticalVelocityEstimator e;
     e.reset();
     veRun(e, 0.5f, kG, true, false, 0.0f);
-    veRun(e, 20.0f, kG + 50.0f, false, false, 0.0f);   // a runaway reading / 異常に大きい読み
+    veRun(e, 20.0f, kG + 50.0f, false, false, 0.0f);   // an abnormally large reading / 異常に大きい読み
     ASSERT_NEAR(e.velocityUp(), lim::kVerticalVelocityLimitMps, 1e-4f);
 }
 
@@ -482,9 +482,9 @@ TEST(loop_anti_windup_is_one_sided_and_acts_in_the_same_cycle)
     // step is undone in the cycle it would push into the clamp), but a velocity error that pulls the thrust back
     // (the craft now rises) must unwind it while the thrust is still clamped. The old rule (integration off for the
     // next cycle, both directions) rose by one step first and could not unwind while clamped.
-    // 落下（速度 −3 m/s）で上限に張り付いている間: 積分は「どの周期でも」これ以上増えない（制限の奥へ押す増分は、その
+    // 落下（速度 −3 m/s）で上限に達している間: 積分は「どの周期でも」これ以上増えない（制限の奥へ押す増分は、その
     // 周期で取り消す）。一方、推力を引き戻す向きの速度誤差（機体が上昇に転じた）では、推力がまだ制限にかかったままでも
-    // 積分は戻れる。旧規則（前の周期の推力で次の周期の積分を両方向とも止める）は最初に 1 周期分増えてしまい、制限に
+    // 積分は戻れる。旧規則（前の周期の推力で次の周期の積分を両方向とも止める）は最初に 1 周期分増え、制限に
     // かかった間は戻れなかった。
     sf::BlindDescent loop;
     loop.start(kStart, kStart, sf::BlindDescentGains{});
@@ -499,7 +499,7 @@ TEST(loop_anti_windup_is_one_sided_and_acts_in_the_same_cycle)
     // A velocity error that lowers the thrust but not yet below the ceiling (-0.37 m/s against the -0.4 m/s target:
     // the craft sinks a little too slowly): the thrust is clamped at the ceiling, and the integral must still fall.
     // 推力を下げる向きだが、まだ上限を下回るほどでない速度誤差（目標 −0.4 m/s に対し −0.37 m/s: 沈み方がやや遅い）:
-    // 推力は上限に張り付いたまま、積分は下がらなければならない。
+    // 推力は上限に達したまま、積分は下がらなければならない。
     loop.start(kStart, kStart, sf::BlindDescentGains{});
     float thrust = 0.0f;
     for (int i = 0; i < 20; ++i) thrust = loop.update(-0.37f, 0.5f, kDt);
@@ -589,13 +589,13 @@ TEST(loop_thrust_limits_and_anti_windup)
     sf::BlindDescentGains gains;
     loop.start(kStart, kStart, gains);
     // A big climb: the thrust is held at the floor, and the integrator does not wind up behind it.
-    // 大きな上昇: 推力は下限に張り付き、積分器はその後ろで巻き上がらない。
+    // 大きな上昇: 推力は下限で飽和し、積分器はその後ろで巻き上がらない。
     float thrust = 0.0f;
     for (int i = 0; i < 400; ++i) thrust = loop.update(3.0f, 0.5f, kDt);   // 1 s of +3 m/s / +3 m/s を 1 s
     ASSERT_NEAR(thrust, lim::kBlindDescentThrustMinFrac * kStart, 1e-6f);
     ASSERT_TRUE(std::fabs(loop.integral()) < 0.02f * kStart + 0.05f);
     // A big fall: the thrust is held at the ceiling, BELOW the support thrust (it never brakes a fall above the weight).
-    // 大きな落下: 推力は上限に張り付く。上限は支持推力「未満」（重さを超える推力で落下を止めには行かない）。
+    // 大きな落下: 推力は上限で飽和する。上限は支持推力「未満」（重さを超える推力で落下を止めには行かない）。
     loop.start(kStart, kStart, gains);
     for (int i = 0; i < 400; ++i) thrust = loop.update(-3.0f, 0.5f, kDt);
     ASSERT_NEAR(thrust, lim::kNoTofThrustCapRatio * kStart, 1e-6f);
@@ -1037,8 +1037,8 @@ TEST(upward_specific_force_inverted_and_zero)
 }
 
 // ----------------------------------------------------------------------------
-// 7. Closed-loop landing (ToF alive): base thrust bound, rise brake
-//    閉ループ着陸（ToF 生存）: 基準推力の上限、上昇ブレーキ
+// 7. Closed-loop landing (on the ToF): base thrust bound, rise brake
+//    閉ループ着陸（ToF を使う）: 基準推力の上限、上昇ブレーキ
 // ----------------------------------------------------------------------------
 
 TEST(landing_base_thrust_is_the_estimate_up_to_1_08_times_the_support_reference)

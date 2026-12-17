@@ -3,7 +3,7 @@ example_djitellopy.py — fly StampFly with the stock DJI Tello library, unchang
 example_djitellopy.py — 純正 DJI Tello ライブラリ（djitellopy）を無改変で StampFly に使う
 
 This is an ORDINARY Tello program. The only reason it runs on StampFly is that the
-firmware speaks the Tello SDK protocol (UDP:8889 text commands + UDP:8890 state
+firmware implements the Tello SDK protocol (UDP:8889 text commands + UDP:8890 state
 stream) and the SoftAP is addressed at 192.168.10.1 — djitellopy's default host —
 so `Tello()` connects with no code change. Camera (streamon / get_frame_read) is
 the one thing StampFly cannot do; everything else below works.

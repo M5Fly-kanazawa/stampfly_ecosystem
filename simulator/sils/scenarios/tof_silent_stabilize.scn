@@ -1,4 +1,4 @@
-# tof_silent_stabilize.scn — downward ToF goes silent during a MANUAL STABILIZE flight: NO forced landing
+# tof_silent_stabilize.scn — downward ToF stops sending during a MANUAL STABILIZE flight: NO forced landing
 #                            手動の STABILIZE 飛行中に下向き ToF が出力停止する: 強制着陸は「しない」
 #
 # In ACRO / STABILIZE the pilot owns the vertical axis (the throttle stick is thrust), the control

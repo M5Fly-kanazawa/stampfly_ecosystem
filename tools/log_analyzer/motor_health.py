@@ -252,7 +252,7 @@ def verdict(rows):
         out["corner_conf"] = ("lean only - hardest-driven motor in group; "
                              "CG offset can mimic this. Use --batch or a bench swap to confirm")
 
-    # Saturation of the suspect corner / 容疑モータの飽和
+    # Saturation of the candidate corner / 原因候補モータの飽和
     if out.get("corner") is not None:
         ci = out["corner"]
         out["corner_sat"] = st.mean([r["sat_frac"][ci] for r in rows])

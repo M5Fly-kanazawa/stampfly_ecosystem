@@ -12,8 +12,8 @@
  *        読む側の保護: 誰も更新しない failsafe_status は「ToF 出力停止」と読む
  *
  * failsafe_status is a LEVEL topic: the last value stays readable forever. If Failsafe stops
- * publishing (PowerTask stalled or dead), the last "not silent" would stay in force and every ToF
- * protection (ground-contact trust, blind landing, ARM / mode refusal, LED) would be off for good —
+ * publishing (PowerTask stalled or stopped), the last "not silent" would stay in force and every ToF
+ * protection (use of the ground-contact flag, blind landing, ARM / mode refusal, LED) would be off for good —
  * the dangerous direction, exactly what the silence handling exists to prevent. Each reading task
  * therefore passes the value through its own FailsafeStatusGuard every cycle: the stamp of the
  * status is watched by a SilenceWatch (sensor_freshness.hpp), and a status older than
@@ -26,11 +26,11 @@
  *
  * failsafe_status はレベル型のトピックで、最後の値が読み続けられる。Failsafe が発行をやめる
  * （PowerTask の停滞・停止）と、最後の「出力停止でない」が効き続け、ToF の保護の全部（接地フラグの
- * 信用・ToF なしの着陸・ARM／モードの拒否・LED）が永久に無効になる — 出力停止の処理が防ぐべき
- * まさに危険な側。そこで読む各タスクは、毎周期、値を自分の FailsafeStatusGuard に通す: 状態の
+ * 採用・ToF なしの着陸・ARM／モードの拒否・LED）が永久に無効になる — 出力停止の処理が防ぐべき
+ * まさに危険な側。そこで読む各タスクは、毎周期、値を自身の FailsafeStatusGuard に通す: 状態の
  * 時刻印を SilenceWatch（sensor_freshness.hpp）で監視し、sf::limits::kFailsafeStatusStaleUs より
  * 古い（または一度も発行されない）状態は、tof_silent = true・理由 StatusStale と読む。ガードは
- * 1 つのタスクが毎周期観測すべき SilenceWatch を持つので、読むタスクごとに自分のインスタンスを持つ。
+ * 1 つのタスクが毎周期観測すべき SilenceWatch を持つので、読むタスクごとに自身のインスタンスを持つ。
  *
  * 純粋ロジック（状態を値で受け取り、トピックには触れない）: ホスト単体テスト可能
  * （test/test_tof_health.cpp）。

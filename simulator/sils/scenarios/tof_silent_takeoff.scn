@@ -1,4 +1,4 @@
-# tof_silent_takeoff.scn — downward ToF goes silent DURING the auto-takeoff climb (POS_HOLD)
+# tof_silent_takeoff.scn — downward ToF stops sending DURING the auto-takeoff climb (POS_HOLD)
 #                          自動離陸の上昇中に下向き ToF が出力停止する（POS_HOLD）
 #
 # Guards against an in-flight failure: the auto-takeoff has just started climbing when the
