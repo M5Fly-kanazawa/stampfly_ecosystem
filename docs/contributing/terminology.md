@@ -202,12 +202,29 @@
 | 信用する・信じる（処理が値を） | 採用する・重みを置く |
 | 驚き（統計的な外れ） | 予測からの外れ（d² など量の名前を書く） |
 | 橋渡し・窓口 | 変換して渡す・中継する・インターフェース・手段 |
-| 生きている・生存（通信・センサ・文書が） | 応答している・有効な測定値が続く・継続中・現行の |
+| 生きている・生存（センサ・タスク・文書が） | 応答している・動作している・現行の。下向き ToF とリンクの状態は下の表のとおり |
 | 叩く（API・HAL を） | 呼び出す・直接操作する |
+| 誤認する（推定器・処理が） | 〜として扱う・〜と解釈する（推定姿勢が実際より水平に近い値になる、など量で書く） |
+| 鶏卵問題 | 循環依存（何が何に依存するかを添える） |
+| 主犯・犯人・容疑者 | 主な原因・原因・原因候補 |
+| 対症療法・根治 | 症状だけを抑える対策・原因を除く |
+| 盲点 | 見落としていた条件 |
+| 下ごしらえ | 準備・準備処理 |
+| 悪さをする（キャッシュなどが） | 原因になる（可能性がある） |
+| 話す（プロトコルを）・speaks | 〜のコマンドに対応する・implements／accepts |
+| 尋ねる（プログラムが利用者に） | 確認を表示する。利用者が断る「辞退」は人が主語なので対象外 |
+
+下向き ToF とリンクの状態は、コードの定義に合わせて次の語に統一する（2026-12-18 決定。1 回目の点検で「出力中」「動作している」「応答している」「有効な測定値が続く」にばらつき、設計が区別する 2 つの状態が読み分けられなくなったため）。
+
+| 状態（コード） | 日本語 | 英語 |
+|---|---|---|
+| `tof_silent` でない間の通常の着陸（「ToF なし降下」の対） | ToF を使う閉ループ着陸、ToF を使っている間 | closed-loop landing on the ToF, while the ToF is in use |
+| `ToFHealthTracker` の `kTofAliveMinUs` の判定 | ToF のサンプルが途切れずに届く | ToF samples arriving without a break |
+| リンク（設定点が新しい＝通信途絶でない） | リンク継続中 | while the link continues |
 
 英語の節でも同じ扱いにする（trap → problem、wall → problem/limit、sticks → stays fixed、trusts → uses/acts on、alive/dies → responding/stops responding、starve → leave without CPU time、runaway → divergence、heart/brain → the part that does X、bridge → link/convert、honest/naive → simple/plain）。
 
-人が主語の言い方（受講者が気づく、規則を守る、自分のプロジェクト）、試験の定訳（期待結果・期待される出力）、統計の期待値、物理的な意味（ToF の測定対象の壁、プロペラを回す）は対象外。
+明示した教育用のたとえ（例: Pub/Sub を「掲示板に紙を貼る」に見立てる説明）と、講演者自身の語り口（講演のスライド）は残す。開催済みの講習で配布した資料・その日の版のスライド（DXH 2026、SCI 2026-09-10 版）は書き換えず、直すときは改訂版を作る（2026-12-18 オーナー決定）。人が主語の言い方（受講者が気づく、規則を守る、自分のプロジェクト）、試験の定訳（期待結果・期待される出力）、統計の期待値、物理的な意味（ToF の測定対象の壁、プロペラを回す）は対象外。
 
 ## 5. 訳語・表記の決まり
 
@@ -384,6 +401,8 @@
 
 使ってよい記号: 矢印（→ ← ↑ ↓ ↔ ⇒）、◎ ○ △ ×、数学記号、画面の定型記号（メニューの ☰ など）。
 
+プログラムの出力（端末・ログ）の合否の印は `[OK]`・`[NG]`・`[WARN]` と書く。GUI のボタン名・入力欄の案内には絵文字を付けず、合否の表示は「合格」「不合格」（英語 PASS/FAIL）とする。ページのアイコンが要るときは、絵文字ではなく単色の線画（SVG、`stroke="currentColor"`）を使う（2026-12-18 オーナー決定）。
+
 文書がプログラムの出力や画面の文言を引用している箇所（ログの例、ボタン名）は、引用元と一致させる。出力・画面の側から絵文字を除くときに、文書の引用も同じコミットで直す。
 
 ### 日本語
@@ -482,6 +501,7 @@
 | 2026-11-25 | 同定の解析範囲を励振の前後に広げる時間（`--pad`）を「余白」と呼ぶのをやめる（→ 励振の前後に足す時間・解析に使う範囲）。何の比喩か分からない、とのオーナー指摘。`docs/commands/sf-sysid.md` を是正 |
 | 2026-12-17 | 8 章の適用範囲を学術論文・対外文書から全文書とコードのコメントへ広げ、「絵文字・装飾記号を使わない」を追加。オーナー指示（文書から AI らしさを除く。まず絵文字、続いて擬人化・比喩） |
 | 2026-12-17 | 4 章に「仕組み・経緯の説明に比喩を使わない」を追加（門番・心臓・核心・壁・落とし穴・地図・綱渡り・張り付く・爆発・汚染 等）。同日の全文書の擬人化・比喩の点検で決めた言い換えを収載 |
+| 2026-12-18 | オーナー決定: 出力の合否は [OK]/[NG]/[WARN]、紹介ページは線画アイコン、明示した教育用のたとえ・講演の語り口・配布済みの資料は残す。4 章に ToF とリンクの状態の言い方の表と、3 回目の点検の言い換え（誤認・鶏卵問題・主犯・対症療法・盲点・下ごしらえ・話す・尋ねる）を追加 |
 
 ---
 
@@ -507,7 +527,7 @@ Devices, tasks, and software should be described by what they actually do, not b
 
 Added 2026-09-13: phenomena observed on the StampFly (an engineering object) are described by axis, quantity, direction, magnitude, and time scale — never by personification, animal imagery, or metaphors borrowed from other objects (runaway, thrashing, kicking, bowing, cliff, breathing, ...). Established textbook terms of control, electronics, and estimation (overshoot, hunting, limit cycle, drift, saturation, wind-up, derivative kick, latch-up, spike, ringing, dead band, hysteresis, chattering) remain, with a one-sentence gloss at first use.
 
-Added 2026-12-17: the same applies when explaining the role of a process, how a problem was investigated, or how a plan proceeds — no gatekeepers, hearts and brains, keys, walls, traps, maps, tightropes, explosions or detective stories. Say what does what, what the cause is, and what is needed. The Japanese section lists the replacements chosen in the 2026-12-17 review of all documents (e.g. trap → problem, sticks → stays fixed, trusts → uses, alive/dies → responding/stops responding, starve → leave without CPU time, runaway → divergence).
+Added 2026-12-17: the same applies when explaining the role of a process, how a problem was investigated, or how a plan proceeds — no gatekeepers, hearts and brains, keys, walls, traps, maps, tightropes, explosions or detective stories. Say what does what, what the cause is, and what is needed. The Japanese section lists the replacements chosen in the 2026-12-17 review of all documents (e.g. trap → problem, sticks → stays fixed, trusts → uses, alive/dies → responding/stops responding, starve → leave without CPU time, runaway → divergence). Added 2026-12-18: one wording per state of the downward ToF and the link, following the code (closed-loop landing on the ToF / while the ToF is in use when tof_silent is clear; ToF samples arriving without a break for the kTofAliveMinUs check; while the link continues); explicitly framed teaching analogies, the speaker's own style in talk slides, and materials already distributed at past events are kept (owner decision).
 
 ## 5. Translation and Notation Conventions
 
@@ -529,7 +549,7 @@ Covers regression/re-verification-test, 段 (stage vs. speed level), 帯 (always
 
 In every document and code comment of this repository (extended from papers and external documents on 2026-12-17 at the owner's request), remove habits typical of AI-drafted text (overuse of em-dashes, chains of hedging phrases, abstract verbs, boilerplate structure, excessive bold, "これにより" overuse, inflated adverbs), and the English equivalents (delve, crucial, dramatically, etc.).
 
-No emoji in documents or comments (added 2026-12-17). Decorative emoji in headings, bullets and button labels are deleted. Marks that carry meaning are written out: status marks become words (Done, Not supported, Not implemented), comparison marks become ○/× (◎/○/△/× for three or more grades), warning marks become "Note:" or "Important:", and good/bad example marks become "Good"/"Bad" (`// OK:`/`// NG:` in code comments). Arrows, ◎○△×, math symbols and standard UI glyphs such as ☰ stay. Where a document quotes program output or an on-screen label, the quote follows its source and is changed in the same commit as the source.
+No emoji in documents or comments (added 2026-12-17). Decorative emoji in headings, bullets and button labels are deleted. Marks that carry meaning are written out: status marks become words (Done, Not supported, Not implemented), comparison marks become ○/× (◎/○/△/× for three or more grades), warning marks become "Note:" or "Important:", and good/bad example marks become "Good"/"Bad" (`// OK:`/`// NG:` in code comments). Arrows, ◎○△×, math symbols and standard UI glyphs such as ☰ stay. Program output marks pass/fail as `[OK]`/`[NG]`/`[WARN]`; GUI verdicts read 合格/不合格 (PASS/FAIL); page icons are single-colour line SVG, not emoji (owner decision 2026-12-18). Where a document quotes program output or an on-screen label, the quote follows its source and is changed in the same commit as the source.
 
 ## 9. Usage Notes
 
