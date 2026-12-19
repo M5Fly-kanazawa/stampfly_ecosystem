@@ -104,7 +104,7 @@ ESP-NOW との共存品質を決めるのはデータ量ではなく **sendto() 
 
 **欠落を見えるようにする:** ① 棄却した行数は、次に入る行の `dropped_before`（255 で飽和）として欠落の位置で伝え、正確な合計はステータス v4 の `text_dropped_lines`。② テキストパケットが途中で失われたことは通し番号の飛びから PC が数え、バンドルの `meta.json` の `capture.text_packets_lost` に書く。③ 1 行が上限（384 バイト）を超えて切られたことはレコードのフラグで伝える。④ 取得が無い間はリングへ書かず、欠落とも数えない（取得は「今」から始まる）。数値ストリームの欠落は従来どおり統合パケットの通し番号の飛びで見る。
 
-**PC 側:** `udp_capture.py` が 0x51 とステータス v4 をデコードし、`sf log wifi` がバンドル（`.sflog.zip`）の `text_log`・`tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` ストリームとして保存する（列は `protocol/spec/flight_log.yaml`）。テキストは `sf log info --text` で読む。順序の入れ替わりと重複には、テキストパケットの通し番号（16 ビット、最大値を基準に展開）で対応する。電文のバイトの並びは `data_stream_wire.hpp` と `udp_capture.py` が定義し、ホスト試験（`firmware/vehicle/test`）と `tools/log_analyzer/test_udp_capture_text_log.py` が、両者の共有ファイル（`firmware/vehicle/test/golden/`）とバイト単位で突き合わせる。
+**PC 側:** `udp_capture.py` が 0x51 とステータス v4 をデコードし、`sf log wifi` がバンドル（`.sflog.zip`）の `text_log`・`tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` ストリームとして保存する（列は `protocol/spec/flight_log.yaml`）。テキストは `sf log info --text` で読む。順序の入れ替わりと重複には、テキストパケットの通し番号（16 ビット、最大値を基準に展開）で対応する。電文のバイトの並びは `data_stream_wire.hpp` と `udp_capture.py` が定義し、ホスト試験（`firmware/vehicle/test`）と `tools/log_analyzer/tests/test_udp_capture_text_log.py` が、両者の共有ファイル（`firmware/vehicle/test/golden/`）とバイト単位で突き合わせる。
 
 ## 5. 関連ファイル
 
@@ -196,7 +196,7 @@ The unified packet (0x50) is the numeric 400Hz stream and has only 23 bytes of m
 
 **Making loss visible:** (1) The number of dropped lines is carried by the next line that enters as its `dropped_before` (saturating at 255), at the place of the loss; the exact total is the status v4 field `text_dropped_lines`. (2) The PC counts text packets lost on the way from jumps of the sequence and writes `capture.text_packets_lost` into `meta.json` of the bundle. (3) A line cut at the limit (384 bytes) is flagged in the record. (4) While no capture is active nothing is written to the ring and nothing is counted as lost (a capture starts from "now"). Loss of the numeric streams is still seen as jumps of the unified-packet sequence.
 
-**PC side:** `udp_capture.py` decodes 0x51 and the status v4, and `sf log wifi` stores them as the `text_log`, `tof_diagnostics`, `loop_timing`, `nonfinite` and `link_health` streams of the bundle (`.sflog.zip`; columns in `protocol/spec/flight_log.yaml`). The text is read with `sf log info --text`. Reordered and duplicated packets are handled by the text-packet sequence (16 bits, unwrapped relative to the highest value seen). The byte layout is defined by `data_stream_wire.hpp` and `udp_capture.py`; the host tests (`firmware/vehicle/test`) and `tools/log_analyzer/test_udp_capture_text_log.py` compare both byte for byte with the files they share (`firmware/vehicle/test/golden/`).
+**PC side:** `udp_capture.py` decodes 0x51 and the status v4, and `sf log wifi` stores them as the `text_log`, `tof_diagnostics`, `loop_timing`, `nonfinite` and `link_health` streams of the bundle (`.sflog.zip`; columns in `protocol/spec/flight_log.yaml`). The text is read with `sf log info --text`. Reordered and duplicated packets are handled by the text-packet sequence (16 bits, unwrapped relative to the highest value seen). The byte layout is defined by `data_stream_wire.hpp` and `udp_capture.py`; the host tests (`firmware/vehicle/test`) and `tools/log_analyzer/tests/test_udp_capture_text_log.py` compare both byte for byte with the files they share (`firmware/vehicle/test/golden/`).
 
 ## 5. Related Files
 

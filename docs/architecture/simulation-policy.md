@@ -92,7 +92,7 @@ Code Identity のおかげで、実機同定に使ったのと同一の同定パ
 | ホバーの窓、5〜10 Hz のゲイン $\lvert S_{pm}\rvert / S_{pp}$ | $0.6 \sim 1.4$ | 0.775 / 0.837 | 0.376 / 0.360 |
 | ホバーの窓、5〜10 Hz の遅れ $-\angle S_{pm}/(2\pi f_c)$ | $< 8$ ms | 4.4 / 4.2 ms | 14.4 / 14.4 ms |
 
-左の値が `vehicle_roll_flip_20261002T184904`（旧名 flip_test1）、右が `…T205207`（旧名 flip_test2）。窓は宙返り 15.85〜16.25 s／6.66〜7.10 s、ホバー 5.5〜15.5 s／4.4〜6.4 s。$S_{pp}$ は予測、$S_{mm}$ は実測の角加速度のパワースペクトル、$S_{pm}$ はクロススペクトル、$f_c$ は帯域内のパワー重心周波数。旧モデルはどの基準も不合格になり、基準が推進系モデルの違いを判別できることを `tools/sysid/test_forward_check.py`（再確認試験）が毎回確認する。
+左の値が `vehicle_roll_flip_20261002T184904`（旧名 flip_test1）、右が `…T205207`（旧名 flip_test2）。窓は宙返り 15.85〜16.25 s／6.66〜7.10 s、ホバー 5.5〜15.5 s／4.4〜6.4 s。$S_{pp}$ は予測、$S_{mm}$ は実測の角加速度のパワースペクトル、$S_{pm}$ はクロススペクトル、$f_c$ は帯域内のパワー重心周波数。旧モデルはどの基準も不合格になり、基準が推進系モデルの違いを判別できることを `tools/sysid/tests/test_forward_check.py`（再確認試験）が毎回確認する。
 
 **この判定が対象にしていないこと:** 宙返りの最良スケールが 0.8 前後で 1 にならない原因（推力欠損・電圧の仮定など）は未解明で、判定には使わない。ホバーの 0.5〜5 Hz は制御による外乱の打ち消しが支配し、10 Hz 以上は同一時刻の IMU 行の扱いで値が動くため、判別に使わない。ヨー軸の実機照合は未実施（未確認）。ロールの 2 本は同じ機体・同じ日の飛行である。
 
@@ -368,7 +368,7 @@ Thanks to Code Identity, the same identification pipeline used for real-vehicle 
 | Hover window, 5-10 Hz gain $\lvert S_{pm}\rvert / S_{pp}$ | $0.6 \sim 1.4$ | 0.775 / 0.837 | 0.376 / 0.360 |
 | Hover window, 5-10 Hz delay $-\angle S_{pm}/(2\pi f_c)$ | $< 8$ ms | 4.4 / 4.2 ms | 14.4 / 14.4 ms |
 
-The left value is `vehicle_roll_flip_20261002T184904` (former name flip_test1), the right one `…T205207` (former name flip_test2). Windows: flip 15.85-16.25 s / 6.66-7.10 s, hover 5.5-15.5 s / 4.4-6.4 s. $S_{pp}$ is the power spectrum of the predicted and $S_{mm}$ of the measured angular acceleration, $S_{pm}$ the cross spectrum, $f_c$ the power-weighted centre frequency of the band. The old model fails every criterion; `tools/sysid/test_forward_check.py` (a regression test) re-checks on every run that the criteria discriminate the propulsion models.
+The left value is `vehicle_roll_flip_20261002T184904` (former name flip_test1), the right one `…T205207` (former name flip_test2). Windows: flip 15.85-16.25 s / 6.66-7.10 s, hover 5.5-15.5 s / 4.4-6.4 s. $S_{pp}$ is the power spectrum of the predicted and $S_{mm}$ of the measured angular acceleration, $S_{pm}$ the cross spectrum, $f_c$ the power-weighted centre frequency of the band. The old model fails every criterion; `tools/sysid/tests/test_forward_check.py` (a regression test) re-checks on every run that the criteria discriminate the propulsion models.
 
 **What this check does not cover:** why the best flip scale is about 0.8 and not 1 (thrust deficit, voltage assumption, ...) is unexplained and not used. Hover 0.5-5 Hz is dominated by the controller cancelling disturbance and above 10 Hz the value moves with the treatment of repeated-timestamp IMU rows, so neither discriminates. A real-vehicle yaw check has not been done (unverified). Both roll logs are from the same vehicle on the same day.
 

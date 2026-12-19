@@ -33,7 +33,7 @@ sf hub cycle [--off-time SECONDS] [--boot [--port PORT]]
 ## 4. 試験
 
 ```bash
-cd lib && python -m pytest sfcli/commands/test_hub.py
+cd lib && python -m pytest sfcli/tests/test_hub.py
 ```
 
 subprocess をモックしており、実機・実 uhubctl は不要です。
@@ -73,7 +73,7 @@ sf hub cycle [--off-time SECONDS] [--boot [--port PORT]]
 ## 4. Tests
 
 ```bash
-cd lib && python -m pytest sfcli/commands/test_hub.py
+cd lib && python -m pytest sfcli/tests/test_hub.py
 ```
 
 Subprocess is mocked; no hardware or real uhubctl is needed.

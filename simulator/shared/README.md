@@ -14,7 +14,7 @@
 | `assets/meshes/propeller_source_photos/` | 平面形と翼断面の値の一次資料の写真 2 枚（prop_sim から内容を変えずに写した）。 |
 | `assets/meshes/tools/build_propeller.py` | 形状ファイルを作る開発用の補助スクリプト（`propeller_geometry.json` だけを読む）。 |
 | `assets/meshes/tools/verify_against_prop_sim.py` | `propeller_geometry.json` が prop_sim の値と一致することの照合（写しの確認用）。 |
-| `assets/meshes/tools/test_propeller_mesh.py` | 形状ファイルと機体の定義の整合を調べる試験（CI で動く）。 |
+| `assets/meshes/tools/tests/test_propeller_mesh.py` | 形状ファイルと機体の定義の整合を調べる試験（CI で動く）。 |
 | `assets/meshes/propeller_derived.json` | スクリプトが出す導出値（三角形数・質量・慣性・先端の高さ）。手で直さない。 |
 | `assets/meshes/parts/propeller_{fl,fr,rl,rr}.stl` | 機体の位置に置いた 4 個（表示用）。SILS の `stampfly.xml`・Genesis の URDF が読む。 |
 | `assets/meshes/parts/propeller_rotor_{ccw,cw}.stl` | 原点がハブの中心・軸が Y の回転用の形 2 個。Web の 3 次元表示（4 か所）が読んで回す。 |
@@ -38,7 +38,7 @@
 ```bash
 python3 simulator/shared/assets/meshes/tools/build_propeller.py
 python3 simulator/shared/assets/meshes/tools/build_propeller.py --out fine_ccw.stl --fidelity fine --hand ccw --pitch-offset-deg -4
-python3 -m pytest -q simulator/shared/assets/meshes/tools
+python3 -m pytest -q simulator/shared/assets/meshes/tools/tests
 ```
 
 | 項目 | 内容 |

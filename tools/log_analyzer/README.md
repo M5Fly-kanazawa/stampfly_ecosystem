@@ -185,7 +185,7 @@ sf log analyze
 | `rate_sysid.py` | `sf sysid rate-fit` | レートループ同定＋PID自動チューニング（ETFEフィット＋Nelder-Mead） |
 | `visualize_attitude_3d.py` | - （直接実行） | 姿勢の3Dアニメーション（3D姿勢軸＋オイラー角の時系列） |
 | `visualize_pose_3d.py` | - （直接実行） | 位置＋姿勢の3Dアニメーション（3D軌跡/姿勢＋上面図） |
-| `conftest.py` / `test_*.py` | - | pytest: 合成一式フィクスチャ・単体テスト |
+| `tests/`（`conftest.py`・`synthetic_log.py`・`test_*.py`） | - | pytest: 合成一式フィクスチャ・単体テスト |
 
 **廃止済み（旧CSV/JSONL形式専用だったため一式への統一で削除）:** `visualize_extended.py`、
 `visualize_telemetry.py`、`visualize_jsonl.py`、`sils_trajectory` 対応コード、
