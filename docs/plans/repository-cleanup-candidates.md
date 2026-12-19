@@ -71,7 +71,7 @@
 
 ## 6. 確認だけ必要なもの
 
-- `firmware/vehicle/test/` が CI で実行されているか
+- `firmware/vehicle/test/` が CI で実行されているか → 実行されていなかった（2026-12-19 確認）。`firmware-ci.yml` で、ファームを変えるたびに実行する
 - `analysis/scripts/eskf_replay.cpp` のビルド経路
 - `logs/` に追跡されている 1 ファイルの実体
 - `lib/stampfly/` の現行整合（C1 の前提）
