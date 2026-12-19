@@ -147,7 +147,7 @@ vehicle/
 ├── main/              # アプリエントリポイントと config.hpp
 ├── docs/              # 設計文書
 ├── examples/          # 学習用例題 01〜12（11・12 は sf app new の雛形）
-├── test/              # Unity 形式のユニットテスト
+├── test/              # PC で動く単体試験（自作の試験マクロ、make test。CI は firmware-ci.yml）
 ├── sdkconfig.defaults
 ├── NOTICE.md
 └── README.md
@@ -413,6 +413,7 @@ simulator/
 | ワークフロー | 役割 |
 |-------------|------|
 | `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト |
+| `firmware-ci.yml` | ファーム（`firmware/` の下）を変えるたびに、機体の PC 単体試験（`firmware/vehicle/test`）の実行と、機体・送信機の ESP32 向けビルド（`release.yml` と同じ ESP-IDF の版） |
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |
 | `deploy-pages.yml` | ランディングと docs サイトの配信 |
