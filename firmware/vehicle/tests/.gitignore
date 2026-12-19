@@ -1,0 +1,3 @@
+# Build tree of the host tests (cmake -S . -B build; `sf test` uses it).
+# ホスト試験のビルド先（cmake -S . -B build。`sf test` が使う）。
+build/

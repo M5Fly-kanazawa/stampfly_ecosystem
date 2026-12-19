@@ -5,17 +5,17 @@ packet (0x51): decoding, loss, out-of-order delivery, the bundle written by save
 over 127.0.0.1, and the golden wire vectors shared with the firmware's host test.
 
 The two packets are built here independently of the firmware (a mirror of data_stream_wire.hpp's
-buildStatusPacketV4() / TextLogPacketBuilder), and the firmware's host test (firmware/vehicle/test/test_main.cpp,
+buildStatusPacketV4() / TextLogPacketBuilder), and the firmware's host test (firmware/vehicle/tests/test_main.cpp,
 wire_golden_vectors_match_the_python_side) builds the same packets with the real C++ builders and compares them
-byte for byte with the files under firmware/vehicle/test/golden/. A drift on either side fails one of the two tests.
+byte for byte with the files under firmware/vehicle/tests/golden/. A drift on either side fails one of the two tests.
 ステータスパケット v4（0x4F、224 B）とテキストログのパケット（0x51）のホスト側の試験: デコード、欠落、順序の
 入れ替わり、save_bundle() が書く一式、127.0.0.1 上のループバック取得、ファームのホスト試験と共有する電文の
 基準ベクトル。
 
 2 つのパケットはファームとは独立にここで組み立て（data_stream_wire.hpp の buildStatusPacketV4() /
-TextLogPacketBuilder の写し）、ファームのホスト試験（firmware/vehicle/test/test_main.cpp の
+TextLogPacketBuilder の写し）、ファームのホスト試験（firmware/vehicle/tests/test_main.cpp の
 wire_golden_vectors_match_the_python_side）は本物の C++ ビルダーで同じパケットを組み、
-firmware/vehicle/test/golden/ のファイルとバイト単位で比較する。どちらか片側がずれれば、2 つの試験の一方が落ちる。
+firmware/vehicle/tests/golden/ のファイルとバイト単位で比較する。どちらか片側がずれれば、2 つの試験の一方が落ちる。
 
 Usage:
     pytest test_udp_capture_text_log.py
@@ -36,7 +36,7 @@ import udp_capture  # noqa: E402
 
 import sflog  # noqa: E402
 
-GOLDEN_DIR = Path(__file__).resolve().parents[2] / "firmware" / "vehicle" / "test" / "golden"
+GOLDEN_DIR = Path(__file__).resolve().parents[2] / "firmware" / "vehicle" / "tests" / "golden"
 
 
 def _xor(data: bytes) -> int:
