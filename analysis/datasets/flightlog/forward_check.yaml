@@ -49,7 +49,7 @@ criteria:
     why: "5-10 Hz delay: R_out 4.2-4.4 ms, old 14.4 ms / R_out 4.2-4.4 ms、旧 14.4 ms"
 
 # Self-consistency of the Python forward model against the SILS plant's own truth
-# (same method and tolerances as tools/sysid/test_forward_model.py).
+# (same method and tolerances as tools/sysid/tests/test_forward_model.py).
 # Python 順モデルが SILS プラント自身の真値と一致することの確認
 # (方法・許容値は test_forward_model.py と同じ)。
 self_consistency:
