@@ -25,7 +25,7 @@
 # 0.42 s before the contact and the contact is faster. The test was already on a cliff edge: with the start of the descent shifted by +-0.3 s (D dwell 3400-5000 ms),
 # merge ON took the dead-zone path in only 1 of 6 runs (the others: 3.0-3.3 G impact, 0.267 m/s in all), merge OFF in 0 of 6 (4.05-4.33 G, 0.338-0.343 m/s). The real flight 14
 # (merge off) also ended its landing by the impact detection. The dead-zone detection logic is held by the host tests `land_dead_zone_*` (4 tests in
-# firmware/vehicle/test/test_main.cpp), independent of SILS. A fix belongs to a review of the landing (simulation-policy.md backlog #27), not to this scenario;
+# firmware/vehicle/tests/test_main.cpp), independent of SILS. A fix belongs to a review of the landing (simulation-policy.md backlog #27), not to this scenario;
 # the lines are NOT moved because they would only restate today's SILS result.
 # 既知の不合格（xfail）。2026-11-23 に印を付けた。下向き ToF のヒストグラム併合を切ると、接地は 3 G の衝撃検出（「Impact detected: 3.5G」、16.072 s、接触の 0.01 s 後、
 # 緊急 DISARM）で終わり、「Landing detected (ToF dead zone」は出ない（21 判定のうち 3 つが不合格: その文字の記録と `order` 2 行。数値の線は合格のまま、[16,19] の alt_max = 0.0425 < 0.05）。
@@ -33,7 +33,7 @@
 # 原因: 併合ありの ToF の遅れが、着地アシスト（推定の高さが 0.15 m 未満で推力の上限を 1 s かけて 0.7 倍へ絞る）の開始を真の高さ 0.121 m まで遅らせていた。併合なしは 0.164 m で始まり、
 # 接触の前に 0.42 s でなく 0.57 s 効くので接触が速い。この試験は変更前から、経路が切り替わる境界の条件だった: 降下の開始を ±0.3 s ずらす（D の滞留 3400〜5000 ms）と、併合ありで不感帯の経路は
 # 6 本中 1 本だけ（残りは 3.0〜3.3 G の衝撃、接触速度は全て 0.267 m/s）、併合なしは 0 本（4.05〜4.33 G、0.338〜0.343 m/s）。実機の飛行 14（併合なし）も着陸は衝撃の検出で終わった。
-# 不感帯の検出の論理は、SILS と独立にホスト試験 `land_dead_zone_*`（firmware/vehicle/test/test_main.cpp の 4 本）が確認する。直すのは着陸の見直しの中（simulation-policy.md のバックログ #27）で、
+# 不感帯の検出の論理は、SILS と独立にホスト試験 `land_dead_zone_*`（firmware/vehicle/tests/test_main.cpp の 4 本）が確認する。直すのは着陸の見直しの中（simulation-policy.md のバックログ #27）で、
 # このシナリオではない。線は動かさない: 今日の SILS の結果を書き直すだけになるため。
 xfail: soft-touchdown landing now ends by the 3 G impact detection, not the dead-zone path, once the ToF reading no longer lags (contact 0.338 vs 0.269 m/s); it was on a cliff edge before the change; the detection logic is held by the host tests land_dead_zone_* (simulation-policy backlog #27)
 exit 0

@@ -20,7 +20,7 @@ BIN = "/tmp/eskf_replay"
 
 
 def build():
-    inc = ["firmware/vehicle/test",
+    inc = ["firmware/vehicle/tests",
            "firmware/vehicle/components/sf_math/include",
            "firmware/vehicle/components/sf_estimator_eskf/include",
            "firmware/vehicle/components/sf_core/include"]

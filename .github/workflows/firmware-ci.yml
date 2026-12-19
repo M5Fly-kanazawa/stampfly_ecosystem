@@ -18,6 +18,9 @@ on:
     branches: [main]
     paths: &firmware_paths
       - 'firmware/**'
+      # The host unit tests compile against the SILS ESP-IDF shims
+      # 単体試験は SILS の ESP-IDF の代わりのヘッダを使ってコンパイルする
+      - 'simulator/sils/compat/**'
       - '.github/workflows/firmware-ci.yml'
   pull_request:
     paths: *firmware_paths
@@ -41,12 +44,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Build every test program and run them all; make stops with a non-zero
-      # exit code at the first failing program.
-      # 全試験プログラムをビルドして全部実行する。失敗したプログラムがあれば make は
-      # 0 以外の終了コードで止まる。
-      - name: Build and run firmware/vehicle/test
-        run: make -C firmware/vehicle/test -j"$(nproc)" test
+      # The same steps as `sf test` (lib/sfcli/commands/run_tests.py), without installing sf:
+      # configure (GoogleTest v1.15.2 is fetched by URL and SHA256), build every test program, run them all with CTest.
+      # `sf test` と同じ手順（sf は導入しない）: 構成（GoogleTest v1.15.2 は URL と SHA256 で取得）、
+      # 全試験プログラムのビルド、CTest で全部実行。
+      - name: Configure firmware/vehicle/tests
+        run: cmake -S firmware/vehicle/tests -B firmware/vehicle/tests/build
+
+      - name: Build firmware/vehicle/tests
+        run: cmake --build firmware/vehicle/tests/build -j"$(nproc)"
+
+      # ctest exits non-zero when any test fails; --output-junit writes the per-test result file
+      # (relative paths are relative to the build directory).
+      # 失敗した試験が 1 つでもあれば ctest は 0 以外で終わる。--output-junit は試験ごとの結果ファイルを書く
+      # （相対パスはビルド先からの相対）。
+      - name: Run firmware/vehicle/tests
+        run: ctest --test-dir firmware/vehicle/tests/build --output-on-failure -j"$(nproc)" --output-junit ctest-junit.xml
+
+      # Keep the result file even when a test failed.
+      # 試験が失敗しても結果ファイルは残す。
+      - name: Upload the test result file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-unit-test-results
+          path: firmware/vehicle/tests/build/ctest-junit.xml
+          if-no-files-found: warn
 
   esp32-build:
     name: ESP32 build (${{ matrix.target }})
