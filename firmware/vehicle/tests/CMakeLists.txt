@@ -294,12 +294,15 @@ sf_add_test(test_calibration_nvs
 
 # Notify: LED colour and blink per state, mode, battery and ToF warnings; buzzer sound per event; boot mute window.
 # Notify: 状態・モード・電池・ToF 警告ごとの LED の色と点滅、イベントごとのブザー音、起動ミュート窓。
+# task_halt.cpp supplies vTaskDelay(), which the host queue shim calls when Notify reads an empty queue.
+# task_halt.cpp は vTaskDelay() を与える。Notify が空のキューを読むと、ホスト用のキューの代用がこれを呼ぶ。
 sf_add_test(test_notify
     SOURCES test_notify.cpp
         ${COMPONENTS}/sf_notify/notify.cpp
         ${COMPONENTS}/sf_core/params.cpp
         mocks/led_seam.cpp
         mocks/buzzer_seam.cpp
+        mocks/task_halt.cpp
         ${SILS_SHIMS}
     INCLUDES ${INCLUDES_SILS}
         ${COMPONENTS}/sf_notify/include
