@@ -147,7 +147,7 @@ vehicle/
 ├── main/              # アプリエントリポイントと config.hpp
 ├── docs/              # 設計文書
 ├── examples/          # 学習用例題 01〜12（11・12 は sf app new の雛形）
-├── tests/             # PC で動く単体試験（GoogleTest + CMake、`sf test`。CI は firmware-ci.yml）
+├── tests/             # PC で動く単体試験（GoogleTest + CMake、`sf test`。CI は firmware-ci.yml）。mocks/ は HAL を gMock の偽物に差し替えるファイル
 ├── sdkconfig.defaults
 ├── NOTICE.md
 └── README.md
@@ -350,7 +350,7 @@ lib/
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。
   コマンド実装は `lib/sfcli/commands/`、新コマンドの追加手順は `docs/contributing/adding-sf-commands.md`
-- `sf test`（`lib/sfcli/commands/run_tests.py`。pytest に拾われないよう `test.py` にしない）は、`firmware/vehicle/tests/` の PC 単体試験（GoogleTest）を cmake + ctest で実行する。単体試験を持つのは今のところ vehicle だけ。CI の unit-tests ジョブ（§14）は同じ手順を cmake と ctest で直接行う
+- `sf test`（`lib/sfcli/commands/run_tests.py`。pytest に拾われないよう `test.py` にしない）は、`firmware/vehicle/tests/` の PC 単体試験（GoogleTest）を cmake + ctest で実行する。単体試験を持つのは今のところ vehicle だけ。CI の unit-tests ジョブ（§14）は同じ手順を cmake と ctest で直接行う。HAL を使う部品（actuator・notify・calibration など）の試験は、実物のドライバの .cpp の代わりに `tests/mocks/` の差し替え用の .cpp をリンクする。そのファイルが HAL のクラスのメンバ関数（または ESP-IDF の C 関数）を定義し、呼び出しを gMock（GoogleTest に付属する、偽物の部品を作るライブラリ）の偽物に渡す。SILS の `simulator/sils/sim_hal/` と同じリンク時の差し替えなので、ファームのソースは変えない
 - 利用者向けの二本柱（§1）: `sf app`（プログラミングツール）と `sf lesson`（教育補助ツール）。
   `sf lesson` は現在 `firmware/workshop/lessons/`（`lesson_manifest.yaml`）の L0 レッスンに結び付いているが、
   レッスンの置き場と階層に依存しない道具にし、全階層のレッスンを扱えるようにする。`sf competition` は講習会の競技運営を担う
