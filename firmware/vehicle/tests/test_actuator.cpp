@@ -9,7 +9,7 @@
 /**
  * @file test_actuator.cpp
  * @brief Host tests of the Actuator: what it tells the motor HAL, and the mixer it applies on the way
- *        Actuator のホスト試験: モータの HAL に何を伝えるかと、その途中で通すミキサー
+ *        Actuator のホスト試験: モータの HAL に何を伝えるかと、その途中で通すミキサ
  *
  * actuator.cpp is compiled unmodified. The motor HAL is replaced at link time by mocks/motor_driver_seam.cpp, which
  * forwards every call to a gMock object (MotorDriverMock), so the tests can check which HAL functions are called, with
@@ -17,18 +17,19 @@
  * motor driver only stores the duties. The topics come from sf_core/params.cpp and the clock and log from the SILS
  * shims, as in test_failsafe.cpp.
  * actuator.cpp は無改変でコンパイルする。モータの HAL はリンク時に mocks/motor_driver_seam.cpp に差し替え、すべての
- * 呼び出しを gMock の偽物（MotorDriverMock）に渡す。これで、どの HAL の関数が、どの引数で、何回、どの順に呼ばれたかを
- * 調べられ、HAL をわざと失敗させられる。SILS はこれらの呼び出しを見ない（SILS のモータドライバは duty を保存するだけ）。
+ * 呼び出しを gMock のモック（MotorDriverMock。呼び出しを記録し、戻り値を指定できる代替オブジェクト）に渡す。
+ * これで、どの HAL の関数が、どの引数で、何回、どの順に呼ばれたかを
+ * 調べられ、HAL をわざと失敗させられる。SILS ではこれらの呼び出しを確認できない（SILS のモータドライバは duty を保存するだけ）。
  * トピックは sf_core/params.cpp から、時計とログは SILS のシムから取る（test_failsafe.cpp と同じ）。
  *
  * The mock is a StrictMock: a HAL call that a test did not expect fails the test. That is how "arm() twice reaches the
  * HAL once" and "disarm() before arm() reaches nothing" are checked.
- * 偽物は StrictMock にする: 試験が期待していない HAL の呼び出しは試験を失敗にする。「arm() を 2 回呼んでも HAL に
+ * モックは StrictMock にする: 試験が期待していない HAL の呼び出しは試験を失敗にする。「arm() を 2 回呼んでも HAL に
  * 届くのは 1 回」「arm() の前の disarm() はどこにも届かない」はこれで確かめる。
  *
  * The mixer cases compare duties with each other (which motor is faster, the ratio between two battery voltages) and
  * do not repeat the motor constants of actuator.cpp, so they keep holding when the motor curve is re-identified.
- * ミキサーの場合は duty 同士を比べる（どのモータが速いか、2 つの電池電圧での比）。actuator.cpp のモータ定数は
+ * ミキサの場合は duty 同士を比べる（どのモータが速いか、2 つの電池電圧での比）。actuator.cpp のモータ定数は
  * 書き写さないので、モータ曲線を同定し直しても成り立つ。
  *
  * @design detailed_design.md §8 — Non-finite number monitor, exit guard (sf::guardMotorDuties)   [OK]
@@ -185,7 +186,7 @@ protected:
 
     /// Run one mixer cycle for `command` at `volts` and return the duties that reached the HAL. Also checks that the
     /// same duties were published on actuator_motor.
-    /// `command` と `volts` でミキサーを 1 周期実行し、HAL に届いた duty を返す。同じ duty が actuator_motor に
+    /// `command` と `volts` でミキサを 1 周期実行し、HAL に届いた duty を返す。同じ duty が actuator_motor に
     /// 発行されたことも確かめる。
     Duties mix(const ControlOutput& command, float volts)
     {
@@ -317,7 +318,7 @@ TEST_F(ActuatorFixture, NothingReachesAHalThatIsNotInitialized)
 /// cycle once at the mixer output and once at the motor command (it counts cycles, not motors), and names the mixer
 /// output as the first boundary that saw it.
 /// NaN のトルクは全モータを有限でなくする: HAL とトピックは 4 つとも duty 0 を受け取る。モニタはその周期を、
-/// ミキサーの出力で 1 回、モータ指令で 1 回数え（数えるのはモータでなく周期）、最初に検出した境界をミキサーの
+/// ミキサの出力で 1 回、モータ指令で 1 回数え（数えるのはモータでなく周期）、最初に検出した境界をミキサの
 /// 出力とする。
 TEST_F(ArmedActuator, NaNTorqueDrivesEveryMotorWithZero)
 {
@@ -331,10 +332,10 @@ TEST_F(ArmedActuator, NaNTorqueDrivesEveryMotorWithZero)
 }
 
 /// An infinite yaw torque sends +infinity to the two CCW motors and -infinity to the two CW motors. The upper limit
-/// alone would turn +infinity into full throttle (duty 1); the guard remembers those two motors before the limits and
+/// alone would turn +infinity into full throttle (duty 1); the guard records those two motors before the limits and
 /// zeroes them. The CW motors end at 0 through the "no negative thrust" rule. The cycle is counted at both boundaries.
 /// 無限大のヨートルクは、CCW の 2 モータに +無限大、CW の 2 モータに -無限大を送る。上限だけなら +無限大は全開
-/// （duty 1）になってしまう。保護は上下限の前にその 2 モータを覚えて 0 にする。CW のモータは「負の推力なし」の規則で
+/// （duty 1）になってしまう。保護は上下限の前にその 2 モータを記録して 0 にする。CW のモータは「負の推力なし」の規則で
 /// 0 になる。その周期は両方の境界で数える。
 TEST_F(ArmedActuator, InfiniteYawTorqueIsNotTurnedIntoFullThrottle)
 {
@@ -351,7 +352,7 @@ TEST_F(ArmedActuator, InfiniteYawTorqueIsNotTurnedIntoFullThrottle)
 // ---------------------------------------------------------------------------
 
 /// applyTestDuties() arms the HAL once and writes the raw duties without the mixer; a NaN duty becomes 0.
-/// applyTestDuties() は HAL を 1 回 ARM し、ミキサーを通さずに生の duty を書く。NaN の duty は 0 になる。
+/// applyTestDuties() は HAL を 1 回 ARM し、ミキサを通さずに生の duty を書く。NaN の duty は 0 になる。
 TEST_F(ActuatorFixture, BenchTestArmsOnceAndWritesRawDuties)
 {
     initHal(ESP_OK);
@@ -370,7 +371,7 @@ TEST_F(ActuatorFixture, BenchTestArmsOnceAndWritesRawDuties)
 }
 
 // ---------------------------------------------------------------------------
-// The mixer (detailed_design.md, actuator.hpp; architecture.md INV-5) / ミキサー
+// The mixer (detailed_design.md, actuator.hpp; architecture.md INV-5) / ミキサ
 // ---------------------------------------------------------------------------
 
 /// Thrust alone gives the same duty on all four motors, inside (0, 1).
@@ -408,7 +409,7 @@ TEST_F(ArmedActuator, PositivePitchTorqueSpeedsUpTheFrontMotors)
 }
 
 /// A positive yaw torque (nose right, body FRD) speeds up the CCW motors (FR, RL): their drag turns the body clockwise.
-/// 正のヨートルク（機首右、機体 FRD）は CCW のモータ（FR、RL）を速める。その反トルクが機体を時計回りに回す。
+/// 正のヨートルク（機首右、機体 FRD）は CCW のモータ（FR、RL）を速める。その反作用トルクが機体を時計回りに回す。
 TEST_F(ArmedActuator, PositiveYawTorqueSpeedsUpTheCcwMotors)
 {
     const Duties duty = mix(makeCommand(kHoverThrustN, 0.0f, 0.0f, kYawTorqueNm), kChargedVoltage);
@@ -421,7 +422,7 @@ TEST_F(ArmedActuator, PositiveYawTorqueSpeedsUpTheCcwMotors)
 
 /// The motor curve gives a voltage; the duty is that voltage over the battery voltage. A lower battery therefore needs
 /// a proportionally higher duty for the same thrust.
-/// モータ曲線は電圧を与え、duty はその電圧を電池電圧で割ったもの。電池が下がれば、同じ推力に比例して高い duty が要る。
+/// モータ曲線は電圧を与え、duty はその電圧を電池電圧で割ったもの。電池電圧が下がれば、同じ推力のために電圧に反比例して高い duty が要る。
 TEST_F(ArmedActuator, DutyScalesInverselyWithTheBatteryVoltage)
 {
     const ControlOutput hover = makeCommand(kHoverThrustN, 0.0f, 0.0f, 0.0f);

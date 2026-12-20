@@ -18,8 +18,8 @@
  *
  * The HAL keeps one fact itself: isInitialized() is an inline getter of `initialized_`, which the test cannot
  * forward. init() sets it from the mock's answer, as the real driver does (true only after a successful init).
- * HAL は 1 つの事実を自分で持つ: isInitialized() は `initialized_` を返すインライン関数で、試験からは渡し先を
- * 変えられない。init() が偽物の答えからそれを設定する。実物のドライバと同じく、init が成功したときだけ true。
+ * HAL は 1 つの状態を自身で保持する: isInitialized() は `initialized_` を返すインライン関数で、試験からは渡し先を
+ * 変えられない。init() がモックの返す値からそれを設定する。実物のドライバと同じく、init が成功したときだけ true。
  *
  * @design hardware_init.md §6 — HAL connection rules (construct, then init with a Config)   [OK]
  * @design coding_and_education.md §2 — Bilingual comments                                 [OK]
@@ -36,7 +36,7 @@ namespace {
 sf::test::MotorDriverMock* g_motor_driver_mock = nullptr;
 
 // The installed mock, or nullptr after recording a test failure.
-// 登録された偽物。無ければ試験の失敗を記録して nullptr を返す。
+// 登録されたモック。無ければ試験の失敗を記録して nullptr を返す。
 sf::test::MotorDriverMock* installedMock()
 {
     if (g_motor_driver_mock == nullptr) {
@@ -63,7 +63,7 @@ namespace stampfly {
 esp_err_t MotorDriver::init(const Config& config)
 {
     // Keep the configuration and the initialized fact the way the real driver does.
-    // 実物のドライバと同じく、設定と初期化済みの事実を持つ。
+    // 実物のドライバと同じく、設定と初期化済みかどうかの状態を保持する。
     config_ = config;
     sf::test::MotorDriverMock* mock = installedMock();
     const esp_err_t result = (mock != nullptr) ? mock->init(config) : ESP_FAIL;

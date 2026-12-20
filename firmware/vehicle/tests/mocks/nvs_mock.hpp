@@ -9,7 +9,8 @@
 /**
  * @file nvs_mock.hpp
  * @brief gMock stand-in for the ESP-IDF NVS C functions that CalibrationMgr calls
- *        CalibrationMgr が呼ぶ ESP-IDF の NVS の C 関数の代わりになる gMock の偽物
+ *        CalibrationMgr が呼ぶ ESP-IDF の NVS の C 関数の代わりになる gMock のモック
+ *        （呼び出しを記録し、戻り値を指定できる代替オブジェクト）
  *
  * The NVS API is a set of C functions, so there is nothing to derive from. The test program links nvs_seam.cpp
  * instead of the SILS in-memory shim (simulator/sils/compat/nvs_shim.cpp, which always succeeds): the seam defines
@@ -43,7 +44,7 @@ namespace test {
 
 /// The NVS calls CalibrationMgr makes. get_blob receives the caller's buffer and its capacity (*length) and the
 /// mock writes the blob and the stored length through them, as the real function does.
-/// CalibrationMgr が行う NVS の呼び出し。get_blob は呼び出し側のバッファとその容量（*length）を受け取り、偽物が
+/// CalibrationMgr が行う NVS の呼び出し。get_blob は呼び出し側のバッファとその容量（*length）を受け取り、モックが
 /// 実物と同じくそこへ blob と保存されている長さを書く。
 class NvsMock {
 public:
@@ -55,11 +56,11 @@ public:
 };
 
 /// Point the seam at `mock` (nullptr removes it). A call that reaches the seam with no mock installed fails the test.
-/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。偽物が無いときに届いた呼び出しは試験を失敗にする。
+/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。モックが無いときに届いた呼び出しは試験を失敗にする。
 void installNvsMock(NvsMock* mock);
 
 /// Installs a mock for the lifetime of this object.
-/// このオブジェクトが生きている間だけ偽物を登録する。
+/// このオブジェクトが存在する間だけモックを登録する。
 class ScopedNvsMock {
 public:
     explicit ScopedNvsMock(NvsMock& mock) { installNvsMock(&mock); }

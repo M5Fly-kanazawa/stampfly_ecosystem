@@ -26,7 +26,7 @@
  * The exception leaves through an extern "C" function: GCC and Clang allow that; MSVC needs /EHs instead of /EHsc.
  * 試験プログラムで vTaskDelay() を呼ぶほかのものは、ホスト用のキューとセマフォの代用
  * （simulator/sils/compat/freertos/queue.h、semphr.h）だけ: キューが空なら 1 tick 待ってもう一度確かめる。ホストには
- * スケジューラが無いのでその待ちはすぐに戻り、代用はそのとおりキューを空と答える。task_halt.cpp は、ほかの
+ * スケジューラが無いのでその待ちはすぐに戻り、代用はそのとおりキューを空として返す。task_halt.cpp は、ほかの
  * vTaskDelay() の呼び出しがすべてこのような有限の待ちであるプログラムにだけリンクする。
  * 例外は extern "C" の関数を通って抜ける。GCC と Clang はこれを許す。MSVC では /EHsc でなく /EHs が要る。
  *

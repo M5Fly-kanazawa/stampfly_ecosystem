@@ -19,9 +19,9 @@
  * The HAL keeps two facts itself. getBrightness() is an inline getter of `brightness_`, so setBrightness() stores the
  * value as the real driver does (Notify scales colours by getBrightness()). The strip's GPIO is kept in `config_` so
  * that each forwarded call names the strip.
- * HAL は 2 つの事実を自分で持つ。getBrightness() は `brightness_` を返すインライン関数なので、setBrightness() は
- * 実物のドライバと同じく値を保存する（Notify は getBrightness() で色を縮める）。ストリップの GPIO は `config_` に
- * 持ち、渡す各呼び出しでストリップを名指しする。
+ * HAL は 2 つの状態を自身で保持する。getBrightness() は `brightness_` を返すインライン関数なので、setBrightness() は
+ * 実物のドライバと同じく値を保存する（Notify は getBrightness() の値を色に掛ける）。ストリップの GPIO は `config_` に
+ * 保持し、渡す各呼び出しでストリップを指定する。
  *
  * @design hardware_init.md §6 — HAL connection rules (construct, then init with a Config)   [OK]
  * @design coding_and_education.md §2 — Bilingual comments                                 [OK]
@@ -38,7 +38,7 @@ namespace {
 sf::test::LedMock* g_led_mock = nullptr;
 
 // The installed mock, or nullptr after recording a test failure.
-// 登録された偽物。無ければ試験の失敗を記録して nullptr を返す。
+// 登録されたモック。無ければ試験の失敗を記録して nullptr を返す。
 sf::test::LedMock* installedMock()
 {
     if (g_led_mock == nullptr) {
@@ -65,7 +65,7 @@ namespace stampfly {
 esp_err_t LED::init(const Config& config)
 {
     // Keep the configuration and the brightness default, as a fresh real driver does.
-    // 設定を持つ。輝度は新しい実物のドライバと同じ既定値に戻す。
+    // 設定を保持する。輝度は新しい実物のドライバと同じ既定値に戻す。
     config_ = config;
     brightness_ = 32;
     sf::test::LedMock* mock = installedMock();

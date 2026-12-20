@@ -14,7 +14,7 @@
  * Linked instead of simulator/sils/compat/nvs_shim.cpp (never both: the symbols would be defined twice). The
  * declarations come from the SILS nvs.h. Without an installed mock a call fails the test and returns ESP_FAIL.
  * simulator/sils/compat/nvs_shim.cpp の代わりにリンクする（両方は不可。シンボルが二重定義になる）。宣言は SILS の
- * nvs.h から取る。偽物が無いときの呼び出しは試験を失敗にし、ESP_FAIL を返す。
+ * nvs.h から取る。モックが無いときの呼び出しは試験を失敗にし、ESP_FAIL を返す。
  *
  * @design hardware_init.md §6 — HAL connection rules                       [OK]
  * @design coding_and_education.md §2 — Bilingual comments                 [OK]
@@ -31,7 +31,7 @@ namespace {
 sf::test::NvsMock* g_nvs_mock = nullptr;
 
 // The installed mock, or nullptr after recording a test failure.
-// 登録された偽物。無ければ試験の失敗を記録して nullptr を返す。
+// 登録されたモック。無ければ試験の失敗を記録して nullptr を返す。
 sf::test::NvsMock* installedMock()
 {
     if (g_nvs_mock == nullptr) {

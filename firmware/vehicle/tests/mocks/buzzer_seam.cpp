@@ -18,7 +18,7 @@
  *
  * The HAL keeps one fact itself: isMuted() is an inline getter of `muted_`, so setMuted() stores the value as the real
  * driver does.
- * HAL は 1 つの事実を自分で持つ: isMuted() は `muted_` を返すインライン関数なので、setMuted() は実物のドライバと
+ * HAL は 1 つの状態を自身で保持する: isMuted() は `muted_` を返すインライン関数なので、setMuted() は実物のドライバと
  * 同じく値を保存する。
  *
  * @design hardware_init.md §6 — HAL connection rules (construct, then init with a Config)   [OK]
@@ -36,7 +36,7 @@ namespace {
 sf::test::BuzzerMock* g_buzzer_mock = nullptr;
 
 // The installed mock, or nullptr after recording a test failure.
-// 登録された偽物。無ければ試験の失敗を記録して nullptr を返す。
+// 登録されたモック。無ければ試験の失敗を記録して nullptr を返す。
 sf::test::BuzzerMock* installedMock()
 {
     if (g_buzzer_mock == nullptr) {

@@ -16,12 +16,12 @@
  * size, and check that the handle is closed on every path. The in-memory NVS shim of the SILS always succeeds and
  * is therefore NOT linked here; only the clock and the log come from the SILS shims.
  * calibration.cpp は無改変でコンパイルする。NVS の C 関数はリンク時に mocks/nvs_seam.cpp に差し替え、すべての呼び出しを
- * gMock の偽物（NvsMock）に渡す。これで NVS をわざと失敗させ、選んだ大きさの blob を返し、どの経路でもハンドルが閉じられる
+ * gMock のモック（NvsMock。呼び出しを記録し、戻り値を指定できる代替オブジェクト）に渡す。これで NVS をわざと失敗させ、選んだ大きさの blob を返し、どの経路でもハンドルが閉じられる
  * ことを調べられる。SILS のインメモリ NVS のシムは常に成功するので、ここではリンクしない。時計とログだけ SILS のシムから取る。
  *
  * The mock is a StrictMock: an NVS call that a test did not expect fails the test. saveToNvs() is not tested: the
  * product has no caller of it (persistence is not wired, see the log line in CalibrationMgr::init()).
- * 偽物は StrictMock にする: 試験が期待していない NVS の呼び出しは試験を失敗にする。saveToNvs() は試験しない。
+ * モックは StrictMock にする: 試験が期待していない NVS の呼び出しは試験を失敗にする。saveToNvs() は試験しない。
  * 製品に呼び出し元が無い（永続化は未配線。CalibrationMgr::init() のログの行を参照）。
  *
  * @design detailed_design.md §3 note 10 — Calibration loaded from NVS once per boot; no saved data is normal   [OK]
@@ -61,7 +61,7 @@ constexpr const char* kNamespace = "sf_cal";
 constexpr const char* kKey       = "cal_data";
 
 // The handle the mock hands out from nvs_open.
-// 偽物が nvs_open で渡すハンドル。
+// モックが nvs_open で渡すハンドル。
 constexpr nvs_handle_t kHandle = 7;
 
 /// A calibration that differs from zero in every field, as a saved one would.
@@ -83,8 +83,8 @@ CalibrationData savedCalibration()
 
 /// The nvs_get_blob answer of a stored blob: copy `size` bytes of `blob` into the caller's buffer, report `size` as
 /// the stored length, and return ESP_OK. `blob` must stay alive for the test.
-/// 保存された blob に対する nvs_get_blob の答え: `blob` の `size` バイトを呼び出し側のバッファへ写し、保存されている
-/// 長さとして `size` を報告して ESP_OK を返す。`blob` は試験の間、生きていなければならない。
+/// 保存された blob に対する nvs_get_blob の応答: `blob` の `size` バイトを呼び出し側のバッファへ写し、保存されている
+/// 長さとして `size` を報告して ESP_OK を返す。`blob` は試験の間、破棄されずに残っていなければならない。
 auto storedBlob(const CalibrationData& blob, size_t size)
 {
     return [&blob, size](nvs_handle_t, const char*, void* out_value, size_t* length) {
@@ -159,9 +159,9 @@ TEST_F(CalibrationNvsFixture, BlobOfTheWrongSizeIsRejectedAndTheHandleIsClosed)
 
 /// A blob of the right size whose valid flag is false is not taken as a calibration. Through init() the data ends
 /// up all zero.
-/// Why: valid = false is how a saved record says "not measured"; it must not be applied.
+/// Why: valid = false is how a saved record indicates "not measured"; it must not be applied.
 /// 大きさが正しくても valid が false の blob は、校正として採用されない。init() を通すと、データはすべてゼロになる。
-/// なぜ: valid = false は、保存された記録が「測っていない」と言う方法。適用してはならない。
+/// なぜ: valid = false は、保存された記録が「測っていない」ことを示す方法。適用してはならない。
 TEST_F(CalibrationNvsFixture, BlobWithValidFalseIsNotTaken)
 {
     CalibrationData stored = savedCalibration();
@@ -197,9 +197,9 @@ TEST_F(CalibrationNvsFixture, LoadFromNvsReturnsFalseForValidFalseBlob)
 }
 
 /// A good blob is restored field by field, and the handle is opened, read and closed exactly once, in that order.
-/// Why: the restored biases are applied to every reading of the flight; a leaked handle would exhaust NVS.
+/// Why: the restored biases are applied to every reading of the flight; a handle left open would exhaust NVS.
 /// 正しい blob は項目ごとに復元され、ハンドルはちょうど 1 回、開く・読む・閉じるの順で扱われる。
-/// なぜ: 復元したバイアスは飛行中のすべての読みに適用される。ハンドルを漏らすと NVS を使い果たす。
+/// なぜ: 復元したバイアスは飛行中のすべての読みに適用される。閉じずに残したハンドルは NVS を使い果たす。
 TEST_F(CalibrationNvsFixture, GoodBlobIsRestoredExactlyAndTheHandleClosedOnce)
 {
     const CalibrationData stored = savedCalibration();
@@ -221,9 +221,9 @@ TEST_F(CalibrationNvsFixture, GoodBlobIsRestoredExactlyAndTheHandleClosedOnce)
 }
 
 /// When nvs_get_blob fails after a successful open, loadFromNvs() returns false and the handle is still closed.
-/// Why: the key is absent until a calibration is saved; the handle must not leak on that normal path.
+/// Why: the key is absent until a calibration is saved; the handle must not be left open on that normal path.
 /// 開くのに成功した後で nvs_get_blob が失敗すると、loadFromNvs() は false を返し、ハンドルはそれでも閉じられる。
-/// なぜ: 校正を保存するまでキーは無い。その通常の経路でハンドルを漏らしてはならない。
+/// なぜ: 校正を保存するまでキーは無い。その通常の経路でハンドルを閉じずに残してはならない。
 TEST_F(CalibrationNvsFixture, GetBlobFailureReturnsFalseAndStillClosesTheHandle)
 {
     for (const esp_err_t error : {ESP_ERR_NVS_NOT_FOUND, ESP_FAIL}) {

@@ -9,7 +9,8 @@
 /**
  * @file buzzer_mock.hpp
  * @brief gMock stand-in for the buzzer HAL (stampfly::Buzzer)
- *        ブザーの HAL（stampfly::Buzzer）の代わりになる gMock の偽物
+ *        ブザーの HAL（stampfly::Buzzer）の代わりになる gMock のモック
+ *        （呼び出しを記録し、戻り値を指定できる代替オブジェクト）
  *
  * stampfly::Buzzer is a concrete class with no virtual functions. The test program links buzzer_seam.cpp in place of
  * sf_hal_buzzer/buzzer.cpp; the seam defines the Buzzer member functions that Notify calls and forwards each call to
@@ -54,11 +55,11 @@ public:
 };
 
 /// Point the seam at `mock` (nullptr removes it). A call that reaches the seam with no mock installed fails the test.
-/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。偽物が無いときに届いた呼び出しは試験を失敗にする。
+/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。モックが無いときに届いた呼び出しは試験を失敗にする。
 void installBuzzerMock(BuzzerMock* mock);
 
 /// Installs a mock for the lifetime of this object.
-/// このオブジェクトが生きている間だけ偽物を登録する。
+/// このオブジェクトが存在する間だけモックを登録する。
 class ScopedBuzzerMock {
 public:
     explicit ScopedBuzzerMock(BuzzerMock& mock) { installBuzzerMock(&mock); }

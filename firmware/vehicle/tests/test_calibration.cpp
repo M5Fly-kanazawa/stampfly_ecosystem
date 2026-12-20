@@ -248,7 +248,7 @@ TEST_F(CalibrationFixture, OneSampleShortOfTheWindowDoesNotComplete)
 /// Why: averaging through motion gives a garbage bias; the result must not depend on when the craft was set down.
 /// 窓の途中のジャイロのスパイクは、それ以前のサンプルを捨てる。校正はスパイクから少なくとも N サンプル後に完了し、
 /// バイアスはスパイク後のサンプルだけの平均になる。
-/// なぜ: 動きを平均するとバイアスがゴミになる。結果は、機体をいつ置いたかに依存してはならない。
+/// なぜ: 動きを平均するとバイアスが当てにならない値になる。結果は、機体をいつ置いたかに依存してはならない。
 TEST_F(CalibrationFixture, GyroSpikeDiscardsTheSamplesBeforeIt)
 {
     constexpr uint32_t kBeforeSpike = kWindowSamples / 2;
@@ -283,7 +283,7 @@ TEST_F(CalibrationFixture, GyroSpikeDiscardsTheSamplesBeforeIt)
 /// An accelerometer norm spike (a knock) in the middle of the window also discards the samples before it.
 /// Why: the gate watches |accel| as well as |gyro|; a bump moves the craft without much rotation.
 /// 窓の途中の加速度ノルムのスパイク（ぶつけられた）も、それ以前のサンプルを捨てる。
-/// なぜ: 判定は |gyro| だけでなく |accel| も見る。ぶつけられても回転は小さいことがある。
+/// なぜ: 判定は |gyro| だけでなく |accel| も参照する。ぶつけられても回転は小さいことがある。
 TEST_F(CalibrationFixture, AccelNormSpikeDiscardsTheSamplesBeforeIt)
 {
     constexpr uint32_t kBeforeSpike = kWindowSamples / 2;
@@ -414,12 +414,12 @@ TEST_F(CalibrationFixture, LevelOffsetMatchesKnownRollAndPitch)
     }
 }
 
-/// Calling startGyroCal() in the middle of a run starts a clean window: the new target count applies, nothing of the
+/// Calling startGyroCal() in the middle of a run starts a fresh window: the new target count applies, nothing of the
 /// earlier samples is kept, and the EMA starts again.
-/// Why: the boot path and the re-level path both start a calibration without knowing the state of the last one.
-/// 実行の途中で startGyroCal() を呼ぶと、きれいな窓から始まる。新しい目標数が使われ、以前のサンプルは残らず、EMA も
+/// Why: the boot path and the re-level path both start a calibration regardless of the state of the last one.
+/// 実行の途中で startGyroCal() を呼ぶと、新しい窓から始まる。新しい目標数が使われ、以前のサンプルは残らず、EMA も
 /// 最初からになる。
-/// なぜ: 起動の経路も再水平の経路も、前回の状態を知らずに校正を始める。
+/// なぜ: 起動の経路も再水平の経路も、前回の状態によらず校正を始める。
 TEST_F(CalibrationFixture, RestartingMidRunStartsAFreshWindow)
 {
     constexpr uint32_t kBeforeRestart = kWindowSamples - 5;
@@ -446,7 +446,7 @@ TEST_F(CalibrationFixture, RestartingMidRunStartsAFreshWindow)
 /// Calling startGyroCal() after a window that ended in motion starts the stillness EMAs again: a still craft
 /// completes on exactly the N-th sample, with no settling time left over from the motion.
 /// Why: a retry after a failed boot calibration must not inherit the filter state of the failed one.
-/// 動きで終わった窓の後に startGyroCal() を呼ぶと、静止判定の EMA も最初からになる。静止した機体は、動きの名残の整定時間
+/// 動きで終わった窓の後に startGyroCal() を呼ぶと、静止判定の EMA も最初からになる。静止した機体は、動きの影響で残る整定時間
 /// なしに、ちょうど N 個目のサンプルで完了する。
 /// なぜ: 起動時の校正に失敗した後の再試行は、失敗した校正のフィルタの状態を引き継いではならない。
 TEST_F(CalibrationFixture, RestartingAfterMotionDoesNotInheritTheFilterState)

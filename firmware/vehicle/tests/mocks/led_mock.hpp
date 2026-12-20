@@ -9,7 +9,8 @@
 /**
  * @file led_mock.hpp
  * @brief gMock stand-in for the LED HAL (stampfly::LED)
- *        LED の HAL（stampfly::LED）の代わりになる gMock の偽物
+ *        LED の HAL（stampfly::LED）の代わりになる gMock のモック
+ *        （呼び出しを記録し、戻り値を指定できる代替オブジェクト）
  *
  * stampfly::LED is a concrete class with no virtual functions. The test program links led_seam.cpp in place of
  * sf_hal_led/led.cpp; the seam defines the LED member functions and forwards each call to the LedMock that the test
@@ -20,7 +21,7 @@
  *
  * Notify owns two LED objects (body and MCU). The mock cannot tell them apart by object, so every method takes the
  * GPIO number that the LED was given at init(): a test says "the body LED (GPIO kBodyGpio) got this colour".
- * Notify は LED を 2 つ（本体と MCU）持つ。偽物は物体では区別できないので、各メソッドは init() で渡された GPIO 番号を
+ * Notify は LED を 2 つ（本体と MCU）持つ。モックはオブジェクトでは区別できないので、各メソッドは init() で渡された GPIO 番号を
  * 先頭の引数に取る。試験は「本体 LED（GPIO kBodyGpio）がこの色になった」と書ける。
  *
  * @design hardware_init.md §6 — HAL connection rules (construct, then init with a Config)   [OK]
@@ -47,11 +48,11 @@ public:
 };
 
 /// Point the seam at `mock` (nullptr removes it). A call that reaches the seam with no mock installed fails the test.
-/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。偽物が無いときに届いた呼び出しは試験を失敗にする。
+/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。モックが無いときに届いた呼び出しは試験を失敗にする。
 void installLedMock(LedMock* mock);
 
 /// Installs a mock for the lifetime of this object.
-/// このオブジェクトが生きている間だけ偽物を登録する。
+/// このオブジェクトが存在する間だけモックを登録する。
 class ScopedLedMock {
 public:
     explicit ScopedLedMock(LedMock& mock) { installLedMock(&mock); }

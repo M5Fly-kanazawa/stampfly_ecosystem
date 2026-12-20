@@ -18,9 +18,10 @@
  * each LED is showing after update(), as the pilot would see it. The topics come from sf_core/params.cpp and the
  * clock from the SILS shim (sils::compat::set_virtual_time_us), as in test_state_manager.cpp.
  * notify.cpp は無改変でコンパイルする。それが操作する 2 つの HAL は、リンク時に mocks/led_seam.cpp と
- * mocks/buzzer_seam.cpp に差し替え、すべての呼び出しを gMock の偽物に渡す。ブザーは StrictMock にする: 試験が期待して
+ * mocks/buzzer_seam.cpp に差し替え、すべての呼び出しを gMock のモック（呼び出しを記録し、戻り値を指定できる
+ * 代替オブジェクト）に渡す。ブザーは StrictMock にする: 試験が期待して
  * いない音は試験を失敗にする。「起動ミュート窓の間は何も鳴らない」「イベント 1 つにつき音 1 つ」はこれで確かめる。
- * LED の偽物は NiceMock で、各 LED の最後の色も記録する。試験は update() の後に各 LED が何を表示しているかを、
+ * LED のモックは NiceMock で、各 LED の最後の色も記録する。試験は update() の後に各 LED が何を表示しているかを、
  * 操縦者に見えるとおりに読める。トピックは sf_core/params.cpp から、時計は SILS のシム
  * （sils::compat::set_virtual_time_us）から取る（test_state_manager.cpp と同じ）。
  *
@@ -97,7 +98,7 @@ constexpr int kBuzzerChannel = 4;
 constexpr int kBuzzerTimer   = 1;
 
 /// A packed 0xRRGGBB colour; the wrapper only exists so that a failure prints it in hexadecimal.
-/// 0xRRGGBB にパックした色。ラッパーは、失敗時に 16 進で表示するためだけにある。
+/// 0xRRGGBB にパックした色。これを包む構造体は、失敗時に 16 進で表示するためだけにある。
 struct Rgb {
     uint32_t packed;
 };
@@ -134,7 +135,7 @@ constexpr uint32_t kSlowHalfPeriodMs = 500;
 constexpr uint32_t kFastHalfPeriodMs = 100;
 
 // The colour of a LED that no test has driven yet. It is not a 24-bit colour, so it cannot be mistaken for one.
-// まだ誰も駆動していない LED の色。24 ビットの色ではないので、色と取り違えない。
+// どの試験もまだ駆動していない LED の色。24 ビットの色ではないので、色と取り違えない。
 constexpr Rgb kNeverSet        {0xFF000000u};
 
 // Boot mute window: the first 89 update() calls are silent and the 90th plays the power-on sound (notify.hpp).
@@ -167,12 +168,12 @@ enum class Tone {
 };
 
 // ---------------------------------------------------------------------------
-// Fixture / 試験台
+// Fixture / フィクスチャ（試験ごとの共通の準備）
 // ---------------------------------------------------------------------------
 
 /// Notify on top of the two mocked HALs, with the topics reset, a charged battery, a fresh failsafe_status on every
 /// update, the craft on the ground in ACRO, and the virtual clock at kStartTimeUs.
-/// 2 つの偽物の HAL の上に載せた Notify。トピックは初期化済み、電池は充電済み、failsafe_status は update のたびに更新し、
+/// モックにした 2 つの HAL の上に載せた Notify。トピックは初期化済み、電池は充電済み、failsafe_status は update のたびに更新し、
 /// 機体は地上で ACRO、仮想時計は kStartTimeUs。
 class NotifyFixture : public ::testing::Test {
 protected:
@@ -382,7 +383,7 @@ protected:
 
 /// Notify initialized, with the LEDs fresh (no update yet). Used by the LED tests, which stay inside the mute window
 /// (fewer than 90 updates), so any sound fails the test.
-/// 初期化済みで LED はまっさらな（update をまだしていない）Notify。LED の試験が使う。試験は起動ミュート窓の中
+/// 初期化済みで LED が未駆動の（update をまだしていない）Notify。LED の試験が使う。試験は起動ミュート窓の中
 /// （update が 90 回未満）にとどまるので、どんな音も試験を失敗にする。
 class NotifyLed : public NotifyFixture {
 protected:
@@ -686,11 +687,11 @@ TEST_F(NotifyLed, ToFSilentYellowBlinksFastAndBeatsPairing)
     EXPECT_EQ(bodyColour(), kOff);
 }
 
-/// failsafe_status is a level topic nobody refreshes if Failsafe stops. A status that has not been refreshed for 1 s
-/// reads as "ToF silent", so the warning appears instead of the LED staying quiet. A fresh status with tof_silent false
-/// shows no yellow.
-/// failsafe_status は水準のトピックで、Failsafe が止まれば誰も更新しない。1 秒更新されない状態は「ToF 出力停止」と読み、
-/// LED が静かなままにならず警告が出る。tof_silent が偽の新しい状態では黄は出ない。
+/// failsafe_status is a level topic that stops being refreshed if Failsafe stops. A status that has not been refreshed
+/// for 1 s reads as "ToF silent", so the warning appears instead of the normal pattern. A fresh status with tof_silent
+/// false shows no yellow.
+/// failsafe_status は水準のトピックで、Failsafe が止まると更新されなくなる。1 秒更新されない状態は「ToF 出力停止」と
+/// 読むので、通常の表示のままにならず警告が出る。tof_silent が偽の新しい状態では黄は出ない。
 TEST_F(NotifyLed, AStaleFailsafeStatusReadsAsToFSilentWhileArmed)
 {
     publishMode(FlightState::FLYING, FlightMode::ACRO, ArmBlock::None);
@@ -717,7 +718,7 @@ TEST_F(NotifyLed, ANeverPublishedFailsafeStatusReadsAsToFSilentWhileArmed)
     publishMode(FlightState::ARMED_GROUND, FlightMode::ACRO, ArmBlock::None);
 
     notify_.update();   // no publishFailsafe() / 発行しない
-    EXPECT_EQ(mcuColour(), kYellow32);   // the first toggle of a fresh strip turns it on / まっさらなストリップの最初の切り替えは点灯
+    EXPECT_EQ(mcuColour(), kYellow32);   // the first toggle of a fresh strip turns it on / 未駆動のストリップの最初の切り替えは点灯
     EXPECT_EQ(bodyColour(), kYellow32);
 }
 
@@ -769,7 +770,7 @@ class NotifyArmBlockLed : public NotifyLed, public ::testing::WithParamInterface
 /// bench re-level magenta, ToF silent yellow. Reasons shown elsewhere (pairing, battery) and "none" fall through to
 /// the state table (green).
 /// IDLE_GROUND では、発行済みの ARM 阻害の理由が MCU の色を決める: 傾きは赤、校正・傾き判定待ち・ベンチ再水平化は
-/// マゼンタ、ToF 出力停止は黄。別の場所で表示する理由（ペアリング・電池）と「なし」は状態テーブル（緑）に落ちる。
+/// マゼンタ、ToF 出力停止は黄。別の場所で表示する理由（ペアリング・電池）と「なし」は状態テーブル（緑）で決まる。
 TEST_P(NotifyArmBlockLed, SelectsTheMcuColourOnTheGround)
 {
     publishMode(FlightState::IDLE_GROUND, FlightMode::ACRO, GetParam().block);
@@ -942,7 +943,7 @@ TEST_F(NotifyLed, BodyLedSolidStatesAndBlinkingStates)
 }
 
 /// A mode value outside the four known modes falls back to green, so a corrupted sub_mode is still visible.
-/// 4 つの既知のモードの範囲外の値は緑に落ちる。壊れた sub_mode も表示される。
+/// 4 つの既知のモードの範囲外の値は緑の表示になる。壊れた sub_mode も表示される。
 TEST_F(NotifyLed, AnUnknownModeShowsGreen)
 {
     sf::SystemMode mode{};
@@ -960,7 +961,7 @@ TEST_F(NotifyLed, AnUnknownModeShowsGreen)
 
 /// The HAL scales nothing when Notify drives it with setColor(), so Notify scales each colour by the HAL's brightness
 /// itself. The default is 32 (about 12 %): blue 255 reads 0x20, not 0xFF.
-/// Notify が setColor() で駆動すると HAL は何も縮めないので、Notify が HAL の輝度で色を自分で縮める。既定は 32
+/// Notify が setColor() で駆動すると HAL は輝度を掛けないので、Notify 自身が色に HAL の輝度を掛ける。既定は 32
 /// （約 12 %）: 255 の青は 0xFF でなく 0x20 になる。
 TEST_F(NotifyLed, ColoursAreScaledByTheDefaultBrightness)
 {
@@ -1018,7 +1019,7 @@ TEST_F(NotifyLed, SoundMuteCommandMutesAndUnmutesTheBuzzerAndSaves)
 
 /// LedUserColor takes over both LEDs with one solid colour (scaled by the brightness) from the next update, even where
 /// the normal pattern would blink: the colour holds across a whole blink period.
-/// LedUserColor は両方の LED を単色の常灯で占有する（輝度で縮める）。次の update から、通常のパターンが点滅する
+/// LedUserColor は両方の LED を単色の常灯で占有する（色には輝度を掛ける）。次の update から、通常のパターンが点滅する
 /// 状態でも、点滅の 1 周期にわたって色が保たれる。
 TEST_F(NotifyLed, UserColorTakesOverBothLedsAsASolidColour)
 {
@@ -1126,7 +1127,7 @@ TEST_P(NotifyAutotuneCue, LastsTheCueLengthThenNormalDrawingReturns)
     }
     const auto last = blinkStep();                  // the cycle that counts the cue down to 0 / 合図を 0 まで数える周期
     EXPECT_EQ(last.second, kBlue32);                // body: normal solid ACRO / 本体: 通常の ACRO の常灯
-    const auto after = blinkStep();                 // MCU: normal cyan blink, on one of the next two cycles / MCU: 通常のシアン点滅
+    const auto after = blinkStep();                 // MCU: normal cyan blink, on one of the next two cycles / MCU: 次の 2 周期のどちらかで通常のシアン点滅
     const auto after2 = blinkStep();
     EXPECT_TRUE(after.first == kCyan32 || after2.first == kCyan32);
     EXPECT_TRUE(after.first == kCyan32 || after.first == kOff);

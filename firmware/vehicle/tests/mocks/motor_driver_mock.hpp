@@ -9,7 +9,8 @@
 /**
  * @file motor_driver_mock.hpp
  * @brief gMock stand-in for the motor HAL (stampfly::MotorDriver)
- *        モータの HAL（stampfly::MotorDriver）の代わりになる gMock の偽物
+ *        モータの HAL（stampfly::MotorDriver）の代わりになる gMock のモック
+ *        （呼び出しを記録し、戻り値を指定できる代替オブジェクト）
  *
  * MotorDriver is a concrete class with no virtual functions, so gMock cannot derive from it. The test program links
  * motor_driver_seam.cpp in place of sf_hal_motor/motor_driver.cpp: the seam defines the MotorDriver member functions
@@ -22,7 +23,7 @@
  *
  * Usage: keep the mock in the test fixture (gMock checks the expectations when the mock is destroyed) and install it
  * with ScopedMotorDriverMock, which removes it again at the end of the test.
- * 使い方: 偽物は試験のフィクスチャに持たせ（gMock は偽物が破棄されるときに期待を照合する）、ScopedMotorDriverMock で
+ * 使い方: モックは試験のフィクスチャに持たせ（gMock はモックが破棄されるときに期待を照合する）、ScopedMotorDriverMock で
  * 登録する。試験の終わりに登録は外れる。
  *
  * @design hardware_init.md §6 — HAL connection rules (construct, then init with a Config)   [OK]
@@ -52,11 +53,11 @@ public:
 };
 
 /// Point the seam at `mock` (nullptr removes it). A call that reaches the seam with no mock installed fails the test.
-/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。偽物が無いときに届いた呼び出しは試験を失敗にする。
+/// 差し替え用の .cpp の渡し先を `mock` にする（nullptr で外す）。モックが無いときに届いた呼び出しは試験を失敗にする。
 void installMotorDriverMock(MotorDriverMock* mock);
 
 /// Installs a mock for the lifetime of this object.
-/// このオブジェクトが生きている間だけ偽物を登録する。
+/// このオブジェクトが存在する間だけモックを登録する。
 class ScopedMotorDriverMock {
 public:
     explicit ScopedMotorDriverMock(MotorDriverMock& mock) { installMotorDriverMock(&mock); }
