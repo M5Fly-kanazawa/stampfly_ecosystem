@@ -121,7 +121,9 @@ function(sf_add_test name)
     if(UNIX)
         target_link_libraries(${name} PRIVATE m)
     endif()
-    target_link_libraries(${name} PRIVATE GTest::gtest_main)
+    # gMock (Google Mock, shipped with GoogleTest) for the tests that replace a HAL with a mock object.
+    # gMock（GoogleTest に付属）は、HAL を偽物のオブジェクトに差し替える試験が使う。
+    target_link_libraries(${name} PRIVATE GTest::gtest_main GTest::gmock)
     gtest_discover_tests(${name} DISCOVERY_TIMEOUT 60)
 endfunction()
 
@@ -246,3 +248,23 @@ foreach(controller_test
             ${SILS_SHIMS}
         INCLUDES ${INCLUDES_SILS_CONTROLLER})
 endforeach()
+
+# ---------------------------------------------------------------------------
+# Test programs that replace a HAL with a gMock object (mocks/). Each seam file defines the HAL class's member
+# functions in place of the real driver and forwards them to a mock, the same link-time replacement the SILS uses.
+# HAL を gMock の偽物に差し替える試験プログラム（mocks/）。差し替え用の各ファイルが、実物のドライバの代わりに HAL の
+# クラスのメンバ関数を定義して偽物に渡す。SILS と同じリンク時の差し替え。
+# ---------------------------------------------------------------------------
+
+# Actuator: the calls it makes to the motor HAL (init, arm/disarm edges, duties, halt on a failed init) and the mixer.
+# Actuator: モータの HAL への呼び出し（初期化、ARM/DISARM の切り替わり、duty、初期化の失敗での停止）とミキサー。
+sf_add_test(test_actuator
+    SOURCES test_actuator.cpp
+        ${COMPONENTS}/sf_actuator/actuator.cpp
+        ${COMPONENTS}/sf_core/params.cpp
+        mocks/motor_driver_seam.cpp
+        mocks/task_halt.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_actuator/include
+        ${COMPONENTS}/sf_hal_motor/include)
