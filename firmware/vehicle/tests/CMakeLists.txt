@@ -268,3 +268,40 @@ sf_add_test(test_actuator
     INCLUDES ${INCLUDES_SILS}
         ${COMPONENTS}/sf_actuator/include
         ${COMPONENTS}/sf_hal_motor/include)
+
+# CalibrationMgr: the stillness gate, the window checks (variance, level limit), the biases and the level offset.
+# calibration.cpp is compiled unmodified on the SILS shims (in-memory NVS).
+# CalibrationMgr: 静止判定、窓の検査（分散・水平の上限）、バイアス、水平オフセット。calibration.cpp は無改変で、
+# SILS のシム（インメモリ NVS）の上でコンパイルする。
+sf_add_test(test_calibration
+    SOURCES test_calibration.cpp
+        ${COMPONENTS}/sf_calibration/calibration.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_calibration/include)
+
+# CalibrationMgr's NVS load path (open, get_blob, close; error paths) through a gMock replacement of the NVS C
+# functions. nvs_shim.cpp is NOT linked (the seam defines the same symbols); the clock and the log come from the shims.
+# CalibrationMgr の NVS の読み込み経路（open、get_blob、close。エラーの経路）を、NVS の C 関数の gMock の
+# 差し替えで調べる。nvs_shim.cpp はリンクしない（差し替え用の .cpp が同じシンボルを定義する）。時計とログはシムから取る。
+sf_add_test(test_calibration_nvs
+    SOURCES test_calibration_nvs.cpp
+        ${COMPONENTS}/sf_calibration/calibration.cpp
+        mocks/nvs_seam.cpp
+        ${SILS_SHIMS_CLOCK_LOG}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_calibration/include)
+
+# Notify: LED colour and blink per state, mode, battery and ToF warnings; buzzer sound per event; boot mute window.
+# Notify: 状態・モード・電池・ToF 警告ごとの LED の色と点滅、イベントごとのブザー音、起動ミュート窓。
+sf_add_test(test_notify
+    SOURCES test_notify.cpp
+        ${COMPONENTS}/sf_notify/notify.cpp
+        ${COMPONENTS}/sf_core/params.cpp
+        mocks/led_seam.cpp
+        mocks/buzzer_seam.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_notify/include
+        ${COMPONENTS}/sf_hal_led/include
+        ${COMPONENTS}/sf_hal_buzzer/include)
