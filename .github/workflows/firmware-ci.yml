@@ -1,0 +1,72 @@
+# Firmware CI: run the vehicle's host unit tests and build the ESP32 firmware
+# (vehicle and controller) on every change under firmware/.
+# ファームの CI: firmware/ の下を変えるたびに、機体の PC 単体試験を実行し、
+# ESP32 用のファーム（機体と送信機）をビルドする。
+#
+# Why: the SILS regression (sils-regression.yml) compiles the firmware sources
+# for the PC only, and release.yml builds for the ESP32 only on a tag. Without
+# this workflow a change could break the ESP32 build or a unit test and nobody
+# would see it until the next release or flight.
+# 理由: SILS の再確認試験（sils-regression.yml）はファームのソースを PC 向けに
+# コンパイルするだけで、ESP32 向けのビルドは release.yml がタグのときに行うだけ。
+# このワークフローが無いと、ESP32 のビルドや単体試験を壊す変更が、次のリリースか
+# 飛行まで見つからない。
+name: Firmware unit tests and build
+
+on:
+  push:
+    branches: [main]
+    paths: &firmware_paths
+      - 'firmware/**'
+      - '.github/workflows/firmware-ci.yml'
+  pull_request:
+    paths: *firmware_paths
+  workflow_dispatch: # manual run / 手動実行
+
+permissions:
+  contents: read
+
+# Cancel a superseded run of the same branch or PR
+# 同じブランチ・PR の古い実行は取り消す
+concurrency:
+  group: firmware-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Vehicle host unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Build every test program and run them all; make stops with a non-zero
+      # exit code at the first failing program.
+      # 全試験プログラムをビルドして全部実行する。失敗したプログラムがあれば make は
+      # 0 以外の終了コードで止まる。
+      - name: Build and run firmware/vehicle/test
+        run: make -C firmware/vehicle/test -j"$(nproc)" test
+
+  esp32-build:
+    name: ESP32 build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [vehicle, controller]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Same ESP-IDF version and action as release.yml, so a green run here
+      # means the release build would compile too.
+      # release.yml と同じ ESP-IDF の版と仕組みを使う。ここが通れば、リリースの
+      # ビルドもコンパイルは通る。
+      - name: Build firmware/${{ matrix.target }}
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.2
+          target: esp32s3
+          command: cd firmware/${{ matrix.target }} && idf.py build
