@@ -42,6 +42,7 @@ _COMMAND_MODULE_NAMES: Tuple[str, ...] = (
     "log",
     "sim",
     "sils",
+    "run_tests",
     "cal",
     "sysid",
     "params",
