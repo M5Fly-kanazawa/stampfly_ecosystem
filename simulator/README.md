@@ -450,18 +450,13 @@ for packet_type, packet in reader:
 ## 8. テストの実行
 
 ```bash
-cd stampfly_ecosystem/simulator/scripts
+cd stampfly_ecosystem
 
-# センサモデルのテスト
-python test_sensors.py
-
-# プロトコルのテスト
-python test_protocol.py
-
-# 制御システムのテスト
-python test_control.py
+# センサモデル・プロトコル・制御システムのテスト（simulator/vpython/tests）
+python -m pytest simulator/vpython/tests
 
 # センサ特性の可視化
+cd simulator/vpython/scripts
 python visualize_sensors.py
 ```
 
@@ -645,10 +640,9 @@ simulator/
 ├── scripts/               # Execution scripts
 │   ├── run_sim.py         # Main simulator
 │   ├── sandbox.py         # Development testing
-│   ├── test_sensors.py    # Sensor model tests
-│   ├── test_protocol.py   # Protocol tests
-│   ├── test_control.py    # Control system tests
 │   └── visualize_sensors.py  # Sensor visualization
+│
+├── tests/                 # pytest: sensor model / protocol / control tests
 │
 └── output/                # Output files (.gitignore'd)
 ```
@@ -947,18 +941,13 @@ for packet_type, packet in reader:
 ## 8. Running Tests
 
 ```bash
-cd stampfly_ecosystem/simulator/scripts
+cd stampfly_ecosystem
 
-# Sensor model tests
-python test_sensors.py
-
-# Protocol tests
-python test_protocol.py
-
-# Control system tests
-python test_control.py
+# Sensor model, protocol and control system tests (simulator/vpython/tests)
+python -m pytest simulator/vpython/tests
 
 # Sensor visualization
+cd simulator/vpython/scripts
 python visualize_sensors.py
 ```
 

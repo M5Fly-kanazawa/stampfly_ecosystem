@@ -392,7 +392,7 @@ simulator/
 - `install.sh` / `install.bat` は `scripts/installer.py` を呼ぶ。専用の Python と ESP-IDF を自己完結で導入する
   （`docs/plans/dedicated-environment-plan.md`）。`sf upgrade` が更新を担う
 - `setup_env.sh` / `setup_env.bat` は開発環境を有効化する（ESP-IDF の `export` と sf CLI）
-- `scripts/` にはインストーラの実装とそのテストを置く。それ以外の補助スクリプトは §8 の規則に従う
+- `scripts/` にはインストーラの実装を置き、そのテストは `scripts/tests/` に置く。それ以外の補助スクリプトは §8 の規則に従う
 
 ---
 
@@ -413,7 +413,7 @@ simulator/
 
 | ワークフロー | 役割 |
 |-------------|------|
-| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト |
+| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト、各パッケージの `tests/` フォルダの Python の試験（`lib/sflog/tests`・`lib/sfcli/tests`・`scripts/tests`・`tools/*/tests`・`simulator/sils/tests`・`simulator/vpython/tests` ほか。フォルダ単位で回すので、新しい試験ファイルは一覧を編集せずに動く）。エミュレータが要る `simulator/tests` は `sf sils` が回す |
 | `firmware-ci.yml` | ファーム（`firmware/` の下）を変えるたびに、機体の PC 単体試験（`firmware/vehicle/tests`、GoogleTest。`sf test` と同じ cmake + ctest の手順）の実行と、機体・送信機の ESP32 向けビルド（`release.yml` と同じ ESP-IDF の版） |
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |
@@ -439,6 +439,7 @@ simulator/
 7. **大きな見直しは計画文書で行う。** 入口の再設計・Workshop の書き換えのような構造に及ぶ検討は `docs/plans/` に
    「見直し中」として置き、本文書からリンクする。結論が出たら本文書に反映し、計画文書は削除する（規則 4）
 8. **CLAUDE.md は本文書に従う。** AI 向け規約が構造に触れるときは本文書を参照し、独自の構造を定めない
+9. **Python の試験は各パッケージの `tests/` に置く。** 試験対象のコードの隣（`lib/sfcli/tests/`・`tools/log_analyzer/tests/` など）に `tests/` フォルダを作り、`test_*.py` と、共通の import パス・フィクスチャを置く `conftest.py` を入れる。CI（§14）は `tests/` をフォルダ単位で回すので、置いた試験は自動で動く。手で動かす確認用のスクリプトは `test_` で始めず `check_*.py` とする
 
 現在「見直し中」の事項: 利用者に独自コードを書いてもらう入口（`docs/plans/user-programming-entry-review.md`）、
 Workshop（L0）の API・レッスンの現行設計への更新（§4）、`sf app`・`sf lesson` の全階層対応（§1・§9）、

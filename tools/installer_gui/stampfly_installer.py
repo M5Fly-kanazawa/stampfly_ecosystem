@@ -2792,7 +2792,7 @@ class StampFlySetupApp:
                 # get_system_python_version_string() are still called by
                 # the worker above so this stays real, exercised code (the
                 # legacy/system-Python path this GUI has no UI for today,
-                # and the parity test scripts/test_gui_installer_parity.py)
+                # and the parity test scripts/tests/test_gui_installer_parity.py)
                 # rather than detection logic that is never used.
                 # 専用環境モード(本GUIが行う唯一のモード --
                 # build_supported_run_kwargs() 参照)は、このシステムに
@@ -2804,7 +2804,7 @@ class StampFlySetupApp:
                 # は引き続き上のワーカーから呼ぶことで、使われない検出コードに
                 # せず、実際に動くコード(本GUIに現状UIが無い旧来の
                 # システムPython経路や、parity テスト
-                # scripts/test_gui_installer_parity.py)であり続けさせる。
+                # scripts/tests/test_gui_installer_parity.py)であり続けさせる。
                 status_label.configure(foreground=NOTE_TEXT_COLOR)
                 self._env_status_vars[name].set(tr("env_check_python_not_required"))
                 install_button.grid_remove()

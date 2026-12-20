@@ -38,13 +38,16 @@ on:
       - 'simulator/shared/**'
       - 'landing/assets/model/**'
       - 'control/**'
-      # lib/ (sfcli, sflog), tools/ and the reference flight-log
-      # bundle are covered by the pytest step below, so changes there must
-      # trigger the run too.
-      # lib/（sfcli・sflog）・tools/・実機基準一式は下の pytest
-      # ステップの対象なので、これらの変更でも実行を起動する。
+      # lib/ (sfcli, sflog), scripts/ (installer), tools/, simulator/vpython and
+      # the reference flight-log bundle are covered by the pytest step below, so
+      # changes there must trigger the run too.
+      # lib/（sfcli・sflog）・scripts/（インストーラ）・tools/・simulator/vpython・
+      # 実機基準一式は下の pytest ステップの対象なので、これらの変更でも実行を
+      # 起動する。
       - 'lib/**'
       - 'tools/**'
+      - 'scripts/**'
+      - 'simulator/vpython/**'
       - 'analysis/datasets/**'
       - 'protocol/**'
       - '.github/workflows/sils-regression.yml'
@@ -193,7 +196,12 @@ jobs:
         # (sf log viz/analyze/--health, sf sysid, sf trim, sf cal plot) on
         # the real-vehicle reference bundle under
         # analysis/datasets/flightlog/, (3) the SILS bundle assembly/metric
-        # helpers and the sim_io bundle writer. No emulator binary is needed
+        # helpers and the sim_io bundle writer, (4) every other Python test
+        # folder, so a new test file dropped into any of them runs without
+        # editing this list: lib/sfcli/tests, scripts/tests (installer),
+        # tools/*/tests, simulator/vpython/tests, the meshes tests.
+        # Convention: Python tests live in the tests/ folder of the package
+        # they test (PROJECT_PLAN section 15). No emulator binary is needed
         # (the determinism test simulator/tests/test_realtime_fly.py runs
         # locally after `sf sils build`; its byte-level baseline is not
         # asserted in CI). MPLBACKEND=Agg keeps matplotlib headless.
@@ -202,7 +210,12 @@ jobs:
         # YAML と一致していることを含む）、(2) 全読み込み側（sf log viz/
         # analyze/--health・sf sysid・sf trim・sf cal plot）が
         # analysis/datasets/flightlog/ の実機基準一式を読めること、(3) SILS の
-        # 一式組み立て/メトリクスと sim_io の一式書き出し。エミュレータの
+        # 一式組み立て/メトリクスと sim_io の一式書き出し、(4) その他の Python
+        # 試験フォルダ全部（この一覧を編集せずに、フォルダへ置いた新しい試験
+        # ファイルが回る）: lib/sfcli/tests・scripts/tests（インストーラ）・
+        # tools/*/tests・simulator/vpython/tests・メッシュの tests。規約:
+        # Python の試験は、試験対象のパッケージの tests/ に置く（PROJECT_PLAN
+        # 15 章）。エミュレータの
         # バイナリは不要（決定論テスト simulator/tests/test_realtime_fly.py は
         # `sf sils build` 後にローカルで回す。バイト一致の基準値は CI では
         # 検査しない）。MPLBACKEND=Agg で matplotlib をヘッドレスにする。
@@ -210,13 +223,12 @@ jobs:
           MPLBACKEND: Agg
         run: |
           python -m pytest -q \
-            lib/sflog/tests tools/log_analyzer tools/sysid tools/calibration \
-            lib/sfcli/commands/test_trim.py \
-            lib/sfcli/commands/test_build_sdkconfig.py \
-            lib/sfcli/commands/test_doctor_sdkconfig.py \
-            lib/sfcli/commands/test_sils_flightlog.py \
-            simulator/tools/compare_simulators/test_sim_io.py simulator/sils/tests \
-            simulator/shared/assets/meshes/tools
+            lib/sflog/tests lib/sfcli/tests \
+            scripts/tests \
+            tools/log_analyzer/tests tools/sysid/tests tools/calibration/tests \
+            simulator/sils/tests simulator/vpython/tests \
+            simulator/tools/compare_simulators/tests \
+            simulator/shared/assets/meshes/tools/tests
 
       - name: Cache SILS build directory (MuJoCo FetchContent + object files)
         # Caches the WHOLE build dir, not just _deps: actions/cache preserves file

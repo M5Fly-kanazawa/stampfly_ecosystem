@@ -68,7 +68,7 @@ sf log convert logs/flight_20260911T121243.sflog.zip --aligned
 | `_generated_params.py` | `control/models/stampfly_physical.yaml` から `sf params generate` で自動生成（手編集禁止） |
 | `validation.py` | 同定結果の物理的整合性検査 |
 | `visualizer.py` | Allan分散曲線・ステップ応答フィット・ノイズヒストグラム等のプロット |
-| `test_bundle_commands.py`、`test_loader.py` | pytest: 一式ベースの読み込み・各コマンドの単体テスト |
+| `tests/`（`test_bundle_commands.py`、`test_loader.py` ほか） | pytest: 一式ベースの読み込み・各コマンドの単体テスト |
 
 ## 典型的なワークフロー
 

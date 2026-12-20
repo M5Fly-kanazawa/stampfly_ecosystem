@@ -1482,10 +1482,10 @@ TEST(DataStreamWire, wire_text_log_id_is_distinct)
     ASSERT_TRUE(kPktTextLog == 0x51);
 }
 
-// The same packets as the Python side builds independently (tools/log_analyzer/test_udp_capture_text_log.py), compared
+// The same packets as the Python side builds independently (tools/log_analyzer/tests/test_udp_capture_text_log.py), compared
 // byte for byte with the golden files both sides share (firmware/vehicle/tests/golden/). A drift of the C++ builders or of
 // the Python mirror fails this test or the Python one. The directory comes from SF_TEST_GOLDEN_DIR (set by CMakeLists.txt), so the working directory does not matter.
-// Python 側が独立に組むのと同じパケット（tools/log_analyzer/test_udp_capture_text_log.py）を、両側が共有する基準ファイル
+// Python 側が独立に組むのと同じパケット（tools/log_analyzer/tests/test_udp_capture_text_log.py）を、両側が共有する基準ファイル
 // （firmware/vehicle/tests/golden/）とバイト単位で比較する。C++ のビルダーか Python の写しのどちらかがずれれば、この試験
 // か Python 側の試験が落ちる。ディレクトリは SF_TEST_GOLDEN_DIR（CMakeLists.txt が設定）から得るので、作業ディレクトリは問わない。
 static std::vector<uint8_t> readHexFile(const char* path)
