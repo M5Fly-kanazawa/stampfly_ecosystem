@@ -19,8 +19,11 @@ on:
     paths: &firmware_paths
       - 'firmware/**'
       # The host unit tests compile against the SILS ESP-IDF shims
+      # (compat: clock, log, NVS, FreeRTOS; esp_idf_host: led_strip and other driver headers)
       # 単体試験は SILS の ESP-IDF の代わりのヘッダを使ってコンパイルする
+      # （compat: 時計・ログ・NVS・FreeRTOS、esp_idf_host: led_strip などのドライバのヘッダ）
       - 'simulator/sils/compat/**'
+      - 'simulator/sils/esp_idf_host/**'
       - '.github/workflows/firmware-ci.yml'
   pull_request:
     paths: *firmware_paths
