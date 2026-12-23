@@ -251,10 +251,10 @@ inline constexpr uint32_t kTofAliveMinUs           = 1000000;    // 1 s
 /// （ToF は健全で、ずれているのは推定だけ）。これが無いと、イノベーション判定はそのサンプルを続く限り
 /// 棄却し続ける（SILS: 0.45 m の物が 0.1 s 機体の下にあると推定と鉛直速度が下へ引かれ、その後の床の読みが
 /// 棄却され続けて機体は推力の上限で上昇した）。
-/// Candidate values (prototype, to be set from SILS sweeps): 0.3 s is longer than a small object seen
+/// Values (chosen with SILS sweeps, 117 runs): 0.3 s is longer than a small object seen
 /// while crossing it (0.1-0.26 s in the tripod scenarios); 0.15 m between consecutive readings is
 /// exceeded in only 15 of 30,759 FLYING readings of 81 real flight logs (single spikes).
-/// 候補値（試作。SILS の掃引で決める）: 0.3 s は、横切るときに小さな物が見える時間（三脚のシナリオで
+/// 値（SILS の掃引 117 本で決めた）: 0.3 s は、横切るときに小さな物が見える時間（三脚のシナリオで
 /// 0.1〜0.26 s）より長い。連続する読みの差 0.15 m を超えたのは、実機ログ 81 本の FLYING の読み 30,759 回の
 /// うち 15 回（単発の外れ値）。
 inline constexpr uint32_t kTofSurfaceRunUs       = 300000;   // 0.3 s

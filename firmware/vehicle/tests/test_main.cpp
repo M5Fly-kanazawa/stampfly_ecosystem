@@ -219,13 +219,15 @@ TEST(Eskf, eskf_tof_update)
     cfg.use_tof = true;
     eskf.init(cfg);
 
-    // Set position to z = -0.5 (0.5m up in NED)
-    // Then observe ToF at 0.5m → should correct
-    eskf.updateToF(0.5f);
+    // The estimate starts at height 0; a ToF reading of 0.1 m is inside the default absolute
+    // innovation test (0.15 m), so it is adopted and pulls the position up.
+    // 推定は高さ 0 から始まる。0.1 m の ToF は既定の絶対イノベーション判定（0.15 m）の内側なので
+    // 採用され、位置を上へ引く。
+    eskf.updateToF(0.1f);
 
     auto p = eskf.getPosition();
-    // Position should move toward -0.5 (0.5m up)
-    // 位置は-0.5（0.5m上方）に向かうはず
+    // Position should move toward -0.1 (0.1m up)
+    // 位置は-0.1（0.1m上方）に向かうはず
     ASSERT_TRUE(p.z < 0.0f);
 }
 

@@ -72,6 +72,7 @@ static Scene sceneOf(ToFFlightPhase phase, float rise_m = 0.0f, uint32_t takeoff
 struct Rig {
     ToFHealthTracker tracker;
     uint32_t now_us = 1000000;   // arbitrary non-zero start / 任意の 0 でない開始時刻
+    uint32_t reacquire_requests = 0;   // times needsReacquire(valid) returned true / needsReacquire(valid) が true を返した回数
 
     // Advance the clock by `duration_us`, delivering samples every period when `deliver` is true.
     // 時計を duration_us 進める。deliver が true なら周期ごとにサンプルを届ける。
@@ -82,7 +83,7 @@ struct Rig {
         while (now_us < end_us) {
             tracker.tick(now_us);
             if (deliver && now_us >= next_sample_us) {
-                tracker.needsReacquire(valid);   // consumed here like ImuTask does (result unused) / ImuTask と同じくここで消費
+                if (tracker.needsReacquire(valid)) ++reacquire_requests;   // consumed here like ImuTask does / ImuTask と同じくここで消費
                 ToFSampleFacts facts = {now_us, valid, adopted, innovation_m, scene.distance_m,
                                         scene.phase, scene.rise_m, scene.takeoff_elapsed_us};
                 tracker.onSample(now_us, facts);
@@ -100,7 +101,19 @@ struct Rig {
     // Only invalid samples, in `scene`. / 無効サンプルだけを `scene` で。
     void invalidIn(const Scene& scene, uint32_t duration_us) { runIn(scene, duration_us, true, false, false, 0.0f); }
     void agree(uint32_t duration_us) { run(duration_us, true, true, true, 0.01f, false); }
+    // Valid samples the estimator rejects for a large innovation (0.6 m), in `scene`. / 推定器が大きなイノベーション（0.6 m）で棄却する有効サンプルを `scene` で。
+    void rejectedIn(const Scene& scene, uint32_t duration_us) { runIn(scene, duration_us, true, true, false, 0.6f); }
+    // Valid samples the estimator adopts with a small innovation, in `scene`. / 推定器が小さなイノベーションで採用する有効サンプルを `scene` で。
+    void adoptedIn(const Scene& scene, uint32_t duration_us) { runIn(scene, duration_us, true, true, true, 0.01f); }
 };
+
+/// A scene in the air with the ToF reading `distance_m`. / ToF が `distance_m` を読む空中の場面。
+static Scene airScene(ToFFlightPhase phase, float distance_m)
+{
+    Scene scene = sceneOf(phase);
+    scene.distance_m = distance_m;
+    return scene;
+}
 
 // ----------------------------------------------------------------------------
 // 1. Tracker / 追跡器
@@ -425,6 +438,110 @@ TEST(TofHealth, stuck_asks_for_the_re_acquisition_before_the_first_valid_sample)
     ASSERT_TRUE(!rig.tracker.needsReacquire(true));    // once only / 1 回だけ
 }
 
+// A reliable tracker whose estimate then disagrees with a steady surface. The run of agreeing rejected
+// samples is the surface-change case: no loss, but the next valid sample must follow a re-acquisition.
+// 信頼済みの追跡器で、推定が安定した面とずれる。互いに一致して棄却される連続は面の変化の場合: 喪失ではないが、
+// 次の有効サンプルは取り込み直しの後にする。
+static Rig reliableRigWithoutPendingRequest()
+{
+    Rig rig;
+    rig.agree(1500000);
+    rig.reacquire_requests = 0;   // the boot request is not under test / 起動時の要求は試験の対象外
+    return rig;
+}
+
+TEST(TofHealth, a_run_of_agreeing_rejected_samples_asks_for_the_re_acquisition_without_a_silence)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    ASSERT_TRUE(rig.tracker.altitudeReliable());
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), sf::limits::kTofSurfaceRunUs + 2 * kSamplePeriodUs);
+    ASSERT_EQ(1u, rig.reacquire_requests);               // asked for once, before a later sample / 後のサンプルの前に 1 回求めた
+    ASSERT_TRUE(rig.tracker.altitudeReliable());          // not a loss: no silence episode / 喪失ではない: 出力停止のエピソードなし
+    ASSERT_TRUE(!rig.tracker.invalidStuck());
+}
+
+TEST(TofHealth, in_takeoff_and_landing_too_the_run_asks_for_the_re_acquisition)
+{
+    for (const ToFFlightPhase phase : {ToFFlightPhase::Takeoff, ToFFlightPhase::Landing}) {
+        Rig rig = reliableRigWithoutPendingRequest();
+        rig.rejectedIn(airScene(phase, 0.5f), sf::limits::kTofSurfaceRunUs + 2 * kSamplePeriodUs);
+        ASSERT_EQ(1u, rig.reacquire_requests);
+        ASSERT_TRUE(rig.tracker.altitudeReliable());
+    }
+}
+
+TEST(TofHealth, a_run_shorter_than_the_surface_run_time_does_not_ask)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), sf::limits::kTofSurfaceRunUs - 2 * kSamplePeriodUs);
+    ASSERT_EQ(0u, rig.reacquire_requests);
+    ASSERT_TRUE(!rig.tracker.takeSurfaceReacquireNote());
+    ASSERT_TRUE(rig.tracker.altitudeReliable());
+}
+
+TEST(TofHealth, a_reading_jump_beyond_the_consistent_band_restarts_the_run)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    const uint32_t short_of_run_us = sf::limits::kTofSurfaceRunUs - 2 * kSamplePeriodUs;   // 0.23 s
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), short_of_run_us);
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f + sf::limits::kTofSurfaceConsistentM + 0.05f), short_of_run_us);
+    ASSERT_EQ(0u, rig.reacquire_requests);   // 0.46 s in total, but two runs of 0.23 s / 合計 0.46 s だが 0.23 s の連続が 2 つ
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f + sf::limits::kTofSurfaceConsistentM + 0.05f), 4 * kSamplePeriodUs);
+    ASSERT_EQ(1u, rig.reacquire_requests);   // the second run reaches 0.3 s / 2 つめの連続が 0.3 s に達する
+}
+
+TEST(TofHealth, a_step_inside_the_consistent_band_does_not_restart_the_run)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    const uint32_t half_run_us = sf::limits::kTofSurfaceRunUs / 2 + kSamplePeriodUs;
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), half_run_us);
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f + 0.5f * sf::limits::kTofSurfaceConsistentM), half_run_us);
+    ASSERT_EQ(1u, rig.reacquire_requests);
+}
+
+TEST(TofHealth, an_adopted_sample_ends_the_run)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    const uint32_t short_of_run_us = sf::limits::kTofSurfaceRunUs - 2 * kSamplePeriodUs;
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), short_of_run_us);
+    // One sample the estimator adopts although its innovation is large (inside a wide test). / 大きなイノベーションなのに
+    // 推定器が採用したサンプル 1 つ（広い判定の内側）。
+    rig.runIn(airScene(ToFFlightPhase::Flying, 0.5f), kSamplePeriodUs, true, true, true, 0.3f);
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), short_of_run_us);
+    ASSERT_EQ(0u, rig.reacquire_requests);
+}
+
+TEST(TofHealth, a_rejected_sample_with_a_small_innovation_ends_the_run)
+{
+    // Rejected for another reason (e.g. the tilt check reports innovation 0): not evidence of a changed surface.
+    // 別の理由で棄却された（例: 傾きの判定はイノベーション 0 と報告する）: 面が変わった証拠ではない。
+    Rig rig = reliableRigWithoutPendingRequest();
+    const uint32_t short_of_run_us = sf::limits::kTofSurfaceRunUs - 2 * kSamplePeriodUs;
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), short_of_run_us);
+    rig.runIn(airScene(ToFFlightPhase::Flying, 0.5f), kSamplePeriodUs, true, true, false, 0.0f);
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), short_of_run_us);
+    ASSERT_EQ(0u, rig.reacquire_requests);
+}
+
+TEST(TofHealth, on_the_ground_and_in_a_flip_the_run_never_asks)
+{
+    for (const ToFFlightPhase phase : {ToFFlightPhase::Ground, ToFFlightPhase::Flip}) {
+        Rig rig = reliableRigWithoutPendingRequest();
+        rig.rejectedIn(airScene(phase, 0.5f), 3 * sf::limits::kTofSurfaceRunUs);
+        ASSERT_EQ(0u, rig.reacquire_requests);
+        ASSERT_TRUE(!rig.tracker.takeSurfaceReacquireNote());
+    }
+}
+
+TEST(TofHealth, the_surface_reacquire_note_is_true_exactly_once)
+{
+    Rig rig = reliableRigWithoutPendingRequest();
+    ASSERT_TRUE(!rig.tracker.takeSurfaceReacquireNote());   // nothing yet / まだ無い
+    rig.rejectedIn(airScene(ToFFlightPhase::Flying, 0.5f), sf::limits::kTofSurfaceRunUs + 2 * kSamplePeriodUs);
+    ASSERT_TRUE(rig.tracker.takeSurfaceReacquireNote());
+    ASSERT_TRUE(!rig.tracker.takeSurfaceReacquireNote());   // once only / 1 回だけ
+}
+
 // ----------------------------------------------------------------------------
 // 2. Verdict / 判定
 // ----------------------------------------------------------------------------
@@ -571,4 +688,11 @@ TEST(TofHealth, tracker_constants_are_consistent)
     ASSERT_TRUE(sf::limits::kTofInvalidTakeoffPersistUs >= 4 * kSamplePeriodUs);   // at least 4 ToF samples / 少なくとも ToF 4 サンプル
     ASSERT_TRUE(sf::limits::kTofInvalidTakeoffRiseM >= 0.05f);
     ASSERT_TRUE(sf::limits::kTofInvalidLandingMinHeightM > 3 * 0.031f);
+    // The surface run is longer than a small object seen while crossing it (0.1-0.26 s), and its consistent band is
+    // wider than the reading noise yet narrower than the 0.5 m steps of a real surface change.
+    // 面の連続は、横切るときに小さな物が見える時間（0.1〜0.26 s）より長く、一致の幅は読みのノイズより広く、
+    // 実際の面の変化の段差 0.5 m より狭い。
+    ASSERT_TRUE(sf::limits::kTofSurfaceRunUs > 260000u);
+    ASSERT_TRUE(sf::limits::kTofSurfaceConsistentM > sf::limits::kTofReacquireInnovationM);
+    ASSERT_TRUE(sf::limits::kTofSurfaceConsistentM < 0.5f);
 }

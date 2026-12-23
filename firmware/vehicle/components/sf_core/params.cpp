@@ -730,7 +730,7 @@ namespace param_vars {
 
     // ESKF gates
     float eskf_mahalanobis  = 15.0f;
-    float eskf_tof_innov    = 0.15f;   // PROTOTYPE (fix/tof-surface-reacquire): was 0.5 / 試作: 旧 0.5
+    float eskf_tof_innov    = 0.15f;
     float eskf_baro_innov   = 0.5f;
     float eskf_flow_clamp   = 0.3f;
     int32_t eskf_flow_squal = 10;   // min PMW3901 SQUAL to fuse flow (L-1)
@@ -1032,7 +1032,13 @@ static const ParamEntry table[] = {
 
     // ESKF gates
     {"eskf.gate.mahalanobis", ParamType::FLOAT, &eskf_mahalanobis, 15.0f, 1.0f,  100.0f, &notifyEstimatorReload},
-    {"eskf.gate.tof_innov",   ParamType::FLOAT, &eskf_tof_innov,   0.15f,  0.01f, 5.0f,   &notifyEstimatorReload},
+    // The name changed from "eskf.gate.tof_innov" (default 0.5 m) when the default became 0.15 m: the NVS key is
+    // "p" + FNV-1a hash of the NAME, so a 0.5 saved under the old name is never loaded (the old key is just ignored).
+    // Without the rename a saved 0.5 would silently keep the old, too wide test (see detailed_design.md §3 note 12).
+    // 既定値を 0.5 m から 0.15 m に変えたときに名前を "eskf.gate.tof_innov" から変えた。NVS のキーは
+    // "p" + 名前の FNV-1a ハッシュなので、旧名で保存された 0.5 は読み込まれない（旧キーは無視されるだけ）。
+    // 改名しないと、保存済みの 0.5 が広すぎる旧い判定を黙って保ち続ける（detailed_design.md §3 注 12 を参照）。
+    {"eskf.gate.tof_abs_innov", ParamType::FLOAT, &eskf_tof_innov,   0.15f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.baro_innov",  ParamType::FLOAT, &eskf_baro_innov,  0.5f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.flow_clamp",  ParamType::FLOAT, &eskf_flow_clamp,  0.3f,  0.01f, 5.0f,   &notifyEstimatorReload},
     {"eskf.gate.flow_squal",  ParamType::INT,   &eskf_flow_squal,  10.0f, 0.0f,  255.0f, &notifyEstimatorReload},

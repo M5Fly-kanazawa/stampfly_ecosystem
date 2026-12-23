@@ -87,7 +87,7 @@ struct EskfConfig {
     Vec3 mag_ref           = {20.0f, 0.0f, 40.0f};  // NED [uT]
 
     // Gates / 判定しきい値
-    float tof_innov_gate   = 0.5f;        // [m] absolute
+    float tof_innov_gate   = 0.15f;       // [m] absolute (eskf.gate.tof_abs_innov)
     float baro_innov_gate  = 0.5f;        // [m] absolute
     float mag_chi2_gate    = 7.81f;       // χ²(3, 0.95)
     float accel_chi2_gate  = 7.81f;       // χ²(3, 0.95)
