@@ -484,7 +484,7 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | パラメータ | 値 | 備考 |
 |-----------|-----|------|
 | `eskf.gate.mahalanobis` | 15.0 | 汎用マハラノビス距離判定 |
-| `eskf.gate.tof_innov` | 0.5 m | ToFイノベーションクランプ |
+| `eskf.gate.tof_abs_innov` | 0.15 m | ToF の絶対イノベーション判定（超えた読みは棄却）。2026-12-23 に `eskf.gate.tof_innov`（既定 0.5 m）から改名・既定値変更。旧名で保存された値は読み込まれない。互いに一致する棄却が 0.3 s 続くと取り込み直し（`firmware/vehicle/docs/detailed_design.md` §3 注 12） |
 | `eskf.gate.baro_innov` | 0.5 m | 気圧イノベーションクランプ |
 | `eskf.gate.flow_clamp` | 0.3 | オプティカルフローイノベーションクランプ |
 | `eskf.gate.flow_squal` | 10 | オプティカルフロー品質（SQUAL）最小閾値 |
@@ -990,7 +990,7 @@ Redesigned from the earlier scheme of one chi-squared threshold per observation 
 | Parameter | Value | Notes |
 |-----------|-------|-------|
 | `eskf.gate.mahalanobis` | 15.0 | General-purpose Mahalanobis-distance gate |
-| `eskf.gate.tof_innov` | 0.5 m | ToF innovation clamp |
+| `eskf.gate.tof_abs_innov` | 0.15 m | Absolute ToF innovation test (a larger reading is rejected). Renamed from `eskf.gate.tof_innov` (default 0.5 m) and default changed on 2026-12-23; a value saved under the old name is not loaded. Rejected readings that agree with each other for 0.3 s ask for a re-acquisition (`firmware/vehicle/docs/detailed_design.md` §3 note 12) |
 | `eskf.gate.baro_innov` | 0.5 m | Barometer innovation clamp |
 | `eskf.gate.flow_clamp` | 0.3 | Optical-flow innovation clamp |
 | `eskf.gate.flow_squal` | 10 | Optical-flow quality (SQUAL) minimum threshold |

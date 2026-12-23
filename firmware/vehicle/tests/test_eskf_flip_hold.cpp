@@ -202,10 +202,10 @@ TEST(EskfFlipHold, resume_reacquires_tof_after_altitude_drift)
     cfg.use_tof = true;
     // Narrow the gate for this test so the scenario's ~0.4m estimate/ToF gap
     // deterministically exceeds it, independent of the production default
-    // (0.5m) — the mechanism under test (gate suspension on Resume) is the
+    // (0.15m) — the mechanism under test (gate suspension on Resume) is the
     // same updateToF() code path either way.
     // このテスト用にゲートを狭め、シナリオの ~0.4m の推定値/ToF ギャップが
-    // 本番既定値（0.5m）に関わらず確実に判定を超えるようにする — テスト対象
+    // 本番既定値（0.15m）に関わらず確実に判定を超えるようにする — テスト対象
     // の機構（Resume によるゲート一時停止）はどちらの値でも同じ updateToF()
     // コード経路。
     cfg.tof_innov_gate = 0.35f;
@@ -297,12 +297,12 @@ TEST(EskfFlipHold, resume_tof_suspension_times_out)
 
 // ToF-silence re-acquisition (detailed_design.md §3 注12): the estimator's altitude is 1.2 m off
 // after a blind period (here: pinned at 1.0 m while the true height is 2.2 m). Without
-// reacquireVertical() the 0.5 m innovation gate rejects every sample forever; with it the very same
+// reacquireVertical() the absolute innovation gate (0.15 m) rejects every sample forever; with it the very same
 // mechanism as the end of a flip lifts the gate for the next sample and the estimate converges.
 // lastToFObservation() reports the rejected samples as not adopted.
 // ToF 出力停止の取り込み直し（detailed_design.md §3 注12）: ToF なしの期間の後、推定器の高度が
 // 1.2 m ずれている（ここでは 1.0 m に固定されたまま、真の高さは 2.2 m）。reacquireVertical() が無いと
-// 0.5 m のイノベーション判定がサンプルを永久に棄却する。有れば、宙返りの終わりと「同じ」仕組みが次の
+// 絶対イノベーション判定（0.15 m）がサンプルを永久に棄却する。有れば、宙返りの終わりと「同じ」仕組みが次の
 // サンプルの判定を外し、推定が収束する。lastToFObservation() は棄却されたサンプルを「未採用」と報告する。
 TEST(EskfFlipHold, silence_reacquire_lifts_the_gate_and_reports_adoption)
 {
@@ -312,7 +312,9 @@ TEST(EskfFlipHold, silence_reacquire_lifts_the_gate_and_reports_adoption)
     sf::EskfCore eskf;
     eskf.init(cfg);
     eskf.setFreezeAccelBias(true);
-    convergeTofHeight(eskf, 1.0f, 0.3f, 60);
+    // Steps of 0.1 m stay inside the default absolute innovation test (0.15 m).
+    // 0.1 m ずつの段は、既定の絶対イノベーション判定（0.15 m）の内側に収まる。
+    convergeTofHeight(eskf, 1.0f, 0.1f, 60);
     ASSERT_NEAR(-eskf.getPosition().z, 1.0f, 0.05f);
 
     const sf::math::Vec3 level_accel(0.0f, 0.0f, -sf::math::kGravity);
