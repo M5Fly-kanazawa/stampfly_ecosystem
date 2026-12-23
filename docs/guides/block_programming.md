@@ -30,7 +30,7 @@
 
 ## 3. 機体側の準備
 
-`sf blocks` は StampFly の Tello 互換 API（UDP:8889/8890）を使うため、機体を SoftAP モード（機体自身
+`sf blocks` は StampFly の Tello 互換 API（UDP:8889/8890）で機体と通信するため、機体を SoftAP モード（機体自身
 が WiFi アクセスポイントになるモード）にしておく必要があります。
 
 ```bash
@@ -143,7 +143,7 @@ WiFi access point (and therefore disconnected from the general internet).
 
 ## 3. Preparing the Vehicle
 
-`sf blocks` talks to StampFly's Tello-compatible API (UDP:8889/8890), so the vehicle
+`sf blocks` communicates with the vehicle through StampFly's Tello-compatible API (UDP:8889/8890), so the vehicle
 must be in SoftAP mode (the vehicle itself becomes a WiFi access point).
 
 ```bash

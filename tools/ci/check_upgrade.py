@@ -22,7 +22,7 @@ __file__) resolves to the fixture clone, never the real repository.
 なく実装そのものになるように）。`sf upgrade` は
 `PYTHONPATH=<clone>/lib python -m sfcli.cli upgrade [args...]` の形で
 cwd=<clone> のサブプロセスとして呼び出す -- これにより
-paths.root()（自分自身の__file__から上に辿る）はメインリポジトリでは
+paths.root()（自身の__file__から上に辿る）はメインリポジトリでは
 なく必ずこのフィクスチャのクローンに解決される。
 
 Covers / 対象（仕様C1テスト項目 (a)〜(g)）:
@@ -52,7 +52,7 @@ Covers / 対象（仕様C1テスト項目 (a)〜(g)）:
         native flasher installed, since the branch under test could
         never trigger for real.
         フラッシャ未導入時、`sf upgrade`はチェックアウトにつき一回だけ
-        インストールを提案する: 初回は表示（stdin EOFで辞退＝既定Noに
+        インストールを提案する: 初回は表示（stdin EOFで断った扱い＝既定Noに
         フォールバック）、2回目はマーカーファイルにより抑止される。
         このマシンに実際にネイティブフラッシャが導入済みの場合はSKIP
         （失敗ではない）-- 未導入分岐が実際には発生し得ないため。
@@ -274,7 +274,7 @@ def _run_upgrade(
     # marker is its entire point.
     # 全ケースで pip を簡易な代替実装に置き換える（(d)だけではない）: 本試験プログラムは
     # fixture クローンに対して本物の pip を絶対に実行しない（ネットワーク
-    # アクセス・環境汚染に加え、依存同期の失敗は終了コードに反映される
+    # アクセス・環境の変更に加え、依存同期の失敗は終了コードに反映される
     # ため、サンドボックス/オフライン実行では無関係なケースまで失敗して
     # しまう）。ケース(d)は代替実装マーカーの検証自体が目的なので、同じ値を
     # 明示的に渡している。
@@ -562,7 +562,7 @@ def check_flasher_first_time_offer(tmp_root: Path) -> None:
     初回実行（--yes無し）: 更新プレビューの確認プロンプト
     （"Proceed with upgrade?"）がstdinの"y"を消費し、続くフラッシャ提案の
     プロンプトはstdinのEOFに達して既定値（No）にフォールバックする --
-    辞退となるため`flasher_install.install()`（＝ネットワーク）には
+    断った扱いとなるため`flasher_install.install()`（＝ネットワーク）には
     到達しない。提案文言と"sf flasher install"への案内が表示されること、
     マーカーファイルが書かれることを確認する。
 
@@ -585,7 +585,7 @@ def check_flasher_first_time_offer(tmp_root: Path) -> None:
     # No --yes: the proceed-prompt consumes "y"; the flasher offer prompt
     # then hits EOF -> declined -> no network is ever touched.
     # --yes無し: proceedプロンプトが"y"を消費し、続くフラッシャ提案は
-    # EOFに達する -> 辞退 -> ネットワークには一切触れない。
+    # EOFに達する -> 断った扱い -> ネットワークには一切触れない。
     result = _run_upgrade(clone_dir, [], stdin_text="y\n")
     assert result.returncode == 0, (
         f"expected exit 0, got {result.returncode}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"

@@ -24,7 +24,7 @@ sf dev new-command tune --subcommands pid,filter,motor
 このツールは以下を自動生成します：
 - `lib/sfcli/commands/<name>.py` - コマンド実装
 - `docs/commands/sf-<name>.md` - ドキュメント
-- `tests/commands/test_<name>.py` - テストファイル
+- `lib/sfcli/tests/test_<name>.py` - テストファイル
 
 ### 手動で追加
 
@@ -39,18 +39,22 @@ lib/sfcli/
 │   ├── build.py             # sf build
 │   ├── flash.py             # sf flash
 │   ├── log.py               # sf log [capture|analyze|list]
-│   └── <your-command>.py    # ★ 新規追加
+│   └── <your-command>.py    # 新規追加
 │
 docs/commands/
 ├── README.md                # コマンド一覧
 ├── sf-build.md
 ├── sf-flash.md
-└── sf-<your-command>.md     # ★ 新規追加
+└── sf-<your-command>.md     # 新規追加
 │
-tests/commands/
+lib/sfcli/tests/
 ├── test_build.py
-└── test_<your-command>.py   # ★ 新規追加
+└── test_<your-command>.py   # 新規追加
 ```
+
+**規約:** Python の試験は、試験対象のパッケージの `tests/` フォルダに置く（PROJECT_PLAN §15 規則 9）。CI は `tests/` をフォルダ単位で回すので、`test_*.py` を置けば自動で動く。
+
+**Convention:** Python tests live in the `tests/` folder of the package they test (PROJECT_PLAN section 15, rule 9). CI runs each `tests/` folder as a whole, so a new `test_*.py` runs automatically.
 
 ## 4. コマンド実装ルール
 
@@ -232,14 +236,14 @@ from . import build
 from . import flash
 from . import monitor
 from . import log
-from . import example  # ★ 追加
+from . import example  # 追加
 
 __all__ = [
     "build",
     "flash",
     "monitor",
     "log",
-    "example",  # ★ 追加
+    "example",  # 追加
 ]
 ```
 
@@ -300,7 +304,7 @@ sf <command> --verbose target
 | コマンド | 説明 |
 |---------|------|
 | `sf build` | ファームウェアビルド |
-| `sf <new>` | 新しいコマンドの説明 |  ★ 追加
+| `sf <new>` | 新しいコマンドの説明 | 追加
 ```
 
 ## 7. テスト作成
@@ -308,7 +312,7 @@ sf <command> --verbose target
 ### 必須テスト
 
 ```python
-# tests/commands/test_example.py
+# lib/sfcli/tests/test_example.py
 import pytest
 from sfcli.commands import example
 
@@ -340,10 +344,10 @@ class TestExampleCommand:
 
 ```bash
 # 単一コマンドのテスト
-pytest tests/commands/test_example.py -v
+pytest lib/sfcli/tests/test_example.py -v
 
 # 全コマンドのテスト
-pytest tests/commands/ -v
+pytest lib/sfcli/tests/ -v
 ```
 
 ## 8. チェックリスト
@@ -355,7 +359,7 @@ pytest tests/commands/ -v
 - [ ] `commands/__init__.py` にインポートを追加
 - [ ] `docs/commands/sf-<name>.md` を作成
 - [ ] `docs/commands/README.md` の一覧を更新
-- [ ] `tests/commands/test_<name>.py` を作成
+- [ ] `lib/sfcli/tests/test_<name>.py` を作成
 - [ ] テストが全て通ることを確認
 - [ ] `sf <name> --help` が正しく表示される
 
@@ -423,7 +427,7 @@ sf dev new-command tune --subcommands pid,filter,motor
 This tool automatically generates:
 - `lib/sfcli/commands/<name>.py` - Command implementation
 - `docs/commands/sf-<name>.md` - Documentation
-- `tests/commands/test_<name>.py` - Test file
+- `lib/sfcli/tests/test_<name>.py` - Test file
 
 ## 3. Naming Conventions
 
@@ -457,6 +461,6 @@ When adding a new command, verify:
 - [ ] Add import to `commands/__init__.py`
 - [ ] Create `docs/commands/sf-<name>.md`
 - [ ] Update `docs/commands/README.md` list
-- [ ] Create `tests/commands/test_<name>.py`
+- [ ] Create `lib/sfcli/tests/test_<name>.py`
 - [ ] All tests pass
 - [ ] `sf <name> --help` displays correctly

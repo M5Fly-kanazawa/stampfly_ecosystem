@@ -34,7 +34,7 @@ PC から USB ポートの電源（VBUS: USB の 5 V 電源線）を切り入れ
 | 書き込み | ESP-IDF 5.5（ESP32 の開発環境）付属の esptool 4.12.0（ESP32 への書き込みツール。`~/.espressif/python_env/idf5.5_py3.12_env/bin/python -m esptool`） |
 | 機体 | StampFly（StampS3）、`firmware/vehicle`（2026-10-23 ビルド。ビルドとはソースから書き込み用ファイルを作ること） |
 
-ハブは PC から見ると 2 つのハブに分かれている（USB 3.0 対応ハブの一般的な構成）。
+ハブは PC では 2 つのハブとして認識される（USB 3.0 対応ハブの一般的な構成）。
 
 | 場所（location） | 中身 | VID:PID（USB の製造元番号:製品番号） | ハブが申告するポート数 |
 |---|---|---|---|
@@ -65,7 +65,7 @@ uhubctl -e -l 4-2 -p 2 -a on
 | 作業 | 手順 | 結果 |
 |---|---|---|
 | 書き込み後の起動 | 書き込み（`--after no_reset`）→ 電源を入れ直す | ファームウェアが起動（起動音・LED で確認） |
-| 書き込みモードへの切り替え（ボタンあり） | BOOT ボタンを押したまま電源を入れ直し、約 1 秒後に離す | 書き込みモードで起動（`303a:1001` として見える） |
+| 書き込みモードへの切り替え（ボタンあり） | BOOT ボタンを押したまま電源を入れ直し、約 1 秒後に離す | 書き込みモードで起動（`303a:1001` として認識される） |
 | 書き込み（ボタンなし） | 電源を入れ直す → 約 6 秒待つ → esptool で書き込み → 電源を入れ直す | 書き込みから起動まで手を触れずに完了 |
 
 ## 4. 詳細
@@ -103,15 +103,15 @@ uhubctl -e -l 4-2 -p 2 -a on
 
 ハブは「ポートごとに電源を切れる（ppps: per-port power switching）」と申告するが、実際の配線はポート 2 の組による一括切り替えである。
 
-### OFF 中も Mac には機体が見え続ける
+### OFF 中も Mac の USB 一覧に機体が残る
 
 uhubctl で電源を切っても、Mac の USB 一覧（macOS の機器情報表示コマンド `ioreg`、`system_profiler`）とシリアルポート（`/dev/cu.usbmodem*`）には 30 秒以上機体が残る。ただし通信はできない（esptool は `No serial data received`）。手で抜いた場合は即座に消える。
 
-uhubctl はハブへの制御要求（USB の制御用通信であるコントロール転送）を OS の USB 管理を通さず直接送るため、OS が切断を知らないことによる（README「USB devices are not removed after port power down on Linux」と同じ現象。Linux では kernel（OS の中核部）6.0 以降で対策済み、macOS には対策なし）。電源が入っているかは `uhubctl -e -l 4-1` の表示（`off` / `power`）で判断し、USB 一覧では判断しない。電源を入れ直せば機体は正しく接続し直される。
+uhubctl はハブへの制御要求（USB の制御用通信であるコントロール転送）を OS の USB 管理を通さず直接送るため、OS が切断を検出できないことによる（README「USB devices are not removed after port power down on Linux」と同じ現象。Linux では kernel（OS の中核部）6.0 以降で対策済み、macOS には対策なし）。電源が入っているかは `uhubctl -e -l 4-1` の表示（`off` / `power`）で判断し、USB 一覧では判断しない。電源を入れ直せば機体は正しく接続し直される。
 
 ### BOOT ボタンなしで書き込める理由と限界
 
-機体のファームウェアは `CONFIG_ESP_CONSOLE_USB_CDC=y`（コンソール、すなわちログ出力先を USB の仮想シリアル通信（CDC）にする設定。`firmware/vehicle/sdkconfig`）で、通常動作中は USB-OTG（ファームウェアが動かす USB。`303a:0009` として見える）を使う。esptool が出す「書き込みモードへ移れ」という指令（シリアル線の制御信号 DTR/RTS の切り替え）は、ファームウェアの USB 処理が受け取ってリセットする仕組みであり、**ファームウェアが正常に動いているときにしか届かない**。
+機体のファームウェアは `CONFIG_ESP_CONSOLE_USB_CDC=y`（コンソール、すなわちログ出力先を USB の仮想シリアル通信（CDC）にする設定。`firmware/vehicle/sdkconfig`）で、通常動作中は USB-OTG（ファームウェアが動かす USB。`303a:0009` として認識される）を使う。esptool が出す「書き込みモードへ移れ」という指令（シリアル線の制御信号 DTR/RTS の切り替え）は、ファームウェアの USB 処理が受け取ってリセットする仕組みであり、**ファームウェアが正常に動いているときにしか届かない**。
 
 - 「時々書き込めなくなる」のは、ファームウェアや USB 処理が止まって指令が届かない状態と推定する（再現はしていない）。
 - 電源を入れ直せばファームウェアは起動し直すので、その直後に esptool を実行すればボタンなしで書き込みモードに入れる（3章、検証済み）。
@@ -197,7 +197,7 @@ ESP32-S3 は USB の信号回路（PHY）を 1 組だけ持ち、次の 2 つの
 
 - ESP-IDF の USB-CDC コンソールは、**RTS 信号が 1→0 に変わると機体を再起動する**（`esp_system/port/usb_console.c`。DTR が 1 なら書き込みモードへ）。普通にポートを開くと RTS は 0→1 に上がるだけだが、閉じるときに 1→0 に下がるので、**ポートを閉じると USB-CDC 版は再起動する**。
 - 開く前に RTS を 0 に設定しても、macOS はポートを開くときにいったん RTS を 1 にするため、0 に戻した瞬間に再起動する。
-- モニタの道具（esp-idf-monitor）は、開くときにわざと機体をリセットする。`--no-reset` を付けるとリセットしない（終了時の動作は未確認）。
+- モニタの道具（esp-idf-monitor）は、開くときに機体をリセットする。`--no-reset` を付けるとリセットしない（終了時の動作は未確認）。
 
 ### 未確認の事項
 
@@ -249,7 +249,7 @@ This document describes how to flash and boot a StampFly (ESP32-S3 / StampS3) **
 | Flashing | esptool 4.12.0 bundled with ESP-IDF 5.5 (the ESP32 development environment; a tool for writing to the ESP32. `~/.espressif/python_env/idf5.5_py3.12_env/bin/python -m esptool`) |
 | Vehicle | StampFly (StampS3), `firmware/vehicle` (built on 2026-10-23; building means producing the files to flash from the source code) |
 
-To the PC, the hub appears as two separate hubs (the usual structure of a USB 3.0 hub).
+The PC recognizes the hub as two separate hubs (the usual structure of a USB 3.0 hub).
 
 | Location | Contents | VID:PID (USB vendor ID : product ID) | Ports reported by the hub |
 |---|---|---|---|
@@ -280,7 +280,7 @@ uhubctl -e -l 4-2 -p 2 -a on
 | Task | Procedure | Result |
 |---|---|---|
 | Boot after flashing | Flash (`--after no_reset`) -> power cycle | Firmware starts (confirmed by the startup sound and LED) |
-| Switch to download mode (with button) | Power cycle while holding the BOOT button, release after about 1 s | Boots in download mode (seen as `303a:1001`) |
+| Switch to download mode (with button) | Power cycle while holding the BOOT button, release after about 1 s | Boots in download mode (recognized as `303a:1001`) |
 | Flashing (without button) | Power cycle -> wait about 6 s -> flash with esptool -> power cycle | From flashing to booting completes without touching anything |
 
 ## 4. Details
@@ -318,15 +318,15 @@ Confirmed by visually checking the vehicle's LED.
 
 The hub reports that it can switch power per port (ppps: per-port power switching), but the actual wiring switches them together as the pair of port 2.
 
-### The Vehicle Stays Visible to the Mac While OFF
+### The Vehicle Remains in the Mac USB List While OFF
 
 Even after uhubctl cuts the power, the vehicle remains in the Mac's USB list (`ioreg` and `system_profiler`, the macOS device-information commands) and serial ports (`/dev/cu.usbmodem*`) for more than 30 seconds. Communication is not possible, however (esptool reports `No serial data received`). When the cable is unplugged by hand, the entries disappear immediately.
 
-This is because uhubctl sends control requests to the hub (control transfers, the USB control communication) directly, bypassing the OS's USB management, so the OS does not learn about the disconnection (the same phenomenon as "USB devices are not removed after port power down on Linux" in the README; on Linux it is addressed since kernel 6.0 (the core of the OS), and macOS has no such measure). Judge whether power is on from the `uhubctl -e -l 4-1` display (`off` / `power`), not from the USB list. Once the power is turned on again, the vehicle is reconnected correctly.
+This is because uhubctl sends control requests to the hub (control transfers, the USB control communication) directly, bypassing the OS's USB management, so the OS cannot detect the disconnection (the same phenomenon as "USB devices are not removed after port power down on Linux" in the README; on Linux it is addressed since kernel 6.0 (the core of the OS), and macOS has no such measure). Judge whether power is on from the `uhubctl -e -l 4-1` display (`off` / `power`), not from the USB list. Once the power is turned on again, the vehicle is reconnected correctly.
 
 ### Why Flashing Works Without the BOOT Button, and Its Limit
 
-The vehicle firmware uses `CONFIG_ESP_CONSOLE_USB_CDC=y` (a setting that sends the console, i.e. the log output, over USB virtual serial communication (CDC); `firmware/vehicle/sdkconfig`), so during normal operation it uses USB-OTG (USB driven by the firmware; seen as `303a:0009`). The "enter download mode" command from esptool (toggling the serial control signals DTR/RTS) is received by the firmware's USB handling, which then resets the chip, so **it arrives only while the firmware is running normally**.
+The vehicle firmware uses `CONFIG_ESP_CONSOLE_USB_CDC=y` (a setting that sends the console, i.e. the log output, over USB virtual serial communication (CDC); `firmware/vehicle/sdkconfig`), so during normal operation it uses USB-OTG (USB driven by the firmware; recognized as `303a:0009`). The "enter download mode" command from esptool (toggling the serial control signals DTR/RTS) is received by the firmware's USB handling, which then resets the chip, so **it arrives only while the firmware is running normally**.
 
 - "Sometimes flashing fails" is presumed to be a state in which the firmware or its USB handling has stopped and the command cannot arrive (not reproduced).
 - A power cycle restarts the firmware, so running esptool right after that enters download mode without the button (chapter 3, verified).
@@ -383,8 +383,8 @@ All without the battery. Judged by the startup sound and LED (visual) and by esp
 
 The ESP32-S3 has only one USB signal circuit (PHY), used by one of two USB controllers:
 
-- **USB-OTG**: a general-purpose USB controller; the firmware (the ROM CDC handling or TinyUSB) decides what kind of USB device it is. The current main setting `CONFIG_ESP_CONSOLE_USB_CDC=y` uses this one (seen as `303a:0009`).
-- **USB-Serial/JTAG**: a controller with fixed functions, serial communication and JTAG debugging. It keeps working even when the firmware stops (seen as `303a:1001`).
+- **USB-OTG**: a general-purpose USB controller; the firmware (the ROM CDC handling or TinyUSB) decides what kind of USB device it is. The current main setting `CONFIG_ESP_CONSOLE_USB_CDC=y` uses this one (recognized as `303a:0009`).
+- **USB-Serial/JTAG**: a controller with fixed functions, serial communication and JTAG debugging. It keeps working even when the firmware stops (recognized as `303a:1001`).
 
 For testing, a firmware with the console on USB-Serial/JTAG (the change of `905e39f5` re-applied; branch `test/usj-console-hotplug`) was compared with the current main (USB-CDC). No battery; judged by the startup sound and LED, and by esptool and CLI responses.
 
@@ -412,7 +412,7 @@ The freezing firmwares were built on test-only branches (`test/hang-cdc`, `test/
 
 - The ESP-IDF USB-CDC console **reboots the vehicle when RTS changes from 1 to 0** (`esp_system/port/usb_console.c`; into download mode if DTR is 1). Opening a port normally only raises RTS from 0 to 1, but closing it lowers RTS from 1 to 0, so **closing the port reboots the USB-CDC firmware**.
 - Even if RTS is set to 0 before opening, macOS raises RTS to 1 when opening the port, so lowering it again triggers a reboot.
-- The monitor tool (esp-idf-monitor) deliberately resets the vehicle when it starts. With `--no-reset` it does not (behavior on exit unverified).
+- The monitor tool (esp-idf-monitor) resets the vehicle when it starts. With `--no-reset` it does not (behavior on exit unverified).
 
 ### Open Items
 

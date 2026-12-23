@@ -22,7 +22,7 @@ How a command is sent / コマンドの送り方:
     parked behind it, and the two must never wait.
     機体は `command` を受け取るまで `emergency`（と待機中の `stop`）以外を受け付けない。そこで
     `send()` は先に `command` を送る。`emergency` と `stop` はこの手順なしで送る: 別のコマンドが
-    機体を待たせている間、`command` はその後ろに置かれてしまい、この 2 つは決して待たせない。
+    機体を待たせている間、`command` はその後ろに置かれ、この 2 つは決して待たせない。
   - No automatic retry: a flight command is not idempotent (a repeated `up 50` climbs twice).
     自動再送はしない: 飛行コマンドは冪等でない（`up 50` を繰り返すと 2 回上昇する）。
 """
@@ -45,7 +45,7 @@ API_PORT = 8889  # kApiPort in api_task.cpp
 # 機体が受け付ける範囲
 # ---------------------------------------------------------------------------
 MOVE_MIN_CM = 10          # kMoveMinCm: below this the vehicle answers "error out of range"
-MOVE_MAX_CM = 300         # kMoveMaxCm: above this the vehicle silently shortens the move
+MOVE_MAX_CM = 300         # kMoveMaxCm: above this the vehicle shortens the move and still replies "ok"
 ROTATE_MIN_DEG = 1        # kRotateMinDegrees
 ROTATE_MAX_DEG = 360      # kRotateMaxDegrees
 ALTITUDE_CEILING_CM = 120  # kAltitudeCeilingM = 1.2 m (flight_limits.hpp)

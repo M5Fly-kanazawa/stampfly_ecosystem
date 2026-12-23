@@ -16,7 +16,7 @@
  * false, so NaN passes every limit unchanged; once it enters a PID integrator every later output is
  * NaN. Converting NaN to an integer (the PWM duty) is undefined behaviour in C++. Two parts here:
  *   NonFiniteMonitor  : counts, per control boundary (NonFiniteStage), the cycles in which a value was
- *                       not finite, and remembers the first boundary and time. It only counts: it never
+ *                       not finite, and records the first boundary and time. It only counts: it never
  *                       changes a value and never stops the flight.
  *   guardMotorDuties  : the one place that changes a value. A motor whose command is not finite is
  *                       driven with duty 0; finite duties are not touched (bit for bit).
@@ -25,7 +25,7 @@
  * そのまま通り抜け、PID の積分器に入ると以後の出力がすべて NaN になる。NaN の整数への変換（PWM の duty）は
  * C++ の未定義動作である。ここには 2 つの部品がある:
  *   NonFiniteMonitor  : 制御の境界（NonFiniteStage）ごとに、有限でない値があった周期を数え、最初の境界と
- *                       時刻を覚える。数えるだけで、値を書き換えず、飛行を止めない。
+ *                       時刻を記録する。数えるだけで、値を書き換えず、飛行を止めない。
  *   guardMotorDuties  : 値を書き換える唯一の場所。指令が有限でないモータは duty 0 で駆動する。有限な duty には
  *                       触れない（ビット単位で不変）。
  *
@@ -154,11 +154,11 @@ private:
 static constexpr size_t kMotorCount = 4;
 
 /// The motor-output guard. upstream_mask has bit i set when motor i's value was already seen to be
-/// not finite before the limits (a limit turns +infinity into a finite maximum, which would hide it).
+/// not finite before the limits (a limit turns +infinity into a finite maximum, which would mask it).
 /// A motor whose bit is set, or whose final duty is not finite, gets duty 0. Finite duties are left
 /// untouched. Returns the mask of the motors that were set to 0.
 /// モータ出力の保護。upstream_mask はモータ i の値が上下限の前にすでに有限でないと分かっていればビット i が
-/// 立つ（上下限は +無限大を有限の最大値にしてしまい、検出を隠すため）。ビットが立つモータ、または最終の duty が
+/// 立つ（上下限は +無限大を有限の最大値にし、検出を見えなくするため）。ビットが立つモータ、または最終の duty が
 /// 有限でないモータは duty 0 にする。有限な duty には触れない。0 にしたモータのマスクを返す。
 inline uint32_t guardMotorDuties(float duties[kMotorCount], uint32_t upstream_mask)
 {

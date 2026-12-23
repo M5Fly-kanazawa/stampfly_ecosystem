@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Flip rate-profile sweep harness: run SILS flip scenarios and score each flip.
-宙返りレートプロファイルの掃引プログラム: SILS の宙返りシナリオを走らせ、1 回ごとに採点する。
+宙返りレートプロファイルの掃引プログラム: SILS の宙返りシナリオを実行し、1 回ごとに採点する。
 
 Evidence for docs/plans/flip-maneuver-plan.md section 5.7 (step 5, 2026-10-02). Analysis
 helper only (not a user tool); the user-facing entry is `sf sils scenario`.
@@ -74,7 +74,7 @@ def run_case(case):
         # single-knob options, so the historical cases still run. "default" = no extra knobs.
         # オプトインのプラントプロファイル flip_fit_2026_10 は 2026-10-31 に SILS から削除した
         # （R_out 駆動で置き換え済み）。その 3 値（SSOT plant_fit_flip_2026_10）は個別ノブの
-        # オプションとして渡すので、過去のケースもそのまま走る。"default" は追加ノブなし。
+        # オプションとして渡すので、過去のケースもそのまま実行できる。"default" は追加ノブなし。
         plant = {}
         if case.get("profile", "default") == "flip_fit_2026_10":
             plant = {"torque_authority": 0.60, "motor_delay": 6.0, "motor_slew": 18.0}

@@ -51,7 +51,7 @@ sf::IController& controller()
     // nothing and protects against a future caller that does not honor it.
     // 関数内 static: 初回呼び出しで構築される — ファイルスコープの
     // `static sf::PidController controller;` と同じ寿命。init() は最初の呼び出しで一度だけ実行する — フック契約では
-    // ControlTask が1回だけ呼ぶ約束だが、ガードは無害で、契約を守らない
+    // ControlTask が1回だけ呼ぶ前提だが、ガードは無害で、契約に従わない
     // 将来の呼び出し元からも保護する。
     //
     // The SNN objects exist only when CONFIG_SF_ENABLE_SNN=y (they are static,

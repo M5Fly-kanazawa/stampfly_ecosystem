@@ -80,7 +80,7 @@ class RawWriter:
 
     A write error (disk full, permission, unplugged disk) never raises out of write(): the writer marks
     itself `failed` (with `error`) and ignores further records, so the capture goes on in memory.
-    書き込みエラー（容量不足・権限・ディスク取り外し）は write() から例外を出さない: 書き手は自分を
+    書き込みエラー（容量不足・権限・ディスク取り外し）は write() から例外を出さない: 書き手は自身を
     `failed`（`error` 付き）にして以後の記録を無視し、取得はメモリだけで続く。
     """
 

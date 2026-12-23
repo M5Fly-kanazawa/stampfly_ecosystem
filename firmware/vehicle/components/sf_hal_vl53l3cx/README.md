@@ -26,7 +26,7 @@ ESP32-S3ベースのM5Stamp Fly用VL53L3CX Time-of-Flight (ToF)距離センサ�
 
 ### 電源要件
 
-**⚠️ 重要：センサー別の電源供給の違い**
+**重要：センサー別の電源供給の違い**
 
 - **底面ToF (Bottom ToF)**: USB給電で動作 **[デフォルトテスト対象]**
   - 書き込み用USBケーブルからの電源で動作します
@@ -61,8 +61,8 @@ stampfly_tof/
 │   ├── vl53lx_outlier_filter.c # 1Dカルマンフィルタ実装
 │   └── vl53lx/                 # VL53LXコアドライバ（ST BareDriver 1.2.14）
 ├── examples/                   # サンプルプロジェクト
-│   ├── basic_polling/          # ⭐ 基本ポーリング測定（初心者向け）
-│   ├── basic_interrupt/        # ⭐ 基本割り込み測定（初心者向け）
+│   ├── basic_polling/          # 基本ポーリング測定（初心者向け）
+│   ├── basic_interrupt/        # 基本割り込み測定（初心者向け）
 │   └── development/            # 開発用詳細サンプル
 │       ├── stage1_i2c_scan/    # I2Cバススキャン
 │       ├── stage2_register_test/ # レジスタ読み書き
@@ -223,13 +223,13 @@ Component config → StampFly ToF Sensor Configuration
 
 ## 主要機能
 
-- ✅ ESP-IDF I2C master API対応
-- ✅ VL53LX BareDriver 1.2.14統合
-- ✅ シンプルなサンプルコード（ポーリング/割り込み）
-- ✅ 2センサー同時使用対応
-- ✅ 1Dカルマンフィルタ（外れ値除去）
-- ✅ Teleplotリアルタイム可視化対応
-- ✅ 詳細な開発用ステージサンプル（Stage 1-8）
+- ESP-IDF I2C master API対応
+- VL53LX BareDriver 1.2.14統合
+- シンプルなサンプルコード（ポーリング/割り込み）
+- 2センサー同時使用対応
+- 1Dカルマンフィルタ（外れ値除去）
+- Teleplotリアルタイム可視化対応
+- 詳細な開発用ステージサンプル（Stage 1-8）
 
 ## API仕様
 

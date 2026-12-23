@@ -3,7 +3,7 @@
 #
 # Question under test: does the FIRST takeoff overshoot the 0.5m target more than a takeoff after one
 # landing? The controller path (ARM → Reset → onTakeoff) is identical for both, so the
-# suspect is the ESTIMATOR: at boot the ESKF bias / vertical estimate has not converged,
+# candidate cause is the ESTIMATOR: at boot the ESKF bias / vertical estimate has not converged,
 # while after a flight it has. This deterministic A/B captures both takeoffs in one run so
 # their climb peaks can be compared directly (GE off, noise off — isolate boot-vs-reset).
 #

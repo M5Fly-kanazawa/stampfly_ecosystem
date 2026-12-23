@@ -20,7 +20,7 @@
  * Owns the MagCalibrator (hard/soft-iron, sf_hal_bmm150): applies the NVS-loaded
  * correction to every sample, and executes the CLI `magcal` verbs (collect while
  * the user rotates the craft → sphere fit → NVS). The published MagData carries
- * a `calibrated` flag so downstream (ImuTask mag-reference capture) can refuse
+ * a `calibrated` flag so downstream (ImuTask mag-reference capture) can decide not
  * to fuse an uncalibrated mag.
  * MagCalibrator（ハード/ソフトアイアン, sf_hal_bmm150）を所有: NVS から読んだ補正を
  * 全サンプルに適用し、CLI `magcal` の verb（ユーザーが機体を回す間収集 → 球面
@@ -160,10 +160,10 @@ void MagTask(void* /*pvParameters*/)
     stampfly::BMM150::Config cfg{};
     cfg.i2c_bus = sf::internal::board::i2c_bus();
     // ODR 25Hz to MATCH the 25Hz task period and config::MAG_DT (0.04s): the
-    // driver default ODR_10HZ silently undersampled the 25Hz design rate
+    // driver default ODR_10HZ undersampled the 25Hz design rate without a warning
     // (surfaced by the Data Stream showing mag at ~10Hz on hardware).
     // ODR 25Hz — タスク周期 25Hz と config::MAG_DT(0.04s) に一致させる。ドライバ
-    // 既定の ODR_10HZ は設計レート 25Hz を黙って下回っていた（Data Stream の実機
+    // 既定の ODR_10HZ は設計レート 25Hz を警告なしに下回っていた（Data Stream の実機
     // 計測で mag が ~10Hz と判明して発覚）。
     cfg.data_rate = stampfly::BMM150DataRate::ODR_25HZ;
 
@@ -247,11 +247,11 @@ void MagTask(void* /*pvParameters*/)
 
             const auto cal_state = g_mag_cal.getState();
             if (cal_state == stampfly::MagCalibrator::State::COLLECTING) {
-                // Feed RAW samples to the collector (the fit must see the
+                // Feed RAW samples to the collector (the fit must use the
                 // uncorrected ellipsoid) and report progress for the CLI poller.
                 // Armed mid-collection aborts — rotating by hand is a ground
-                // operation and flight samples would corrupt the fit.
-                // 収集器には「生」サンプルを入れ（フィットは未補正の楕円体を見る
+                // operation and flight samples would add errors to the fit.
+                // 収集器には「生」サンプルを入れ（フィットは未補正の楕円体を使う
                 // 必要がある）、CLI ポーラー向けに進捗を発行する。収集中に armed に
                 // なったら中止 — 手で回すのは地上作業で、飛行サンプルはフィットを壊す。
                 if (sf::isArmed(static_cast<sf::FlightState>(
@@ -281,8 +281,8 @@ void MagTask(void* /*pvParameters*/)
             ESP_LOGW(TAG, "BMM150 read failed: %s", esp_err_to_name(err));
             last_fail_log_cycle = cycle_count;
         }
-        // data_ready=false は無声スキップ (sensor ODR < task rate の正常状況)。
-        // Silently skip when data_ready=false (normal: ODR < task period).
+        // data_ready=false は出力なしのスキップ (sensor ODR < task rate の正常状況)。
+        // Skip without output when data_ready=false (normal: ODR < task period).
 
         vTaskDelayUntil(&last_wake, kPeriodTicks);
     }

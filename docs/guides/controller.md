@@ -124,9 +124,9 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 
 1. 送信機: 画面（M5ボタン）を押しながら電源を入れる
 2. 機体側: 本体のボタンを3秒長押ししてペアリングモードに入る（機体のLEDが青色で速く点滅し、ビープ音が鳴る）
-3. 送信機の LCD に `=== PAIRING ===` 画面が表示され、聞こえた機体を受信強度の強い順に
+3. 送信機の LCD に `=== PAIRING ===` 画面が表示され、受信した機体を受信強度の強い順に
    「MAC下4桁 + チャンネル」（例 `A1B2 CH06`）の一覧として最大6件表示する。まだ何も
-   聞こえていなければ「Searching...」と表示される。**一覧の下4桁を機体に貼ったラベルと
+   まだ何も受信していなければ「Searching...」と表示される。**一覧の下4桁を機体に貼ったラベルと
    照合すること**（次節参照）。この並び替えはカーソルを動かし始めるまでで、動かし始めた
    時点で順序は固定され、以後新しく見つかった機体は一覧の末尾に追加される
 4. 右スティックの上下（または黄ボタン2つ）で選びたい行に合わせ、画面の決定ボタン（M5ボタン）
@@ -335,15 +335,15 @@ Steps:
 ## 7. Pairing (Connecting to the Vehicle)
 
 Pairing procedure over ESP-NOW (Espressif's direct-radio protocol). It used to adopt the first
-packet it heard unconditionally, but that let several pairs pairing at the same time end up
-cross-paired with a neighboring set, so the controller now **lists every vehicle it hears and
+packet it received unconditionally, but that let several pairs pairing at the same time end up
+cross-paired with a neighboring set, so the controller now **lists every vehicle it receives and
 requires the user to pick one** (see `docs/plans/pairing-methods-plan.md` for the background):
 
 1. Controller: power on while holding the screen (M5 button)
 2. Vehicle: hold its button for 3 seconds to enter pairing mode (its LED blinks blue rapidly and it beeps)
-3. The controller's LCD shows a `=== PAIRING ===` screen listing every vehicle it hears, strongest
+3. The controller's LCD shows a `=== PAIRING ===` screen listing every vehicle it receives, strongest
    signal first, as "MAC last 4 hex digits + channel" (e.g. `A1B2 CH06`), up to 6 rows. If nothing
-   has been heard yet it shows "Searching...". **Match the last 4 hex digits against the label
+   has been received yet it shows "Searching...". **Match the last 4 hex digits against the label
    stuck on the vehicle** (see the next section). This strongest-first ordering only lasts until
    you start moving the cursor; from that point on the order is fixed, and any vehicle found later
    is added at the bottom of the list
@@ -368,7 +368,7 @@ from cross-pairing (ending up matched with a neighboring pair's vehicle):
 
 | Mechanism | What it does |
 |---|---|
-| Picking from a list is mandatory | As in step 4 above, the first packet heard is never adopted unconditionally — the user must pick from the list and confirm. Put a sticker with the vehicle's last-4-hex-digit MAC label on each vehicle and match it against the controller's candidate list to find your own vehicle. Read the label with the vehicle's USB CLI `mac` command (connect with `sf monitor`); the vehicle ID is the last 4 hex digits of the station MAC, also the SoftAP SSID tail, while the BSSID seen by a Wi-Fi scanner is that + 1 by ESP32 rule; see the [operation manual](../../firmware/vehicle/docs/operation_manual.md) for details |
+| Picking from a list is mandatory | As in step 4 above, the first packet received is never adopted unconditionally — the user must pick from the list and confirm. Put a sticker with the vehicle's last-4-hex-digit MAC label on each vehicle and match it against the controller's candidate list to find your own vehicle. Read the label with the vehicle's USB CLI `mac` command (connect with `sf monitor`); the vehicle ID is the last 4 hex digits of the station MAC, also the SoftAP SSID tail, while the BSSID seen by a Wi-Fi scanner is that + 1 by ESP32 rule; see the [operation manual](../../firmware/vehicle/docs/operation_manual.md) for details |
 | The vehicle checks the destination | Even while pairing, the vehicle only treats a control packet as a bind candidate when it is addressed to itself (the vehicle's own MAC's lower 3 bytes match). A neighboring controller's packets never become a candidate unless that vehicle is the one selected |
 
 The final check is **the vehicle's LED turning green** (the sign that pairing succeeded). If you

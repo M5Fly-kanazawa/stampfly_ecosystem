@@ -38,7 +38,7 @@
 | [commands/sf-log.md](commands/sf-log.md) | `sf log` - ログキャプチャ・解析 |
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - シミュレータ |
 | [commands/sf-cal.md](commands/sf-cal.md) | `sf cal` - センサキャリブレーション |
-| [commands/sf-blocks.md](commands/sf-blocks.md) | `sf blocks` - ブロックプログラミング（Blockly、外側「ブロック」の門） |
+| [commands/sf-blocks.md](commands/sf-blocks.md) | `sf blocks` - ブロックプログラミング（Blockly、外側「ブロック」の入口） |
 
 ### アーキテクチャ・設計
 

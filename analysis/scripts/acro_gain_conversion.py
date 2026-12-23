@@ -26,7 +26,7 @@ g_VT = (2.0*Ct*w0) / (2.0*Am*w0 + Bm)
 print(f"g_VT (dT/dV) = {g_VT:.5f} N/V")
 print()
 
-# ---- 橋渡し係数 ----
+# ---- 換算係数 ----
 br_rp  = d     * g_VT   # roll/pitch:  Kp_vn = d*g_VT * Kp_orig   [Nm/V]
 br_yaw = kappa * g_VT   # yaw:         Kp_vn = kappa*g_VT * Kp_orig
 print(f"bridge roll/pitch  d*g_VT     = {br_rp:.6e} Nm/V")

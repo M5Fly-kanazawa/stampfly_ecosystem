@@ -10,9 +10,9 @@
  * @file step_timing.hpp
  * @brief Per-step time statistics of one 400 Hz cycle, and which observation updates ran in the
  *        cycles that overran the budget
- *        400 Hz の 1 周期の工程別の所要時間の統計と、周期超過（1 周期の処理時間が上限を超えた周期）でどの観測更新が走ったか
+ *        400 Hz の 1 周期の工程別の所要時間の統計と、周期超過（1 周期の処理時間が上限を超えた周期）でどの観測更新が実行されたか
  *
- * LoopTimingMonitor says HOW LONG a cycle took; this class says WHERE the time went. The task
+ * LoopTimingMonitor reports HOW LONG a cycle took; this class reports WHERE the time went. The task
  * cuts its cycle into steps (read, predict, one step per observation kind, the rest) and hands
  * each step's duration to recordStep(). Per step it keeps the number of runs, the total and the
  * longest duration; the average is total / runs, computed by the reader (no division on the
@@ -26,12 +26,12 @@
  * class runs in the host test (test_step_timing.cpp). Only one task touches an instance, so it
  * needs no lock. Cost per cycle: integer additions and comparisons; no allocation.
  *
- * LoopTimingMonitor は周期が「どれだけ」かかったかを言う。このクラスは時間が「どこで」使われたかを言う。
+ * LoopTimingMonitor は周期が「どれだけ」かかったかを示す。このクラスは時間が「どこで」使われたかを示す。
  * タスクは周期を工程（読み出し・予測・観測の種類ごとの更新・残り）に区切り、各工程の所要時間を
  * recordStep() に渡す。工程ごとに実行回数・合計・最大を持ち、平均（合計 / 回数）は読む側が出す
  * （400 Hz の経路に除算を入れない）。観測の種類については、タスクが標本 1 個ごとに noteUpdate() を呼ぶ
- * ので、endCycle() は (a) 1 周期に同じ種類を処理した個数の最大と、(b) 周期超過の周期について、走った
- * 種類の組み合わせ（ビットの組: ビット k = 種類 k がその周期に走った）ごとの回数を持てる。窓の終わりに
+ * ので、endCycle() は (a) 1 周期に同じ種類を処理した個数の最大と、(b) 周期超過の周期について、実行した
+ * 種類の組み合わせ（ビットの組: ビット k = 種類 k がその周期に実行された）ごとの回数を持てる。窓の終わりに
  * アクセサで読み、reset() で消す。
  *
  * 純粋なロジック（FreeRTOS・ESP-IDF なし）: 呼び出し側が所要時間 [µs] を渡すので、ホスト試験
@@ -59,7 +59,7 @@ struct StepStat {
 /// One entry of the over-budget breakdown: a combination of observation kinds and its cycle count.
 /// 周期超過の内訳の 1 項目: 観測の種類の組み合わせと、その周期の数。
 struct KindCombination {
-    uint32_t mask  = 0;   ///< bit k set = kind k ran / ビット k = 種類 k が走った
+    uint32_t mask  = 0;   ///< bit k set = kind k ran / ビット k = 種類 k が実行された
     uint32_t count = 0;   ///< over-budget cycles with exactly this combination / ちょうどこの組み合わせだった超過周期の数
 };
 

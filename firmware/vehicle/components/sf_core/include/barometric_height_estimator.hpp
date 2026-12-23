@@ -23,7 +23,7 @@
  *   2. Learned offset: while armed and the ToF is usable (valid, estimator-reliable, airborne, height inside
  *      [kBaroLearnMinHeightM, kBaroLearnMaxHeightM], tilt below kBaroLearnMaxTiltRad), the offset
  *      offset = (absolute altitude - floor zero) - ToF height is averaged (a running mean over the first kBaroLearnTauS, then a first-order filter
- *      of that time constant). It absorbs the propeller-wash term and the drift as they were while the ToF was alive.
+ *      of that time constant). It absorbs the propeller-wash term and the drift as they were while the ToF was in use.
  *   3. Hold: while the ToF is not usable the offset is HELD. The output is then
  *        height = absolute altitude - floor zero - offset,
  *      which follows the real height with the error of how much the wash term and the drift moved since the last learning (the age is reported).
@@ -35,8 +35,8 @@
  * ゼロや学習の考え方は上の英文のとおり（BMP280 は絶対の気圧高度を出す。床からの高さには基準が要り、飛行中は機体自身が
  * センサの圧力に与える影響（プロペラの吹き下ろしで、床でモータが回っているとき 0.1〜0.4 m、ホバーで 0.2〜0.9 m 高く読む）とゆっくりしたドリフトが乗る）。3 つの部分:
  *   1. 床のゼロ: DISARM で床の上にいる間、絶対高度を平均し（時定数 kBaroZeroTauS）、ARM で固定する（モータはまだ回っておらず、吹き下ろしは入っていない）。
- *   2. 学習するオフセット: ARM 中で ToF が使える間（有効・推定器が信頼・空中・高さが範囲内・傾きが kBaroLearnMaxTiltRad 未満）、
- *      オフセット =（絶対高度 − 床のゼロ）− ToF の高さ を平均する（最初の kBaroLearnTauS は累積平均、その後は同じ時定数の 1 次フィルタ）。ToF が生きていたときの
+ *   2. 学習するオフセット: ARM 中で ToF が使える間（有効・推定器の値が使える・空中・高さが範囲内・傾きが kBaroLearnMaxTiltRad 未満）、
+ *      オフセット =（絶対高度 − 床のゼロ）− ToF の高さ を平均する（最初の kBaroLearnTauS は累積平均、その後は同じ時定数の 1 次フィルタ）。ToF を使っていたときの
  *      吹き下ろしの項とドリフトを吸収する。
  *   3. 保持: ToF が使えない間はオフセットを「保持」する。出力は 高さ = 絶対高度 − 床のゼロ − オフセット。最後の学習から吹き下ろしの項とドリフトが動いた分だけ実際の高さからずれる（学習からの経過時間を報告する）。
  * 新サンプルの検出: BMP280 は約 13 Hz で、BaroTask は 50 Hz で発行するので、同じ変換結果が 3〜4 回届く。ドライバは変換の時刻を報告せず（時刻は読み出し時刻）、
@@ -76,7 +76,7 @@ struct BarometricSample {
 /// The craft state a barometer sample is judged in. 気圧計のサンプルを判断するときの機体の状態。
 struct BarometricContext {
     bool armed;       ///< Motors armed (the zero is frozen, the offset is learned)  ARM 中（ゼロを固定し、オフセットを学習する）
-    bool on_ground;   ///< On the floor, as the system may trust it (the zero is tracked only while disarmed AND on the floor)  床の上（システムが信用できる形で）。ゼロは DISARM かつ床の上の間だけ追跡する
+    bool on_ground;   ///< On the floor, as the system determines it (the zero is tracked only while disarmed AND on the floor)  床の上（システムが判定した形で）。ゼロは DISARM かつ床の上の間だけ追跡する
 };
 
 /// One ToF height, as ImuTask derives it. ImuTask が作る ToF の高さ 1 つ。
@@ -84,7 +84,7 @@ struct BarometricToFSample {
     float    height_m;        ///< Tilt-corrected height above the floor [m]  傾き補正した床からの高さ [m]
     float    tilt_rad;        ///< Tilt of the craft [rad]  機体の傾き [rad]
     uint32_t timestamp_us;    ///< [us]
-    bool     usable;          ///< Valid, estimator-reliable and airborne  有効で、推定器が信頼し、空中
+    bool     usable;          ///< Valid, estimator-reliable and airborne  有効で、推定器の値が使え、空中
 };
 
 /// Tunable settings (defaults: sf::limits; the offline evaluation sweeps them). 調整値（既定は sf::limits。オフライン評価が掃引する）。
@@ -189,7 +189,7 @@ private:
         learn_count_ = 0;
     }
 
-    /// Disarmed on the floor: average the absolute altitude (the first sample seeds it). DISARM で床の上: 絶対高度を平均する（最初のサンプルが初期値）。
+    /// Disarmed on the floor: average the absolute altitude (the first sample initializes it). DISARM で床の上: 絶対高度を平均する（最初のサンプルが初期値）。
     void trackZero(float altitude_m, float step_s)
     {
         if (!zero_set_) {

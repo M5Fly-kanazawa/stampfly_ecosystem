@@ -68,7 +68,7 @@ public:
 
     /// Enable motor output (safety gate for ARM transitions). Idempotent: the
     /// motor HAL is armed only on the disarmed→armed edge. Until armed, the HAL
-    /// silently swallows every duty write — so update() does nothing useful
+    /// discards every duty write without any output — so update() does nothing useful
     /// unless arm() has been called first.
     /// モーター出力を有効化（ARM 遷移用の安全判定）。冪等: 立上りエッジでのみ HAL を
     /// arm する。arm されるまで HAL は全 duty 書き込みを破棄するため、arm() 後でないと

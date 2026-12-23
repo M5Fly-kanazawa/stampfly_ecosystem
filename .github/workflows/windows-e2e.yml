@@ -92,10 +92,10 @@ jobs:
       PYTHONIOENCODING: 'utf-8'
       # ESP-IDF version, extracted below into GITHUB_ENV; used as the cache
       # key so a version bump in scripts/installer.py naturally invalidates
-      # the old cache instead of silently reusing a stale toolchain.
+      # the old cache instead of reusing a stale toolchain without a warning.
       # ESP-IDFバージョンは下のステップでGITHUB_ENVへ抽出する。キャッシュ
       # キーに使うことで、scripts/installer.py側のバージョン更新が
-      # 古いツールチェーンキャッシュを黙って使い回すことなく自然に
+      # 古いツールチェーンキャッシュを警告なしに使い回すことなく自然に
       # 無効化されるようにする。
     steps:
       - name: Checkout
@@ -163,7 +163,7 @@ jobs:
         shell: cmd
         # --non-interactive: never call input() (required — there is no TTY
         #   on a hosted runner; without this, any prompt() call blocks
-        #   forever until timeout-minutes kills the job).
+        #   forever until timeout-minutes terminates the job).
         # --minimal: skip the simulator dependency set (VPython/Genesis) --
         #   this workflow only needs the ESP-IDF build toolchain, not the
         #   simulator; installing it would just add time and a possible
@@ -192,14 +192,14 @@ jobs:
         #   YESになる（scripts/installer.pyの_install_flasher_gui()の
         #   docstring参照）ため、明示的にスキップしないと、CIランナー上で
         #   誰もクリックしないスタートメニューショートカットの作成に時間を
-        #   費やしてしまう。
+        #   費やす。
         # --no-sils-toolchain: 任意のSILS/MinGW-w64ツールチェーン導入を
         #   スキップする -- --non-interactiveモードではこのステップも既定が
         #   YESになった（scripts/installer.pyの_install_sils_toolchain()の
         #   docstring参照）ため明示的なオプトアウトが必要。SILSを本
         #   ワークフローから丸ごと除外しているのと同じ理由（冒頭のコメント
         #   参照）。無ければCIランナー上で使いもしないMinGW-w64のダウンロード・
-        #   ビルドに数分〜十数分費やしてしまう。
+        #   ビルドに数分〜十数分費やす。
         run: install.bat --non-interactive --minimal --no-flasher --no-sils-toolchain
 
       - name: Activate environment and run sf commands
@@ -219,9 +219,9 @@ jobs:
         # this would survive into a separate step without manually
         # re-exporting it via $GITHUB_ENV/$GITHUB_PATH first).
         # ここで `call` が必須な理由: 別のスクリプト/ステップ内から .bat を
-        # `call` 無しで呼ぶと、制御は戻ってこず恒久的に移ってしまうため、
+        # `call` 無しで呼ぶと、制御は戻ってこず恒久的に移るため、
         # setup_env.bat 末尾の `exit /b 0` がこのステップ全体を、`&&` で
-        # 連結した sf コマンド群が実行される前に終了させてしまう。`call` は
+        # 連結した sf コマンド群が実行される前に終了させる。`call` は
         # 環境の引き継ぎも保つ: setup_env.bat は
         # `endlocal & set "PATH=..." & set "IDF_PATH=..."` で終わった後、
         # そのスコープ解除済みの環境内でESP-IDF自身のexport.batを呼ぶため、

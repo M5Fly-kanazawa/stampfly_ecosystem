@@ -75,7 +75,7 @@ void set_offline(bool offline);
 
 // One VL53 I2C transaction. 16-bit BE register pointer in wbuf[0..1] (write-then-
 // read = repeated-START). Returns 0 (ACK). Mirrors the real chip's register map
-// only where the ST driver reads it; everything else is zero/ACK self-heal.
+// only where the ST driver reads it; everything else is zero/ACK (the driver recovers automatically).
 // VL53 の1 I2Cトランザクション。16bit BE レジスタポインタは wbuf[0..1]。
 int xfer(const uint8_t* wbuf, size_t wlen, uint8_t* rbuf, size_t rlen);
 

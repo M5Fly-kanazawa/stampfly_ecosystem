@@ -136,7 +136,7 @@ def _find_cjk_font() -> str | None:
     """Return the name of an installed Japanese-capable font, checked in a
     preference order covering common macOS/Windows/Linux fonts, or None if
     none is installed. Used to decide whether in-plot text may use Japanese
-    labels; without a CJK font matplotlib silently draws missing glyphs as
+    labels; without a CJK font matplotlib draws missing glyphs as
     empty tofu boxes instead of raising an error, so this check must run
     before any Japanese text is placed on a figure.
     インストール済みの日本語対応フォント名を返す（無ければ None）。macOS /
@@ -306,7 +306,7 @@ def load_traj(bundle: Path) -> pd.DataFrame:
     """Load a SILS run's flight-log v1 bundle (`sils_*.sflog.zip` under
     `bundle`) and rebuild the legacy trajectory-table columns this script's
     plotting code expects (t, px/py/pz, qw/qx/qy/qz in the MuJoCo/ENU frame,
-    alt/roll/pitch [deg], yawrate [rad/s], yawcmd (always 0.0 -- retired, plan
+    alt/roll/pitch [deg], yawrate [rad/s], yawcmd (always 0.0 -- discontinued, plan
     section 3.3), alt_est/roll_est/pitch_est, m0..m3), derived from the
     bundle's `truth`/`posvel`/`attitude`/`motor` streams -- see
     docs/plans/flight-log-format-plan.md section 3.3.
@@ -695,7 +695,7 @@ def build_s4(bundle_l5: Path, bundle_l8: Path) -> None:
     # プロット窓は行D3終端(7.4s)で止め、行E/F/G（ARM解放→DISARM→自由落下・接地、
     # 7.4-8.4s）を意図的に除外する: 接地の瞬間まで真値ロール角を微分すると
     # 巨大なスパイク（数百deg/s）が出て y 軸を支配し、本来見せたいステップ応答が
-    # 埋もれる。ステップ応答の物語は [ARM+1.3s, D3終端] に収まっており、
+    # 埋もれる。ステップ応答の記録は [ARM+1.3s, D3終端] に収まっており、
     # 末尾区間に追加情報は無い。
     window = (S4_T_ARM + 1.3, S4_T_STEP_END + 1.0)
 

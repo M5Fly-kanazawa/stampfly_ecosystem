@@ -2,7 +2,7 @@
 StampFly Python SDK — Tello-style programmatic flight
 StampFly Python SDK — Tello 風プログラム飛行
 
-Talks the Tello SDK text protocol to the vehicle firmware's ApiTask
+Uses the Tello SDK text protocol to communicate with the vehicle firmware's ApiTask
 (UDP :8889). Every command blocks until the vehicle replies ("ok" after the
 move is REACHED, Tello-style), so a script reads like a flight plan:
 

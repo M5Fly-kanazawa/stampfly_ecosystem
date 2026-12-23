@@ -131,7 +131,7 @@ struct Event {
     // handle (P8): physical handling maneuver — carry altitude [m up], placement
     // x/y [NED m], and lift/carry/place phase durations [ms]. Instantaneous on the
     // timeline (triggers the Plant trajectory; surrounding disarmed rc holds keep the
-    // link alive and occupy the maneuver's wall-clock).
+    // link active and occupy the maneuver's wall-clock).
     // handle (P8): 物理ハンドリング動作 — carry 高度[上方m]、設置 x/y[NED m]、lift/carry/
     // place 各相の所要時間[ms]。タイムライン上は瞬時（Plant 軌道を起動。周囲の disarmed rc
     // ホールドがリンクを維持し動作の実時間を占有する）。
@@ -337,7 +337,7 @@ int parseBatteryChannel(const std::string& ch, std::istringstream& iss, Event& e
     // so that the battery model decides again. Models a weak pack whose voltage falls below the critical
     // threshold (battery_alert_policy.hpp) at a chosen time. A scenario without this event is unchanged.
     // battery <volts|model> — 実行のこの時点から、電池の端子電圧 [V] をこの値に保つ（モータの電源と電源
-    // モニタの読み。クーロンカウントは止まる）。`model` で保持を解き、電池モデルが再び決める。弱った電池の
+    // モニタの読み。クーロンカウントは止まる）。`model` で保持を解き、電池モデルが再び決める。放電が進んだ電池の
     // 電圧が選んだ時刻に危険閾値（battery_alert_policy.hpp）を下回る状況を模擬する。この事象を使わない
     // シナリオは変わらない。
     e.ch = Channel::Battery;
@@ -563,7 +563,7 @@ void applyHandleEvent(const Event& e)
 {
     // P8: trigger the physical handling maneuver on the Plant (lift→right→
     // carry→place). Instantaneous here; the maneuver advances in Plant time
-    // while the following disarmed rc holds keep the link alive and provide the
+    // while the following disarmed rc holds keep the link active and provide the
     // wall-clock. Durations ms → s for the Plant API.
     // P8: 物理ハンドリング動作を Plant に起動。ここでは瞬時、動作は Plant 時間で
     // 進み、続く disarmed rc ホールドがリンクを維持し実時間を与える。
@@ -666,7 +666,7 @@ int sils_scenario_load(const char* path)
         }
         // Reject an event that starts BEFORE the previous event finishes: the
         // single-threaded driver runs events sequentially, so an absolute time
-        // landing inside a prior rc hold/ramp would fire late and silently. '+'
+        // landing inside a prior rc hold/ramp would fire late, without a warning. '+'
         // resolves to exactly prev_end_us, so relative events always pass.
         // 直前事象の終了より前に始まる事象は拒否（逐次ドライバで遅延作動＝見えない不具合に）。
         if (!g_events.empty() && at_us < prev_end_us) {

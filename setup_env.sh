@@ -141,7 +141,7 @@ else
 # python3/python/python3.9/python3.10...を無条件に採用するため。非対話シェル
 # （StampFly Terminalアプリの.commandランチャー等）では.zshrc/.zprofileが
 # 読み込まれずpyenv/Homebrewのshimが無いため、システムの/usr/bin/python3
-# （3.9や3.13+のことが多い）が使われてしまい、対応するidf5.x venvが見つからない。
+# （3.9や3.13+のことが多い）が使われ、対応するidf5.x venvが見つからない。
 #
 # In addition, a merely "supported" Python is NOT enough: export.sh derives
 # the venv directory name (idf5.x_py3.Y_env) from the DETECTED Python's

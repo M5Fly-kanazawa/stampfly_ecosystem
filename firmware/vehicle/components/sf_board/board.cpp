@@ -159,12 +159,12 @@ std::atomic<bool> g_sensor_present[kSensorSlots] = {};
 // publisher (PowerTask) reads it to derive per-sensor freshness (R15: presence /
 // last_update_us / quality). We track it HERE rather than peeking the topics because the
 // Queue-policy sensor topics (mag/baro/tof/flow) are consumed by the fusion task — a second
-// reader would steal their data (R5). atomic for the lock-free cross-task read.
+// reader would consume their data (R5). atomic for the lock-free cross-task read.
 // Optional センサの最終 publish 時刻 [us]。SensorId で索引。各センサタスクがトピックを
 // publish した直後にここへ記録し (set_sensor_update)、sensor_health の publisher
 // (PowerTask) が読んでセンサ毎の鮮度を導く (R15: presence / last_update_us / quality)。
 // トピックを覗かずここで追跡するのは、Queue 方式のセンサトピック (mag/baro/tof/flow) が
-// 融合タスクに消費されるため — 2番目の読者がデータを奪う (R5)。ロックフリーな
+// 融合タスクに消費されるため — 2番目の読者がデータを消費する (R5)。ロックフリーな
 // クロスタスク読み取りのため atomic。
 std::atomic<uint32_t> g_sensor_update_us[kSensorSlots] = {};
 
@@ -364,7 +364,7 @@ esp_err_t init_motor_timer()
 //
 // 共有 HW の Critical 失敗 (バス/タイマ/インフラ) は飛行不能を意味する。続行禁止:
 // 原因をログして停止する (esp_restart しない＝原因と将来の LED 表示を保つ, §5)。
-// 停止ループは vTaskDelay を使い idle タスクが WDT を食わせ続ける (リブート無し)。
+// 停止ループは vTaskDelay を使い idle タスクが WDT をクリアし続ける (リブート無し)。
 // board::init は飛行タスク開始前の app_main で実行されるため、ここで停止すれば
 // ブリングアップ全体を綺麗に止められる。
 enum class FatalReason {
@@ -397,13 +397,13 @@ const char* fatalReasonText(FatalReason r)
     // console. The LED is lazy-initialised HERE because a Critical failure can occur in
     // Phase 1 — before NotifyTask/LED ownership exists — and board owns this LED
     // (separate from notify's body LEDs, so there is no conflict). If the LED itself
-    // fails to init we just halt silently (the cause is already on the log). The blink
+    // fails to init we just halt without any output (the cause is already on the log). The blink
     // is animated by calling update() at ~20 Hz; the loop never returns.
     // LED エラーパターン (hardware_init.md §5, R4): board 内蔵ステータス LED を高速赤の
     // エラーパターンで点灯し、シリアルコンソール無しでも失敗が見えるようにする。Critical
     // 失敗は NotifyTask/LED 所有確立前の Phase 1 でも起こり得るためここで遅延初期化する。
     // この LED は board 所有 (notify の本体 LED とは別ゆえ競合なし)。LED 自体の init が
-    // 失敗したら無音で停止する (原因はログ済み)。点滅は update() を ~20Hz で呼んで描画し、
+    // 失敗したら何も出力せずに停止する (原因はログ済み)。点滅は update() を ~20Hz で呼んで描画し、
     // ループは戻らない。
     stampfly::LED status_led;
     stampfly::LED::Config led_cfg{};

@@ -1,7 +1,7 @@
 # rc_flip_latch.scn — FLIP button pressed while the craft is still moving: wait, then fly
 #                  FLIP ボタンを機体がまだ動いている間に押す: 待って、それから飛ぶ
 #
-# Real flight (logs/flip_test1.sflog.zip): the pilot's presses were refused SILENTLY
+# Real flight (logs/flip_test1.sflog.zip): the pilot's presses were refused WITHOUT A MESSAGE
 # because the steady-hover bounds (flip.max_vvel_mps 0.2 m/s, flip.max_hvel_mps 0.3 m/s, ...)
 # held only ~17 % of the time and the longest window was 0.38 s. A press (1) is held for up
 # to flip.button_wait_ms when the only blocker is the transient NotSteady, and starts the flip
@@ -14,7 +14,7 @@
 # distance), so a climb is never fast (>0.2 m/s) at 1.0 m or higher (the flip needs flip.min_height_m = 1.0 m).
 # A descent is not limited by the ceiling, so the NotSteady moment is made by a stick-down pulse from the ceiling.
 #
-# 実機（logs/flip_test1.sflog.zip）: 操縦者の押下が「黙って」拒否された。定常ホバーの条件（flip.max_vvel_mps
+# 実機（logs/flip_test1.sflog.zip）: 操縦者の押下が「通知なしに」拒否された。定常ホバーの条件（flip.max_vvel_mps
 # 0.2 m/s、flip.max_hvel_mps 0.3 m/s など）が成立するのは約 17 % の時間で、最長の窓は 0.38 s
 # だった。押下は (1) 阻害理由が一過性の NotSteady だけなら flip.button_wait_ms まで保持し、
 # 落ち着いたら宙返りを開始する、(2) 最終的に拒否されたら（どの理由でも、待ち時間切れでも）

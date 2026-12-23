@@ -4,10 +4,10 @@ GUIフラッシャのネイティブインストール機能 - コア実装（OS
 
 This module implements the platform-independent half of "install the
 StampFly Flasher GUI as a native desktop app": detecting the current
-platform, talking to the GitHub Releases API, verifying downloads
+platform, communicating with the GitHub Releases API, verifying downloads
 against SHA256SUMS.txt, and dispatching to a per-OS backend module
-(_macos.py / _windows.py / _linux.py) that knows how to actually place
-files, create shortcuts, and register/unregister the app with the OS.
+(_macos.py / _windows.py / _linux.py) that actually places
+files, creates shortcuts, and registers/unregisters the app with the OS.
 
 このモジュールは「StampFly Flasher GUI をネイティブデスクトップアプリとして
 インストールする」機能のうち、OSに依存しない部分（現在のプラットフォーム判定、
@@ -554,11 +554,11 @@ def _run_version_probe(executable: Path) -> str:
 def _confirm(prompt: str, assume_yes: bool) -> bool:
     """Ask a Y/n question on the console; always True when assume_yes
     (the --yes flag, used by CI / scripts/installer.py). In a
-    non-interactive terminal without --yes, refuses (returns False)
+    non-interactive terminal without --yes, returns False
     rather than blocking forever on input().
-    コンソールで Y/n を尋ねる。assume_yes(--yes フラグ。CI /
+    コンソールに Y/n の確認を表示する。assume_yes(--yes フラグ。CI /
     scripts/installer.py 用)なら常に True。--yes 無しの非対話端末では
-    input() で無限に待つのではなく False を返して拒否する。"""
+    input() で無限に待つのではなく False を返す。"""
     if assume_yes:
         return True
     if not sys.stdin.isatty():

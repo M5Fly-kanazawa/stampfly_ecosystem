@@ -36,7 +36,7 @@
 | （休憩） | 15:00 -- 15:30 | |
 | S5 | 15:30 -- 16:30 | シミュレータ・解析ツールの活用と発展的テーマの紹介と質疑 |
 
-各セッションは「地図（今どこにいるか）→ このセッションで伝えること → デモ → 理論とコードの対応表 → 復習パス → チェックポイント」という共通の進め方で進む。デモは「見るだけ／一緒に打つ／帰宅後に再現」の3段階を示すので、環境構築が間に合わなくても最後まで内容を追える。
+各セッションは「全体図（現在位置）→ このセッションで伝えること → デモ → 理論とコードの対応表 → 復習パス → チェックポイント」という共通の進め方で進む。デモは「見るだけ／一緒に打つ／帰宅後に再現」の3段階を示すので、環境構築が間に合わなくても最後まで内容を追える。
 
 ## 3. 資料索引
 
@@ -68,7 +68,7 @@ QR コードは 2026-09-12 にスライド本体から取り除いたため、�
 | 段階 | 内容 |
 |------|------|
 | ① 前提ツール | Git と Python 3.12 を入れる |
-| ② 取得と導入 | リポジトリを取得してインストーラを実行する。途中で ESP-IDF の導入を尋ねられたら 1（Install ESP-IDF v5.5.2）を選ぶ |
+| ② 取得と導入 | リポジトリを取得してインストーラを実行する。途中で ESP-IDF の導入の確認が表示されたら 1（Install ESP-IDF v5.5.2）を選ぶ |
 | ③ 有効化と診断 | 開発環境を有効化し、`sf doctor` で確認する |
 
 **Windows**（コマンドプロンプト。WSL は不要）
@@ -199,7 +199,7 @@ Install from the command line (CLI). A GUI installer, "StampFly Setup", exists, 
 | Stage | Detail |
 |-------|--------|
 | 1. Prerequisites | Install Git and Python 3.12 |
-| 2. Get and install | Clone the repository and run the installer. When it asks about ESP-IDF, choose 1 (Install ESP-IDF v5.5.2) |
+| 2. Get and install | Clone the repository and run the installer. When the prompt about ESP-IDF appears, choose 1 (Install ESP-IDF v5.5.2) |
 | 3. Activate and check | Activate the environment and run `sf doctor` |
 
 **Windows** (Command Prompt; no WSL needed)

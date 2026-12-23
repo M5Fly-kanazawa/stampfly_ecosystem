@@ -29,7 +29,7 @@
 
 ## 実装フェーズ
 
-> **注記（2026-05-31）:** 下表の 2026-04-12〜04-13 の SILS 関連エントリ（`quad_model.hpp`／`sils_main.cpp`／`plot_flight.py` 等）が作った旧 SILS は、**2026-05-31 のクリーンスレート転換で完全削除した**（§設計変更履歴参照）。本表は時系列の記録としてそのまま残す（履歴は改竄しない）。SILS は物理ベース・MuJoCo・アルゴリズム非依存で更地から作り直す。新方針は `simulator/sils/RESET_PLAN.md` を正とする。
+> **注記（2026-05-31）:** 下表の 2026-04-12〜04-13 の SILS 関連エントリ（`quad_model.hpp`／`sils_main.cpp`／`plot_flight.py` 等）が作った旧 SILS は、**2026-05-31 の旧実装の削除への転換で完全削除した**（§設計変更履歴参照）。本表は時系列の記録としてそのまま残す（履歴は改竄しない）。SILS は物理ベース・MuJoCo・アルゴリズム非依存で旧実装を削除した状態から作り直す。新方針は `simulator/sils/RESET_PLAN.md` を正とする。
 
 | 日付 | 開始時刻 | 終了時刻 | 作業時間 | 作業内容 | 成果物 | コミット |
 |------|---------|---------|---------|---------|--------|---------|
@@ -63,7 +63,7 @@
 | 2026-04-13 | 18:02 | 18:20 | 18min | PID 双線形変換（Tustin）化 — 後退差分から trapezoidal積分・bilinear微分へ | vehicle/ 実装に整合。L1: max 0.30°/rms 0.08°、L4: 7.63°/3.88° | 07005fb |
 | 2026-04-13 | 18:20 | 18:34 | 14min | ESKF + PID パラメータスイープ（3フェーズ: ESKF R → 高度PID → 姿勢PID + LPF + rate_td） | 姿勢 RMS 2.27°、高度 RMS 44mm 達成（旧 3.88° / 263mm） | ba95de2 |
 | 2026-04-13 | 18:34 | 19:02 | 28min | 正弦波応答テストで ESKF tracking 問題発見 — 0.3Hz でゲイン1.75（+4.9dB） | 加速度観測が thrust 成分を gravity と誤推定する根本原因の特定 | 409a771 |
-| 2026-04-13 | 19:02 | 19:36 | 34min | adaptive R 修正で thrust contamination を緩和（k_adaptive=50） | sine 0.3Hz トラッキング誤差 16.5° → 9.1° (45%削減)、姿勢RMS 3.94° → 3.87°（hover維持） | 98839a6 |
+| 2026-04-13 | 19:02 | 19:36 | 34min | adaptive R 修正で推力による推定誤差（thrust contamination）を緩和（k_adaptive=50） | sine 0.3Hz トラッキング誤差 16.5° → 9.1° (45%削減)、姿勢RMS 3.94° → 3.87°（hover維持） | 98839a6 |
 | 2026-04-13 | 19:36 | — | — | ESKF 線形化限界の定量化（200s ステップ保持テスト） | 10° tilt で −2.3° 定常バイアス（収束しない構造的限界）、復帰時間 1〜3s 確認。教材として「線形化が破綻する条件」の定量データ取得 | 8a2e6ca |
 | 2026-05-06 | 16:09 | 17:05 | 56min | SILS outputs 整理 + 開発ロードマップ作成 + L1〜L4 用語衝突解消 + コンポーネント粒度マッピング表追加 | development_roadmap.md 新規（3原則 + ACRO 起点プラント同定 + Phase 0〜6）、Noise Model L0-L4 → N0-N4 改名、architecture.md 14責務 ↔ 26コンポーネント対応表追加 | 7734981, 3fd0ebf, 9bf4c2c, 0983cce |
 
@@ -120,5 +120,5 @@
 
 | 日付 | 変更対象 | 変更内容 | 理由 |
 |------|---------|---------|------|
-| 2026-05-31 | SILS 全体（旧 `quad_model`／`sils_main`／`flight_scenario_test` 等）と関連設計記述 | 旧 SILS を**完全削除**し、物理ベース・MuJoCo・アルゴリズム非依存で**クリーンスレートから再構築**する方針に転換。`development_roadmap.md`・`noise_and_vibration_model.md` を RESET_PLAN 準拠にリライト、`control/validation/sils_control_validation.md`（旧 SILS の検証レポート）を削除 | 旧 SILS が M7 調査で約4,500行＋多数ツールに肥大化し進捗追跡が不能に。旧コードが AI を引っ張るため凍結でなく削除。詳細は `simulator/sils/RESET_PLAN.md` |
+| 2026-05-31 | SILS 全体（旧 `quad_model`／`sils_main`／`flight_scenario_test` 等）と関連設計記述 | 旧 SILS を**完全削除**し、物理ベース・MuJoCo・アルゴリズム非依存で**旧実装の削除後に再構築**する方針に転換。`development_roadmap.md`・`noise_and_vibration_model.md` を RESET_PLAN 準拠にリライト、`control/validation/sils_control_validation.md`（旧 SILS の検証レポート）を削除 | 旧 SILS が M7 調査で約4,500行＋多数ツールに肥大化し進捗追跡が不能に。旧コードが AI の出力に影響するため凍結でなく削除。詳細は `simulator/sils/RESET_PLAN.md` |
 | 2026-11-10 | architecture.md §6、detailed_design.md §8、topic_reference.md、operation_manual.md §6 | ログシンク（`ESP_LOG` の出力関数を LogTask が差し替え、各タスクは行をリングへコピーするだけ）と、400Hz ループ周期の監視（`imu_loop_timing`・`control_loop_timing`、CLI の `status` の `loop` 行）を追加。LogTask のスタックを 4 KB から 6 KB に変更 | ARM の遷移で ControlTask・ImuTask が `ESP_LOG` を数行出し、USB コンソールへの書き込みの待ち（送信バッファ 256 バイト、最悪 50 ms）で 400Hz の周期が 5〜50 ms 止まっていたため |

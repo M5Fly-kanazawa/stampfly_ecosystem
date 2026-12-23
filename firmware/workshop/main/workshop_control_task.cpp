@@ -16,7 +16,7 @@
  * Everything ELSE about the control cycle — IMU-notify wait + watchdog, the
  * ARM safety gate, and the 400Hz Data Stream — follows vehicle/tasks/control_task.cpp
  * as closely as possible, because that pipeline is what the rest of the reused
- * vehicle tasks (ImuTask, TelemetryTask, ...) expect to talk to.
+ * vehicle tasks (ImuTask, TelemetryTask, ...) assume when exchanging data.
  *
  * vehicle の ControlTask（sf::PidController）を、学習者の setup()/loop_400Hz()
  * （workshop_api.hpp / user_code.cpp）を呼ぶ薄いシェルに置き換える。制御周期の
@@ -139,11 +139,11 @@ static bool s_failsafe_latch = false;
 
 /// Consume controller_command FACTs (StateManager transition callbacks,
 /// architecture.md §4). WorkshopControlTask has no controller object to reset/
-/// reconfigure — it only cares about the two verbs that affect the motor
+/// reconfigure — it only handles the two verbs that affect the motor
 /// safety gate below.
 /// controller_command の事実を消費する（StateManager 遷移コールバック,
 /// architecture.md §4）。WorkshopControlTask にはリセット/再構成すべき制御器
-/// オブジェクトが無い — 下のモータ安全判定に関わる 2 つの verb だけを見る。
+/// オブジェクトが無い — 下のモータ安全判定に関わる 2 つの verb だけを扱う。
 static void processControllerCommands()
 {
     sf::ControllerCommand cmd;
@@ -212,7 +212,7 @@ void WorkshopControlTask(void* pvParameters)
 
     // Register our own handle so ImuTask can wake us (sf::tasks::control_handle()).
     // Done before any blocking call — ImuTask guards on null until this runs.
-    // ImuTask が起こせるよう自分自身のハンドルを登録（sf::tasks::control_handle()）。
+    // ImuTask が実行を再開させられるよう自身のハンドルを登録（sf::tasks::control_handle()）。
     // ブロッキング前に実行。これが実行されるまで ImuTask は null ガードで待つ。
     s_control_handle = xTaskGetCurrentTaskHandle();
 
@@ -240,10 +240,10 @@ void WorkshopControlTask(void* pvParameters)
     while (true) {
         // =====================================================================
         // Wait for IMU task notification (400Hz sync) — WITH TIMEOUT. Same
-        // watchdog rationale as vehicle's ControlTask: a dead IMU must not
+        // watchdog rationale as vehicle's ControlTask: a stopped IMU must not
         // leave the LEDC outputs frozen at the last written duty.
         // IMUタスクからの通知を待つ（400Hz同期）— タイムアウト付き。vehicle の
-        // ControlTask と同じウォッチドッグ根拠: IMU 死亡時に LEDC 出力を最後の
+        // ControlTask と同じウォッチドッグ根拠: IMU 停止時に LEDC 出力を最後の
         // duty で固着させない。
         // =====================================================================
         if (ulTaskNotifyTake(pdTRUE,

@@ -2,8 +2,8 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-> **2026-11-23 注記:** 基準の機体慣性を 9.16/13.3/20.4e-6 から 11.5/15.3/22.6e-6 kg·m² に変更した（`analysis/notes/mass_inertia_measurements_20261123.md`）。この文書の数値は旧の慣性での値で、当時の記録として書き換えていない。新しい慣性での値は `tools/sysid/test_forward_check.py` の `EXPECTED_ROUT` に固定してある（宙返りの残差 0.311/0.285 → 0.152/0.155、ホバーのゲイン 0.775/0.837 → 0.973/1.051）。
-> **Note (2026-11-23):** The reference body inertia was changed from 9.16/13.3/20.4e-6 to 11.5/15.3/22.6e-6 kg·m² (`analysis/notes/mass_inertia_measurements_20261123.md`). The numbers in this document are those of the old inertia and are kept unchanged as the record of the time. The values with the new inertia are pinned in `EXPECTED_ROUT` of `tools/sysid/test_forward_check.py` (flip residual 0.311/0.285 → 0.152/0.155, hover gain 0.775/0.837 → 0.973/1.051).
+> **2026-11-23 注記:** 基準の機体慣性を 9.16/13.3/20.4e-6 から 11.5/15.3/22.6e-6 kg·m² に変更した（`analysis/notes/mass_inertia_measurements_20261123.md`）。この文書の数値は旧の慣性での値で、当時の記録として書き換えていない。新しい慣性での値は `tools/sysid/tests/test_forward_check.py` の `EXPECTED_ROUT` に固定してある（宙返りの残差 0.311/0.285 → 0.152/0.155、ホバーのゲイン 0.775/0.837 → 0.973/1.051）。
+> **Note (2026-11-23):** The reference body inertia was changed from 9.16/13.3/20.4e-6 to 11.5/15.3/22.6e-6 kg·m² (`analysis/notes/mass_inertia_measurements_20261123.md`). The numbers in this document are those of the old inertia and are kept unchanged as the record of the time. The values with the new inertia are pinned in `EXPECTED_ROUT` of `tools/sysid/tests/test_forward_check.py` (flip residual 0.311/0.285 → 0.152/0.155, hover gain 0.775/0.837 → 0.973/1.051).
 
 **状態**: 実施済み（バックログ #21 の第一段）。判定基準（合否の閾値）は決めていない。作成 2026-11-01、最終更新 2026-11-01。実機ログ（`flip_test1/2`）はリポジトリに含めない。
 
@@ -65,7 +65,7 @@ SILS で `sysid_gate.scn`（POS_HOLD ホバー中にロール・ピッチ・ヨ�
 - 対 gyro 差分の残差 3〜5 % は、センサ経路（gyro の量子化など）による。原因は未確認だが、追加遅れ・スケールは 0 ms・1.0000 で、モジュールの欠陥ではない。
 - **1 substep のずれ**: 整列ずれなしでは残差は sysid_gate で 1.26 / 1.46 / 2.38 %（ロール／ピッチ／ヨー）、宙返りで 0.76 %。予測を 0.25 ms（1 substep）遅らせると上表の値になる。ログの時刻刻みと SILS の物理刻みの順序によると思われるが、原因は追っていない（未確認）。実機ログには適用しない。
 - **反証の確認**: PWM 量子化を外すと整列ずれなし・ジャイロ項なしの条件で 4.85 / 3.58 / 3.45 %（sysid_gate）、1.58 %（宙返り）となり、同条件の量子化ありの 1.26 / 1.49 / 2.38 %、0.76 % より悪い。ログの 1 Hz 電圧を保持して使う方式は 7.3 %（宙返り）で、電池モデルの再計算が優る。
-- 再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）として `tools/sysid/test_forward_model.py` を追加した（7 件、約 22 s。SILS 未ビルドなら SILS を使う 3 件は skip）。許容値は実測の約 10 倍（残差 3 %、スケール ±1 %）。
+- 再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）として `tools/sysid/tests/test_forward_model.py` を追加した（7 件、約 22 s。SILS 未ビルドなら SILS を使う 3 件は skip）。許容値は実測の約 10 倍（残差 3 %、スケール ±1 %）。
 
 ## 4. B: ホバーで低周波の \|H\| が小さい理由
 
@@ -85,7 +85,7 @@ SILS で `sysid_gate.scn`（POS_HOLD ホバー中にロール・ピッチ・ヨ�
 | 条件 | 内容 |
 |---|---|
 | N（外乱トルクなし） | 突風力だけ。風は重心に働く力でトルクを生まないので、実際のトルクはすべてモータが出す |
-| D（低周波の外乱トルク） | N に加え、モータ 0・1・3 の推力健全度を 0.7・1.3・0.4 Hz で最大 3 % 変調（モータ間のばらつきの時間変化）。モジュールは health=1 を仮定するので、この外乱トルクを知らない |
+| D（低周波の外乱トルク） | N に加え、モータ 0・1・3 の推力健全度を 0.7・1.3・0.4 Hz で最大 3 % 変調（モータ間のばらつきの時間変化）。モジュールは health=1 を仮定するので、この外乱トルクを含まない |
 | N + 乱流 | N に `--turbulence 0.03`（3.7〜5.9 Hz の外乱トルク + 1〜3 Hz の水平力） |
 
 ### 観測（t = 20〜74 s、\|H\| のバンド合計）
@@ -135,7 +135,7 @@ N のコヒーレンスは全帯域・全軸で 1.00。
 | flip_test2 ピッチ（6.95〜7.45 s） | $R_\text{out}$ | 1.398 | 40 ms（探索の上限） | 0.335 | 0.883 |
 
 - 以前の Python 照合（残差 0.29、旧 0.98〜1.02、スケール 0.79〜0.80、遅れ 3〜4 ms）を再現した。
-- ピッチの窓は、残差が 1 を超え、遅れが探索の上限に張り付き、スケールが 0.3 にしかならない。宙返りの後の復帰制御が支配しており、この指標では判定できない。
+- ピッチの窓は、残差が 1 を超え、遅れが探索の上限に達したままになり、スケールが 0.3 にしかならない。宙返りの後の復帰制御が支配しており、この指標では判定できない。
 - **扱い方の依存**: spread は timestamp と 1 % 以内で一致する。raw は `flip_test1` で残差 0.917（扱いで宙返りの窓の gyro 差分が壊れる）、`flip_test2` で 0.437 になり、同じ窓でも結果が大きく変わる。使い回された行を無視した扱いは使えない。
 - **電圧の仮定への依存**（`flip_test1`／`flip_test2` の合わせ込みなし残差、最良スケール）
 
@@ -216,7 +216,7 @@ SILS 側へ同じ手順を適用して実機と並べる（同じ操作を SILS 
 | A の集計 | `python analysis/scripts/forward_model_check_20261101/selfcheck_sils.py <bundle.sflog.zip>` |
 | B のシナリオ生成と H | `make_hover_scn.py N\|D <out.scn>`、`sf sils scenario <out.scn> --duration 83000000`（乱流は `--turbulence 0.03`）、`sils_hover_h.py <bundle>` |
 | C | `SF_LOGS=<ログのディレクトリ> python analysis/scripts/forward_model_check_20261101/real_logs.py flip\|hover\|reuse` |
-| 試験 | `python -m pytest tools/sysid/test_forward_model.py` |
+| 試験 | `python -m pytest tools/sysid/tests/test_forward_model.py` |
 
 いずれも `PYTHONPATH=<リポジトリ直下>:<リポジトリ直下>/lib` が必要。
 
@@ -238,7 +238,7 @@ Can the SILS plant's propulsion model (the $R_\text{out}$ model) be judged by pr
 
 | Item | Conclusion |
 |---|---|
-| A. Reproduction | Against the plant's own truth (derivative of `truth.csv` body rates), airborne rows: residual **0.00–0.02 %** (roll, pitch, yaw), also for the large-signal flip. Without the 8-bit PWM quantisation it degrades to 1.6–4.9 %, so that term does real work. A 1-substep (0.25 ms) alignment offset to the log time is not traced (unverified). |
+| A. Reproduction | Against the plant's own truth (derivative of `truth.csv` body rates), airborne rows: residual **0.00–0.02 %** (roll, pitch, yaw), also for the large-signal flip. Without the 8-bit PWM quantisation it degrades to 1.6–4.9 %, so that term has a measurable effect. A 1-substep (0.25 ms) alignment offset to the log time is not traced (unverified). |
 | B. Low-frequency \|H\| | The observation matches H1 (the controller cancels unmodelled disturbance torque). Without a torque disturbance \|H\| = 1.000 in all bands 0.5–40 Hz (coherence 1.00), so H2 (model gain error at low frequency) does not occur in SILS. With disturbance torque, \|H\| drops to 0.09–0.6 only in the disturbed bands. Whether the real vehicle carries such torques is not testable here (unverified). |
 | C. Real flips | No-fit residual $R_\text{out}$ 0.29–0.31 (old D×V 0.97–1.04); best scale 0.79–0.81, extra delay 3–4 ms (old 0.54–0.57, 14–17 ms). Reproduces the earlier Python check. |
 | C. Real hover | 5–10 Hz \|H\| is 0.78–0.84 for $R_\text{out}$ (old 0.36–0.38), delay 4 ms (old 14 ms). 0.5–5 Hz is 0.06–0.45 for both models and does not discriminate. Above 10 Hz \|H\| moves between 0.5 and 1.6 with the treatment of rows that reuse an IMU sample: not usable now. |
@@ -263,7 +263,7 @@ See the Japanese table in chapter 2 (same content). Summary: every term of `plan
 - The prediction is delayed by one plant substep (0.25 ms) for SILS logs; without it the residual is 1.26/1.46/2.38 % (sysid_gate) and 0.76 % (flip). The cause is untraced (unverified); it is not applied to real logs.
 - Falsification: removing the PWM quantisation gives 4.85/3.58/3.45 % and 1.58 % (no alignment shift, no gyroscopic term), worse than 1.26/1.49/2.38 % and 0.76 % under the same conditions. Using the 1 Hz logged voltage instead of the re-run battery model gives 7.3 % on the flip.
 - 3–5 % against the gyro derivative is the sensor path (cause unverified); the best delay and scale are 0 ms and 1.0000.
-- `tools/sysid/test_forward_model.py` (7 tests, about 22 s; the 3 SILS-based tests skip if the SILS is not built) is a regression test (an automatic check that existing behaviour did not break); tolerances are about 10× the measured values.
+- `tools/sysid/tests/test_forward_model.py` (7 tests, about 22 s; the 3 SILS-based tests skip if the SILS is not built) is a regression test (an automatic check that existing behaviour did not break); tolerances are about 10× the measured values.
 
 ## 4. B: why |H| is small at low frequency in hover
 
@@ -325,4 +325,4 @@ Cause of the 1-substep alignment offset; cause of the 3–5 % residual against t
 
 ## 8. Reproduction
 
-`sf sils build`; `sf sils scenario <scn> --target vehicle --duration <us>`; `analysis/scripts/forward_model_check_20261101/{selfcheck_sils.py, make_hover_scn.py, sils_hover_h.py, real_logs.py}` (`real_logs.py` needs `SF_LOGS`); `python -m pytest tools/sysid/test_forward_model.py`. All need `PYTHONPATH=<repo root>:<repo root>/lib`.
+`sf sils build`; `sf sils scenario <scn> --target vehicle --duration <us>`; `analysis/scripts/forward_model_check_20261101/{selfcheck_sils.py, make_hover_scn.py, sils_hover_h.py, real_logs.py}` (`real_logs.py` needs `SF_LOGS`); `python -m pytest tools/sysid/tests/test_forward_model.py`. All need `PYTHONPATH=<repo root>:<repo root>/lib`.

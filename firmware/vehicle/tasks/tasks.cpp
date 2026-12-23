@@ -20,7 +20,7 @@
  * 16 個の FreeRTOS タスクを生成する。xTaskCreate を app_main にベタ書きせずここに
  * 集約することで main.cpp を宣言的に保つ: app_main は起動フェーズを並べるだけ、
  * 本ファイルがタスク表を所有する。ハンドルの出力引数は取らない — 相互通知が必要な
- * パイプラインタスクは自分自身のハンドルを xTaskGetCurrentTaskHandle() で登録する
+ * パイプラインタスクは自身のハンドルを xTaskGetCurrentTaskHandle() で登録する
  * （R3: extern タスクハンドル禁止）。
  *
  * @design architecture.md §6 — Task list (16 tasks)                    [OK]
@@ -45,16 +45,16 @@ void start_all()
     // StateTask runs on CORE 0: it is event-driven and lightweight, and parking
     // it BELOW the 400Hz pair on the same core is fatal on hardware — when
     // the IMU+Control cycle time approaches the 2.5ms budget, priority 22 on
-    // core 1 is starved for tens of seconds and INIT→IDLE never runs (seen on
-    // real hardware as INIT stuck; the SILS cannot see CPU saturation).
+    // core 1 gets no CPU time for tens of seconds and INIT→IDLE never runs (seen on
+    // real hardware as INIT stuck; the SILS cannot detect CPU saturation).
     // On core 0, priority 22 is the HIGHEST there, so state decisions can never
-    // be starved by estimation math.
+    // be left without CPU time by estimation math.
     // コアパイプライン。IMU + Control はコア1（厳格な 400Hz ループのペア）。
     // StateTask は「コア0」で動かす: イベント駆動で軽量であり、同一コアで 400Hz
     // ペアの下に置く構成は実機で致命的になる — IMU+Control の周期が処理時間の上限 2.5ms に
-    // 迫るとコア1 の優先度 22 は数十秒単位で飢餓し、INIT→IDLE が動かない（実機では
-    // INIT で停止して見える。SILS は CPU 飽和を見られない）。コア0 では 22 が最高
-    // 優先度なので、状態判断が推定演算に飢餓させられることはない。
+    // 迫るとコア1 の優先度 22 は数十秒単位で処理が回ってこず、INIT→IDLE が動かない（実機では
+    // INIT で停止して見える。SILS は CPU 飽和を検出できない）。コア0 では 22 が最高
+    // 優先度なので、状態判断が推定演算のために処理が回ってこなくなることはない。
     xTaskCreatePinnedToCore(StateTask, "StateTask",
         config::STACK_STATE, nullptr, config::PRIORITY_STATE, nullptr, 0);
     xTaskCreatePinnedToCore(ControlTask, "ControlTask",

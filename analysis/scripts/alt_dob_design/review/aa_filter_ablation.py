@@ -23,7 +23,7 @@ from yawlib import load_jsonl    # noqa: E402
 
 def extend_log_with_fup_NO_AA(path, win):
     """Same as s1.extend_log_with_fup but WITHOUT the antialias_lowpass call
-    before decimating native 400Hz f_up onto the FS=100Hz grid (naive
+    before decimating native 400Hz f_up onto the FS=100Hz grid (plain
     np.interp decimation only, mirrors what a careless implementation would
     do)."""
     L = avs.load_log(str(path), win)

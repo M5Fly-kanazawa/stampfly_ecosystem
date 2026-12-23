@@ -12,10 +12,10 @@
  *        TAKEOFF がどう始まりどう終わるか、その間に通信が途絶えたらどうなるか（純粋な判断関数）
  *
  * Principle: the ABSENCE of evidence is never treated as evidence that the craft is on the floor. The accelerometer alone cannot tell a craft that
- * lifts slowly from one that the floor still holds, so no safety decision here is gated on "the craft has left the floor" as seen by the accelerometer. The
+ * lifts slowly from one that the floor still holds, so no safety decision here is gated on "the craft has left the floor" as detected by the accelerometer. The
  * only evidence of being on the floor that this header acts on is POSITIVE and comes from a healthy ToF: a valid reading near the ground that does not rise
  * (TakeoffFloorWatch). 方針: 証拠が「無い」ことを、床にいる証拠として扱わない。加速度計だけでは、ゆっくり浮く機体と床がまだ支えている機体を区別
- * できないので、ここでの安全判断は、加速度計が見た「床を離れた」を判定条件にしない。ここで使う「床にいる」証拠は、健全な ToF が示す「積極的な」もの
+ * できないので、ここでの安全判断は、加速度計が検出した「床を離れた」を判定条件にしない。ここで使う「床にいる」証拠は、健全な ToF が示す「積極的な」もの
  * （地面の近くの有効な読みで、増えていない: TakeoffFloorWatch）だけ。
  *
  * Six decisions, all pure functions of their facts so that every cell of the normative table (detailed_design.md §3.1, INV-4) can be checked on the host
@@ -183,7 +183,7 @@ inline constexpr BatteryEmergencyAction decideBatteryEmergency(const BatteryEmer
 /// The equality needs no clock: a stamp is the state's entry time, and a state entered again has a new one.
 /// ImuTask の接地の判定（system_status.landing）が有効な LANDING を終わらせるなら true: ImuTask が、この LANDING が有効だった「間」に出した判定だけを数える。ImuTask は全ての status に、読んだ
 /// SystemMode.state_since_us を刻む（system_status.verdict_state_since_us）。その刻印が今の状態のものと等しくなければならない。以前から残った判定（接地フラグは kTakeoffGroundBandM と
-/// kTakeoffAirborneBandM の間で値を保つ）には前の状態の刻印が付くので、LANDING が始まった周期に、床の約 0.1 m 上でモータを止めてしまう周期は残らない。等しいかだけで比べるので時計は要らない
+/// kTakeoffAirborneBandM の間で値を保つ）には前の状態の刻印が付くので、LANDING が始まった周期に、床の約 0.1 m 上でモータを止める周期は残らない。等しいかだけで比べるので時計は要らない
 /// （刻印は状態に入った時刻で、もう一度入った状態は新しい時刻を持つ）。
 /// @design detailed_design.md §3 注7 — a landing verdict of before the LANDING is no evidence of a touchdown in it (TakeoffLandingMgr::noteLandingDescent + this stamp) [OK]
 inline constexpr bool landingVerdictCounts(bool verdict_landing, uint32_t verdict_state_since_us, uint32_t state_since_us)
@@ -207,8 +207,8 @@ inline constexpr bool landingVerdictCounts(bool verdict_landing, uint32_t verdic
 /// @design detailed_design.md §3.1 — the evidence, its latch and the release of the latch ("TAKEOFF の完了とラッチのセル") [OK]
 class TakeoffFloorWatch {
 public:
-    /// Forget everything: both runs and the latch. ImuTask calls it for EVERY ToF sample taken outside TAKEOFF (the same cadence as onSample() inside it), so a TAKEOFF always starts clean.
-    /// 全てを忘れる（2 つの区間もラッチも）。ImuTask は TAKEOFF の「外」で取った ToF サンプルごとに呼ぶ（中の onSample() と同じ頻度）ので、TAKEOFF は必ず白紙から始まる。
+    /// Reset everything: both runs and the latch. ImuTask calls it for EVERY ToF sample taken outside TAKEOFF (the same cadence as onSample() inside it), so a TAKEOFF always starts clean.
+    /// 全てを消去する（2 つの区間もラッチも）。ImuTask は TAKEOFF の「外」で取った ToF サンプルごとに呼ぶ（中の onSample() と同じ頻度）ので、TAKEOFF は必ず初期状態から始まる。
     void reset()
     {
         run_active_ = false;
@@ -342,14 +342,14 @@ inline constexpr bool decideArmedGroundTakeoff(const ArmedGroundFacts& facts)
 /// outside it; the fact goes out as tof_health.lifted_off.
 /// ARMED_GROUND で、機体が床を離れたという「積極的な」証拠を検出する: 健全な ToF が kTakeoffGroundBandM を超える有効な高さを、途切れずに kAutoTakeoffFloorHoldUs 読む（TakeoffFloorWatch のラッチを
 /// 解くのと同じ重さの証拠で、その区間と同じもの）。その区間と違い、「無効」サンプルも区間を終わらせる: 実際の床は不感帯で無効を返すので、無効サンプルを挟んで 1 s 離れた 2 つの外れ値が
-/// 浮上の証拠になってしまう（そちらはラッチを解くだけ、こちらは TAKEOFF を始める）。飛んでいる機体は毎サンプル有効な高さを読む（実機ログ: 飛行中の無効サンプルは無い）。帯の中の読み・無効サンプル・
+/// 浮上の証拠になる（そちらはラッチを解くだけ、こちらは TAKEOFF を始める）。飛んでいる機体は毎サンプル有効な高さを読む（実機ログ: 飛行中の無効サンプルは無い）。帯の中の読み・無効サンプル・
 /// 出力停止の ToF・reset() が区間を終わらせる。lifted() はラッチで、30 Hz の ToF サンプルと StateTask の周期が共通の時計を要らないようにする。reset() で消える。ImuTask が持つ（INV-3）:
 /// ARMED_GROUND の間は新しい ToF サンプルごとに 1 回呼び、その外では新しい ToF サンプルごとに reset() する。事実は tof_health.lifted_off として発行する。
 /// @design detailed_design.md §3.1 — the lift-off evidence of ARMED_GROUND ("ARMED_GROUND の離陸のセル") [OK]
 class LiftoffWatch {
 public:
-    /// Forget the run and the latch. ImuTask calls it for EVERY ToF sample taken outside ARMED_GROUND, so an ARMED_GROUND always starts clean.
-    /// 区間とラッチを忘れる。ImuTask は ARMED_GROUND の「外」で取った ToF サンプルごとに呼ぶので、ARMED_GROUND は必ず白紙から始まる。
+    /// Clear the run and the latch. ImuTask calls it for EVERY ToF sample taken outside ARMED_GROUND, so an ARMED_GROUND always starts clean.
+    /// 区間とラッチを消去する。ImuTask は ARMED_GROUND の「外」で取った ToF サンプルごとに呼ぶので、ARMED_GROUND は必ず初期状態から始まる。
     void reset()
     {
         run_active_   = false;

@@ -8,7 +8,7 @@
 
 /**
  * @file app_hooks.hpp
- * @brief L1 application entry point (Topic API) — the seam where the user's own
+ * @brief L1 application entry point (Topic API) — the interface where the user's own
  *        controller / estimator / tasks are wired into the vehicle body
  *        L1（Topic API）アプリの入口 — ユーザー自身のコントローラ／推定器／
  *        タスクを vehicle 本体に組み込む境界

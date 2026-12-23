@@ -226,14 +226,14 @@ static VL53LX_Error initialize_sensor(VL53LX_Dev_t *pDev, const char *name)
         ESP_LOGE(TAG, "%s: Device boot failed (status: %d)", name, status);
         return status;
     }
-    ESP_LOGI(TAG, "%s: ✓ Device booted", name);
+    ESP_LOGI(TAG, "%s: [OK] Device booted", name);
 
     status = VL53LX_DataInit(pDev);
     if (status != VL53LX_ERROR_NONE) {
         ESP_LOGE(TAG, "%s: Data init failed (status: %d)", name, status);
         return status;
     }
-    ESP_LOGI(TAG, "%s: ✓ Data initialized", name);
+    ESP_LOGI(TAG, "%s: [OK] Data initialized", name);
 
     VL53LX_DeviceInfo_t device_info;
     status = VL53LX_GetDeviceInfo(pDev, &device_info);
@@ -241,7 +241,7 @@ static VL53LX_Error initialize_sensor(VL53LX_Dev_t *pDev, const char *name)
         ESP_LOGE(TAG, "%s: Get device info failed (status: %d)", name, status);
         return status;
     }
-    ESP_LOGI(TAG, "%s: ✓ Product Type: 0x%02X, Rev: %d.%d", name,
+    ESP_LOGI(TAG, "%s: [OK] Product Type: 0x%02X, Rev: %d.%d", name,
              device_info.ProductType,
              device_info.ProductRevisionMajor,
              device_info.ProductRevisionMinor);

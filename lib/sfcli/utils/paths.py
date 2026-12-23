@@ -75,7 +75,7 @@ class Paths:
         内部機構: 環境変数 SF_ROOT_OVERRIDE が、存在し `.git` を含むパスに
         設定されている場合、__file__ から上へ辿る通常のロジックの代わりに
         そのパスをそのまま（resolve済みで）返す。それ以外の値（未設定・
-        パス不在・`.git` 無し）は黙って無視し、下記の通常ロジックへ
+        パス不在・`.git` 無し）は何も出力せずに無視し、下記の通常ロジックへ
         フォールバックする。
 
         これは `sf upgrade` の自己ブートストラップ
@@ -159,7 +159,7 @@ class Paths:
         path is given (`sf trim analyze`, `sf cal plot`, ...) -- see
         docs/plans/flight-log-format-plan.md. Does not create logs/ (unlike
         logs() above): a plain existence check is enough here and callers
-        should not conjure a log directory just to discover it is empty.
+        should not create a log directory just to discover it is empty.
         logs/ にある最新の StampFly フライトログ一式（`*.sflog.zip`）。
         ディレクトリが無い、または一式が1つも無ければ None。
 
@@ -207,7 +207,7 @@ class Paths:
         # どちらのフローでもESP-IDFパスをここに記録する
         # (docs/plans/dedicated-environment-plan.md 参照)。実在するパスの
         # みを採用する -- 古い/手編集された設定項目が、下のフォールバック
-        # 探索で見つかったはずの実在するESP-IDFを覆い隠さないようにする。
+        # 探索で見つかったはずの実在するESP-IDFの発見を妨げないようにする。
         config_idf_path = self.read_config_value("esp_idf", "path")
         if config_idf_path:
             config_idf = Path(config_idf_path)

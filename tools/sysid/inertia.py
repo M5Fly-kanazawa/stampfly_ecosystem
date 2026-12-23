@@ -33,7 +33,7 @@ from .loader import sample_rate_hz as _bundle_sample_rate_hz
 # Motor/propeller coefficients. Ct is PROVISIONAL as of 2026-08-03 (the
 # 2026-07-15 thrust-stand value was retracted for lack of a valid
 # simultaneous voltage/RPM/thrust measurement on the new propeller); Cq is
-# coast-down MEASURED 2026-07-15 and still trusted. See
+# coast-down MEASURED 2026-07-15 and still used. See
 # control/models/stampfly_physical.yaml measured_2026_07.Ct for the full
 # provenance of the provisional value.
 CT = 1.0e-8            # Thrust coefficient [N/(rad/s)²] (2026-08-03暫定採用)

@@ -58,12 +58,12 @@ private:
     /// cycle, right where imu.accel is already in hand.
     /// ESKFコア状態＋当該周期の生加速度から公開用 StateEstimate を組み立てる。
     /// accel_raw を引数で渡す（メンバキャッシュにしない）: convertState() は
-    /// predict() サイクルごとに1回だけ、imu.accel が既に手元にある場所で呼ばれる。
+    /// predict() サイクルごとに1回だけ、imu.accel が既に参照できる場所で呼ばれる。
     StateEstimate convertState(uint32_t timestamp, const math::Vec3& accel_raw) const;
     EskfCore core_;
     StateEstimate cached_state_ = {};
     // Last flow timestamp [us], kept as uint32 (NOT float): a float loses µs
-    // resolution after ~17 min of uptime (24-bit mantissa), corrupting the flow
+    // resolution after ~17 min of uptime (24-bit mantissa), putting an error into the flow
     // dt and thus the flow-velocity observation. Unsigned subtraction handles
     // the ~71.6 min uint32 wrap correctly. 0 = no sample yet.
     // 最終フロー時刻 [us]。float でなく uint32 で保持: float は稼働約17分で µs 分解能を

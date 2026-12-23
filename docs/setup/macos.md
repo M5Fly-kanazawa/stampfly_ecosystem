@@ -64,8 +64,8 @@ cd stampfly_ecosystem
 既定では、このエコシステム専用のPython 3.12とESP-IDF v5.5.2を `SF_HOME`
 （`~/.stampfly`。環境変数 `SF_HOME` で上書き可）の下に自己完結インストールし、
 続けて sf CLI をセットアップします。末尾の「Step 4/4: GUI Flasher」では、
-GUIフラッシャ「StampFly Flasher」をネイティブアプリとしてインストールするか
-尋ねられます（既定 Yes、`--no-flasher` でスキップ可）。インストールすると
+GUIフラッシャ「StampFly Flasher」をネイティブアプリとしてインストールするかどうかの
+確認が表示されます（既定 Yes、`--no-flasher` でスキップ可）。インストールすると
 `~/Applications/StampFlyFlasher.app` に置かれ、Launchpad から起動できます。
 
 ### 何が、どこに入るか

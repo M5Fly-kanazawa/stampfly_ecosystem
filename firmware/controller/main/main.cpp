@@ -2083,7 +2083,7 @@ static void main_loop(void)
 // ============================================================================
 // ペアリング候補一覧UI（方式W3: 最初に受信した1通を無条件採用せず、
 // 利用者が候補一覧から選んで確定する。docs/plans/pairing-methods-plan.md §4.2）
-// Pairing candidate list UI (method W3: never adopt the first packet heard
+// Pairing candidate list UI (method W3: never adopt the first packet received
 // unconditionally — the user picks from a candidate list. See
 // docs/plans/pairing-methods-plan.md §4.2)
 // ============================================================================
@@ -2785,7 +2785,7 @@ extern "C" void app_main(void)
         // 最初に受信した1通を無条件採用するのではなく、run_pairing_ui()が
         // 候補一覧をLCDに表示し、利用者が選んで確定する（方式W3）
         // Pairing process (on button press or MAC not set).
-        // Instead of adopting the first packet heard, run_pairing_ui() shows
+        // Instead of adopting the first packet received, run_pairing_ui() shows
         // a candidate list on the LCD and lets the user pick one (method W3)
         M5.update();
         bool force_pairing = M5.BtnA.isPressed();

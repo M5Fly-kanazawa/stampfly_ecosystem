@@ -585,7 +585,7 @@ def render_docs_block(view: Dict[str, Any], lang: str) -> str:
     this generated table used the same label-then-symbol column order with
     matching label text (e.g. "推力係数 | Ct |"), `re.search` would match
     THIS block first (it appears earlier in the file) instead of the
-    intended hand table, silently checking the wrong row. Reversing the
+    intended hand table, checking the wrong row without a warning. Reversing the
     column order breaks that accidental collision structurally, without
     relying on label-text differences that are easy to lose in a future edit.
     列順を意図的に「記号→ラベル」にしている（ラベル→記号ではない）:
@@ -594,7 +594,7 @@ def render_docs_block(view: Dict[str, Any], lang: str) -> str:
     "<日本語/英語ラベル>\\s*\\|\\s*<記号>\\s*\\|" にアンカーしている。
     もし本生成表が同じ「ラベル→記号」の列順でラベル文言まで一致すると
     （例: "推力係数 | Ct |"）、re.search はファイル中で先に現れる本ブロックに
-    先にマッチしてしまい、意図した手書き表ではなく誤った行を検査すること
+    先にマッチし、意図した手書き表ではなく誤った行を検査すること
     になる。列順を逆にすることで、将来の編集で失われやすい「ラベル文言の
     違い」に頼らず、この偶発的な衝突を構造的に防ぐ。
     """

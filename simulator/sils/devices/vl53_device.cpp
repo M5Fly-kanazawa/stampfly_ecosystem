@@ -10,7 +10,7 @@
  *        ST BareDriver 1.2.14 in HISTOGRAM mode runs UNMODIFIED on the host.
  *        Unlike INA3221/BMP280 (8-bit register pointer), VL53 uses a 16-bit
  *        BIG-ENDIAN register index. The real driver boots, inits (reading NVM
- *        blocks we zero-fill -> it self-heals fast_osc to 0xBCCC), sets
+ *        blocks we zero-fill -> it corrects fast_osc to 0xBCCC automatically), sets
  *        HISTOGRAM_LONG_RANGE, then in the ranging loop polls data-ready (0x0031,
  *        ACTIVE_LOW -> ready when bit0==0) and reads an 83-byte histogram block at
  *        0x0088 that the on-host gen4 pipeline decodes to a range. We synthesize
@@ -20,7 +20,7 @@
  *
  *        VL53L3CX ToF（I2C 0x29->bottom 0x30）。ST ベアドライバをホストで無改変稼働。
  *        16bit BE レジスタポインタ。実ドライバが boot/init（NVMはゼロ返しで fast_osc
- *        0xBCCC へ自己修復）->HISTOGRAM_LONG->測定ループで data-ready(0x0031,
+ *        0xBCCC へ自動で回復）->HISTOGRAM_LONG->測定ループで data-ready(0x0031,
  *        ACTIVE_LOW)をポーリングし 0x0088 の83バイト histogram を読む。それを下向き
  *        距離から合成（距離=0.094*位相, 1bin=192.5mm）。
  *
@@ -140,7 +140,7 @@ constexpr float    MIN_MM            = 31.0f;
 // Then (1) no overflow and (2) consecutive p_011 differ only by the per-frame MOTION, so
 // phase-consistency passes up to ~192 mm/frame (1 bin) and gen4 returns RANGECOMPLETE(9)
 // directly — no fragile UWR, so dynamic flight stays VALID.
-// デュアル VCSEL period の wrap 分解能（動的 valid 性の鍵）。ドライバは rd_timing_status を
+// デュアル VCSEL period の wrap 分解能（動的 valid 性に必要な条件）。ドライバは rd_timing_status を
 // 毎フレーム反転し、設定A(period span 24576→zdp22528, amb4)/設定B(period span 49152→zdp30720,
 // amb0)で交互に復号。同一 histogram を両設定に送ると ①設定Bの位相窓が uint16 overflow(status4)
 // ②連続フレームの zdp が 8192 食い違い位相整合が破綻(status7, 静止でも)。実機は config 毎に
@@ -199,7 +199,7 @@ bool has_no_return_pulse(float dist_mm)
     // does NOT saturate to a constant distance reported as VALID. So out of range we
     // emit an ambient-ONLY histogram (no peak) — gen4 finds no object and the driver
     // flags the reading invalid, instead of feeding a bogus constant the ESKF would
-    // trust as a valid altitude (which corrupts the vertical estimate — see
+    // accept as a valid altitude (which corrupts the vertical estimate — see
     // simulator/sils/docs/hover_resume.md / project_eskf_vertical_divergence).
     // 真の histogram レンジ超ではピーク無し: 実センサは no-target(status!=0)を返し、飽和定数を
     // valid と偽らない。ゆえにレンジ超では ambient のみ(ピーク無し)を出し gen4 に no-object 判定
@@ -400,7 +400,7 @@ int xfer(const uint8_t* wbuf, size_t wlen, uint8_t* rbuf, size_t rlen)
     } else if (g_st.ptr == REG_HIST) {
         fill_histogram(rbuf, rlen);
     }
-    // else: NVM/identity/config read-back → zeros (driver self-heals).
+    // else: NVM/identity/config read-back → zeros (the driver recovers automatically).
     return 0;
 }
 

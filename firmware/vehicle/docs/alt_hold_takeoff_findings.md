@@ -1,4 +1,4 @@
-# ALT_HOLD/POS_HOLD 自動離陸 — シーケンスと 2 つの落とし穴
+# ALT_HOLD/POS_HOLD 自動離陸 — シーケンスと 2 つの問題
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
@@ -6,7 +6,7 @@
 
 ### このドキュメントについて
 
-2026-06-14 の ALT_HOLD/POS_HOLD 離陸シーケンス再設計（ARM 起動離陸・目標 0.5m 捕捉・スロットル再センターロック）の実装中に表面化した、**2 つの落とし穴**を実測データの図とともに解説する。どちらも「制御則そのものは正しく、前提（テスト用の数値・クランプの向き）が誤っていた」もので、SILS（ソフトウェア・イン・ザ・ループ＝実ファームをホストで動かし MuJoCo で物理を閉じる試験環境）が炙り出した。
+2026-06-14 の ALT_HOLD/POS_HOLD 離陸シーケンス再設計（ARM 起動離陸・目標 0.5m 捕捉・スロットル再センターロック）の実装中に表面化した、**2 つの問題**を実測データの図とともに解説する。どちらも「制御則そのものは正しく、前提（テスト用の数値・クランプの向き）が誤っていた」もので、SILS（ソフトウェア・イン・ザ・ループ＝実ファームをホストで動かし MuJoCo で物理を閉じる試験環境）で検出された。
 
 図はすべて **実際の SILS トラジェクトリ**（`trajectory.csv`）から matplotlib で描いた実測グラフ、または mermaid で描いた状態遷移図である。
 
@@ -38,9 +38,9 @@ ALT_HOLD/POS_HOLD の離陸は **ARM 自体がトリガ**になる（スロッ�
 
 ポイントは、**最終的な保持高度が「行き過ぎたピーク 0.66m」ではなく「目標値 0.5m（実測 ~0.54m）」になる**こと。旧仕様は ToF 0.15m で運動量任せに高度を捕捉していたが、新仕様は目標値で捕捉するため決定論的に 0.5m へ収束する。
 
-## 3. 落とし穴 1 — スロットルの「中央」は raw 2048（バネ静止）。実は規約自体がバグだった
+## 3. 問題 1 — スロットルの「中央」は raw 2048（バネ静止）。実は規約自体がバグだった
 
-この落とし穴は **2 層構造**だった。表面のテストミスを直したら「通った」が、その下に**実機で操縦不能になる規約バグ**が隠れていた。
+この問題は **2 層構造**だった。表面のテストミスを直したら「通った」が、その下に**実機で操縦不能になる規約バグ**があった。
 
 ### 第1層（表面）— テストの中央取り違え
 
@@ -56,7 +56,7 @@ ALT_HOLD/POS_HOLD の離陸は **ARM 自体がトリガ**になる（スロッ�
 | 3072 | ホールド | 上昇 |
 | 4095（全上げ）| +0.5 m/s | 最大上昇 |
 
-旧 vehicle `altitude_controller.hpp` は明示的に「**Stick center (2048) = hold altitude**」「バネ復帰式なら離すだけでロック解除」と書いており、`(raw−2048)/2048 ∈ [-1,+1]`（中央2048=hold）を使う。当時の vehicle は STABILIZE 用 `[0,1]` を `(throttle−0.5)` で流用したため中立が raw 3072 にズレ、**スロットルを離す（バネで2048に戻る）と降下＝離せばホバーできない**。SILS が通ったのは「ファーム自身の（誤った）規約」をテストに注入したからで、バネ物理を模擬しないため見抜けなかった（ALT_HOLD 実機未検証ゆえ未発覚）。
+旧 vehicle `altitude_controller.hpp` は明示的に「**Stick center (2048) = hold altitude**」「バネ復帰式なら離すだけでロック解除」と書いており、`(raw−2048)/2048 ∈ [-1,+1]`（中央2048=hold）を使う。当時の vehicle は STABILIZE 用 `[0,1]` を `(throttle−0.5)` で流用したため中立が raw 3072 にズレ、**スロットルを離す（バネで2048に戻る）と降下＝離せばホバーできない**。SILS が通ったのは「ファーム自身の（誤った）規約」をテストに注入したからで、バネ物理を模擬しないため検出できなかった（ALT_HOLD 実機未検証ゆえ未発覚）。
 
 ### 是正 — 対称方式（中央2048=ホールド・上=上昇・下=降下）
 
@@ -76,7 +76,7 @@ ALT_HOLD/POS_HOLD の離陸は **ARM 自体がトリガ**になる（スロッ�
 
 ![再センターロック＋対称な上昇/降下（是正後）](figures/fig4_recenter_gate.png)
 
-## 4. 落とし穴 2 — TakeoffClimb の速度クランプは対称でなければならない
+## 4. 問題 2 — TakeoffClimb の速度クランプは対称でなければならない
 
 ### カスケード構造
 
@@ -92,15 +92,15 @@ TakeoffClimb は通常の ALT_HOLD と同じ 2 段カスケードを、目標 0.
 
 ### 地上ToF なしの窓（観測不能性）
 
-ESKF は離陸前、鉛直の位置・速度を **0 に固定（hold）**している。床の上では鉛直を見られる唯一のセンサ ToF が不感帯（約 31 mm 未満）で無効なため、固定しないと予測だけの状態がドリフトするからで、ToF の有効な読みが解除の高さ（`kEstimatorReleaseHeightM`）を超えた瞬間にハンドオフして実値へ切り替える。（**2026-11-23 の訂正**: 以前の記述「ToF は約 0.15 m 以上でしか安定ロックしない」は数値の裏付けが無かった。ToF のヒストグラム併合なしでは約 31 mm から有効で、読みの跳びは実機の記録に無い。床の上の有効な読みの最大は 45 mm、解除は 0.15 m から 0.08 m に下げた。）
+ESKF は離陸前、鉛直の位置・速度を **0 に固定（hold）**している。床の上では鉛直を測定できる唯一のセンサ ToF が不感帯（約 31 mm 未満）で無効なため、固定しないと予測だけの状態がドリフトするからで、ToF の有効な読みが解除の高さ（`kEstimatorReleaseHeightM`）を超えた瞬間にハンドオフして実値へ切り替える。（**2026-11-23 の訂正**: 以前の記述「ToF は約 0.15 m 以上でしか安定ロックしない」は数値の裏付けが無かった。ToF のヒストグラム併合なしでは約 31 mm から有効で、読みの跳びは実機の記録に無い。床の上の有効な読みの最大は 45 mm、解除は 0.15 m から 0.08 m に下げた。）
 
-問題は、**離陸の最初の解除の高さまで（0.15 m の時代は約 0.25 秒、0.08 m では約 0.2 秒）、機体は物理的に加速して上がっているのに鉛直速度推定は 0 に凍っている**こと。以下の数値（0.6 m/s、0.66 m）は 0.15 m で解除していた時代の測定で、0.08 m での再測定は未確認（実機で確かめる項目、`hardware_checkout.md`）。内側ループは「指令 +0.3 m/s、推定速度 0」の誤差を出しっぱなしにして推力補正を上限まで張り付かせ、その間に機体は **~0.6 m/s** まで加速する。ハンドオフ後に推定速度が実値へ飛ぶと、運動量で目標 0.5m を **~0.66m まで超過**する（これは ESKF 設計に内在する過渡で、バグではない）。
+問題は、**離陸の最初の解除の高さまで（0.15 m の時代は約 0.25 秒、0.08 m では約 0.2 秒）、機体は物理的に加速して上がっているのに鉛直速度推定は 0 に固定されている**こと。以下の数値（0.6 m/s、0.66 m）は 0.15 m で解除していた時代の測定で、0.08 m での再測定は未確認（実機で確かめる項目、`hardware_checkout.md`）。内側ループは「指令 +0.3 m/s、推定速度 0」の誤差を出しっぱなしにして推力補正を上限に固定し、その間に機体は **~0.6 m/s** まで加速する。ハンドオフ後に推定速度が実値へ急変すると、運動量で目標 0.5m を **~0.66m まで超過**する（これは ESKF 設計に内在する過渡で、バグではない）。
 
 ### climb-only クランプが捕捉に失敗する理由
 
-最初の版は「離陸＝上昇」という思い込みで片側クランプ（`vel_sp < 0 → 0`、降下指令を 0 にクランプする）にしていた。すると 0.66m に行き過ぎた後、外側ループが「降りて戻れ」という負の vel_sp を出しても 0 にクランプされ、**機体は 0.66m に居座ったまま降りてこられない**。捕捉判定 `|0.5 − 高度| < 0.05m` に永久に入らず、`Auto-takeoff complete` が出ず、TAKEOFF→FLYING が成立しない。
+最初の版は「離陸＝上昇」という思い込みで片側クランプ（`vel_sp < 0 → 0`、降下指令を 0 にクランプする）にしていた。すると 0.66m に行き過ぎた後、外側ループが「降りて戻れ」という負の vel_sp を出しても 0 にクランプされ、**機体は 0.66m に留まったまま降下できない**。捕捉判定 `|0.5 − 高度| < 0.05m` に永久に入らず、`Auto-takeoff complete` が出ず、TAKEOFF→FLYING が成立しない。
 
-下図が両クランプの実 SILS ラン比較。**climb-only（赤）は ≈0.59m で居座り捕捉に失敗**、**対称クランプ（青）は行き過ぎ後に緩降下して 0.5m を捕捉**する。
+下図が両クランプの実 SILS ラン比較。**climb-only（赤）は ≈0.59m に留まり捕捉に失敗**、**対称クランプ（青）は行き過ぎ後に緩降下して 0.5m を捕捉**する。
 
 ![クランプ比較（実測）](figures/fig3_clamp_comparison.png)
 
@@ -115,12 +115,12 @@ if (vel_sp < -takeoff_climb_rate) vel_sp = -takeoff_climb_rate;   // ← 緩降�
 
 ## 5. まとめ・教訓
 
-| # | 落とし穴 | 真因 | 教訓 |
+| # | 問題 | 真因 | 教訓 |
 |---|---------|------|------|
 | 1 | ロックが外れない→**実は規約バグ** | ①テストの中央取り違え（バグに合わせて歪めた）→ ②規約自体が誤り（中立 raw 3072 がバネ静止 2048 と真逆＝離せば降下） | **SILS が通っても規約が正しいとは限らない**。ハードの物理（バネ静止2048）と飛行実績（旧 vehicle=中央2048ホールド）に照合する。対称 throttle_axis へ是正 |
 | 2 | 目標を捕捉できない | 速度クランプを片側（上昇のみ）にした | 捕捉は片道でなく**双方向の整定問題**。観測不能窓の行き過ぎを下げて戻す自由度が要る |
 
-落とし穴2は制御則自体は正しく前提ミスを SILS が炙り出した例。落とし穴1は逆に、**SILS の偽合格が規約バグを覆い隠していた**例で、実機ハードの物理と飛行実績コードへの照合が決め手になった。いずれも「数値で裏付けてから実装・コミット」（CLAUDE.md 規約）に加え、**模擬が物理を写しているか**を問う重要性を示す。
+問題2は制御則自体は正しく前提ミスを SILS が検出した例。問題1は逆に、**SILS の偽合格が規約バグを見逃させていた**例で、実機ハードの物理と飛行実績コードへの照合が決め手になった。いずれも「数値で裏付けてから実装・コミット」（CLAUDE.md 規約）に加え、**模擬が物理を写しているか**を問う重要性を示す。
 
 ---
 
@@ -130,7 +130,7 @@ if (vel_sp < -takeoff_climb_rate) vel_sp = -takeoff_climb_rate;   // ← 緩降�
 
 ### About This Document
 
-During the 2026-06-14 redesign of the ALT_HOLD/POS_HOLD takeoff sequence (ARM-triggered takeoff, 0.5 m target capture, throttle re-center gate), **two pitfalls** surfaced. This document explains them with figures plotted from real SILS data. In both, the control law itself was correct — the wrong assumption was in the test constant or the clamp direction — and SILS surfaced them.
+During the 2026-06-14 redesign of the ALT_HOLD/POS_HOLD takeoff sequence (ARM-triggered takeoff, 0.5 m target capture, throttle re-center gate), **two problems** were found. This document explains them with figures plotted from real SILS data. In both, the control law itself was correct — the wrong assumption was in the test constant or the clamp direction — and SILS surfaced them.
 
 All figures are real measurements: matplotlib plots of actual SILS `trajectory.csv`, or a mermaid state diagram.
 
@@ -156,9 +156,9 @@ The figure below is a real SILS run (`alt_auto_takeoff`, noise off, deterministi
 
 The key point: the final hold altitude is the **0.5 m target value (≈0.54 m measured), not the 0.66 m overshoot peak**. The old spec captured whatever altitude momentum carried it to at ToF 0.15 m; the new spec captures the target value deterministically.
 
-## 3. Pitfall 1 — Throttle "center" is raw 2048 (spring rest); the convention itself was a bug
+## 3. Problem 1 — Throttle "center" is raw 2048 (spring rest); the convention itself was a bug
 
-This was a **two-layer** pitfall. Fixing the surface-level test mistake made it "pass", but underneath was a **convention bug that would make ALT_HOLD unflyable on real hardware**.
+This was a **two-layer** problem. Fixing the surface-level test mistake made it "pass", but underneath was a **convention bug that would make ALT_HOLD unflyable on real hardware**.
 
 ### Layer 1 (surface) — wrong center in the test
 
@@ -188,7 +188,7 @@ A real SILS run (`alt_recenter_gate`): with the gate CLOSED, holding the throttl
 
 ![Re-center gate + symmetric climb/descend (corrected)](figures/fig4_recenter_gate.png)
 
-## 4. Pitfall 2 — The TakeoffClimb velocity clamp must be symmetric
+## 4. Problem 2 — The TakeoffClimb velocity clamp must be symmetric
 
 ### Cascade
 
@@ -210,9 +210,9 @@ Clamp symmetrically (±takeoff_climb_rate) so the cascade can gently descend bac
 
 ## 5. Lessons
 
-| # | Pitfall | Root cause | Lesson |
+| # | Problem | Root cause | Lesson |
 |---|---------|------------|--------|
 | 1 | Gate never opens → **really a convention bug** | (1) wrong center in the test (bent to match the bug); (2) the convention itself was inverted — neutral raw 3072 vs the spring rest 2048 (release → descend) | **A passing SILS run does not prove the convention is right.** Cross-check against the hardware physics (spring rest 2048) and the flight-proven code (legacy = centre 2048 hold). Fixed to a symmetric throttle_axis |
 | 2 | Target not captured | velocity clamp was one-sided (climb only) | Capture is a bidirectional settle, not a one-way climb; allow correcting the unobservable-window overshoot back down |
 
-Pitfall 2 is a case where the control law was correct and SILS surfaced a wrong assumption. Pitfall 1 is the opposite — a **false SILS pass masked a convention bug**, and cross-checking against the real hardware physics and the flight-proven code was decisive. Both underscore "back it with simulation before committing" (CLAUDE.md) AND asking **whether the simulation actually mirrors the physics**.
+Problem 2 is a case where the control law was correct and SILS surfaced a wrong assumption. Problem 1 is the opposite — a **false SILS pass masked a convention bug**, and cross-checking against the real hardware physics and the flight-proven code was decisive. Both underscore "back it with simulation before committing" (CLAUDE.md) AND asking **whether the simulation actually mirrors the physics**.

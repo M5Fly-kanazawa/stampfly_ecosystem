@@ -186,7 +186,7 @@ def sliding_band_power(t, x, flo, fhi, win_s=10.0, step_s=2.0, order=4):
     """NOTE: uses SOS (second-order sections), not the transfer-function (b,a)
     form — at high native rates (e.g. imu's 400Hz) a narrow low-frequency
     band (e.g. 0.2-2Hz) makes the (b,a) polynomial coefficients ill-
-    conditioned and filtfilt silently blows up to inf (verified: reproduced
+    conditioned and filtfilt diverges to inf without a warning (verified: reproduced
     with f_up at 400Hz). SOS + sosfiltfilt is numerically robust regardless
     of how narrow the band is relative to Nyquist.
     (b,a)形でなくSOS(2次セクション)形を使う — imuの400Hzのような高いネイティブ

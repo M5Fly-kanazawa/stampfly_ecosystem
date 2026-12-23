@@ -24,7 +24,7 @@ using math::Quat;
 // Vertical-channel constants. Gravity closes the accelerometer→acceleration loop;
 // the per-update gains are the complementary blend (strong on altitude, gentle on
 // velocity — the accel integral carries the fast motion, the slow drift is
-// anchored by the absolute sensor). The ToF is the SOLE vertical anchor (same
+// referenced to the absolute sensor). The ToF is the SOLE vertical reference (same
 // sensor set as the ESKF, project policy: ToF-only vertical). The baro is read
 // but NOT fused — see updateBaro for why (absolute-vs-ground basis mismatch, M-7).
 // 鉛直チャネル定数。重力で加速度計→加速度を閉じ、更新ごとのゲインが相補ブレンド
@@ -68,10 +68,10 @@ void ComplementaryEstimator::resetPositionVelocity()
 
 void ComplementaryEstimator::holdPositionVelocity()
 {
-    // On-ground anchor (called every cycle while grounded, same contract as the
+    // On-ground hold (called every cycle while grounded, same contract as the
     // ESKF): pin the vertical channel so predict-only drift cannot accumulate
     // before takeoff.
-    // 接地アンカー（接地中毎周期呼ばれる。ESKF と同じ契約）: 鉛直チャネルを固定し、
+    // 接地固定（接地中毎周期呼ばれる。ESKF と同じ契約）: 鉛直チャネルを固定し、
     // 離陸前に予測のみのドリフトが溜まらないようにする。
     altitude_ = 0.0f;
     vz_up_ = 0.0f;
@@ -101,7 +101,7 @@ void ComplementaryEstimator::predict(const ImuData& imu, float dt)
     // loop on rate_, and the vertical integral below amplifies any accel bias
     // into a velocity ramp.
     // まず起動校正バイアスを減算する: レート制御器は rate_ で閉ループし、下の鉛直積分は
-    // 加速度バイアスを速度ランプに増幅してしまう。
+    // 加速度バイアスを速度ランプに増幅する。
     const Vec3 gyro{imu.gyro[0] - gyro_bias_.x,
                     imu.gyro[1] - gyro_bias_.y,
                     imu.gyro[2] - gyro_bias_.z};
@@ -156,11 +156,11 @@ void ComplementaryEstimator::predict(const ImuData& imu, float dt)
 
 void ComplementaryEstimator::updateTof(const TofData& tof)
 {
-    // ToF is the primary vertical anchor (project policy: ToF-only vertical, the
+    // ToF is the primary vertical reference (project policy: ToF-only vertical, the
     // same sensor set the ESKF uses). Tilt-compensate the slant range to height,
     // then blend like the baro: strong on altitude, gentle on velocity. Skip
     // invalid readings and large tilts (the beam leaves the ground footprint).
-    // ToF が鉛直アンカーの主役（方針: 鉛直は ToF のみ — ESKF と同一センサ構成）。
+    // 鉛直アンカーとして主に使うのは ToF（方針: 鉛直は ToF のみ — ESKF と同一センサ構成）。
     // 斜距離を傾き補正で高度に直し、気圧と同じく高度に強く・速度に弱くブレンドする。
     // 無効読みと大傾斜（ビームが接地footprintを外れる）はスキップ。
     if (!tof.valid) {
@@ -180,19 +180,19 @@ void ComplementaryEstimator::updateTof(const TofData& tof)
 
 void ComplementaryEstimator::updateBaro(const BaroData& baro)
 {
-    // ToF-only vertical policy (design): NOT fused. The bottom ToF anchors
+    // ToF-only vertical policy (design): NOT fused. The bottom ToF references
     // altitude to the GROUND (≈0 m at takeoff), while BMP280 reports ABSOLUTE
     // altitude (MSL, fixed 101325 Pa reference — never zeroed to the launch
-    // point). Blending both into the single altitude_ state makes them fight and
+    // point). Blending both into the single altitude_ state makes them conflict and
     // biases the hold by the site elevation, so altitude-hold would fail when the
     // complementary estimator is selected. This matches the ESKF default
     // (eskf.use_baro = false) so swapping estimators keeps the same behaviour
     // (RESET_PLAN P2). To use baro, first zero it to the launch point
     // (BMP280::setSeaLevelPressure on a still ground sample), THEN blend — see
     // code_review_2026-06-13.md M-7.
-    // ToF-only 鉛直方針（設計）: 融合しない。底面 ToF は高度を「対地」(離陸時≈0m)に錨付け
-    // するが、BMP280 は「絶対標高」(MSL, 101325Pa 固定基準で離陸点ゼロ点合わせなし)を返す。
-    // 両者を同一 altitude_ に融合すると引っ張り合い、標高分だけ保持がバイアスして、相補
+    // ToF-only 鉛直方針（設計）: 融合しない。底面 ToF は高度の基準を「対地」(離陸時≈0m)に置く
+    // が、BMP280 は「絶対標高」(MSL, 101325Pa 固定基準で離陸点ゼロ点合わせなし)を返す。
+    // 両者を同一 altitude_ に融合すると両者が競合し、標高分だけ保持がバイアスして、相補
     // 推定器選択時に高度保持が破綻する。ESKF 既定(eskf.use_baro=false)と一致させ、推定器
     // 差し替えで挙動が変わらないようにする(RESET_PLAN P2)。baro を使うなら先に離陸点へ
     // ゼロ点合わせ(静止地上で setSeaLevelPressure)してから融合する — M-7。

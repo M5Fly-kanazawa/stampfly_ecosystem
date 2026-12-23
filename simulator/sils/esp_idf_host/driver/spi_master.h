@@ -320,7 +320,7 @@ static inline esp_err_t spi_device_get_actual_freq(spi_device_handle_t handle,
     (void)handle;
     if (freq_khz != NULL) {
         // 2.5 MHz default (matches led_strip's expected resolution window).
-        // 2.5 MHz 既定（led_strip の期待解像度ウィンドウに合致）。
+        // 2.5 MHz 既定（led_strip が想定する解像度の範囲に合致）。
         *freq_khz = 2500;
     }
     return ESP_OK;

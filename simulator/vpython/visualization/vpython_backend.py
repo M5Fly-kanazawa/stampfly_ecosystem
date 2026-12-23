@@ -507,7 +507,7 @@ class render():
             x, y, z: 衝突位置
         """
         self.collision_detected = True
-        self.collision_text.text = f'<span style="color:red;font-size:20px;font-weight:bold;">💥 COLLISION! ({x:.2f}, {y:.2f}, {z:.2f})</span>'
+        self.collision_text.text = f'<span style="color:red;font-size:20px;font-weight:bold;">COLLISION! ({x:.2f}, {y:.2f}, {z:.2f})</span>'
         # 背景色を赤くフラッシュ
         # Flash background red
         self.scene.background = vector(0.5, 0.1, 0.1)

@@ -359,7 +359,7 @@ def run_batch(cases, dt_ctrl=DT_CTRL, dt_phys=DT_PHYS, t_max=T_MAX, store_traj=F
     # (0.168 N) and "physical" (0.2 N) mechanical caps. The mixer and the
     # brake-trigger-angle formula below both use this effective (usually
     # electrically-bound) ceiling so their notion of "available torque" is
-    # physically honest.
+    # physically realistic.
     # モータ1個あたりの実効推力上限 = min(機械上限, その電源電圧での電気的定常上限)。
     # 3.7V では電気的定常上限が約0.163N/motorしかなく、ファーム機械上限(0.168N)にも
     # 物理上限(0.2N)にも届かない。ミキサーとブレーキ判定角の計算は両方ともこの
@@ -814,7 +814,7 @@ def run_case_O(v_supply=3.7, I_roll=IXX, thrust_limit_mode="firmware",
     sum to 1.075 s, not 0.875 s. This implementation uses the segment
     durations verbatim (unambiguous) and reports the state at the END of
     that 1.075 s profile; the 0.875 s figure looks like an arithmetic slip
-    and is flagged here rather than silently guessed at.
+    and is flagged here rather than guessed at without a warning.
     注記: コーディネータの指示文は「0.875s後」に結果を読むとあるが、明記された
     区間長（0.375+0.2+0.2+0.3s）の合計は1.075sであり0.875sと一致しない。本実装
     は曖昧さのない区間長の方をそのまま使い、その1.075sプロファイル終了時点の

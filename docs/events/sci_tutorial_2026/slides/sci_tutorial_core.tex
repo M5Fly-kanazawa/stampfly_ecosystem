@@ -77,7 +77,7 @@
 % reused by every step divider (the only map in this deck).
 % \coremap{N}: 6 ステップを 3 x 2 の箱で示す。N = 1..6 で該当ステップを強調、
 % N = 0 は強調なし。「今日の流れ」で 1 回示し、各ステップの区切りで再利用する
-% （この資料の地図はこれだけ）。
+% （この資料の全体図はこれだけ）。
 \newcommand{\coremapnode}[4]{%
   % #1 position, #2 number, #3 title, #4 hands-on
   \ifnum\coremapcur=#2 \def\coremapstyle{coreHl}\else\def\coremapstyle{coreBox}\fi
@@ -109,7 +109,7 @@
 % \scistep{N}{title}{footer label}: divider frame (step number, title, map with
 % step N highlighted). Sets the footer label for the frames that follow. No
 % time slot is shown (this deck is not organised by timetable).
-% \scistep{N}{題}{フッター表示}: 区切り（ステップ番号・題・N を強調した地図）。
+% \scistep{N}{題}{フッター表示}: 区切り（ステップ番号・題・N を強調した全体図）。
 % 後続フレームのフッター表示を更新する。時間帯は出さない（時間割で組まないため）。
 \newcommand{\scistep}[3]{%
   \gdef\sciFooterSession{#3}%

@@ -748,10 +748,10 @@ def _run_list_course(course_id: str) -> int:
         is_current = bool(lesson_entry) and _is_lesson_current(lesson_entry, current_content)
         marker = " >> " if is_current else "    "
 
-        # Speak only in the course's own step numbering / session (S2, S3,
+        # Show only the course's own step numbering / session (S2, S3,
         # ...) — never the underlying Workshop lesson number, so sci2026
         # participants never need to know Workshop exists.
-        # コース自身のステップ番号・セッション(S2, S3, ...)のみで話す —
+        # コース自身のステップ番号・セッション(S2, S3, ...)のみ表示する —
         # 実体のWorkshopレッスン番号は出さない。sci2026参加者がWorkshopの
         # 存在を知る必要をなくすため。
         console.print(
@@ -770,7 +770,7 @@ def _print_courses_summary() -> None:
 
     `sf lesson list` の出力末尾に短い「Courses:」節を付け加える。
 
-    Silently does nothing if no courses are declared, so callers can
+    Does nothing, with no output, if no courses are declared, so callers can
     invoke this unconditionally after either listing path.
     コースが1件も宣言されていなければ何もしない。呼び出し側はどちらの
     一覧表示の後でも無条件に呼び出せる。
@@ -880,11 +880,11 @@ def run_switch(args: argparse.Namespace) -> int:
             # Course-based lookup already failed above (unknown course/step)
             # with its own bilingual error if the identifier itself was bad;
             # reaching here means the manifest points at a firmware dir that
-            # doesn't exist. Speak only in the course's own step number —
+            # doesn't exist. Show only the course's own step number —
             # never dump the underlying Workshop lesson numbers below.
             # コース経由の検索は識別子自体が不正なら上で既にエラー済み —
             # ここに来るのはマニフェストが存在しないファームウェアディレクトリを
-            # 指している場合。コース自身のステップ番号のみで話し、下記の
+            # 指している場合。コース自身のステップ番号のみを表示し、下記の
             # 実体Workshopレッスン番号一覧は出さない。
             console.error(f"実習 '{course_display}' not found (firmware missing)")
         else:
@@ -910,16 +910,16 @@ def run_switch(args: argparse.Namespace) -> int:
     # Copy the file CONTENT only (shutil.copyfile), not its metadata:
     # shutil.copy2 would carry the source's mtime over, which can be older
     # than the last build's object files, so `sf build workshop` / `sf sils
-    # build --target workshop` would silently skip recompiling the switched
+    # build --target workshop` would skip, without a warning, recompiling the switched
     # code. A fresh mtime means no `touch` is ever needed after switching.
     # ファイルの内容だけをコピーする（shutil.copyfile）。shutil.copy2 はコピー元
     # の更新時刻を引き継ぐため、直前ビルドのオブジェクトより古くなり、
     # `sf build workshop` / `sf sils build --target workshop` が切替後のコードを
-    # 再コンパイルせずに済ませてしまうことがあった。更新時刻が新しくなるので、
+    # 再コンパイルせずに済ますことがあった。更新時刻が新しくなるので、
     # 切替後に `touch` は一切不要。
-    # Keep the learner's edits: an edited user_code.cpp is saved to
+    # Preserve the learner's edits: an edited user_code.cpp is saved to
     # firmware/workshop/my_code/ before it is overwritten.
-    # 学習者の編集を守る: 編集済みの user_code.cpp は上書き前に
+    # 学習者の編集を保全する: 編集済みの user_code.cpp は上書き前に
     # firmware/workshop/my_code/ に退避する。
     backup = _backup_edited_user_code(dst)
     if backup is not None:
@@ -946,13 +946,13 @@ def run_switch(args: argparse.Namespace) -> int:
                 break
 
     if course_display:
-        # Course-based switch: speak only in the course's own step number
+        # Course-based switch: show only the course's own step number
         # (e.g. "sci2026:8" -> 実習 8) that participants already see from
         # `sf lesson list --course`; never expose the underlying Workshop
         # lesson number.
         # コース経由の切替: 参加者が `sf lesson list --course` で既に見て
-        # いるコース自身のステップ番号（例: "sci2026:8" -> 実習 8）のみで
-        # 話す。実体のWorkshopレッスン番号は出さない。
+        # いるコース自身のステップ番号（例: "sci2026:8" -> 実習 8）のみを
+        # 表示する。実体のWorkshopレッスン番号は出さない。
         step_number = course_display.rpartition(":")[2]
         console.success(f"Switched to 実習 {step_number}: {title_ja} ({label})")
     else:
@@ -1111,7 +1111,7 @@ def run_edit(args: argparse.Namespace) -> int:
     reuse_window = bool(getattr(args, "reuse_window", False))
 
     # VSCode: open in a new window by default so user_code.cpp does not
-    # piggyback into an unrelated workspace already open in VSCode.
+    # get opened in an unrelated workspace already open in VSCode.
     # VSCode: 既に開いている別プロジェクトのウィンドウに紛れないよう、デフォルトで新規ウィンドウ
     extra_flags: List[str] = []
     if name.startswith("VSCode") and not reuse_window:
@@ -1193,8 +1193,8 @@ def _resolve_sils_scenario(raw: str) -> Optional[Path]:
     'acro' and 'step' are shorthands for the two scenarios used across the
     sci2026 slides (workshop_acro.scn / workshop_acro_step.scn); anything
     else is treated as a path, so an instructor can point at any other
-    scenario under simulator/sils/scenarios/ without lesson.py knowing
-    about it by name.
+    scenario under simulator/sils/scenarios/ without lesson.py needing
+    to list it by name.
     'acro'/'step' はsci2026スライド全体で使う2本のシナリオ
     （workshop_acro.scn / workshop_acro_step.scn）の短縮形。それ以外は
     パスとして扱うため、講師は lesson.py がその名前の情報を持っていなくても

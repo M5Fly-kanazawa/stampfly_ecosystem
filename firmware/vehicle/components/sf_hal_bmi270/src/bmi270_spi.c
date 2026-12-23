@@ -147,10 +147,10 @@ esp_err_t bmi270_spi_init(bmi270_dev_t *dev, const bmi270_config_t *config) {
         ESP_LOGE(TAG, "Failed to add BMI270 to SPI bus: %s", esp_err_to_name(ret));
         // Free the bus only if WE initialized it (R1 ownership): with
         // skip_bus_init the bus belongs to sf_board and is shared with other
-        // devices — freeing it here would tear it down under them.
+        // devices — freeing it here would break the bus while they still use it.
         // バスを free するのは「自分自身が init した場合」のみ（R1 所有権）:
         // skip_bus_init のときバスは sf_board 所有で他デバイスと共有 — ここで
-        // free すると他デバイスの足元からバスを破壊してしまう。
+        // free すると他デバイスが使用中のバスを破壊する。
         if (!config->skip_bus_init) {
             spi_bus_free(config->spi_host);
         }
@@ -218,7 +218,7 @@ esp_err_t bmi270_read_register(bmi270_dev_t *dev, uint8_t reg_addr, uint8_t *dat
 
         // rx_data[0] = Command echo (discard)
         // rx_data[1] = Dummy (discard)
-        *data = rx_data[2];  // ★ Byte 3 is valid data
+        *data = rx_data[2];  // Byte 3 is valid data
 
         // Wait after read (timing depends on initialization state)
         if (dev->init_complete) {

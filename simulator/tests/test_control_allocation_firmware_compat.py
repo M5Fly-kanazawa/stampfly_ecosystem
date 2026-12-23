@@ -290,7 +290,7 @@ def check_allocation_matrix():
     print(identity)
 
     is_identity = np.allclose(identity, np.eye(4), atol=1e-6)
-    print(f"\n✓ B × B⁻¹ = I: {is_identity}")
+    print(f"\n[OK] B × B⁻¹ = I: {is_identity}")
 
     return is_identity
 
@@ -314,7 +314,7 @@ def check_inverse_matrix():
     print(B_inv_numpy)
 
     is_close = np.allclose(B_inv, B_inv_numpy, atol=1e-6)
-    print(f"\n✓ Firmware B⁻¹ matches numpy inv(B): {is_close}")
+    print(f"\n[OK] Firmware B⁻¹ matches numpy inv(B): {is_close}")
 
     return is_close
 
@@ -343,7 +343,7 @@ def check_hover_mixing():
     # Verify equal distribution
     expected = hover_thrust / 4
     is_equal = np.allclose(thrusts, expected, atol=1e-6)
-    print(f"\n✓ Equal thrust distribution: {is_equal}")
+    print(f"\n[OK] Equal thrust distribution: {is_equal}")
 
     return is_equal
 
@@ -379,7 +379,7 @@ def check_thrust_to_duty_comparison():
     # simulator/genesis/motor_model.py の自己整合性の注記参照）なので、観測される
     # 差は許容範囲内というより、全域でほぼ0になる。
     is_close = max_diff < 0.05
-    print(f"\n✓ Max difference < 5%: {is_close} (max={max_diff:.4f})")
+    print(f"\n[OK] Max difference < 5%: {is_close} (max={max_diff:.4f})")
     if not is_close:
         print(
             "  NOTE: firmware and plant Ct are expected to match numerically as of\n"
@@ -420,7 +420,7 @@ def check_hover_duty():
 
     # Allow 5% tolerance
     is_close = abs(duty_fw - expected_duty) < 0.05
-    print(f"\n✓ Hover duty ≈ 63%: {is_close}")
+    print(f"\n[OK] Hover duty ≈ 63%: {is_close}")
 
     return is_close
 
@@ -459,7 +459,7 @@ def check_roll_torque():
 
     print(f"\nRecovered control: {recovered}")
     is_close = np.allclose(recovered, control, atol=1e-8)
-    print(f"\n✓ B × T = u (round-trip): {is_close}")
+    print(f"\n[OK] B × T = u (round-trip): {is_close}")
 
     return is_close
 
@@ -496,7 +496,7 @@ def check_yaw_torque():
     recovered = B @ thrusts
 
     is_close = np.allclose(recovered, control, atol=1e-8)
-    print(f"\n✓ B × T = u (round-trip): {is_close}")
+    print(f"\n[OK] B × T = u (round-trip): {is_close}")
 
     return is_close
 
@@ -595,7 +595,7 @@ def run_all_tests():
 
     all_passed = True
     for name, passed in results:
-        status = "✓ PASS" if passed else "✗ FAIL"
+        status = "PASS" if passed else "FAIL"
         print(f"  {status}: {name}")
         if not passed:
             all_passed = False

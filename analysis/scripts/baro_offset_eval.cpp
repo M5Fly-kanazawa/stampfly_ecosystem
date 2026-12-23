@@ -3,7 +3,7 @@
 // Compiles the SAME header the vehicle runs (sf::BarometricHeightEstimator,
 // firmware/vehicle/components/sf_core/include/barometric_height_estimator.hpp; Code Identity, no
 // re-implementation). baro_offset_study.py flattens a flight log into an event file; this program
-// replays it and, for every start time t0 given in the file, pretends that the ToF goes silent at t0:
+// replays it and, for every start time t0 given in the file, assumes that the ToF stops sending samples at t0:
 // the learned offset is held (no ToF sample is fed any more) and the error
 //     error(t) = baro_height(t) - ToF height(t)          t0 < t <= t0 + horizon
 // is printed, where the ToF height is the tilt-corrected real ToF of the log (the truth).

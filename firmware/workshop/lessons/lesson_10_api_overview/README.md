@@ -3,7 +3,7 @@
 ## Goal / 目標
 Understand the full ws:: API, learn about the L1 sf_api layer it sits on, and create a custom firmware project.
 
-ws:: API の全体像を理解し、その土台となる L1 sf_api 層について学び、独自ファームウェアプロジェクトを作成する。
+ws:: API の全体像を理解し、その下位にある L1 sf_api 層について学び、独自ファームウェアプロジェクトを作成する。
 
 ## API / 使用するAPI
 
@@ -30,7 +30,7 @@ velocity estimate, use the ESKF-fused values instead.
 注: `ws::flow_vx/vy()` は（旧vehicle_old APIと異なり）変換済みの速度ではなく
 光学フローの生カウント値を返す。物理的な速度が必要な場合はESKF推定値を使うこと。
 
-### L1: sf_api layer (what ws:: is built on) / L1: sf_api層（ws::の土台）
+### L1: sf_api layer (the layer below ws::) / L1: sf_api層（ws:: の下位の層）
 
 `ws::` functions are a thin, Arduino-like wrapper around the vehicle
 firmware's own public API layer, `sf::api`, defined in

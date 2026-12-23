@@ -336,7 +336,7 @@ $$F = F_\text{ref}\left(\frac{\omega}{\omega_\text{ref}}\right)^{n},\qquad \omeg
 | ベンチ・表 A | −0.29 |
 | 今のファームの換算（Duty × 電圧が一定、$-D/V$） | −0.168 |
 
-- 全区間の傾きには個体差が混ざる（低い電圧の区間は 6 月の運転が多く、高い電圧は 7 月が多い）。1 本ずつ抜いても −0.237〜−0.269 で、1 本に引きずられてはいない。
+- 全区間の傾きには個体差が混ざる（低い電圧の区間は 6 月の運転が多く、高い電圧は 7 月が多い）。1 本ずつ抜いても −0.237〜−0.269 で、1 本の影響を受けていない。
 - 1 回の飛行の中の傾き（電圧の幅 0.3 V 以上の 4 本: −0.240、−0.204、−0.163、−0.173 /V）は、4 本ともベンチの表 B（−0.264、−0.238、−0.234、−0.229 /V）より緩い。理由は未特定。ベンチでは温まった周のほうが回転数がわずかに低く、温まりでは説明できない。飛行の中では電圧と時間が一緒に変わる。
 - 傾きの誤差（ブートストラップ以外の ± 表記）は 5 秒区間を互いに独立とみなした値で、実際より小さい。
 - 記録された指令推力を説明変数に加えると、電圧への傾きは −0.17 /V 前後になる（レビューでの計算）。ただし記録された Duty は、ファームが指令推力と電圧から換算した値そのものなので、これは換算の傾き（−0.168 /V）を取り出しているだけで、物理の傾きの反証にはならない。
@@ -881,7 +881,7 @@ For each segment, the rotor speeds were computed from the four logged Duty value
 | Bench, map A | −0.29 |
 | Current firmware conversion (Duty × voltage constant, $-D/V$) | −0.168 |
 
-- The slope over all segments mixes in unit-to-unit variation (low-voltage segments are mostly June runs, high-voltage ones mostly July). Leaving out one log at a time gives −0.237 to −0.269, so it is not dragged by a single log.
+- The slope over all segments mixes in unit-to-unit variation (low-voltage segments are mostly June runs, high-voltage ones mostly July). Leaving out one log at a time gives −0.237 to −0.269, so it is not affected by a single log.
 - The slopes within one flight (four logs with a voltage span of 0.3 V or more: −0.240, −0.204, −0.163, −0.173 /V) are all gentler than the bench map B (−0.264, −0.238, −0.234, −0.229 /V). The reason is not identified. On the bench, warm laps give a slightly lower rotor speed, so warming does not explain it. In flight, voltage and time change together.
 - The errors of the slopes (the ± notation other than the bootstrap) treat the 5 s segments as independent and are smaller than the real ones.
 - If the logged commanded thrust is added as an explanatory variable, the slope against voltage becomes about −0.17 /V (calculation in the review). However, the logged Duty is itself the value the firmware converted from the commanded thrust and the voltage, so this only extracts the slope of the conversion (−0.168 /V) and does not refute the physical slope.

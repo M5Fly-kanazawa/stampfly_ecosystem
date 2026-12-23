@@ -4,7 +4,7 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-> **2026-09-13 更新:** 旧ブリッジ実装 `ros/stampfly_bridge`（`stampfly_msgs` を含む。WebSocket:80 でのテレメトリ受信＋UDP:8888 での独自バイナリ制御パケット送信、対象は `firmware/vehicle_old` 専用）と、その配線調査メモ `docs/architecture/ros2-udp-debug.md` は、`vehicle_old` の削除に伴い 2026-09-13 に削除した（タグ `archive/2026-09-13`。原文は `git show archive/2026-09-13:ros/README.md` 等で参照できる）。旧ブリッジは削除前の時点で、対象としていた `vehicle_old` の最終版とも、現行 `firmware/vehicle` とも、いずれとも通信できない状態だった（詳細は §1「現状」）。本書はこれを踏まえ、現行 vehicle の外部 API を土台にした**再設計の計画**として全面的に書き直したものである。
+> **2026-09-13 更新:** 旧ブリッジ実装 `ros/stampfly_bridge`（`stampfly_msgs` を含む。WebSocket:80 でのテレメトリ受信＋UDP:8888 での独自バイナリ制御パケット送信、対象は `firmware/vehicle_old` 専用）と、その配線調査メモ `docs/architecture/ros2-udp-debug.md` は、`vehicle_old` の削除に伴い 2026-09-13 に削除した（タグ `archive/2026-09-13`。原文は `git show archive/2026-09-13:ros/README.md` 等で参照できる）。旧ブリッジは削除前の時点で、対象としていた `vehicle_old` の最終版とも、現行 `firmware/vehicle` とも、いずれとも通信できない状態だった（詳細は §1「現状」）。本書はこれを踏まえ、現行 vehicle の外部 API をもとにした**再設計の計画**として全面的に書き直したものである。
 
 ## 1. 概要
 
@@ -21,7 +21,7 @@ ROS2 連携は方針として維持する（プロジェクトオーナー決定
 
 ### 現行 vehicle の外部 API 一覧
 
-再設計の土台となる、現行 `firmware/vehicle` が実際に話す通信（2026-09-13 時点。詳細は `docs/architecture/tello-api-reference.md`）:
+再設計のもとになる、現行 `firmware/vehicle` が実際に使う通信（2026-09-13 時点。詳細は `docs/architecture/tello-api-reference.md`）:
 
 | ポート/経路 | 方向 | 内容 | 定義ファイル |
 |---|---|---|---|
@@ -43,7 +43,7 @@ WebSocket、および UDP:8888 の独自バイナリ制御パケットは現行 
 | 方式概要 | PC上のROS2ノードがUDP 8889のTelloテキストコマンドで機体を制御し、UDP 8890/5005のテレメトリを購読してROS2トピック・サービスへ変換する | 機体ファームに micro-ROS 等で ROS2 互換通信（DDS-XRCE 等）を直接実装する |
 | ファーム改修 | 不要（現行APIをそのまま使う） | 大規模（新規タスク追加・リソース確保・優先度設計が要る） |
 | 実装コスト | 比較的低い（旧ブリッジのノード構成・メッセージ変換ロジックの一部を§3の記録から再利用できる） | 高い（ESP32-S3のRAM余裕・タスク優先度から要検討） |
-| レイテンシ・頻度 | UDP 8889 のコマンドの大半はブロッキング応答方式で高頻度制御に不向き（`rc` のみ撃ちっぱなし＝連続送信可）。テレメトリは 8890/5005 で最大50Hz | ネイティブ通信のため低レイテンシが期待できる（要実測） |
+| レイテンシ・頻度 | UDP 8889 のコマンドの大半はブロッキング応答方式で高頻度制御に不向き（`rc` のみ応答を待たない（fire-and-forget）＝連続送信可）。テレメトリは 8890/5005 で最大50Hz | ネイティブ通信のため低レイテンシが期待できる（要実測） |
 | ワイヤフォーマットの安定性 | DataStream（UDP 8890バイナリ）は過去に複数回変更された実績があり、「安定した契約」になっていない点がリスク | 機体側で直接定義するため、ROS2 メッセージ定義自体がSSOTになりうる |
 | 実績 | Tello互換API自体は `tools/stampfly_py/` で実利用実績がある | 実績なし（ゼロからの実装） |
 | 向く場面 | 研究・教育、まず動かしたい場合 | 自律飛行など低レイテンシ・高信頼性が要る場合 |
@@ -144,7 +144,7 @@ ROS2 integration remains a firm goal (project-owner decision). Interoperability 
 
 ### Current Vehicle's External API
 
-The foundation for the redesign — what the current `firmware/vehicle` actually speaks as of 2026-09-13 (see `docs/architecture/tello-api-reference.md` for detail):
+The basis for the redesign — which commands the current `firmware/vehicle` actually implements as of 2026-09-13 (see `docs/architecture/tello-api-reference.md` for detail):
 
 | Port/Path | Direction | Content | Definition |
 |---|---|---|---|

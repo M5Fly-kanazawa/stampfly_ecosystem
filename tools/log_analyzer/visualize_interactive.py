@@ -356,7 +356,7 @@ def load_bundle(path) -> dict:
     StampFly フライトログ v1 一式を読み込み、`generate_html()` が消費する
     信号名→リストの辞書へ平坦化する。
 
-    実在する各ストリームは自分自身の時間軸 `_time_<stream>`（秒、全ストリーム
+    実在する各ストリームは自身の時間軸 `_time_<stream>`（秒、全ストリーム
     の最初の標本のうち最も早い時刻を基準）を持つ。`time_s` は `_time_imu`
     の別名（imu ストリームが無い場合は最初に見つかった `_time_*` -- imu は
     スキーマ上 `required: true` なので、これは手組みや欠損した一式でしか
@@ -526,7 +526,7 @@ def generate_html(data: dict, title: str, plotly_js: str = '') -> str:
     # 信号→時間軸のマッピングを構築する。`load_bundle()` が計算した明示
     # マップ（`_signal_axis`）を優先する -- 複数ストリームが同じ公称レート
     # で同じ行数を持ち得るため（pilot と ctrl_ref はどちらも50Hz）、長さ
-    # 一致だけでは別ストリームの時間軸に誤って対応付いてしまう。明示マップ
+    # 一致だけでは別ストリームの時間軸に誤って対応付く。明示マップ
     # に無い信号（単体テストの手組み辞書等）のときだけ長さ一致に
     # フォールバックする。
     signal_axis_map = data.get('_signal_axis', {})
@@ -910,7 +910,7 @@ function addPlot() {{
             <span style="color:#4363d8;font-size:11px;margin-right:6px">[${{plotCounter}}]</span>
             <span id="title_${{id}}">${{title}}</span>
             <span id="cursor_${{id}}" style="font-family:monospace;font-size:11px;color:#888;margin-left:auto;margin-right:12px"></span>
-            <button class="danger" onclick="event.stopPropagation();removePlot('${{id}}')" style="font-size:11px;padding:2px 8px">✕ Remove</button>
+            <button class="danger" onclick="event.stopPropagation();removePlot('${{id}}')" style="font-size:11px;padding:2px 8px">Remove</button>
         </div>
         <div id="${{id}}" class="plot-div"></div>
     `;

@@ -13,8 +13,8 @@
  *
  * DETECTION only (INV-3). While the craft is on the ground its accelerometer measures
  * gravity (the craft is not accelerating), so the low-pass filtered accel direction must
- * point where the estimated attitude says "up" is. If they disagree by more than a
- * threshold for a sustained time, the estimate has been shaken off (e.g. by propeller
+ * point where the estimated attitude indicates "up" is. If they disagree by more than a
+ * threshold for a sustained time, the estimate has diverged from the true attitude (e.g. by propeller
  * vibration during a ground spin) and the accel-attitude chi2 gate may have latched
  * (Issue #4), rejecting the very correction that would fix it. The monitor raises
  * `mismatch`; the DECISION (disarm / re-level) belongs to StateManager / StateTask.
@@ -62,9 +62,9 @@ public:
     void init(const TiltConsistencyConfig& config);
 
     /// Clear the filter and timers (call when the estimator is reset, so the low-pass
-    /// filter re-seeds from the new attitude instead of carrying the old one).
+    /// filter re-initializes from the new attitude instead of carrying the old one).
     /// フィルタとタイマを消去する（推定器 reset 時に呼ぶ。LPF が古い姿勢を引きずらず
-    /// 新しい姿勢で再シードされる）。
+    /// 新しい姿勢で再初期化される）。
     void reset();
 
     /// Feed one IMU cycle.

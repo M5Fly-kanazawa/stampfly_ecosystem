@@ -71,12 +71,12 @@ void Telemetry::init()
 {
     // Block until sf_comm has WiFi up — we don't own WiFi. In ESP-NOW-only
     // operation (STA mode without credentials) the network never comes up:
-    // remember that and keep update() silent instead of failing a broadcast
+    // record that and keep update() from sending instead of failing a broadcast
     // sendto 50 times a second (EHOSTUNREACH log spam).
     // sf_comm が WiFi を起動するまでブロックする（WiFi所有はsf_comm）。ESP-NOW のみ
-    // の運用（資格情報なしの STA モード）ではネットワークは上がらない: それを記憶し、
+    // の運用（資格情報なしの STA モード）ではネットワークは上がらない: それを記録し、
     // 毎秒50回ブロードキャスト sendto を失敗させる（EHOSTUNREACH ログ氾濫）代わりに
-    // update() を沈黙させる。
+    // update() に送信させない。
     network_up_ = waitForWifi();
 
     // Create a UDP datagram socket on IPv4.
@@ -168,9 +168,9 @@ void Telemetry::update()
 
     // No network yet (ESP-NOW-only boot, or STA still associating): poll the
     // readiness bit without blocking so a late STA connection enables sends,
-    // and stay silent meanwhile.
+    // and send nothing meanwhile.
     // まだネットワークなし（ESP-NOW のみ起動、または STA 接続中）: 非ブロッキングで
-    // 準備ビットをポーリングし、遅れて STA が繋がれば送信を開始。それまでは沈黙。
+    // 準備ビットをポーリングし、遅れて STA が繋がれば送信を開始。それまでは送信しない。
     if (!network_up_) {
         network_up_ = waitForWifiReady(0);
         if (!network_up_) {

@@ -117,10 +117,10 @@ def _has_msys2_root() -> bool:
 
 
 def _confirm(prompt: str, assume_yes: bool) -> bool:
-    """Ask a Y/n question; always True when assume_yes. In a non-interactive
-    terminal without assume_yes, refuses rather than blocking on input().
-    Y/n を尋ねる。assume_yes なら常に True。--yes 無しの非対話端末では
-    input() で待たず False を返して拒否する。"""
+    """Show a Y/n prompt; always True when assume_yes. In a non-interactive
+    terminal without assume_yes, returns False rather than blocking on input().
+    Y/n の確認を表示する。assume_yes なら常に True。--yes 無しの非対話端末では
+    input() で待たず False を返す。"""
     if assume_yes:
         return True
     if not sys.stdin.isatty():
@@ -309,7 +309,7 @@ def install_toolchain(assume_yes: bool = False, prefer_winget: bool = False) -> 
     console.info("  Updating MSYS2 core packages (pacman -Syu)...")
     try:
         # MSYS2's first -Syu commonly updates its own runtime/bash and gets
-        # killed mid-way -- a documented MSYS2 quirk, not a failure. Running
+        # terminated mid-way -- a documented MSYS2 quirk, not a failure. Running
         # it twice and ignoring the first pass's exit code is the official
         # recommendation.
         # MSYS2 の最初の -Syu は自身の runtime/bash を更新して途中で強制終了

@@ -23,7 +23,7 @@
   - タスク：FreeRTOS（ESP32 上で動く小さな OS）で、並行して動く処理の単位。
   - CI：変更のたびに自動でビルドや検査を実行する仕組み。
   - CLI：文字でコマンドを打ち込んで操作する画面。
-  - API：外部のプログラムから機体を操作するための窓口（ここでは UDP で受けるテキストコマンド）。
+  - API：外部のプログラムから機体を操作するためのインターフェース（ここでは UDP で受けるテキストコマンド）。
   - Tello：DJI 社などの小型ドローン。vehicle はそのコマンド体系と互換の API を持つ。
   - SNN：スパイキングニューラルネットワーク。神経細胞の発火（パルス）を模したニューラルネットワーク。
   - AHRS：姿勢・方位の推定。
@@ -83,12 +83,12 @@
   - 機体が一斉送信するペアリング用パケット（11 バイト：チャンネル、MAC、`AA 55 16 88`）は、両者でバイト単位まで同じ。
   - 旧
     - 機体が起動のたびに 2.5 秒間このパケットを送る。
-    - 最初に届いたパケットの送信元を通信相手として覚える。
-    - 覚えた相手は保存しない。
+    - 最初に届いたパケットの送信元を通信相手として保持する。
+    - その相手局は保存しない。
     - チャンネルは 3 に固定。
   - vehicle
-    - 相手が未登録なら自動でペアリング状態に入り、500 ms ごとにパケットを送る。
-    - 相手の MAC は NVS に保存する。
+    - 相手局が未登録なら自動でペアリング状態に入り、500 ms ごとにパケットを送る。
+    - 相手局の MAC は NVS に保存する。
     - チャンネルはパラメータで変えられ、既定値は 1。
   - stampfly_ecosystem のコントローラ
     - 起動時に BtnA を押していたときだけペアリング画面に入る。
@@ -164,7 +164,7 @@ vehicle の動作は操作説明書（`operation_manual.md:134`）に書かれ�
   - 両者のピン割り当ては同じ。
   - V1.1 のハードウェアに違いがあるか、vehicle を V1.1 で試したかは未確認。M5Stack に確認が必要。
 - **文書の食い違い**：vehicle の `README.md:125` は「Phase 2 進行中、ToF／Baro／Mag／Power／NVS／Logger 残」としている。一方 `docs/feature_status.md` ではこれらは完了扱い。製品向けの文書としてそろえる必要がある。
-- **SoftAP（機体が自分で Wi-Fi のアクセスポイントになるモード）**
+- **SoftAP（機体自身が Wi-Fi のアクセスポイントになるモード）**
   - 既定では無効（`wifi.mode = 0`）。
   - 有効にしたときの既定パスワードは `stampfly` で、全機共通（`comm.hpp:261`）。
   - UDP の 8889 番ポートでは、接続した誰からでも Tello 互換の `takeoff` などのコマンドを受け付ける。ARM 前の確認を通れば離陸する。
@@ -176,14 +176,14 @@ vehicle の動作は操作説明書（`operation_manual.md:134`）に書かれ�
   - Arduino／PlatformIO から ESP-IDF 5.5.2 ＋ `sf` コマンドに変わる。
   - インストーラは macOS／Linux／Windows で、CI による導入試験がある。
   - Arduino IDE で開いて少し書き換える、という使い方はできなくなる。
-  - コード量が一桁以上増えるので、改造の入口は高くなる（文書と例題は多い）。
+  - コード量が一桁以上増えるので、改造の難度は高くなる（文書と例題は多い）。
 - **フリップ**：旧はコントローラのボタンで使えるが、vehicle では既定で無効。
 - **コントローラへのテレメトリ**：ESP-NOW では送られなくなる（A1）。旧コントローラがこれを表示に使っているかは未確認。
 - **操作と表示**
   - ボタンの意味、LED の色、ブザーの音がすべて変わる。
     - 例：本体ボタンのクリックは、旧では「再起動」、vehicle では地上での ARM／DISARM。3 秒の長押しは vehicle では再ペアリング。
   - M5Stack の取扱説明は書き直しになる。
-- **ペアリング**：旧は毎回の起動時。vehicle は最初の 1 回だけで、以後は保存した相手につながる。改善だが、手順は変わる。
+- **ペアリング**：旧は毎回の起動時。vehicle は最初の 1 回だけで、以後は保存した相手局につながる。改善だが、手順は変わる。
 - **Wi-Fi チャンネル**：既定が 3 から 1 に変わる。教室での電波干渉の状況が変わる。
 - **通信が途切れたときの動作**
   - 旧
@@ -334,8 +334,8 @@ The control packets of the two have completely different formats.
   - The pairing packet that the vehicle broadcasts (11 bytes: channel, MAC, `AA 55 16 88`) is identical byte for byte in both.
   - Old
     - The vehicle sends this packet for 2.5 seconds at every startup.
-    - It remembers the sender of the first packet that arrives as its communication partner.
-    - The remembered partner is not saved.
+    - It keeps the sender of the first packet that arrives as its communication partner.
+    - That partner is not saved.
     - The channel is fixed at 3.
   - vehicle
     - If no partner is registered, it enters the pairing state automatically and sends the packet every 500 ms.
@@ -427,7 +427,7 @@ The behavior of vehicle is written in the operation manual (`operation_manual.md
   - It changes from Arduino / PlatformIO to ESP-IDF 5.5.2 plus the `sf` command.
   - The installer covers macOS / Linux / Windows, and installation is tested in CI.
   - The use of opening the code in the Arduino IDE and rewriting it a little is no longer possible.
-  - The amount of code grows by more than an order of magnitude, so the entry barrier to modification becomes higher (there are many documents and examples).
+  - The amount of code grows by more than an order of magnitude, so modification becomes more difficult (there are many documents and examples).
 - **Flip**: Usable by a controller button in the old firmware, but disabled by default in vehicle.
 - **Telemetry to the controller**: No longer sent over ESP-NOW (A1). Whether the old controller uses it for display is not verified.
 - **Operation and indication**

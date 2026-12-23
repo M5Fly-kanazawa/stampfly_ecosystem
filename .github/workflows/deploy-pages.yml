@@ -78,11 +78,11 @@ jobs:
         with:
           # Always build the site from the latest main. Without this, a
           # release-published event would check out the release TAG commit,
-          # silently regressing landing/ and docs to older content (or even
+          # regressing (with no warning) landing/ and docs to older content (or even
           # omitting the flasher page entirely if the tag predates it).
           # サイトは常に main の最新から組み立てる。ref 指定がないと release
           # 発行イベント時はリリースタグのコミットが checkout され、landing/ と
-          # ドキュメントが古い内容に戻ってしまう（タグがフラッシャページ追加より
+          # ドキュメントが古い内容に戻る（タグがフラッシャページ追加より
           # 古い場合はページ自体が欠落する）。
           ref: main
 

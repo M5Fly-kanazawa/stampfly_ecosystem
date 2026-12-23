@@ -48,14 +48,14 @@ struct TakeoffLandingConfig {
     // 5cm ground threshold — a ToF-only detector never triggers and the craft floats
     // (seen in flight tests). Touchdown is then declared from KINEMATICS: while a
     // landing descent is commanded AND the ToF reads within near_ground_tof_m AND the
-    // vertical velocity has stalled (< landing_vel_mps) — we are trying to descend but the
-    // ground has stopped us. No thrust threshold (a fragile, hover-sensitive signal) is
+    // vertical velocity has stalled (< landing_vel_mps) — descent is commanded but no
+    // descent speed results. No thrust threshold (a fragile, hover-sensitive signal) is
     // needed; the stalled descent IS the weight-on-ground evidence.
     // 降下停滞による接地（「地面効果フロート」）。着陸降下の指令中、接地近傍ではローター揚力が
     // 増す（地面効果）ため機体は低推力で高度を保ち、一定速度降下が 5cm 地上閾値の上で停滞する
     // — ToF のみの検出器は作動せず機体は浮く（飛行試験で確認）。そこで接地を
     // キネマティクスから宣言: 着陸降下が指令されており ∧ ToF が near_ground_tof_m 以内 ∧
-    // 鉛直速度が停滞（< landing_vel_mps）＝降下しようとしているのに地面に止められている。脆い
+    // 鉛直速度が停滞（< landing_vel_mps）＝降下が指令されているのに降下速度が出ない。脆い
     // （ホバー感度の高い）推力閾値は不要で、降下停滞そのものが地面支持の証拠。
     float near_ground_tof_m  = 0.15f;   // Near-ground band for stalled-descent touchdown [m] / 停滞接地の近傍帯
     uint32_t stall_hold_ms   = 400;     // Stalled-descent confirm [ms] / 停滞確認時間
@@ -119,18 +119,18 @@ public:
 
     /// Update detection logic with a fresh ToF sample (call when ToF data arrives).
     /// The owning task reads the sensor_tof topic ONCE and injects the sample here,
-    /// so this manager does not compete with the estimator for the same queue.
+    /// so this manager and the estimator do not read the same queue.
     ///
     /// `armed` gates ground detection: while disarmed the craft is definitively on
     /// the ground (on the ground the ToF sits below its minimum range and returns
     /// invalid, so it cannot by itself confirm ground contact). This mirrors the
     /// proven firmware/vehicle landing handler ("landed whenever disarmed") and lets
-    /// the manager re-anchor after landing and arm the next flight cleanly.
+    /// the manager reset its reference after landing and arm the next flight cleanly.
     /// 新しい ToF サンプルで検出ロジックを更新する（ToF データ到着時に呼ぶ）。
-    /// 所有タスクが sensor_tof を1回だけ読んで注入するため推定器とキューを奪い合わない。
+    /// 所有タスクが sensor_tof を1回だけ読んで注入するため推定器と同じキューから読まない。
     /// `armed` で接地判定を制御: disarmed 中は確実に接地（接地中 ToF は最小レンジ未満で
     /// 無効を返し単独で接地を確認できない）。実証済みの firmware/vehicle（disarmed なら
-    /// landed）と同じで、着地後の再錨付けと次飛行の混入のない開始を可能にする。
+    /// landed）と同じで、着地後の基準の再設定と次飛行の混入のない開始を可能にする。
     /// `vertical_velocity` [m/s, NED down] is injected (not read from a topic) so the
     /// landing detector stays a pure function of its inputs — detection here, the
     /// transition decision in StateTask (architecture §2: separate detection from decision).
@@ -161,7 +161,7 @@ public:
     /// would stop about 0.1 m above the floor (SILS, a low hover or a weak craft at 0.05-0.15 m, then a lost link). It is called every cycle rather than only from update() (a ToF sample every ~33 ms) so that the stale flag is gone before StateTask can read it.
     /// 自動着陸の降下が指令されているか（FlightState::LANDING）を、「毎制御周期」教える。立ち上がりで着陸の判定を「新たに」行う: 経路 (1) (2) のレベルフラグと保持タイマーを消し、
     /// LANDING が始まった後に届いたサンプルだけがそれを終わらせられる。これが無いと、以前から残った判定（kTakeoffGroundBandM と kTakeoffAirborneBandM の間のヒステリシス帯では接地フラグが
-    /// 0.05〜0.15 m で true のまま: そこに居た弱い機体、低く保ったホバー）が、LANDING が始まった周期にそれを終わらせ、モータが床の約 0.1 m 上で止まってしまう（SILS の、低いホバーや 0.05〜0.15 m にいる弱い機体の後のリンク途絶）。update()（約 33 ms ごとの
+    /// 0.05〜0.15 m で true のまま: そこに居た弱い機体、低く保ったホバー）が、LANDING が始まった周期にそれを終わらせ、モータが床の約 0.1 m 上で止まる（SILS の、低いホバーや 0.05〜0.15 m にいる弱い機体の後のリンク途絶）。update()（約 33 ms ごとの
     /// ToF サンプル）からだけでなく毎周期呼ぶのは、古いフラグが StateTask に読まれる前に消えているようにするため。
     void noteLandingDescent(bool in_landing_descent);
 

@@ -39,10 +39,10 @@ void NotifyTask(void* pvParameters)
 
     // sf::Notify owns the LED + buzzer HALs and maps flight state → LED pattern
     // and notify_command events → buzzer tones. The HW config is supplied here
-    // (this task sees config.hpp; the sf_notify component does not depend on it).
+    // (this task includes config.hpp; the sf_notify component does not depend on it).
     // sf::Notify が LED+ブザー HAL を所有し、フライト状態→LEDパターン、
     // notify_command イベント→ブザー音に対応づける。HW 構成はここで渡す
-    // (本タスクは config.hpp を見るが、sf_notify コンポーネントは依存しない)。
+    // (本タスクは config.hpp を参照するが、sf_notify コンポーネントは依存しない)。
     sf::NotifyConfig cfg{};
     cfg.led_gpio            = config::GPIO_LED_BODY;
     cfg.led_count           = config::LED_NUM_BODY;

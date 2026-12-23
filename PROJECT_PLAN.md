@@ -38,9 +38,9 @@ StampFly Ecosystem は、StampFly 機体を中心に、ドローン制御を **�
 |------|---------|-------------|
 | `sf app` | **プログラミングツール**。自分のプログラムを作り、SILS と実機で動かす | 全階層が目標（2026-09 時点は L1 のみ） |
 | `sf lesson` | **教育補助ツール**。講師が用意したレッスンを切り替え、ビルド・書き込み・解答表示を行う | 全階層が目標（2026-09 時点は L0 の Workshop のみ） |
-| `sf blocks` | **ブロックプログラミング**。コードを書かない層（小中学生・入門者）向けの、`sf app` に相当する入口。ブラウザの Blockly で組んだブロックを Tello 互換 API（UDP 8889）で機体へ送る | 外側「ブロック」の門（2026-09-13 に位置づけを決定。実機 E2E とレッスン対応が残る） |
+| `sf blocks` | **ブロックプログラミング**。コードを書かない層（小中学生・入門者）向けの、`sf app` に相当する入口。ブラウザの Blockly で組んだブロックを Tello 互換 API（UDP 8889）で機体へ送る | 外側「ブロック」の入口（2026-09-13 に位置づけを決定。実機 E2E とレッスン対応が残る） |
 
-整備状況の全体像は §16 の地図で追う。
+整備状況の全体像は §16 の表で確認する。
 
 ---
 
@@ -120,7 +120,7 @@ docs/
 
 ### 公開サイト
 - `landing/index.html` が GitHub Pages のルート、`docs/` は `.mkdocs/mkdocs.yml` で組版して `/docs/` に配信する
-  （`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は生きている文書だけを指す
+  （`.github/workflows/deploy-pages.yml`）。`.mkdocs/mkdocs.yml` の目次は現行の文書だけを指す
 
 ---
 
@@ -147,7 +147,7 @@ vehicle/
 ├── main/              # アプリエントリポイントと config.hpp
 ├── docs/              # 設計文書
 ├── examples/          # 学習用例題 01〜12（11・12 は sf app new の雛形）
-├── test/              # Unity 形式のユニットテスト
+├── tests/             # PC で動く単体試験（GoogleTest + CMake、`sf test`。CI は firmware-ci.yml）。mocks/ は HAL を gMock の偽物に差し替えるファイル
 ├── sdkconfig.defaults
 ├── NOTICE.md
 └── README.md
@@ -252,7 +252,7 @@ SILS と実機の両方に同じソースを組み込む（現行の仕組みは
 
 ---
 
-## 5. protocol/ : 共通言語（Single Source of Truth）
+## 5. protocol/ : 通信・ログ形式の基準（Single Source of Truth）
 
 ```
 protocol/
@@ -270,7 +270,7 @@ protocol/
 
 - 仕様の正は `spec/` に置く。**生成物は消費側に置く**（Python は `lib/sflog/schema.py`、参照文書は
   `docs/reference/`）。`protocol/generated/` は置かない
-- 「正」を名乗る仕様には整合検査を付ける。`flight_log.yaml` は `gen_flight_log.py --check`、
+- 「正」とする仕様には整合検査を付ける。`flight_log.yaml` は `gen_flight_log.py --check`、
   `messages.yaml` は `check_messages.py`、`thrust_excitation.yaml` は `gen_thrust_excitation.py --check`。いずれも CI（§14）で実行する
 - `espnow_tdma.yaml` は firmware 実装から書き起こした文書であり、生成・検査の対象ではない
 
@@ -338,18 +338,19 @@ tools/
 
 ```
 lib/
-├── sfcli/         # sf CLI 本体（commands/, utils/, assets/vendor/blockly = sf blocks の UI。UI が育てば lib/sfblocks/ へ独立）
+├── sfcli/         # sf CLI 本体（commands/, utils/, assets/vendor/blockly = sf blocks の UI。UI が大きくなれば lib/sfblocks/ へ独立）
 ├── sflog/         # フライトログ一式のスキーマと読み書き（schema.py は生成物、§5）
 └── stampfly/      # Tello 風 Python SDK（`tools/stampfly_py/` との二系統を整理中。`docs/plans/repository-cleanup-candidates.md` C1）
 ```
 
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
 
-- 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API を話す `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
+- 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。
   コマンド実装は `lib/sfcli/commands/`、新コマンドの追加手順は `docs/contributing/adding-sf-commands.md`
+- `sf test`（`lib/sfcli/commands/run_tests.py`。pytest に拾われないよう `test.py` にしない）は、`firmware/vehicle/tests/` の PC 単体試験（GoogleTest）を cmake + ctest で実行する。単体試験を持つのは今のところ vehicle だけ。CI の unit-tests ジョブ（§14）は同じ手順を cmake と ctest で直接行う。HAL を使う部品（actuator・notify・calibration など）の試験は、実物のドライバの .cpp の代わりに `tests/mocks/` の差し替え用の .cpp をリンクする。そのファイルが HAL のクラスのメンバ関数（または ESP-IDF の C 関数）を定義し、呼び出しを gMock（GoogleTest に付属する、偽物の部品を作るライブラリ）の偽物に渡す。SILS の `simulator/sils/sim_hal/` と同じリンク時の差し替えなので、ファームのソースは変えない
 - 利用者向けの二本柱（§1）: `sf app`（プログラミングツール）と `sf lesson`（教育補助ツール）。
   `sf lesson` は現在 `firmware/workshop/lessons/`（`lesson_manifest.yaml`）の L0 レッスンに結び付いているが、
   レッスンの置き場と階層に依存しない道具にし、全階層のレッスンを扱えるようにする。`sf competition` は講習会の競技運営を担う
@@ -391,7 +392,7 @@ simulator/
 - `install.sh` / `install.bat` は `scripts/installer.py` を呼ぶ。専用の Python と ESP-IDF を自己完結で導入する
   （`docs/plans/dedicated-environment-plan.md`）。`sf upgrade` が更新を担う
 - `setup_env.sh` / `setup_env.bat` は開発環境を有効化する（ESP-IDF の `export` と sf CLI）
-- `scripts/` にはインストーラの実装とそのテストを置く。それ以外の補助スクリプトは §8 の規則に従う
+- `scripts/` にはインストーラの実装を置き、そのテストは `scripts/tests/` に置く。それ以外の補助スクリプトは §8 の規則に従う
 
 ---
 
@@ -412,7 +413,8 @@ simulator/
 
 | ワークフロー | 役割 |
 |-------------|------|
-| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト |
+| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト、各パッケージの `tests/` フォルダの Python の試験（`lib/sflog/tests`・`lib/sfcli/tests`・`scripts/tests`・`tools/*/tests`・`simulator/sils/tests`・`simulator/vpython/tests` ほか。フォルダ単位で回すので、新しい試験ファイルは一覧を編集せずに動く）。エミュレータが要る `simulator/tests` は `sf sils` が回す |
+| `firmware-ci.yml` | ファーム（`firmware/` の下）を変えるたびに、機体の PC 単体試験（`firmware/vehicle/tests`、GoogleTest。`sf test` と同じ cmake + ctest の手順）の実行と、機体・送信機の ESP32 向けビルド（`release.yml` と同じ ESP-IDF の版） |
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |
 | `deploy-pages.yml` | ランディングと docs サイトの配信 |
@@ -437,6 +439,7 @@ simulator/
 7. **大きな見直しは計画文書で行う。** 入口の再設計・Workshop の書き換えのような構造に及ぶ検討は `docs/plans/` に
    「見直し中」として置き、本文書からリンクする。結論が出たら本文書に反映し、計画文書は削除する（規則 4）
 8. **CLAUDE.md は本文書に従う。** AI 向け規約が構造に触れるときは本文書を参照し、独自の構造を定めない
+9. **Python の試験は各パッケージの `tests/` に置く。** 試験対象のコードの隣（`lib/sfcli/tests/`・`tools/log_analyzer/tests/` など）に `tests/` フォルダを作り、`test_*.py` と、共通の import パス・フィクスチャを置く `conftest.py` を入れる。CI（§14）は `tests/` をフォルダ単位で回すので、置いた試験は自動で動く。手で動かす確認用のスクリプトは `test_` で始めず `check_*.py` とする
 
 現在「見直し中」の事項: 利用者に独自コードを書いてもらう入口（`docs/plans/user-programming-entry-review.md`）、
 Workshop（L0）の API・レッスンの現行設計への更新（§4）、`sf app`・`sf lesson` の全階層対応（§1・§9）、

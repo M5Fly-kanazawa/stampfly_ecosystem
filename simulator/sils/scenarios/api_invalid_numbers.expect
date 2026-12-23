@@ -1,5 +1,5 @@
-# api_invalid_numbers.expect — refusals at the parsing boundary, no motion, the API stays alive
-# 解析の境界での拒否・機体は動かない・API は生きたまま
+# api_invalid_numbers.expect — refusals at the parsing boundary, no motion, the API keeps responding
+# 解析の境界での拒否・機体は動かない・API は応答し続ける
 exit 0
 log_contains any "cmd: forward nan"
 log_contains any "cmd: forward 1e39"
@@ -19,7 +19,7 @@ log_absent any "reply: error rotate timeout"
 log_absent any "reply: error sysid timeout"
 log_absent any "Autotune"
 log_absent any "Sysid excitation start"
-# the API stays alive: the following move runs and ends with ok, then the landing is served
+# the API keeps responding: the following move runs and ends with ok, then the landing is served
 order "cmd: ccw 361" "cmd: forward 50"
 order "cmd: forward 50" "cmd: land"
 log_contains any "reply: ok"

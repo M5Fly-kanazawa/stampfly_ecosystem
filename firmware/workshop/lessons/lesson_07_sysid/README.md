@@ -68,14 +68,14 @@ K ほど頑健には決まらない — 詳細は下の重要事項を参照）�
 指令そのもの（4モータ duty）を直接観測して逆算するため、$K_p$ の値にも
 フィードバック則の仮定にも依存しない、という別の利点を持つ。
 
-> **重要（励振不足の落とし穴 / τm の識別性）:** duty優先方式・旧来の
+> **重要（励振不足の注意点 / τm の識別性）:** duty優先方式・旧来の
 > "kp" 方式では、スティックをほとんど動かさずに一定方向へ持ち続けた
 > 区間があると、閉ループの P 制御則 $u = K_p(\text{target} - y)$ が
-> $u \approx \text{定数} - K_p y$ に潰れ、$u$ と $y$ が「プラントの
+> $u \approx \text{定数} - K_p y$ になり、$u$ と $y$ が「プラントの
 > 動特性やハードウェアの符号とは無関係に」強く負相関して見える
-> （閉ループ同定の典型的な落とし穴）。`sf sysid fit` はこの状態を検出
+> （閉ループ同定の典型的な問題）。`sf sysid fit` はこの状態を検出
 > すると該当区間を除外し警告する。既定の間接閉ループ方式は K について
-> この罠を構造的に回避するが、**$\tau_m$ は別問題として、励振が弱いと
+> この問題を構造的に回避するが、**$\tau_m$ は別問題として、励振が弱いと
 > 本質的に決まりにくい**（実測では、複数の $\tau_m$ 候補で当てはまり
 > の良さ R² がほとんど変わらない「識別性の低い」状態になりうる —
 > 「間接方式を使えば $\tau_m$ も自動的に正確になる」わけではない）。
@@ -257,16 +257,16 @@ duty-first method has its own separate advantage: it directly observes the
 motor command itself (4 motor duties), so it needs neither $K_p$ nor any
 assumption about the feedback law.
 
-> **Important (the insufficient-excitation pitfall / $\tau_m$'s
+> **Important (the insufficient-excitation problem / $\tau_m$'s
 > identifiability):** with the duty-first or older "kp" methods, a stretch
 > where the stick barely moves and is held in one direction collapses the
 > closed-loop P-control law $u = K_p(\text{target} - y)$ into
 > $u \approx \text{const} - K_p y$, making $u$ and $y$ look strongly and
 > misleadingly *negatively* correlated -- regardless of the true plant
 > dynamics or hardware sign convention (a classic closed-loop
-> identifiability pitfall). `sf sysid fit` detects and drops such segments
-> with a warning. The default indirect method structurally sidesteps this
-> trap for K, but **$\tau_m$ is a separate problem: it stays poorly
+> identifiability problem). `sf sysid fit` detects and drops such segments
+> with a warning. The default indirect method structurally avoids this
+> problem for K, but **$\tau_m$ is a separate problem: it stays poorly
 > determined whenever excitation is weak** (in practice, several candidate
 > $\tau_m$ values can give nearly the same R² -- a low-identifiability
 > situation. Using the indirect method does NOT automatically make

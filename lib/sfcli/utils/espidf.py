@@ -32,7 +32,7 @@ def idf_command(args: List[str]) -> List[str]:
     shebang against PATH, and anything prepended to PATH AFTER
     setup_env.sh ran — e.g. pyenv shims added by .zshrc in the StampFly
     Terminal launcher's interactive handoff shell — shadows the venv
-    python with a bare interpreter and idf.py dies with a confusing
+    python with a bare interpreter and idf.py fails with a confusing
     "No module named 'click'" (observed 2026-07-22, macOS). Invoking
     idf.py with sys.executable's absolute path removes that PATH-order
     dependency entirely.
@@ -40,7 +40,7 @@ def idf_command(args: List[str]) -> List[str]:
     Unix: 素の "idf.py" 起動は `#!/usr/bin/env python` shebang を PATH で
     解決するため、setup_env.sh 実行**後**に PATH 先頭へ割り込んだもの
     — 例: StampFly Terminal ランチャーの対話シェル引き継ぎで .zshrc が
-    追加する pyenv shims — が venv python を覆い隠し、idf.py が
+    追加する pyenv shims — が venv python より優先され、idf.py が
     「No module named 'click'」という分かりにくいエラーでクラッシュする
     （2026-07-22, macOS で観測）。sys.executable の絶対パスで起動すれば
     この PATH 順序依存を構造的に排除できる。
@@ -86,7 +86,7 @@ def verify_idf_env(env: dict) -> Optional[str]:
     caller's terminal never sourced setup_env.sh, idf.py is simply missing
     from PATH ("[Errno 2] No such file or directory: 'idf.py'"). If the
     terminal sourced it a long time ago and the referenced ESP-IDF Python
-    venv was since deleted/recreated (e.g. by a reinstall), idf.py silently
+    venv was since deleted/recreated (e.g. by a reinstall), idf.py, without a warning,
     falls back to a bare system Python and fails with an unrelated-looking
     "No module named 'click'". Both are confusing to debug from the error
     alone, so this check catches them up front with actionable guidance.
@@ -234,9 +234,9 @@ def find_sdkconfig_mismatches(project_dir: Path) -> list:
     for key, default_value in defaults.items():
         # A key absent from sdkconfig is skipped: it stays absent even in a
         # freshly generated sdkconfig (unmet Kconfig dependency, or a symbol
-        # this IDF version does not know), so the warning would have no remedy.
+        # this IDF version does not define), so the warning would have no remedy.
         # sdkconfig に無いキーは報告しない。新規生成した sdkconfig でも無いまま
-        # （Kconfig の依存条件が不成立、またはこの IDF が知らないシンボル）で、
+        # （Kconfig の依存条件が不成立、またはこの IDF が定義していないシンボル）で、
         # 警告しても対処のしようがないため。
         if key not in current:
             continue

@@ -86,7 +86,7 @@ sf log analyze --health --batch --json
   確定する。
 - 隅（M1〜M4）は単一ホバーだとCGオフセットと交絡するため、`--batch` で重症度の異なる複数の
   一式を使い、`corr(ur, up)` / `corr(ur, uq)` のスケーリングで分離する。
-- 確定にはベンチでの入れ替え試験（疑い隅 ↔ 対角）を推奨。
+- 確定にはベンチでの入れ替え試験（原因候補の隅 ↔ 対角）を推奨。
 
 ## sf log viz - ログ可視化
 
@@ -185,7 +185,7 @@ sf log analyze
 | `rate_sysid.py` | `sf sysid rate-fit` | レートループ同定＋PID自動チューニング（ETFEフィット＋Nelder-Mead） |
 | `visualize_attitude_3d.py` | - （直接実行） | 姿勢の3Dアニメーション（3D姿勢軸＋オイラー角の時系列） |
 | `visualize_pose_3d.py` | - （直接実行） | 位置＋姿勢の3Dアニメーション（3D軌跡/姿勢＋上面図） |
-| `conftest.py` / `test_*.py` | - | pytest: 合成一式フィクスチャ・単体テスト |
+| `tests/`（`conftest.py`・`synthetic_log.py`・`test_*.py`） | - | pytest: 合成一式フィクスチャ・単体テスト |
 
 **廃止済み（旧CSV/JSONL形式専用だったため一式への統一で削除）:** `visualize_extended.py`、
 `visualize_telemetry.py`、`visualize_jsonl.py`、`sils_trajectory` 対応コード、

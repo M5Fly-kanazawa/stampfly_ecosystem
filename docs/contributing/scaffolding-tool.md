@@ -23,7 +23,7 @@ sf dev new-command calibrate
 ```
 lib/sfcli/commands/calibrate.py     # コマンド実装
 docs/commands/sf-calibrate.md       # ドキュメント
-tests/commands/test_calibrate.py    # テスト
+lib/sfcli/tests/test_calibrate.py    # テスト
 ```
 
 ### サブコマンド付きで生成
@@ -78,7 +78,7 @@ def run_motor(args): ...
 |-------------|------|
 | `commands/<name>.py` | コマンド実装テンプレート |
 | `docs/commands/sf-<name>.md` | バイリンガルドキュメント |
-| `tests/commands/test_<name>.py` | 基本テストケース |
+| `lib/sfcli/tests/test_<name>.py` | 基本テストケース |
 
 ### 自動登録
 

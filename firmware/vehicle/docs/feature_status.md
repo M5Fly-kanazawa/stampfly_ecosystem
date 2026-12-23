@@ -6,7 +6,7 @@
 
 ### このドキュメントについて
 
-vehicle は、旧 vehicle_old（実機87フライトの旧世代ファーム）の設計思想を改め、**コードの守備範囲を明確にしてスパゲッティ化を防ぎ、保守・発展・更新を容易にする**ことを狙った、機能的には vehicle_old 互換でさらに発展させたファームウェアである（POS_HOLD 実機検証を機に vehicle から vehicle へ昇格済み）。本書はその開発状況を3つの観点で整理する:
+vehicle は、旧 vehicle_old（実機87フライトの旧世代ファーム）の設計思想を改め、**コードの責務の範囲を明確にして依存関係の絡み合いを防ぎ、保守・発展・更新を容易にする**ことを狙った、機能的には vehicle_old 互換でさらに発展させたファームウェアである（POS_HOLD 実機検証を機に vehicle から vehicle へ昇格済み）。本書はその開発状況を3つの観点で整理する:
 
 1. **計画当初（設計文書）にあって完了したもの**（§2）
 2. **計画当初にあって未完了のもの**（§3）
@@ -47,7 +47,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | 研究用 SNN（推定器・制御器） | ビルド時の選択。既定のビルドには入らず、`CONFIG_SF_ENABLE_SNN=y` で有効にしたビルドでだけ `estimator.type` = 2・`controller.type` = 1 を選べる（重みは未学習の仮置き。有効にすると内蔵 RAM を約 31 KB 使う）。有効にする方法: `idf.py menuconfig` の「StampFly Research Features」、または `firmware/vehicle/sdkconfig` に `CONFIG_SF_ENABLE_SNN=y` を 1 行足してから `sf build vehicle`。無効のビルドで保存済みの値が SNN を指していても、警告を 1 行出して ESKF・PID で起動する。SILS は常に有効 | ビルド（有効・無効とも）、SILS（有効。未学習のため墜落が想定どおり） |
 | POS_HOLD 実機検証 | roadmap Phase 4 | **実機検証済み**（保持精度 ±6-7cm, RMS 16mm） |
 | ミキサー | B⁻¹ 制御配分（物理単位 Nm/N）＋モータ曲線＋ライブ電池電圧補償 | SILS＋実機 |
-| 起動校正 | ジャイロ/加速度バイアス測定→推定器種付け、完了まで ARM 判定 | 実機（§4 の静止判定で強化） |
+| 起動校正 | ジャイロ/加速度バイアス測定→推定器の初期値設定、完了まで ARM 判定 | 実機（§4 の静止判定で強化） |
 
 ### 状態機械・安全
 
@@ -67,8 +67,8 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | Data Stream | 制御周期 400Hz の解析ログ。**旧 vehicle 電文完全互換**（UDP 8890 / 0x50 統合パケット）で `sf log wifi` → `sf log viz` が無改造で動く | 実機 E2E（全センサ設計レート、欠損ゼロ） |
 | Data Stream のフリップ解析用エントリ | 0x4C（400Hz: `flight_state`・フリップのフェーズ/結果/積算角、40B）と 0x4D（50Hz: 操縦 ARM/FLIP ボタン・`flip_ready`/`flip_block_reason`・`arm_block`・姿勢判定、8B）。計約 +2.6 KB/s。旧ファームのログには無い（`sf log` 各コマンドは両方を読める） | ホスト単体試験＋SILS（`api_flip_roll`） |
 | Data Stream の ToF 出力停止エントリ | 0x4E（50Hz、19B）: 加速度計に基づく鉛直速度の推定・上昇量の推定・ToF なし降下の推力比・フェイルセーフの判定と理由（`tof_silent`・`tof_reason`）・ToF の健全状態・`mode_block`。ログのストリーム名は `tof_silence`。統合パケットの最悪の長さは 1296 B から 1317 B（上限 1400 B、余裕 83 B）。旧ファームのログには無い | ホスト単体試験（電文の配置・最悪長）＋SILS（`tof_silent_*`）＋合成データの `sf log` 各コマンド |
-| Data Stream のステータス v4（診断値） | 1 Hz のステータスパケット（0x4F）を 57 B から 224 B へ。ToF の測定品質（range status・信号/環境光レート・σ。下向き・前方）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・エントリ棄却・テキストログの断った行数）。v1〜v3 の先頭部分は不変で、旧い読み手も読める。バンドルのストリームは `tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` | ホスト単体試験（電文の配置・両言語で共有する基準ベクトル）＋SILS（`diagnostics_log`）＋`sf log` 各コマンド（新旧の一式）。実機の取得は未確認 |
-| テキストログの WiFi 取得 | `ESP_LOG` の行（USB コンソールに出るもの）を、取得中だけ WiFi で PC へ送る（パケット 0x51、最大 100 ms ごと・1 パケット 1029 B まで）。ログシンクの入口は 1 つで、出口はコンソールと WiFi の 2 つ。400Hz タスクは行をコピーするだけで待たない。欠落（行を断った数・パケットの欠落）と切り詰めはデータに残る。バンドルの `text_log` ストリームを `sf log info --text` で読む | ホスト単体試験（シンクの 2 つの出口・欠落・切り詰め・電文）＋ループバック取得の試験＋SILS（`diagnostics_log`）。実機の取得と 400Hz 周期への影響は未確認 |
+| Data Stream のステータス v4（診断値） | 1 Hz のステータスパケット（0x4F）を 57 B から 224 B へ。ToF の測定品質（range status・信号/環境光レート・σ。下向き・前方）、2 つの 400Hz タスクのループ周期の数え上げ、有限でない数の数え上げ、ログ経路の欠落の計数（`log_stream` の溢れ・`sendto` 失敗・エントリ棄却・テキストログの破棄した行数）。v1〜v3 の先頭部分は不変で、旧い読み手も読める。バンドルのストリームは `tof_diagnostics`・`loop_timing`・`nonfinite`・`link_health` | ホスト単体試験（電文の配置・両言語で共有する基準ベクトル）＋SILS（`diagnostics_log`）＋`sf log` 各コマンド（新旧の一式）。実機の取得は未確認 |
+| テキストログの WiFi 取得 | `ESP_LOG` の行（USB コンソールに出るもの）を、取得中だけ WiFi で PC へ送る（パケット 0x51、最大 100 ms ごと・1 パケット 1029 B まで）。ログシンクへの入力は 1 つで、出力先はコンソールと WiFi の 2 つ。400Hz タスクは行をコピーするだけで待たない。欠落（行を破棄した数・パケットの欠落）と切り詰めはデータに残る。バンドルの `text_log` ストリームを `sf log info --text` で読む | ホスト単体試験（シンクの 2 つの出力先・欠落・切り詰め・電文）＋ループバック取得の試験＋SILS（`diagnostics_log`）。実機の取得と 400Hz 周期への影響は未確認 |
 | Blackbox | SPIFFS バイナリ記録、ARM→DISARM で1セッション | 実装済（SPIFFS 無しはグレースフル無効） |
 | CLI（USB＋TCP） | esp_console レジストリ（R6）。USB Serial/JTAG REPL＋**TCP ポート23**（電池駆動ベンチ用） | 実機（モータテストで使用） |
 | WiFi STA/AP 両対応 | `wifi.mode` パラメータ＋CLI `wifi`、ESP-NOW チャネル共存 | 実機 |
@@ -94,21 +94,21 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 
 ## 4. 後から追加されたもの（実機・設計議論が駆動）
 
-設計文書に無かったが、実機ベンチ・飛行・設計レビューが必要性を炙り出した追加。**いずれも設計文書に反映済み**（要件・詳細設計の該当箇所を更新）。
+設計文書に無かったが、実機ベンチ・飛行・設計レビューが必要性を示した追加。**いずれも設計文書に反映済み**（要件・詳細設計の該当箇所を更新）。
 
 | 追加 | きっかけ | commit（2026-06） |
 |------|---------|------------------|
-| **静止判定付き起動校正**（動き検出で蓄積破棄・やり直し＋窓内分散チェック） | 実機で「起動直後/墜落後に突然反転」— 運搬中の動きが校正を汚染していた（旧 vehicle の Phase 2 安定判定の移植漏れ） | 8cc1932 |
+| **静止判定付き起動校正**（動き検出で蓄積破棄・やり直し＋窓内分散チェック） | 実機で「起動直後/墜落後に突然反転」— 運搬中の動きが校正値に混入していた（旧 vehicle の Phase 2 安定判定の移植漏れ） | 8cc1932 |
 | **旧実績 PID ゲイン移植＋D-on-M 化** | 制御則の新旧比較で微分対象の差（誤差微分→測定値微分）と出力リミット差を発見・整合。実績ゲイン 1:1 移植 | 3985cf0 |
-| **ジャイロバイアス偏差クランプ**（ノミナル±0.03 rad/s） | 設計議論:「無関係なセンサの異常がクロス共分散経由でレートループ用バイアスを汚す」→ PX4 流の被害有界化 | 942a1c9 |
+| **ジャイロバイアス偏差クランプ**（ノミナル±0.03 rad/s） | 設計議論:「無関係なセンサの異常がクロス共分散経由でレートループ用バイアスを乱す」→ PX4 流の被害有界化 | 942a1c9 |
 | **地上モード変更＋ALT/POS 自動離陸**（仕様変更） | 「設置時のモード変更が最も安全なのにできないのは不自然」。制御器に鉛直フェーズ（Grounded=推力ゼロ/TakeoffClimb/Airborne）導入 | 4220de1 |
 | **2チャネル LED UI**（本体=モード色、StampS3=システム状態） | 「3つの LED の使い分けができていない」— disarm 中のモード視認の要望 | b5bba36 |
 | **地磁気校正の配線**（magcal＋起動時磁気参照捕捉＋未校正は融合から自動除外） | 「校正機能がない」— 移植済みだが未配線の MagCalibrator を発見し配線 | 9598dd7 |
-| **INIT 停止根治**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask 飢餓。SILS では CPU 飽和が見えない教訓 | b4f4800 |
+| **INIT 停止の原因除去**（-O2 固定＋ESKF 疎構造化＋StateTask コア0） | 実機でコア1飽和→StateTask に処理が回ってこない。SILS では CPU 飽和を検出できない教訓 | b4f4800 |
 | ARM の press-toggle 化 | 実機でボタン押下中のみ ARM される誤実装が発覚（コントローラの ARM はモーメンタリ） | — |
 | 設計保留事項の確定（A1〜A6） | レビューで設計保留 → ユーザー決定: 自動着陸 verb / WiFi 両対応 / 相補フィルタ ToF / ReloadParams / 衝撃検出 400Hz | 5コミット |
 | 運用安全の小品 | `param save` の armed 拒否（フラッシュ停止対策）／`reboot` の armed 拒否（モータ停止対策）／起動音の2秒遅延（esptool 窓回避）／ControlTask 通知ウォッチドッグ／`param reset` | — |
-| Data Stream 品質3点 | 差分量（flow）は全サンプル配送・DRDY はデータと同一バースト読み・容量上限棄却の計数可視化 — いずれも実機ベンチが摘出 | 7bd69db ほか |
+| Data Stream 品質3点 | 差分量（flow）は全サンプル配送・DRDY はデータと同一バースト読み・容量上限棄却の計数可視化 — いずれも実機ベンチが検出 | 7bd69db ほか |
 
 ## 5. vehicle_old にあって vehicle にないもの
 
@@ -127,7 +127,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 |--------|---------|
 | 12Hz ジャイロノッチフィルタ | 旧 vehicle の実験で「無効が最良」と確定済み（振動はフィードバック励振であり、ノッチは位相を悪化させた） |
 | 気圧の鉛直融合 | ToF-only 鉛直をユーザー方針として決定（ESKF 鉛直発散の解決時）。気圧センサは読んでおり、床基準の気圧高度 `baro_height`（床のゼロ + ToF から学習するオフセット）を観測専用で Data Stream に流す。ToF なし降下への融合は評価の結果採用しない（detailed_design.md §5） |
-| グローバル変数群（globals.cpp） | Pub-Sub トピックへ全面置換（スパゲッティ化の主因だった） |
+| グローバル変数群（globals.cpp） | Pub-Sub トピックへ全面置換（依存関係が絡み合う主因だった） |
 | sf_svc_* の旧サービス構造 | 新アーキテクチャ（4階層＋R1〜R16）で再設計。機能は等価実装で置換（下表） |
 
 ### 等価機能で置換済み
@@ -149,7 +149,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 
 ### About This Document
 
-vehicle is a redesign of the legacy vehicle_old firmware (87 real flights) aimed at **clear component responsibilities, no spaghetti, and easy maintenance/evolution** — functionally compatible with vehicle_old and extended beyond it (promoted from vehicle to vehicle after POS_HOLD was validated on real hardware). This document organizes the development status from three angles: originally-planned features that are done (§2), originally-planned features not yet done (§3), features added later driven by hardware testing and design discussions (§4), and legacy-vehicle features absent from vehicle (§5), distinguishing not-yet-ported / deliberately-dropped / replaced-by-equivalent.
+vehicle is a redesign of the legacy vehicle_old firmware (87 real flights) aimed at **clear component responsibilities, no tangled dependencies, and easy maintenance/evolution** — functionally compatible with vehicle_old and extended beyond it (promoted from vehicle to vehicle after POS_HOLD was validated on real hardware). This document organizes the development status from three angles: originally-planned features that are done (§2), originally-planned features not yet done (§3), features added later driven by hardware testing and design discussions (§4), and legacy-vehicle features absent from vehicle (§5), distinguishing not-yet-ported / deliberately-dropped / replaced-by-equivalent.
 
 ### Criteria
 
@@ -187,13 +187,13 @@ All retrofitted into the design documents.
 
 | Addition | Trigger | Commit (2026-06) |
 |----------|---------|------------------|
-| Stillness-gated boot calibration (+ window variance check) | Hardware flips right after boot/crash — carry motion polluted the bias average (legacy Phase-2 stability gate had not been ported) | 8cc1932 |
+| Stillness-gated boot calibration (+ window variance check) | Hardware flips right after boot/crash — carry motion disturbed the bias average (legacy Phase-2 stability gate had not been ported) | 8cc1932 |
 | Legacy flight-proven PID gains + D-on-M | Control-law comparison found derivative-input and limit differences; gains ported 1:1 | 3985cf0 |
 | Gyro-bias deviation clamp (nominal ± 0.03 rad/s) | Design discussion: any sensor anomaly reaches the rate-loop bias through cross-covariances — PX4-style bounded damage | 942a1c9 |
 | Ground mode change + ALT/POS auto-takeoff (spec change) | "Changing modes while parked is the safest time"; controller vertical phases (Grounded = zero thrust / TakeoffClimb / Airborne) | 4220de1 |
 | Dual LED channels (body = mode colour, StampS3 = system state) | Bench UX feedback | b5bba36 |
 | Magnetometer calibration wiring (magcal + boot mag-ref capture + uncalibrated keep-out) | "No mag calibration" — found the ported-but-unwired MagCalibrator | 9598dd7 |
-| INIT-stuck root fix (-O2 + sparse ESKF + StateTask on core 0) | Core-1 saturation starved StateTask on hardware; SILS cannot see CPU saturation | b4f4800 |
+| INIT-stuck root fix (-O2 + sparse ESKF + StateTask on core 0) | Core-1 saturation left StateTask without CPU time on hardware; SILS cannot detect CPU saturation | b4f4800 |
 | ARM press-toggle, A1–A6 decisions, param-save armed refusal, deferred boot chime, ControlTask watchdog, `param reset`, Data Stream delivery fixes (flow full-rate, DRDY-in-burst, capacity-drop accounting) | Various hardware findings | — |
 
 ## 5. In vehicle_old but Not in vehicle
@@ -213,7 +213,7 @@ All retrofitted into the design documents.
 |----------------|--------|
 | 12 Hz gyro notch filter | Legacy experiments concluded "off is best" (the oscillation was feedback excitation) |
 | Baro vertical fusion | ToF-only vertical chosen by policy; the baro is read and a floor-relative `baro_height` (floor zero + offset learned from the ToF) is streamed, observation only; fusing it into the descent without a ToF was evaluated and not adopted (detailed_design.md §5) |
-| Global variables (globals.cpp) | Fully replaced by Pub-Sub topics — the main spaghetti source |
+| Global variables (globals.cpp) | Fully replaced by Pub-Sub topics — the main source of tangled dependencies |
 | Legacy sf_svc_* service structure | Re-architected (4 layers + R1–R16); functions replaced by equivalents below |
 
 ### Replaced by equivalents

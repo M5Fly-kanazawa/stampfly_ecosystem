@@ -178,7 +178,7 @@
 \end{frame}
 
 % =====================================================================
-% Part 2: 核心ワークフロー — Plan → Approve → Implement（4枚）
+% Part 2: 中心となるワークフロー — Plan → Approve → Implement（4枚）
 % =====================================================================
 
 % ------------------------------------------------------------------
@@ -349,10 +349,10 @@
 % ------------------------------------------------------------------
 % === P8: Git とは — 歴史と価値 ===
 \begin{frame}{Git とは — 歴史と「なぜ世界標準になったか」}
-  \begin{block}{Git の誕生}
+  \begin{block}{Git の成り立ち}
     {\small
     \textbf{2005年}、Linux の生みの親 Linus Torvalds が Linux カーネル開発のために作成。\\
-    数千人が同時に開発する巨大プロジェクトを管理するために生まれた}
+    数千人が同時に開発する巨大プロジェクトを管理するために作られた}
   \end{block}
 
   \vspace{0.3em}
@@ -376,7 +376,7 @@
           \item 初心者の最大の挫折ポイント
         \end{itemize}
         \vspace{0.3em}
-        {\footnotesize → \textbf{便利さは圧倒的だが\\ハードルが高い}}
+        {\footnotesize → \textbf{便利さは圧倒的だが\\習得が難しい}}
       \end{alertblock}
     \end{column}
   \end{columns}
@@ -625,8 +625,8 @@ Next steps:                  ← 次にやるべきこと
 \end{frame}
 
 % ------------------------------------------------------------------
-% === P13: Memory（MEMORY.md）— AI が自分で書く記憶ノート ===
-\begin{frame}{Memory（MEMORY.md）— AI が自分で書く記憶ノート}
+% === P13: Memory（MEMORY.md）— AI が自動で書く記憶ノート ===
+\begin{frame}{Memory（MEMORY.md）— AI が自動で書く記憶ノート}
   \begin{block}{CLAUDE.md との違い}
     {\footnotesize
     \begin{tabular}{lll}
@@ -825,7 +825,7 @@ Next steps:                  ← 次にやるべきこと
 
   {\scriptsize \textbf{実例:}
     あるプロジェクトでは CLAUDE.md が20回以上更新され、チェック項目は0個→30個以上に成長。\\
-    \textbf{投資対効果:} ドキュメント化の時間は「AI への教育投資」。使い込むほど賢くなる}
+    \textbf{投資対効果:} ドキュメント化の時間は「AI への指示の整備」。書き足すほど出力が安定する}
 \end{frame}
 
 % =====================================================================
@@ -1010,7 +1010,7 @@ allowed-tools: [Bash, Read]
       \begin{alertblock}{メインで確認すべきこと}
         {\scriptsize
         設計判断・方針の決定 \\
-        サブエージェントの「問題なし」\\を鵜呑みにしない \\
+        サブエージェントの「問題なし」\\をそのまま採用しない \\
         最終的な品質の検証
         }
       \end{alertblock}
@@ -1074,7 +1074,7 @@ allowed-tools: [Bash, Read]
   \end{table}
 
   {\scriptsize \textbf{共通の原因:}
-    AI を「魔法の箱」として扱ってしまう →
+    AI の動作を確かめずに信頼してしまう →
     \textbf{対策:} 安全装置（計画・変更管理・指示書）を先に整える \\
     \textbf{目安:} fix が3回以上続いたら手を止めて Plan Mode に戻る（場当たり修正の連鎖を断つ）}
 \end{frame}
@@ -1086,7 +1086,7 @@ allowed-tools: [Bash, Read]
     \item \textbf{計画してから書かせる} — 5分の計画で1時間の手戻りを防ぐ
     \item \textbf{変更は必ず Git で記録} — こまめに記録、Next steps を含める
     \item \textbf{ブランチ → レビュー → main} — mainを直接触らない
-    \item \textbf{指示書（CLAUDE.md）は AI への教育投資} — 書くほど賢くなる
+    \item \textbf{指示書（CLAUDE.md）は AI への指示の整備} — 書くほど出力が安定する
     \item \textbf{「やるな」は「やれ」より効果的} — 禁止事項を明記する
     \item \textbf{記憶機能で同じミスを防ぐ} — 一度伝えれば以降ずっと従う
     \item \textbf{Claude Code を育てる} — 失敗するたびにルールを追加

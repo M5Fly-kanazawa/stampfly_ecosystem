@@ -156,7 +156,7 @@ MuJoCo が剛体運動（並進・回転、オイラー方程式・ジャイロ�
 
 ### 加速度計が測る加速度（specific force）の正しい計算 ← 合成加速度計
 
-加速度計は、重力への反作用を含んだ加速度（＝加速度計が実際に測る量。慣性航法でいう specific force）を出力する。**符号と回転行列はファーム本体の規約に厳密に合わせること**（正典＝`eskf_core.cpp:172,854` / `calibration.cpp:262` / `simulator/sils/plant/plant.cpp:520`・`frames.hpp`。`coordinate_frames.md` と一致）:
+加速度計は、重力への反作用を含んだ加速度（＝加速度計が実際に測る量。慣性航法でいう specific force）を出力する。**符号と回転行列はファーム本体の規約に厳密に合わせること**（基準＝`eskf_core.cpp:172,854` / `calibration.cpp:262` / `simulator/sils/plant/plant.cpp:520`・`frames.hpp`。`coordinate_frames.md` と一致）:
 
 - **StampFly の生加速度計は水平静止で `[0,0,−9.81]`（−g 規約）を読む。** これは標準的な specific-force 定義 `f = R_bn(a_world − g_ned)` そのもの（水平静止で −g）。HAL ドライバ段で `body.z = −chip.z` の軸変換を行い、この −g 規約で機体 FRD へ供給する。
 - 回転は **`R_bn = R_nb^T`（NED→body）**。`q`（`attitude`）は `q_nb`（body→NED）なので、NED 量を body へ移すには `inv_rotate`（=`R_bn`）を使う。`g_ned = [0,0,+9.81]`（+Z 下）。
@@ -177,9 +177,9 @@ MuJoCo が剛体運動（並進・回転、オイラー方程式・ジャイロ�
 
 vehicle は **−g 規約**（前項）ゆえ `ba_z ≈ +2g` のセットは**しない**。起動校正は
 静止平均から純センサオフセットのみを推定し（`calibration.cpp`、`accel_bias[2] += G` で
-重力を除去）、`ba_z ≈ 0` で種付けする。`ba_z ≈ 2g` の `setAttitudeReference()` は旧
+重力を除去）、`ba_z ≈ 0` を初期値に設定する。`ba_z ≈ 2g` の `setAttitudeReference()` は旧
 vehicle（+g 規約）の手当てであり、新ファームでは不要・未使用。SILS は起動校正フロー
-（静止判定 → バイアス平均 → 推定器種付け）を再現すればよく、+2g 初期化は再現しない。
+（静止判定 → バイアス平均 → 推定器の初期値設定）を再現すればよく、+2g 初期化は再現しない。
 
 ### 推力の二乗則 ← 自作モータモデル
 

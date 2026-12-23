@@ -12,7 +12,7 @@
  *        モータ LEDC-PWM ハードウェア数値の単一情報源（SSOT）。
  *
  * The motor PWM frequency and duty resolution are consumed by TWO independent
- * places that MUST agree, or thrust is silently mis-scaled:
+ * places that MUST agree, or thrust is mis-scaled without any warning:
  *   - sf_board (board.cpp) configures the shared LEDC timer at this resolution.
  *   - sf_actuator (actuator.cpp) hands the same resolution to the motor HAL,
  *     which computes duty = (1 << bits) - 1.
@@ -21,7 +21,7 @@
  * take-off / loss of control. Deriving both from this single header makes that
  * divergence structurally impossible.
  *
- * モータ PWM の周波数と duty 分解能は、一致していないと推力が静かに誤スケール
+ * モータ PWM の周波数と duty 分解能は、一致していないと推力が警告なしに誤スケール
  * される 2 箇所で独立に消費される:
  *   - sf_board (board.cpp) が共有 LEDC タイマをこの分解能で構成する。
  *   - sf_actuator (actuator.cpp) が同じ分解能をモータ HAL に渡し、HAL が

@@ -1067,14 +1067,14 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                            'type': 'int',
                            'unit': '0/1',
                            'description_ja': 'ToF '
-                                             'の高度を信用できる（ToFHealth.altitude_reliable）: '
+                                             'の高度を使える（ToFHealth.altitude_reliable）: '
                                              '推定器が小さなイノベーションでサンプルを連続して採用し、ToF '
-                                             'が一定時間生存している。',
-                           'description_en': 'The ToF altitude can be trusted '
+                                             'のサンプルが一定時間途切れずに届いている。',
+                           'description_en': 'The ToF altitude can be used '
                                              '(ToFHealth.altitude_reliable): the '
                                              'estimator adopted samples in a row with '
-                                             'a small innovation and the ToF has been '
-                                             'alive for a set time.'},
+                                             'a small innovation and ToF samples have '
+                                             'arrived without a break for a set time.'},
                        {   'name': 'tof_invalid_stuck',
                            'type': 'int',
                            'unit': '0/1',

@@ -150,10 +150,10 @@ static void test_register_access(void)
     bool module_type_ok = (module_type == VL53L3CX_MODULE_TYPE_EXPECTED);
 
     if (model_id_ok && module_type_ok) {
-        ESP_LOGI(TAG, "✓ VL53L3CX identification successful!");
+        ESP_LOGI(TAG, "[OK] VL53L3CX identification successful!");
         ESP_LOGI(TAG, "  Platform layer is working correctly.");
     } else {
-        ESP_LOGW(TAG, "✗ VL53L3CX identification failed!");
+        ESP_LOGW(TAG, "[NG] VL53L3CX identification failed!");
         if (!model_id_ok) {
             ESP_LOGW(TAG, "  Expected Model ID: 0x%02X, got: 0x%02X",
                      VL53L3CX_MODEL_ID_EXPECTED, model_id);

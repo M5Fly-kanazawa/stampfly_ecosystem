@@ -4,14 +4,14 @@ StampFly ToFドライバのサンプルプログラム集です。
 
 ## サンプルの構成
 
-### 初心者向けサンプル（⭐まずはこちら）
+### 初心者向けサンプル（まずはこちら）
 
 最小限のコードでToFセンサーを使い始められます：
 
 | サンプル | 説明 | 測定方式 | 推奨度 |
 |---------|------|---------|-------|
-| [basic_polling](basic_polling/) | シンプルなポーリング測定 | ポーリング | ⭐⭐ |
-| [basic_interrupt](basic_interrupt/) | シンプルな割り込み測定 | 割り込み | ⭐⭐⭐ |
+| [basic_polling](basic_polling/) | シンプルなポーリング測定 | ポーリング | 推奨 |
+| [basic_interrupt](basic_interrupt/) | シンプルな割り込み測定 | 割り込み | 最推奨 |
 
 **どちらを使うべきか？**
 - **basic_polling**: よりシンプルで理解しやすい（入門者向け）
@@ -23,14 +23,14 @@ StampFly ToFドライバのサンプルプログラム集です。
 
 | サンプル | 説明 | ステータス |
 |---------|------|-----------|
-| [development/stage1_i2c_scan](development/stage1_i2c_scan/) | I2Cバススキャン | ✅ |
-| [development/stage2_register_test](development/stage2_register_test/) | レジスタ読み書きテスト | ✅ |
-| [development/stage3_device_init](development/stage3_device_init/) | デバイス初期化 | ✅ |
-| [development/stage4_polling_measurement](development/stage4_polling_measurement/) | ポーリング測定（詳細版） | ✅ |
-| [development/stage5_interrupt_measurement](development/stage5_interrupt_measurement/) | 割り込み測定（詳細版） | ✅ |
-| [development/stage6_dual_sensor](development/stage6_dual_sensor/) | 2センサー同時使用 | ✅ |
-| [development/stage7_teleplot_streaming](development/stage7_teleplot_streaming/) | Teleplotリアルタイム可視化 | ✅ |
-| [development/stage8_filtered_streaming](development/stage8_filtered_streaming/) | カルマンフィルタ付きストリーミング | ✅ |
+| [development/stage1_i2c_scan](development/stage1_i2c_scan/) | I2Cバススキャン | 完了 |
+| [development/stage2_register_test](development/stage2_register_test/) | レジスタ読み書きテスト | 完了 |
+| [development/stage3_device_init](development/stage3_device_init/) | デバイス初期化 | 完了 |
+| [development/stage4_polling_measurement](development/stage4_polling_measurement/) | ポーリング測定（詳細版） | 完了 |
+| [development/stage5_interrupt_measurement](development/stage5_interrupt_measurement/) | 割り込み測定（詳細版） | 完了 |
+| [development/stage6_dual_sensor](development/stage6_dual_sensor/) | 2センサー同時使用 | 完了 |
+| [development/stage7_teleplot_streaming](development/stage7_teleplot_streaming/) | Teleplotリアルタイム可視化 | 完了 |
+| [development/stage8_filtered_streaming](development/stage8_filtered_streaming/) | カルマンフィルタ付きストリーミング | 完了 |
 
 詳細は [development/README.md](development/README.md) を参照してください。
 
@@ -65,12 +65,12 @@ idf.py build flash monitor
 
 ## 電源要件
 
-**⚠️ 重要：センサーごとに電源要件が異なります**
+**重要：センサーごとに電源要件が異なります**
 
 | センサー | GPIO | 電源要件 | デフォルト |
 |---------|------|---------|----------|
-| 底面ToF | GPIO7 | USB給電のみで動作 | ✅ 有効 |
-| 前方ToF | GPIO9 | バッテリー必要 | ❌ 無効 |
+| 底面ToF | GPIO7 | USB給電のみで動作 | 有効 |
+| 前方ToF | GPIO9 | バッテリー必要 | 無効 |
 
 **推奨テスト手順:**
 1. まず底面ToF（USB給電のみで動作）でテスト
@@ -186,10 +186,10 @@ void app_main(void) {
 
 ## 次のステップ
 
-1. ✅ [basic_polling](basic_polling/) でポーリング測定を試す
-2. ✅ [basic_interrupt](basic_interrupt/) で割り込み測定を試す
-3. 📚 [development/](development/) で高度な機能を学ぶ
-4. 📖 [API仕様書](../docs/API.md) で関数リファレンスを確認
-5. 🚀 自分のプロジェクトに組み込む
+1. [basic_polling](basic_polling/) でポーリング測定を試す
+2. [basic_interrupt](basic_interrupt/) で割り込み測定を試す
+3. [development/](development/) で高度な機能を学ぶ
+4. [API仕様書](../docs/API.md) で関数リファレンスを確認
+5. 自分のプロジェクトに組み込む
 
 詳細なドキュメントは [メインREADME](../README.md) を参照してください。

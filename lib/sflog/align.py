@@ -238,7 +238,7 @@ def _merge_asof_stream(result: pd.DataFrame, other: pd.DataFrame, name: str, dir
     # still get a match on every row. The sort MUST be stable (kind=
     # "stable", not the pandas default quicksort) so a tie in
     # timestamp_us -- legitimate for a lockstep stream reusing a stale IMU
-    # sample -- never silently swaps two rows out of their true `seq`
+    # sample -- never swaps, without any warning, two rows out of their true `seq`
     # order.
     # merge_asof は両方の "on" 列が整列済みであることを要求する -- `result`
     # は既に整列済み（aligned()/本関数内の安定ソート sort_values(
@@ -247,7 +247,7 @@ def _merge_asof_stream(result: pd.DataFrame, other: pd.DataFrame, name: str, dir
     # 得られる。ソートは安定でなければならない（既定の quicksort ではなく
     # kind="stable"）-- そうしないと、timestamp_us の同値
     # （ロックステップ系ストリームが古い IMU 標本を再利用した場合に
-    # 正当に起こる）が、2行を真の `seq` 順から黙って入れ替えてしまう。
+    # 正当に起こる）が、2行を真の `seq` 順から警告なしに入れ替える。
     return pd.merge_asof(
         result,
         other_renamed,

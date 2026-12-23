@@ -94,7 +94,7 @@ def test_search_dir_fallback(tmp_path):
 
 
 def test_both_exist_notice(tmp_path):
-    """Step 1 (a directory bundle) wins over a same-stemmed `.sflog.zip`,
+    """Step 1 (a directory bundle) takes precedence over a same-stemmed `.sflog.zip`,
     but `notify` is told both exist.
     ステップ1（フォルダ一式）が同じ幹の `.sflog.zip` に優先するが、
     `notify` へは両方存在する旨が伝わる。

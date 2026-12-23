@@ -9,7 +9,7 @@
 # `forward 150`（0.3 m/s、約 5 s）が機体の到達を待つ。その間に届いた `takeoff` と `height?` は後回しにされる。
 # 移動の 1 s 後のパイロットの DISARM 押下（飛行中の ALT_HOLD / POS_HOLD = 自動着陸）で飛行が終わる。待機はタイムアウトまで
 # 続かず直ちに終わり（"error flight ended"）、後回しの行は取り消される（"error cancelled: flight ended"）: 再生されると、
-# 後回しの `takeoff` が着陸の直後にまた ARM してしまう。
+# 後回しの `takeoff` が着陸の直後にまた ARM する。
 #
 # Run: sf sils scenario simulator/sils/scenarios/api_move_flight_end.scn --target vehicle --duration 40000000
 #

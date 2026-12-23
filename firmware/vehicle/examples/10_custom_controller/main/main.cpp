@@ -137,7 +137,7 @@ extern "C" void app_main(void)
 // 2. Replace the body of compute() in learner_controller.cpp entirely — e.g.
 //    delete the call to inner_controller_.compute() and hand-write a single
 //    P controller on pitch. main.cpp does not need to change at all: it only
-//    knows the `IController` interface.
+//    depends only on the `IController` interface.
 //    learner_controller.cpp の compute() の中身を丸ごと置き換えてみよう — 例えば
 //    inner_controller_.compute() の呼び出しを消し、ピッチ用のP制御器を自分で
 //    書いてみる。main.cpp は一切変更不要 — `IController` インターフェースしか

@@ -157,7 +157,7 @@ def app_build_dir(name: str) -> Path:
     configure — see build_app_emulator()).
     組み込み型 `sf app` プロジェクト自身の SILS エミュレータのビルドディレクトリ。
     app ごとに分離する（simulator/sils/build/apps/<name>）ことで、app を切り替えても
-    CMake ビルドキャッシュを共有・汚染しない。
+    CMake ビルドキャッシュを共有・混在させない。
     """
     return _sils_dir() / "build" / "apps" / name
 
@@ -763,7 +763,7 @@ def run_build(args: argparse.Namespace) -> int:
     # skips the confirmation prompt (for CI/scripts).
     # Windows には MinGW-w64 無しで使える C++17 コンパイラが無い（MSVC は
     # ファームが使う指定初期化子を拒否する — README の「Windows ネイティブ
-    # ビルド」節）。ビルドを黙って MSVC に流し後で分かりにくいコンパイル
+    # ビルド」節）。ビルドを検査せずに MSVC に渡し後で分かりにくいコンパイル
     # エラーで失敗させるより、ここで自動導入する。`--no-auto-toolchain` で
     # 無効化（警告のみ）、`--yes` で確認プロンプトを省略（CI/スクリプト向け）。
     if (platform.is_windows() and mingw_bin() is None
@@ -824,7 +824,7 @@ def build_app_emulator(app_dir: Path, build_dir: Path, jobs: int = 8) -> Path:
     する: `sf sils build` と同じ基本 configure（初回のみ MinGW/Ninja選択、
     _sils_generator_flags() 参照）に -DSF_APP_DIR を追加し（CMake に app 自身の
     ソースを指す）、`build_dir`（app ごとに分離。app_build_dir() 参照 —
-    app を切り替えてもビルドキャッシュを共有・汚染しない）に emu_vehicle
+    app を切り替えてもビルドキャッシュを共有・混在させない）に emu_vehicle
     ターゲットをビルドする。ビルド済み exe のパスを返す。失敗の検出は
     呼び出し側が `.exists()` で行う（成功/失敗は本関数が自前で console
     出力済み）。
@@ -973,7 +973,7 @@ def run_run(args: argparse.Namespace) -> int:
     # hover_smoke writes its own flight-log v1 CSVs directly under
     # <bundle>/flightlog/ (argv[2]=bundle — see simulator/sils/smoke/
     # hover_smoke.cpp); bundle them into one *.sflog.zip here.
-    # hover_smoke は自分自身で <bundle>/flightlog/ 配下にフライトログ一式 CSV を
+    # hover_smoke は自身で <bundle>/flightlog/ 配下にフライトログ一式 CSV を
     # 書く（argv[2]=bundle）。ここで1個の *.sflog.zip にまとめる。
     zip_path = _finalize_flightlog(
         bundle / "flightlog",
@@ -1117,18 +1117,18 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
         return float(np.max(alt))
     if name == "yaw_band":                # G3: peak-to-peak true heading over the window
         # (heading-hold gate). Unwrapped so a continuous rotation is not
-        # hidden by the +-pi seam.
+        # hidden at the +-pi boundary.
         # 窓内の真値方位 p-p（ヘディングホールド用判定）。連続回転が ±π の
-        # 継ぎ目で隠れないようアンラップする。
+        # 境界で隠れないようアンラップする。
         yaw_unwrapped = np.unwrap(yaw)
         return float(np.max(yaw_unwrapped) - np.min(yaw_unwrapped))
     if name == "yaw_turn_deg":            # signed total heading change over the window [deg]
         # True heading (clockwise = +, NED) at the window's end minus at its start, unwrapped so a
-        # turn across the +-pi seam or of 360 degrees counts in full. Already in degrees (the
+        # turn across the +-pi boundary or of 360 degrees counts in full. Already in degrees (the
         # "_deg" name) -- NOT added to _ANGULAR_METRICS. Used to gate `cw` / `ccw` (the commanded
         # angle in the commanded direction).
         # 窓の終わりの真値方位（時計回り＋、NED）から始めの値を引いた、符号付きの総変化 [deg]。
-        # ±π の継ぎ目をまたぐ回頭や 360 度の回頭も全量数えるようアンラップする。既に度単位
+        # ±π の境界をまたぐ回頭や 360 度の回頭も全量数えるようアンラップする。既に度単位
         # （"_deg" の名の通り）— _ANGULAR_METRICS には加えない。`cw` / `ccw` が指令の向きに
         # 指令の角度だけ回ったかの判定に使う。
         yaw_unwrapped = np.unwrap(yaw)
@@ -1368,7 +1368,7 @@ def _read_xfail(expect_path: Path) -> Optional[str]:
     backlog) rather than a broken assertion — `sf sils regression` reports it
     as [KNOWN-FAIL] instead of counting it against the gate, and flips to
     [XPASS] (gate failure) if the scenario starts passing while the marker is
-    still there, so a fixed issue can't silently go untracked.
+    still there, so a fixed issue can't go untracked without a warning.
 
     Directive placement: must be the FIRST non-blank, non-'#'-comment line in
     the file (i.e. before "exit 0" / any assertion) — this keeps the scanner
@@ -1664,7 +1664,7 @@ def run_scenario(args: argparse.Namespace) -> int:
 def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -> int:
     """Run one *.scn scenario against an already-built `exe`, apply its
     .expect assertions, and return the PASS/FAIL exit convention (0 PASS / 2
-    FAIL) — the part of `run_scenario` that does not care how `exe` was
+    FAIL) — the part of `run_scenario` that does not depend on how `exe` was
     resolved (a friendly-target build vs. an `apps/<name>` emulator freshly
     built by build_app_emulator()). `run_scenario` itself now just resolves
     `exe` and the scenario path, then calls this; behavior for every
@@ -1672,7 +1672,7 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
     既にビルド済みの `exe` に対して1本の *.scn シナリオを実行し .expect の
     アサーションを適用、合否の終了コード規約（0 PASS / 2 FAIL）を返す —
     exe がどう解決されたか（従来ターゲットのビルド vs build_app_emulator()
-    で作った apps/<name> エミュレータ）を気にしない部分。`run_scenario` は
+    で作った apps/<name> エミュレータ）に依存しない部分。`run_scenario` は
     exe とシナリオパスを解決してこれを呼ぶだけになった。既存ターゲットの
     挙動は変わらない。
     """
@@ -1793,10 +1793,10 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
             name, _, value = raw_param.partition("=")
             valid_lines.append(f"{name.strip()} {value.strip()}")
         # An externally-set SILS_EMU_PARAMS_FILE (e.g. from the SILS GUI's own parameter
-        # panel, or a wrapping script) would otherwise be silently clobbered below —
+        # panel, or a wrapping script) would otherwise be overwritten below without a warning —
         # say so explicitly rather than leaving a confusing "my env var was ignored".
         # 外部で既に設定済みの SILS_EMU_PARAMS_FILE（SILS GUI のパラメータパネルや、
-        # 呼び出し元スクリプト等）は以下で無言のまま上書きされてしまう — 「自分の環境
+        # 呼び出し元スクリプト等）は以下で警告なしに上書きされる — 「自分の環境
         # 変数が無視された」という混乱を避けるため、ここで明示的に表示する。
         if env.get("SILS_EMU_PARAMS_FILE"):
             console.info("--param overrides externally-set "
@@ -1847,7 +1847,7 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
     # ない）: エミュレータ自身のログ行は UTF-8（ファーム全体の英日併記コメント・
     # メッセージ）で cp932 として不正なため、指定しないと subprocess モジュール
     # 自身の stdout/stderr 読み取りスレッドが r.stdout に値が入る前に
-    # UnicodeDecodeError でクラッシュする。errors="replace" は迷い込んだ単発の
+    # UnicodeDecodeError でクラッシュする。errors="replace" は混入した単発の
     # 非 UTF-8 バイトでも同様に落ちないようにする。
     run_started_at = datetime.now()
     with open(os.devnull) as devnull:
@@ -1880,7 +1880,7 @@ def run_scenario_with_exe(exe: Path, scenario: Path, args: argparse.Namespace) -
     # Guardrail: every scenario injects at least one event, so events.jsonl must
     # exist and be non-empty. A target that is not wired for scripted input (e.g.
     # an emulator entry that ignores argv[3]/SILS_EMU_EVENTS) would inject NOTHING
-    # and could otherwise masquerade as a passing run on exit==0 — fail it loudly.
+    # and could otherwise be taken for a passing run on exit==0 — fail it loudly.
     # ガードレール: シナリオは必ず1事象以上注入するので events.jsonl は非空のはず。台本入力
     # 未配線のターゲット（argv[3]/SILS_EMU_EVENTS を無視）は何も注入せず exit==0 で偽合格しうる。
     injected = events.exists() and events.stat().st_size > 0
@@ -2325,9 +2325,9 @@ def run_fly(args: argparse.Namespace) -> int:
 # the .scn file is the single source of truth for how it must be run, so this parses
 # that line instead of hand-maintaining a duplicate table that would drift.
 # 各シナリオは自身のヘッダコメント内の "sf sils scenario .../<name>.scn ..." 行で
-# 自分自身の必要な呼び出し(target/duration/unpaired等)を宣言する（例:
+# 自身に必要な呼び出し(target/duration/unpaired等)を宣言する（例:
 # api_flight.scn の "# Run: ... --target vehicle --duration 40000000"）。.scn 自身が
-# 自分自身の呼び出し方法を基準とするので、重複管理で陳腐化するテーブルを持たず、この行を
+# 自身の呼び出し方法を基準とするので、重複管理で陳腐化するテーブルを持たず、この行を
 # 解析する。
 _RUN_LINE_RE = re.compile(r"sf sils scenario\s+\S*?scenarios/(?P<name>[\w.]+)\.scn(?P<rest>.*)")
 
@@ -2405,7 +2405,7 @@ def _check_pid_lockstep() -> tuple:
     principles: Code/Param/Model Identity) — every rate-loop gain fit `sf
     sysid` produces is only meaningful for the ACTUAL firmware if the two
     stay identical. The moment either side is edited (pid.hpp or
-    replay_pid()) and they diverge, `sf sysid` would silently keep fitting
+    replay_pid()) and they diverge, `sf sysid` would keep fitting, without a warning,
     gains against a plant model the firmware no longer runs. This must gate
     the regression immediately, before any *.scn scenario runs, same as
     _check_param_consistency() above.
@@ -2413,8 +2413,8 @@ def _check_pid_lockstep() -> tuple:
     （development_roadmap.md の3原則）の前提 — `sf sysid` が出すレート系
     ゲインフィットは、両者が同一である限りにおいてのみ実ファームに対して
     意味を持つ。どちらか（pid.hpp か replay_pid()）が編集されて乖離した瞬間、
-    `sf sysid` は黙って「もうファームが実行していないプラント」に対する
-    ゲインを算出し続けてしまう。上の _check_param_consistency() と同様、
+    `sf sysid` は警告なしに「もうファームが実行していないプラント」に対する
+    ゲインを算出し続ける。上の _check_param_consistency() と同様、
     *.scn シナリオを1本も動かす前に再確認試験全体を判定する。
 
     Run as its own subprocess (not in-process pytest.main()) so a hard crash
@@ -2423,7 +2423,7 @@ def _check_pid_lockstep() -> tuple:
     the module's actionable "run `sf sils build`" ImportError message when
     stampfly_control isn't built) captured for the caller to print.
     プロセス内 pytest.main() ではなくサブプロセスとして実行する: pybind11
-    拡張内のクラッシュが `sf sils regression` 自体を道連れにせず、この判定
+    拡張内のクラッシュが `sf sils regression` 自体を巻き込まず、この判定
     1つだけを失敗させるため。pytest 自身の出力（stampfly_control 未ビルド時の
     「sf sils build を実行せよ」という実用的な ImportError メッセージを含む）
     を呼び出し元が表示できるよう捕捉する。
@@ -2464,9 +2464,9 @@ def _regression_candidates(scn_dir: Path) -> list:
 def _load_core_list(scn_dir: Path) -> list:
     """Read CORE.txt (one scenario name per line, '#' starts a comment) and return the names.
     Raises ValueError if a name is duplicated, has no .scn, or has no .expect, so the core set
-    can never shrink silently.
+    can never shrink without a warning.
     CORE.txt（1 行 1 名、# 以降は注記）を読んで名前の一覧を返す。名前の重複・.scn の欠落・
-    .expect の欠落は ValueError にし、最重要の一覧が黙って減らないようにする。"""
+    .expect の欠落は ValueError にし、最重要の一覧が警告なしに減らないようにする。"""
     path = scn_dir / CORE_LIST_FILE
     if not path.exists():
         raise ValueError(f"{path} not found")
@@ -2532,7 +2532,7 @@ def run_regression(args: argparse.Namespace) -> int:
     # Gate on hand-copied physical-parameter consistency BEFORE running any
     # scenario (tools/params_audit — C_T/C_Q/kappa/inertia are hand-duplicated
     # across firmware/SILS/simulator sources, no code-gen pipeline yet, Phase 1
-    # of docs/architecture/simulation-policy.md). A silent drift here would
+    # of docs/architecture/simulation-policy.md). A drift here with no warning would
     # make every scenario below PASS against the wrong plant, so this must run
     # first and fail the whole regression immediately — no point spending
     # minutes on scenarios whose physics reference is already known-wrong.
@@ -2540,7 +2540,7 @@ def run_regression(args: argparse.Namespace) -> int:
     # （tools/params_audit — C_T/C_Q/kappa/慣性等をファーム/SILS/シミュレータへ
     # 手書きコピー。コード生成パイプライン未整備、Phase 1、simulation-policy.md
     # 参照）を判定する。ここでの食い違いを見逃すと、以下の全シナリオが
-    # 「間違った機体モデル」に対して PASS してしまう。よって最初に検査し、
+    # 「間違った機体モデル」に対して PASS する。よって最初に検査し、
     # 不合格なら再確認試験全体を即座に失敗させる — 物理基準が既に誤りと分かっている
     # のに数分かけてシナリオを回す意味が無い。
     params_ok, n_param_checks = _check_param_consistency()
@@ -2561,7 +2561,7 @@ def run_regression(args: argparse.Namespace) -> int:
     # ビルド鮮度の参考警告: ここで冒頭に1回だけ判定する（上の _check_param_consistency
     # と同じ「ループ開始前に判定」パターン）。以下のループは各シナリオを別
     # プロセスとして起動するため、これが無いと run_scenario 内の判定がシナリオ数
-    # ぶん重複表示されてしまう。再確認試験は vehicle と workshop 両方を実行し
+    # ぶん重複表示される。再確認試験は vehicle と workshop 両方を実行し
     # うるため両方の exe を、ソース走査は共有した1回分でチェックする。この
     # プロセスで環境変数を立てるだけでよい — 以下の subprocess.run(cmd) は env=
     # を指定していないため親プロセスの os.environ（この変数を含む）をそのまま
@@ -2594,7 +2594,7 @@ def run_regression(args: argparse.Namespace) -> int:
         # 明示的に flush する: tty でない場合（ファイル/CIログへリダイレクト時）
         # stdout は完全バッファリングされる一方、下の console.error() の stderr
         # 出力はされない — これが無いと、下の要約行がこの生 pytest 出力より
-        # 先にログへ現れてしまう。
+        # 先にログへ現れる。
         sys.stdout.write(lockstep_output)
         sys.stdout.flush()
         console.error("[FAIL] PID lockstep — firmware pid.hpp and rate_sysid "
@@ -2613,7 +2613,7 @@ def run_regression(args: argparse.Namespace) -> int:
         # workshop-target scenarios depend on whatever main/user_code.cpp CURRENTLY
         # contains — that file is `sf lesson switch`'s target, gitignored, not repo
         # state. A fresh checkout's CMake bootstrap (simulator/sils/CMakeLists.txt)
-        # seeds it from the Lesson 0 template, which drives no motors, so a liftoff
+        # initializes it from the Lesson 0 template, which drives no motors, so a liftoff
         # gate like workshop_acro.expect's `metric alt_max > 0.1` fails there BY
         # CONSTRUCTION, not because of a real regression — this would otherwise
         # redden CI on every PR regardless of content. Skip by default (does not
@@ -2623,7 +2623,7 @@ def run_regression(args: argparse.Namespace) -> int:
         # workshop 対象シナリオは main/user_code.cpp の「現在の」中身に依存する —
         # このファイルは `sf lesson switch` の対象であり gitignore 対象、リポジトリ
         # 状態ではない。新規チェックアウトの CMake ブートストラップ
-        # （simulator/sils/CMakeLists.txt）は Lesson 0 テンプレートから種付けし、
+        # （simulator/sils/CMakeLists.txt）は Lesson 0 テンプレートから初期化し、
         # これはモータを動かさないため、workshop_acro.expect の
         # `metric alt_max > 0.1` のような離陸判定は既存動作の破壊ではなく構造的に失敗する
         # — これを放置すると内容に関わらず全 PR で CI が赤くなる。既定でスキップし
@@ -2655,7 +2655,7 @@ def run_regression(args: argparse.Namespace) -> int:
         #                                      wasn't removed — SILS is
         #                                      deterministic, so this MUST gate
         #                                      the regression, or a fixed issue
-        #                                      could silently stay "known-fail"
+        #                                      could stay "known-fail" with no warning
         #                                      forever)
         # xfail: .expect 先頭の "xfail: <理由>" 指令は、このシナリオの現在の失敗が
         # 追跡中の既知課題（simulation-policy.md バックログ）であり壊れたアサー

@@ -131,9 +131,9 @@ Front ToF: GPIO9 [DISABLED]
 INT pins initialized
 Bottom INT: GPIO6
 Initializing BOTTOM sensor...
-BOTTOM: ✓ Device booted
-BOTTOM: ✓ Data initialized
-BOTTOM: ✓ Product Type: 0xAA, Rev: 1.1
+BOTTOM: [OK] Device booted
+BOTTOM: [OK] Data initialized
+BOTTOM: [OK] Product Type: 0xAA, Rev: 1.1
 Using default measurement parameters
 ==================================
 Starting continuous streaming
@@ -322,10 +322,10 @@ Telep lotで設定した閾値を超えた場合に警告を表示できます�
 ## まとめ
 
 Stage 7では：
-- ✅ Teleplot形式のリアルタイムストリーミング
-- ✅ エンドレス連続測定
-- ✅ FreeRTOSタスクによる並列動作
-- ✅ USB給電のみで動作（底面ToF）
-- ✅ グラフによる可視化
+- Teleplot形式のリアルタイムストリーミング
+- エンドレス連続測定
+- FreeRTOSタスクによる並列動作
+- USB給電のみで動作（底面ToF）
+- グラフによる可視化
 
 これでStampFly ToFドライバの実用的なデータ可視化が可能になりました！

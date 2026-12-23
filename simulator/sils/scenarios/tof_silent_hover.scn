@@ -1,4 +1,4 @@
-# tof_silent_hover.scn — downward ToF goes silent while HOVERING (ALT_HOLD, FLYING)
+# tof_silent_hover.scn — downward ToF stops sending while HOVERING (ALT_HOLD, FLYING)
 #                        ホバー中（ALT_HOLD・FLYING）に下向き ToF が出力停止する
 #
 # The craft has completed the auto-takeoff and holds 0.5 m. Then the downward ToF stops

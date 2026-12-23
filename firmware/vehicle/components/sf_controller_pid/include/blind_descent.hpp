@@ -18,9 +18,9 @@
  *
  *   ceiling = kNoTofThrustCapRatio * support                      (< weight: the craft cannot climb)
  *   floor   = kBlindDescentThrustMinFrac * support
- *   velocity trusted (age <= kVerticalVelocityTrustS):  thrust = clamp(support + PI(-descent_rate - velocity_up),
+ *   velocity used (age <= kVerticalVelocityTrustS):     thrust = clamp(support + PI(-descent_rate - velocity_up),
  *                                                                      floor, ceiling)
- *   velocity not trusted:                                thrust = ceiling (a constant small downward acceleration)
+ *   velocity not used:                                   thrust = ceiling (a constant small downward acceleration)
  *   thrust *= blindLandingLateFactor(elapsed)
  *
  * The velocity is the accelerometer-based estimate (vertical_velocity_estimator.hpp), not the ESKF's: without the ToF
@@ -112,10 +112,10 @@ public:
     float update(float vertical_velocity_up, float velocity_age_s, float dt_s)
     {
         elapsed_s_ += dt_s;
-        const float ceiling = blindThrustCeiling(support_thrust_n_, cap_ratio_);   // below the weight: no thrust above it, whatever the velocity says / 重さ未満: 速度が何であれこれ以上の推力は出さない
+        const float ceiling = blindThrustCeiling(support_thrust_n_, cap_ratio_);   // below the weight: no thrust above it, whatever the velocity value is / 重さ未満: 速度が何であれこれ以上の推力は出さない
         const float floor   = limits::kBlindDescentThrustMinFrac * support_thrust_n_;
         float thrust = ceiling;
-        pid_.integration_enabled = isVelocityTrusted(velocity_age_s);   // no PI, no integration, once the estimate is not trusted / 推定を信用できないなら PI も積分も止める
+        pid_.integration_enabled = isVelocityTrusted(velocity_age_s);   // no PI, no integration, once the estimate is not used / 推定を採用しないなら PI も積分も止める
         if (pid_.integration_enabled) {
             thrust = piThrust(vertical_velocity_up, dt_s, floor, ceiling);
         }

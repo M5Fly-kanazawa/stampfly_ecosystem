@@ -39,10 +39,10 @@ static const char* TAG = "StateTask";
 
 /// State manager instance — file-local (static): the StateManager is owned by
 /// StateTask alone and all transitions arrive via topics (R5/R6). Without static
-/// the symbol could be extern'd from another translation unit, bypassing that wall.
+/// the symbol could be extern'd from another translation unit, bypassing that restriction.
 /// 状態管理インスタンス — ファイルローカル（static）: StateManager は StateTask が単独
 /// 所有し、遷移は全てトピック経由（R5/R6）。static が無いと他の翻訳単位から extern で
-/// 触れてしまい、この防壁を迂回できてしまう。
+/// 触れることができ、このアクセス制限を迂回できる。
 static sf::StateManager g_state_manager;
 
 // =============================================================================
@@ -52,7 +52,7 @@ static sf::StateManager g_state_manager;
 // on-ground covariance convergence is not flight-representative). A SILS reset-timing
 // sweep (8 strategies × the flight suite) showed the literal full reset — and any
 // inflation of the POSITION/VELOCITY/BIAS covariance — destabilizes the takeoff
-// transient: the re-inflated covariance over-trusts the thrust-contaminated
+// transient: the re-inflated covariance puts too much weight on the thrust-contaminated
 // accelerometer and POS_HOLD attitude diverges (pos_roll/pitch/flight crash). Only two
 // strategies passed the whole suite: doing nothing, and inflating the ATTITUDE
 // covariance alone. We adopt the latter: it honors the design intent (declare flight-
@@ -67,9 +67,9 @@ static sf::StateManager g_state_manager;
 // detailed_design §3 は当初 ARM時 ESKF 全リセットを求めた（地上の共分散収束は飛行を代表
 // しない、という根拠）。SILS のリセットタイミング掃引（8方策×飛行スイート）で、字義通りの
 // 全リセット — および位置/速度/バイアスの共分散の膨張 — は離陸過渡を不安定化すると判明:
-// 再膨張した共分散がスラスト汚染された加速度計を過信し POS_HOLD 姿勢が発散
+// 再膨張した共分散がスラストが混入した加速度計に過大な重みを置き POS_HOLD 姿勢が発散
 // （pos_roll/pitch/flight 墜落）。スイート全PASS は2方策のみ＝「何もしない」と「姿勢の共分散
-// だけ膨張」。後者を採用: 設計意図（ARM で姿勢の自信をリセット）を満たしつつ安定 — 姿勢は
+// だけ膨張」。後者を採用: 設計意図（ARM で姿勢の不確かさ（共分散）をリセット）を満たしつつ安定 — 姿勢は
 // 離陸前に地上で重力から再収束するため。位置/速度の「地上ゼロは飛行を代表しない」ハンドオフは
 // 推定器の解除のエッジ（kEstimatorReleaseHeightM を超える ToF サンプル）で ImuTask の resetPositionVelocity が別途・正確に処理（クラスB, architecture §4）。
 // バイアスは飛行中も同じ IMU ゆえ地上推定を保持。（CLAUDE.md: 制御変更はシミュレーションで裏付け。）
@@ -127,8 +127,8 @@ static void registerStateCallbacks(sf::StateManager& manager)
                     // タンブル/反転で姿勢推定が真値から大きく外れ、accel-attitude の χ² 判定が
                     // それを直す補正自体を棄却し（残差が判定しきい値を超え続ける）自己復帰しない。機体は
                     // 今 level・静止と既知ゆえ、ESKF 全リセットで姿勢を level（identity）へ再シード・
-                    // 共分散を再膨張し latch を解除する ― 再飛行 readiness の欠けていた半分
-                    // （SILS crash_refly が炙り出した）。INIT は構築時 reset の素性のよい推定器
+                    // 共分散を再膨張し latch を解除する ― 再飛行 readiness の欠けていた部分
+                    // （SILS crash_refly が明らかにした）。INIT は構築時 reset で初期化済みの推定器
                     // から起動するため不要。
                     sf::estimator_command.publish(
                         {static_cast<uint8_t>(sf::EstimatorCmd::Reset), now, 0});
@@ -144,7 +144,7 @@ static void registerStateCallbacks(sf::StateManager& manager)
                 // throttle below TAKEOFF_THROTTLE_THRESH) can shake the estimate off and
                 // latch the accel-attitude χ² gate (Issue #4) (§3 注10). Reset ONLY, never
                 // Recalibrate, on these automatic paths: the calibration assumes a level
-                // craft and nothing here knows that (a tip-over / impact disarm can leave
+                // craft and nothing here can detect that (a tip-over / impact disarm can leave
                 // it tilted), so a tilted calibration would inject gravity into the accel
                 // bias. A human placing the craft down (IDLE_HELD→IDLE_GROUND) can, and
                 // does recalibrate. imu_task re-seeds the boot calibration after the reset
@@ -156,7 +156,7 @@ static void registerStateCallbacks(sf::StateManager& manager)
                 // スロットルが TAKEOFF_THROTTLE_THRESH 未満）と推定が振動で外れ accel-attitude
                 // の χ² 判定が latch しうるため（Issue #4、§3 注10）。これらの自動経路は
                 // Reset のみで Recalibrate はしない: 校正は機体が水平である前提で、ここでは
-                // それを知り得ない（転倒・衝撃による DISARM では傾いていうる）ため、傾いた
+                // それを検出できない（転倒・衝撃による DISARM では傾いていうる）ため、傾いた
                 // まま校正すると重力成分が加速度バイアスに混入する。人が置き直す場合
                 // （IDLE_HELD→IDLE_GROUND）は水平と分かるので再校正する。reset 後に imu_task が
                 // 起動校正を再注入（reseedCalibration）し、reset() は加速度バイアスの凍結を解除する。
@@ -270,7 +270,7 @@ static void registerStateCallbacks(sf::StateManager& manager)
                 // ではない。ControllerCmd::FlipComplete は制御器に flip 開始「前」の
                 // 位置/高度目標を取り直させ、高度・位置積分器をリセットさせる
                 // （plan §4.1 onExit）— TakeoffComplete の「現在高度を捕捉」という
-                // 意味では flip 後の高度に再アンカーしてしまい要件 F3（高度目標=
+                // 意味では flip 後の高度に再アンカーされ要件 F3（高度目標=
                 // flip 突入時に取り込んだ値）を満たさない。推定器の加速度姿勢補正も
                 // 再開させ ToF を再取り込ませる（plan §3.6/§4.1）。
                 sf::controller_command.publish(
@@ -411,9 +411,9 @@ struct FlipButtonLatch {
     sf::FlipDirection direction   = sf::FlipDirection::Right;
 };
 
-/// Give up on a FLIP button press: log one line and play the error tone (the
+/// Cancel a FLIP button press: log one line and play the error tone (the
 /// pilot has no other feedback channel — the serial log is not at hand in flight).
-/// FLIP ボタン押下を諦める: ログ1行とエラー音（操縦者に他のフィードバック経路が
+/// FLIP ボタン押下を取り消す: ログ1行とエラー音（操縦者に他のフィードバック経路が
 /// 無い — 飛行中にシリアルログは手元に無い）。
 static void rejectFlipButton(const char* why)
 {
@@ -477,14 +477,14 @@ static void handleFlipButtonEdge(sf::StateManager& manager, FlipButtonLatch& lat
 }
 
 /// serviceFlipButtonLatch — called every StateTask cycle. Resolves a waiting
-/// FLIP button press: start the flip as soon as flip_ready is true; give up
+/// FLIP button press: start the flip as soon as flip_ready is true; cancel
 /// (error tone) when the block reason is no longer the transient NotSteady,
-/// when the deadline passes, or silently when the craft is no longer FLYING
+/// when the deadline passes, or without notice when the craft is no longer FLYING
 /// (the pilot is already doing something else).
 /// serviceFlipButtonLatch — StateTask の毎周期に呼ぶ。待機中の FLIP ボタン押下を
 /// 決着させる: flip_ready が true になったらすぐ開始。阻害理由が一過性の
-/// NotSteady でなくなった、または期限が来たら諦める（エラー音）。機体が FLYING
-/// でなくなったときは黙って破棄する（操縦者は既に別の操作中）。
+/// NotSteady でなくなった、または期限が来たら取り消す（エラー音）。機体が FLYING
+/// でなくなったときは通知せずに破棄する（操縦者は既に別の操作中）。
 static void serviceFlipButtonLatch(sf::StateManager& manager, FlipButtonLatch& latch)
 {
     if (!latch.pending) {
@@ -535,7 +535,7 @@ struct AttitudeMismatchTracker {
 ///    追従して浮上を止められないので、モータを切る。ARMED_GROUND からの onEnter(IDLE_GROUND)
 ///    が推定器を再水平化する。
 ///  - IDLE_GROUND: 立ち上がりエッジで推定器 Reset のみで再水平化する（Recalibrate はしない:
-///    校正は水平前提で、自動経路はそれを知り得ない）。かつ IDLE_GROUND 滞在ごとに最大1回 —
+///    校正は水平前提で、自動経路はそれを検出できない）。かつ IDLE_GROUND 滞在ごとに最大1回 —
 ///    傾いて横たわる機体で約1.5秒毎に再発火するのを防ぐ。不一致が続く場合は、人が持ち上げて
 ///    置き直す（IDLE_HELD→IDLE_GROUND で再校正）まで ARM は拒否され続ける。
 ///
@@ -738,7 +738,7 @@ void StateTask(void* pvParameters)
 
     // Bench motor test bookkeeping: a test has run and its re-level is still owed,
     // and the last time motor_test was seen active (start of the quiet window).
-    // ベンチ用モータテストの記録: テストが走り再水平化が未実施か、および motor_test が
+    // ベンチ用モータテストの記録: テストが実行され再水平化が未実施か、および motor_test が
     // 最後に active だった時刻（静穏窓の起点）。
     bool     bench_test_pending        = false;
     uint32_t bench_test_quiet_since_us = 0;
@@ -1076,14 +1076,14 @@ void StateTask(void* pvParameters)
         // vehicle powered on while being picked up should start advertising too, not
         // only once it is set down. requestPairing() is gated to IDLE_GROUND/IDLE_HELD
         // internally and idempotent, so calling it each cycle is safe. We process the
-        // bind report BEFORE the auto-enter so a boot-restored bind wins.
+        // bind report BEFORE the auto-enter so a boot-restored bind takes precedence.
         // ペアリング: sf_comm のバインド状態を反映し、未ペアなら自動で Pairing に入る。
         // sf_comm は pairing_complete にバインド状態（bound + 学習MAC）を発行し、PairingState は
         // StateManager が所有する。新しい bound=true 報告 → Paired。まだ NotPaired かつ地上または
         // 手持ちなら自動で Pairing に入り、送信機が我々を発見できるようにする（相互 MAC 学習）——
         // 手に持ったまま電源を入れた未ペア機も、設置を待たず広告を始めるべきである。
         // requestPairing() は内部で IDLE_GROUND/IDLE_HELD に限定され冪等ゆえ毎周期呼んで安全。
-        // 起動時の復元バインドが勝つようバインド報告を自動突入より先に処理する。
+        // 起動時の復元バインドが優先されるようバインド報告を自動突入より先に処理する。
         //
         // @subscriber pairing_complete
         // @design requirements.md §2 — PairingState, auto-enter on IDLE_GROUND/IDLE_HELD [OK]
@@ -1175,10 +1175,10 @@ void StateTask(void* pvParameters)
 
             // Mirror battery alerts onto notify_command so NotifyTask can sound the
             // buzzer. Notify cannot read system_alert (this task owns that shared
-            // queue; a second reader would steal failsafe events), so we forward.
+            // queue; a second reader would take failsafe events away from the consumer), so we forward.
             // 電池アラートを notify_command に転送し NotifyTask がブザーを鳴らせるように
             // する。Notify は system_alert を読めない (本タスクが所有する共有キューで、
-            // 二重消費は failsafe イベントを奪う) ため、ここで転送する。
+            // 2 番目の読み手が failsafe のイベントを取ってしまい本来の受け手に届かない) ため、ここで転送する。
             if (alert.type == static_cast<uint8_t>(sf::AlertType::LOW_BATTERY) ||
                 alert.type == static_cast<uint8_t>(sf::AlertType::USB_POWER)) {
                 sf::notify_command.publish(

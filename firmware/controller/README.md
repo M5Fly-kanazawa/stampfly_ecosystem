@@ -370,13 +370,13 @@ comm udp
 ### ペアリング（ESP-NOWモード）
 
 複数組が同じ部屋で同時にペアリングしても取り違えないよう、コントローラは
-「最初に受信した1通」を無条件採用せず、聞こえた機体を一覧表示して利用者が
+「最初に受信した1通」を無条件採用せず、受信した機体を一覧表示して利用者が
 選んで確定する（講習会での取り違え対策の詳細は
 `docs/plans/pairing-methods-plan.md` を参照）。
 
 1. コントローラのM5ボタンを押しながら電源を入れる
 2. StampFly のボタンを長押ししてペアリングモードに入る（ビープ音が鳴る）
-3. LCD に "PAIRING" 画面が表示され、聞こえた機体が MAC 下 4 桁とチャンネル
+3. LCD に "PAIRING" 画面が表示され、受信した機体が MAC 下 4 桁とチャンネル
    （例 "A1B2 CH06"）の一覧として受信強度の強い順に並ぶ。機体ラベルの
    MAC下4桁と照合すること
 4. スティック上下（または黄ボタン2つ）で目的の機体を選び、画面押し込み
@@ -868,14 +868,14 @@ The following settings are saved to NVS (non-volatile memory) and persist after 
 ### Pairing (ESP-NOW Mode)
 
 So that several pairs in the same room don't cross-pair when pairing at the
-same time, the controller never adopts the first packet it hears
-unconditionally — it lists every vehicle it hears and the user picks one
+same time, the controller never adopts the first packet it receives
+unconditionally — it lists every vehicle it receives and the user picks one
 (see `docs/plans/pairing-methods-plan.md` for background on this
 classroom mis-pairing fix).
 
 1. Hold M5 button while powering on the controller
 2. Long-press the StampFly button to enter pairing mode (it beeps)
-3. The LCD shows a "PAIRING" screen listing every vehicle heard, strongest
+3. The LCD shows a "PAIRING" screen listing every vehicle received, strongest
    signal first, as "MAC last 4 hex digits + channel" (e.g. "A1B2 CH06").
    Match the last 4 hex digits against the vehicle's MAC label
 4. Move the highlight with the stick up/down (or the two yellow buttons)

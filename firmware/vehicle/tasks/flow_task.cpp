@@ -91,7 +91,7 @@ void FlowTask(void* /*pvParameters*/)
     // 共有 SPI バスに触れる前に BMI270 の初期化完了を待つ。両者の init は別コアから
     // CS を GPIO レベルで操作し、BMI270 の init トランザクション中に PMW3901 の CS
     // パルスが重なると両スレーブが MISO を駆動（読み値化け・IMU init の間欠失敗）。
-    // 直列化で競合を構造的に排除する。タイムアウトは生存性の保険: ImuTask が停止
+    // 直列化で競合を構造的に排除する。タイムアウトは待ち続けて停止しないための保険: ImuTask が停止
     // （IMU の Critical 失敗）した場合は先へ進む — その場合バスは静かである。
     // -------------------------------------------------------------------
     constexpr TickType_t kImuWaitPollTicks  = pdMS_TO_TICKS(10);

@@ -13,18 +13,18 @@
  *        ログシンク（log_sink.hpp 参照）: ESP_LOG の呼び出し側はコピーするだけ。コンソールへ書くのは
  *        LogTask、WiFi 取得を送るのは TelemetryTask
  *
- * Time added to an ESP_LOG caller by the WiFi exit, worst case: one more memcpy of at most
+ * Time added to an ESP_LOG caller by the WiFi output path, worst case: one more memcpy of at most
  * kMaxLineBytes + 8 bytes (about 2 microseconds at the ESP32-S3 copy speed of 200 MB/s, well under 1
  * microsecond for a typical 100-byte line) and one read of esp_timer (below 1 microsecond), inside the
  * critical section that already exists. Both are bounded by the line length limit; with no capture
  * active the added cost is one boolean read.
- * WiFi 側の出口が ESP_LOG の呼び出し側に足す時間（最悪）: 最大 kMaxLineBytes + 8 バイトの memcpy をもう 1 回
+ * WiFi 側の出力経路が ESP_LOG の呼び出し側に足す時間（最悪）: 最大 kMaxLineBytes + 8 バイトの memcpy をもう 1 回
  * （ESP32-S3 のコピー速度 200 MB/s で約 2 µs。普通の 100 バイトの行なら 1 µs を十分下回る）と、esp_timer の
  * 読み出し 1 回（1 µs 未満）。どちらも既にあるクリティカルセクションの中で、行の長さの上限で抑えられる。
  * 取得が有効でない間に足されるのは真偽値の読み出し 1 回だけ。
  *
  * @design detailed_design.md §8 — Log sink: 400 Hz tasks never wait for the console or the network  [OK]
- * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two exits of one sink     [OK]
+ * @design architecture.md §5 — Log flow: ring → console and ring → WiFi are two output paths of one sink     [OK]
  */
 
 #include "log_sink.hpp"
@@ -52,8 +52,8 @@ constexpr uint64_t kMicrosecondsPerMillisecond = 1000;
 
 ConsoleRing     s_console_ring;                                 // lines waiting for the console / コンソールへの出力待ちの行
 WifiRing        s_wifi_ring;                                    // lines waiting for the WiFi capture / WiFi 取得への送信待ちの行
-bool            s_wifi_capture_active = false;                  // a capture is active; guarded by s_sink_lock / 取得が有効（s_sink_lock で守る）
-portMUX_TYPE    s_sink_lock = portMUX_INITIALIZER_UNLOCKED;     // guards both rings (any task, either core) / 両方のリングを守る（どのタスク・どのコアからでも）
+bool            s_wifi_capture_active = false;                  // a capture is active; guarded by s_sink_lock / 取得が有効（s_sink_lock で保護する）
+portMUX_TYPE    s_sink_lock = portMUX_INITIALIZER_UNLOCKED;     // guards both rings (any task, either core) / 両方のリングを保護する（どのタスク・どのコアからでも）
 vprintf_like_t  s_console_vprintf = nullptr;                    // the output function that was in place before the sink / シンクの前にあった出力関数
 FILE*           s_default_stdout  = nullptr;                    // stdout of LogTask = the console / LogTask の stdout ＝ コンソール
 std::mutex      s_drain_mutex;                                  // one drainer at a time, so lines keep their order / 取り出しは同時に 1 つだけ（行の順序を保つ）

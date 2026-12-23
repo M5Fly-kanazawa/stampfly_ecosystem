@@ -786,10 +786,10 @@ streams:
       - name: tof_altitude_reliable
         type: int
         unit: "0/1"
-        description_ja: "ToF の高度を信用できる（ToFHealth.altitude_reliable）: 推定器が小さなイノベーションでサンプルを連続して採用し、ToF が一定時間生存している。"
+        description_ja: "ToF の高度を使える（ToFHealth.altitude_reliable）: 推定器が小さなイノベーションでサンプルを連続して採用し、ToF のサンプルが一定時間途切れずに届いている。"
         description_en: >-
-          The ToF altitude can be trusted (ToFHealth.altitude_reliable): the estimator adopted samples in a row with
-          a small innovation and the ToF has been alive for a set time.
+          The ToF altitude can be used (ToFHealth.altitude_reliable): the estimator adopted samples in a row with
+          a small innovation and ToF samples have arrived without a break for a set time.
       - name: tof_invalid_stuck
         type: int
         unit: "0/1"
@@ -1328,7 +1328,7 @@ streams:
     # second with both tasks side by side (counts are since boot, see detailed_design.md section 8). The control_*
     # columns are all 0 in the workshop firmware (its ControlTask does not publish). Absent on firmware that sends
     # the status packet only up to v3.
-    # ステータスパケット v4 で加えた任意のストリーム: 2 つの 400 Hz タスクが周期をどれだけ守れているか。1 秒に 1 行で 2 つの
+    # ステータスパケット v4 で加えた任意のストリーム: 2 つの 400 Hz タスクが周期どおりに実行できているか。1 秒に 1 行で 2 つの
     # タスクを横に並べる（数え方は起動以降の累計。detailed_design.md §8）。control_* の列は講習用ファーム（ControlTask が
     # 発行しない）ではすべて 0。ステータスパケットを v3 までしか送らないファームには無い。
     columns:

@@ -150,14 +150,14 @@ void Plant::primeMotors()
 {
     for (int i = 0; i < 4; ++i) {
         // Duty itself carries no lag (the first-order motor_tau smoothing stage was
-        // retired 2026-07-26, backlog #2) — the ODE state omega is the ONLY spool-up
+        // discontinued 2026-07-26, backlog #2) — the ODE state omega is the ONLY spool-up
         // dynamics, so prime IT directly to the steady-state speed for this target
         // duty (R_out model, 2026-10-30). Without this, a from-rest warm start would
         // show the electromechanical spin-up that primeMotors() exists to skip.
         // duty 自体には遅れが無い（一次遅れ段 motor_tau は 2026-07-26 バックログ#2 で撤去）
         // — 残るスプールアップ動特性は ODE 状態 omega のみなので、これを目標 duty の
         // 定常回転数へ直接プライムする（R_out モデル、2026-10-30）。これをしないと、静止から
-        // の暖機起動が primeMotors() 本来の目的である電気機械的立上りを見せてしまう。
+        // の暖機起動が primeMotors() 本来の目的である電気機械的立上りが現れる。
         motor_omega_[i] = steadyStateOmega(motor_target_[i], v_batt_);
 
         // Also pre-fill the transport-delay ring buffer (if enabled) with the target
@@ -576,7 +576,7 @@ void Plant::substep(float h)
     // dω/dt = [Kt·I_m − Cq·ω² − Kt·(I0a+I0b·ω²)]/J with I_m = (V−Ke·ω)/R_out(D)) is
     // integrated one classical-RK4 step of length h below, with the duty D and this
     // substep's supply voltage held. This IS the "motor lag" — there is no separate
-    // first-order duty-smoothing stage (the retired Config::motor_tau). The mean motor
+    // first-order duty-smoothing stage (the discontinued Config::motor_tau). The mean motor
     // current I_m drives the battery sag (computed with this substep's v_batt_, then
     // v_batt_ is updated for the next substep — an explicit 1-substep lag at 4kHz).
     // モータ＋駆動＋プロペラ ODE: 各モータ角速度 omega_i は真の積分状態（motor_omega_[i]）。
@@ -785,7 +785,7 @@ void Plant::substep(float h)
     // Feed the current throttle (mean of the four commanded motor duties, post-
     // transport-delay) to the noise model so the N1 throttle-dependent vibration σ
     // tracks the commanded thrust. No effect for N0 (vib disabled). Uses duty_cmd
-    // (this substep's post-delay command) — with the retired motor_tau smoothing
+    // (this substep's post-delay command) — with the discontinued motor_tau smoothing
     // stage gone, duty itself has no separate lag anymore (the ODE above is the only
     // remaining electromechanical lag), so there is no other "actual duty" to feed.
     // 現在のスロットル（4モータ指令 duty、輸送遅れ後の平均）をノイズモデルへ渡し、

@@ -363,12 +363,12 @@ FlipSequencer::Output FlipSequencer::updateSpin(const Input& input)
 }
 
 // -----------------------------------------------------------------------------
-// markAbort — record WHY the flip was aborted. First cause wins: a later
-// consequence (e.g. the Recover timeout after a gyro abort) must not hide the
+// markAbort — record WHY the flip was aborted. The first cause is kept: a later
+// consequence (e.g. the Recover timeout after a gyro abort) must not mask the
 // event that started the abort in the reported result.
 // markAbort — フリップが「なぜ」打ち切られたかを記録する。最初の原因を優先:
 // 後続の帰結（例: ジャイロ打ち切り後の Recover タイムアウト）が、打ち切りを
-// 始めた事象を報告結果から隠してはならない。
+// 始めた事象を報告結果から見えなくしてはならない。
 // -----------------------------------------------------------------------------
 void FlipSequencer::markAbort(FlipResult cause)
 {

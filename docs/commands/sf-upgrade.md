@@ -18,7 +18,7 @@ sf upgrade [--yes] [--discard-local] [--no-flasher] [--skip-deps] [--migrate | -
 
 | オプション | 説明 |
 |-----------|------|
-| `--yes`, `-y` | 更新内容のプレビュー確認を省略する（`--discard-local` の確認は省略されない — 破壊的操作のため常に確認）。フラッシャが未導入の場合の一回限りのインストール提案も尋ねない（機会は消費しない） |
+| `--yes`, `-y` | 更新内容のプレビュー確認を省略する（`--discard-local` の確認は省略されない — 破壊的操作のため常に確認）。フラッシャが未導入の場合の一回限りのインストール提案も表示しない（1 回限りの提案は表示前のまま残る） |
 | `--discard-local` | ローカルの変更をstashせず破棄してから更新する（破壊的操作。ファイル一覧を表示した上で必ず確認） |
 | `--no-flasher` | ネイティブGUIフラッシャの更新提案、および未導入時の一回限りのインストール提案をスキップする（機会は消費しない） |
 | `--skip-deps` | Python依存関係の再同期ステップをスキップする |
@@ -32,9 +32,9 @@ sf upgrade [--yes] [--discard-local] [--no-flasher] [--skip-deps] [--migrate | -
 3. 取り込まれるコミットの一覧をプレビュー表示し、`Y/n` で確認
 4. ローカル変更を安全に取り込む（既定=stash→マージ→復元、`--discard-local`=確認の上で破棄）
 5. `sdkconfig.defaults` / `partitions.csv` が変わっていれば、既存 `sdkconfig` を `*.pre-upgrade-backup` へ退避
-6. **専用環境への移行提案**（まだ専用環境でなければ）: 対話実行では既定 `Y` で確認、`--migrate` なら確認なしで実行、非対話（CI等）では一度案内するだけでスキップする。承諾/`--migrate`時は `scripts/installer.py --dedicated --non-interactive --no-flasher` を実行し、成功すればそこで終了する（残りの依存同期・フラッシャ提案は専用環境が別途すべて備えているため省略）。辞退時は `.sf/config.toml` に `kind = "legacy"` を記録し、以後は尋ねない（`sf upgrade --migrate` でいつでも再提案可能）
+6. **専用環境への移行提案**（まだ専用環境でなければ）: 対話実行では既定 `Y` で確認、`--migrate` なら確認なしで実行、非対話（CI等）では一度案内するだけでスキップする。承諾/`--migrate`時は `scripts/installer.py --dedicated --non-interactive --no-flasher` を実行し、成功すればそこで終了する（残りの依存同期・フラッシャ提案は専用環境が別途すべて備えているため省略）。辞退時は `.sf/config.toml` に `kind = "legacy"` を記録し、以後は確認を表示しない（`sf upgrade --migrate` でいつでも再提案可能）
 7. Python依存関係を再同期（`pip install -e .`）※専用環境へ移行した場合はここへ到達しない
-8. ネイティブGUIフラッシャ: 導入済みなら更新を提案。**未導入なら、チェックアウトにつき一回だけ**インストールを提案（`--yes` または `--no-flasher` 指定時はこの一回限りの機会を消費せずスキップ。一度尋ねたら `.sf/flasher_install_offered` に記録し、以後は二度と尋ねない）
+8. ネイティブGUIフラッシャ: 導入済みなら更新を提案。**未導入なら、チェックアウトにつき一回だけ**インストールを提案（`--yes` または `--no-flasher` 指定時は確認を表示せずスキップ（1 回限りの確認は表示前のまま残る）。一度表示したら `.sf/flasher_install_offered` に記録し、以後は表示しない）
 9. サマリ表示（更新前後のコミットハッシュ・実施した処置・推奨次アクション）
 
 > **専用環境への移行で作られるもの:** `SF_HOME`（既定は Windows `C:\StampFly`、macOS/Linux
@@ -77,7 +77,7 @@ sf upgrade --yes
 # 依存関係の再同期・GUIフラッシャの更新提案をスキップ
 sf upgrade --skip-deps --no-flasher
 
-# ローカル変更を諦めて公式の最新版だけを取り込む
+# ローカル変更を破棄して公式の最新版だけを取り込む
 sf upgrade --discard-local
 
 # 専用環境への移行を確認なしで実行する

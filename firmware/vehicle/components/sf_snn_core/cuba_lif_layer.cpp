@@ -107,7 +107,7 @@ const float* CubaLifLayer::step(const float* input)
 {
     // Eq.2's spike condition reads v_i(t) BEFORE the current update below,
     // so the threshold check/reset comes first (see header comment).
-    // Eq.2 の発火条件は「この更新の前」の v_i(t) を見るため、判定+リセットを
+    // Eq.2 の発火条件は「この更新の前」の v_i(t) を用いるため、判定+リセットを
     // 先に行う（ヘッダのコメント参照）。
     fireAndReset();
 

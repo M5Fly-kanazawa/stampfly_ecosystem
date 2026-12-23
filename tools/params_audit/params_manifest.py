@@ -220,7 +220,7 @@ class ParamCheck:
 # --- EXEMPT マーカー（既知で許容された不一致、理由付き） ---
 # (2026-08-03): EXEMPT_FIRMWARE_MOTOR_CT, which used to cover
 # firmware/vehicle/components/sf_actuator/actuator.cpp's MOTOR_CT pending
-# backlog #3's firmware-side Ct switch, is RETIRED. The measured_2026_07
+# backlog #3's firmware-side Ct switch, is DISCONTINUED. The measured_2026_07
 # family's Ct is now a provisional 1.00e-8 (the 2026-07-15 thrust-stand value
 # was retracted -- see control/models/stampfly_physical.yaml Ct.note) --
 # numerically identical to the legacy literal MOTOR_CT already held, so the
@@ -257,7 +257,7 @@ class ParamCheck:
 # （上のC_T/C_Q/kappa/mass/慣性と異なり、SSOT YAMLに紐づく実測日がない）。
 # Unresolved ではなく EXEMPT として扱う（2026-08-03）: `sf sils regression`/CIの
 # --strict は UNRESOLVED を1件でも失敗扱いにするため、この未決着課題が自動検査を
-# 止めてしまっていた。EXEMPT ならレポート上の可視性（下記理由文、先頭に
+# 止めていた。EXEMPT ならレポート上の可視性（下記理由文、先頭に
 # 「計測待ち（出所未確認）:」）を保ったまま --strict を通す -- どちらの候補値が
 # 正しいかを主張するものではない。
 EXEMPT_MAX_THRUST_PER_MOTOR = Exempt(

@@ -64,10 +64,10 @@ import rate_sysid  # noqa: E402  (import after sys.path setup, matches repo conv
 # 312-darwin.so が生成される）。
 sys.path.insert(0, str(paths.sils_build()))
 
-# Module-not-built handling: a clear FAILURE, not a silent skip. A quietly
+# Module-not-built handling: a clear FAILURE, not a skip with no message. An unreported
 # green skip would hide the fact that nothing was actually verified.
-# 未ビルド時の扱い: 静かな skip ではなく明確な失敗にする。無言で緑になる skip は
-# 「実は何も検証していない」事実を隠してしまうため。
+# 未ビルド時の扱い: メッセージなしの skip ではなく明確な失敗にする。警告なしに緑になる skip は
+# 「実は何も検証していない」事実を隠すため。
 try:
     import stampfly_control
 except ImportError as exc:
@@ -152,10 +152,10 @@ GAIN_SETS = {
     "sweep_high":    dict(kp=2e-2, ti=3.0, td=0.02, limit=5e-2),   # upper end of the sweep
 
     # Required edge case: ti EXACTLY at the anti-windup boundary (inclusive
-    # `>=` in pid.hpp -- a previous bug used `>`, which silently disabled the
+    # `>=` in pid.hpp -- a previous bug used `>`, which (with no warning) disabled the
     # integrator at exactly this value).
     # 必須の極端な条件: アンチワインドアップ境界ちょうど（pid.hpp は `>=` で
-    # 含む -- 以前は `>` のバグで、ちょうどこの値で積分が黙って無効化されていた）。
+    # 含む -- 以前は `>` のバグで、ちょうどこの値で積分が警告なしに無効化されていた）。
     "ti_boundary_incl": dict(kp=1e-3, ti=0.01,  td=0.005, limit=5e-3),
     "ti_boundary_excl": dict(kp=1e-3, ti=0.005, td=0.005, limit=5e-3),  # just below -> integrator OFF
 
@@ -185,7 +185,7 @@ def seq_step(n: int, amplitude: float):
     """Setpoint steps from 0 to `amplitude` a third of the way through;
     measurement held at 0 (a clean, non-adversarial step transient).
     目標値が1/3地点で0からamplitudeへステップ、測定値は0に固定
-    （素直な非敵対的ステップ応答）。"""
+    （単純な非敵対的ステップ応答）。"""
     r = np.zeros(n)
     r[n // 3:] = amplitude
     y = np.zeros(n)
@@ -383,7 +383,7 @@ def test_pid_lockstep_case(case):
 #
 # These do not replace the lockstep comparison above -- they confirm BOTH
 # implementations really exercise the branch they are supposed to (rather
-# than, say, both silently disagreeing with the intended design while still
+# than, say, both disagreeing with the intended design without any failure while still
 # happening to agree with each other).
 # 上の lockstep 比較を置き換えるものではない -- 両実装が「意図した分岐を実際に
 # 通っている」ことを確認する（両者が偶然一致しているだけで、意図した設計とは
@@ -391,10 +391,10 @@ def test_pid_lockstep_case(case):
 
 def test_ti_boundary_inclusive_integrates():
     """ti == 0.01 EXACTLY must still integrate in both implementations (the
-    bug this boundary guards against: a strict `>` would silently disable
+    bug this boundary guards against: a strict `>` would disable (with no warning)
     the integrator at exactly the minimum allowed ti).
     ti == 0.01 ちょうどでも両実装が積分すること（この境界が防ぐバグ: 厳密な
-    `>` だと許容最小値ちょうどで積分が黙って無効化される）。"""
+    `>` だと許容最小値ちょうどで積分が警告なしに無効化される）。"""
     kp, ti, td, limit = 1e-3, 0.01, 0.0, 5e-3
     n = 200
     # Small error (1% of the value that would saturate the P term alone) --
@@ -406,8 +406,8 @@ def test_ti_boundary_inclusive_integrates():
     # keeps the integral growing (not yet clamped) across the whole window.
     # 小さい誤差（比例項単体で飽和する値の1%）-- 他ケースの0.5倍ではなく意図的に
     # 小さくしている: ti=0.01 では kp/ti=0.1 と積分ゲインが大きく、誤差が
-    # 大きいと数ステップで出力が飽和してしまい u_py[-1]==u_py[10] が自明に
-    # 成立してしまう（本チェックの意味が無くなる -- 実際に0.5倍で試し
+    # 大きいと数ステップで出力が飽和し u_py[-1]==u_py[10] が自明に
+    # 成立する（本チェックの意味が無くなる -- 実際に0.5倍で試し
     # falseパスのリスクを実測確認済み）。0.01倍なら区間全体で積分が
     # （飽和せず）伸び続ける。
     r = np.full(n, 0.01 * limit / kp)
@@ -422,9 +422,9 @@ def test_ti_boundary_inclusive_integrates():
 
     u_py = rate_sysid.replay_pid(r, y, kp, ti, td, limit)
     # If replay_pid's integrator were (bug) disabled at ti==0.01, output would
-    # stay pinned at kp*error forever instead of winding up over time.
+    # stay fixed at kp*error forever instead of winding up over time.
     # replay_pid の積分が(バグで)ti=0.01時に無効なら、出力は kp*error に
-    # 張り付いたままになるはず（実際は積分が効いて時間とともに巻き上がる）。
+    # 固定されたままになるはず（実際は積分が効いて時間とともに巻き上がる）。
     assert u_py[-1] > u_py[10], (
         "replay_pid did not integrate at ti=0.01 -- inclusive boundary broken"
     )

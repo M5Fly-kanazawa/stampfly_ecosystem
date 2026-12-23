@@ -29,14 +29,14 @@
  * with conditional-integration anti-windup, adapted from pid.hpp's algorithm
  * (pid.hpp:96-125) but with a simple Euler/low-pass derivative instead of
  * pid.hpp's exact bilinear (Tustin) derivative filter -- close enough for a
- * teaching widget, and noted here rather than silently glossed over.
+ * teaching widget, and noted here rather than glossed over without a mention.
  * 制御器: 工学形式PID、u = Kp*(e + (1/Ti)*∫e + Td*de/dt)。微分項は時定数
  * eta*Td の一次遅れフィルタを通す（「PID 工学形式パラメータ」フレーム、
  * eta=0.1〜0.2）。出力は±1に制限（pid.hpp:53 の output_limit 既定値、および
  * デッキのPIDブロック図）。積分は台形則（Tustin風）＋条件付き積分アンチワインド
  * アップ（pid.hpp:96-125 のアルゴリズムを踏襲）だが、微分フィルタは pid.hpp の
  * 厳密な双一次変換ではなく単純な一次遅れ（オイラー近似）で代用している —
- * 教材用ウィジェットとしては十分だが、黙って一致させたことにはしない。
+ * 教材用ウィジェットとしては十分だが、一致しているとは主張しない。
  *
  * D-on-error (as in the engineering-form textbook formula above) creates a
  * derivative "kick" the instant the setpoint steps -- the exact problem the
@@ -219,7 +219,7 @@
   // `onResize` は最初の1回も含め毎回のリサイズ後に呼ばれる。コンテナは
   // マウント後にもサイズが変わりうる（ブラウザのリサイズ、スライドの
   // 再レイアウト）ため、バッファをリサイズするだけで再描画しないと
-  // キャンバスが白紙のまま残ってしまう。
+  // キャンバスが白紙のまま残る。
   function setupCanvas(wrap, onResize) {
     var canvas = document.createElement("canvas");
     wrap.appendChild(canvas);

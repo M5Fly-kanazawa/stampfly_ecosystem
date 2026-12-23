@@ -170,7 +170,7 @@ def _validate_command(cmd_line: str):
 
 
 # =============================================================================
-# RealLink — talks to the actual vehicle over UDP :8889 (commands) / :8890
+# RealLink — communicates with the actual vehicle over UDP :8889 (commands) / :8890
 # (state). Two sockets, two receiver threads; see the module docstring for
 # why this can't be tools/stampfly_py/stampfly.py.
 # RealLink — 実機と UDP :8889（コマンド）/ :8890（状態）で通信。
@@ -198,9 +198,9 @@ class RealLink:
         #
         # Deliberately NO SO_REUSEADDR here: UDP:8890 is contended on the PC
         # side (djitellopy scripts, another `sf blocks` session, etc. all
-        # want it). With SO_REUSEADDR a second binder would silently steal
-        # or split the 10Hz state stream — undefined which process receives
-        # each packet — instead of failing loudly. We want the OSError.
+        # use it). With SO_REUSEADDR a second binder would take over
+        # or split the 10Hz state stream without a warning — undefined which process receives
+        # each packet — instead of raising an error. We want the OSError.
         # 状態ソケット: ファームの TelloStateTask は自前のエフェメラル送信
         # ソケットから <client-ip>:8890 へユニキャスト送信する（送信側の bind は
         # 不要）— よってこちら側は :8890 を bind して受信する必要がある
@@ -208,9 +208,9 @@ class RealLink:
         #
         # あえて SO_REUSEADDR は付けない: UDP:8890 は PC 側で競合しやすい
         # （djitellopy スクリプト・別の `sf blocks` セッション等が同じポートを
-        # 欲しがる）。SO_REUSEADDR を付けると、2つ目の bind が 10Hz 状態
-        # ストリームを黙って奪う／分け合ってしまう（どちらが受信するか不定）
-        # — 静かに壊れるより、OSError で明確に失敗させたい。
+        # 使う）。SO_REUSEADDR を付けると、2つ目の bind が 10Hz 状態
+        # ストリームを警告なしに横取りする／分け合う（どちらが受信するか不定）
+        # — 警告なしに誤動作するより、OSError で明確に失敗させたい。
         self._state_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             self._state_sock.bind(("", STATE_PORT))
@@ -427,7 +427,7 @@ class DemoLink:
         return state, time.monotonic()
 
     def _drain_loop(self) -> None:
-        """Slow battery drain so the demo dashboard looks alive over a session.
+        """Slow battery drain so the demo dashboard looks active over a session.
         セッション中もダッシュボードが動いて見えるよう緩やかにバッテリーを消費。"""
         while not self._closed.is_set():
             with self._lock:
@@ -609,7 +609,7 @@ class _Handler(BaseHTTPRequestHandler):
         # it here rather than rely on the regex (the charset alone permits
         # sequences like "../"). Path.relative_to() below is the final check.
         # ホワイトリスト正規表現 + ".."・先頭"/" の明示拒否: 先頭が "/" だと
-        # Path(base / rel) が base を無視してしまう（pathlib は絶対パスの
+        # Path(base / rel) が base を無視する（pathlib は絶対パスの
         # 第2オペランドをルート起点として扱う）ため、文字集合だけに頼らずここで
         # 拒否する。最終防衛線は下の Path.relative_to()。
         if not rel or ".." in rel or rel.startswith("/") or not _VENDOR_NAME_RE.fullmatch(rel):
@@ -654,7 +654,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         A cross-origin "simple request" (e.g. fetch() with a text/plain
         body, no custom headers) is NOT preflighted by the browser — any
-        webpage the user happens to have open could silently POST
+        webpage the user happens to have open could POST without any warning to the user
         /api/cmd (takeoff!) to this localhost control channel. JSON
         fetches with Content-Type: application/json WOULD be preflighted
         and blocked by CORS, but we can't rely on every caller using that
@@ -662,7 +662,7 @@ class _Handler(BaseHTTPRequestHandler):
         クロスオリジン "simple request"（例: text/plain ボディの fetch、
         カスタムヘッダ無し）はブラウザの preflight 対象外 — ユーザーが開いて
         いる無関係な Web ページが、この localhost 制御チャネルの /api/cmd
-        （離陸！）へ黙って POST できてしまう。application/json 指定の fetch
+        （離陸！）へ何も表示されずに POST できる。application/json 指定の fetch
         は preflight されて CORS で弾かれるが、全呼び出し元がそのヘッダを
         付ける前提には出来ないため、ここで Origin を直接検証する。
 

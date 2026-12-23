@@ -7,7 +7,7 @@ Each module in this package implements a CLI command.
 Modules are imported individually, each in its own try/except, instead of
 one big `from . import a, b, c, ...` block. A single missing third-party
 dependency (e.g. PyYAML for `sysid`, NumPy for `trim`) used to raise while
-this package's own __init__ ran, which killed `sf` entirely for every
+this package's own __init__ ran, which stopped `sf` entirely for every
 command -- not just the one that actually needed the missing package
 (V3 finding). This mirrors the same defense cli.py applies when it loads
 commands (see cli.py's module docstring); keeping both layers resilient
@@ -17,7 +17,7 @@ loader can be taken down by one broken command module.
 try/except で import する。以前は1つのサードパーティ依存欠落
 （例: sysidのPyYAML、trimのNumPy）がこのパッケージの __init__ 実行中に
 例外を出し、本当にその依存が必要なコマンドだけでなく `sf` 全体を
-道連れにしていた（V3で実測）。cli.py がコマンドをロードする際の防御
+巻き込んで停止させていた（V3で実測）。cli.py がコマンドをロードする際の防御
 （cli.pyのdocstring参照）と同じ方式をここでも適用することで、他所からの
 `import sfcli.commands` も cli.py 自身のローダーも、1つの壊れた
 コマンドモジュールに巻き込まれないようにする。
@@ -42,6 +42,7 @@ _COMMAND_MODULE_NAMES: Tuple[str, ...] = (
     "log",
     "sim",
     "sils",
+    "run_tests",
     "cal",
     "sysid",
     "params",

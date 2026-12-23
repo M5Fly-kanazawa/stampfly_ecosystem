@@ -1,10 +1,10 @@
 # commloss_land_level.scn — a FAILSAFE (comm-loss) landing stays LEVEL despite stale sticks
 #                          通信途絶のフェイルセーフ着陸は古いスティックを無視して水平を保つ
 #
-# Adversarial guard for INV-2 ("attitude is the pilot's — level ONLY on a dead link"):
+# Adversarial guard for INV-2 ("attitude is the pilot's — level ONLY on a lost link"):
 # the pilot is holding ROLL RIGHT when the link drops, so the last setpoint is a non-zero
 # tilt. During the comm-loss hover grace the craft still follows that stale roll (FLYING),
-# but once it enters LANDING the controller sees the setpoint is STALE (link dead) and the
+# but once it enters LANDING the controller sees the setpoint is STALE (link lost) and the
 # single level gate forces roll/pitch/yaw to ZERO — the descent is level, NOT a stale-stick
 # tilt. Contrast alt_disarm_land_steer.scn (live link → pilot STEERS the descent).
 #
@@ -12,7 +12,7 @@
 # パイロットがロール右を保持＝最後の設定点が非ゼロ傾き。通信途絶ホバー猶予中（FLYING）は機体は
 # その古いロールに従うが、LANDING に入ると制御器は設定点が stale（リンク途絶）と判定し、単一の
 # 水平判定で roll/pitch/yaw を 0 に強制 — 降下は水平で、古いスティックの傾きにならない。
-# 対照: alt_disarm_land_steer.scn（リンク生存→パイロットが降下を操縦）。
+# 対照: alt_disarm_land_steer.scn（リンク継続中→パイロットが降下を操縦）。
 #
 # Run: sf sils scenario simulator/sils/scenarios/commloss_land_level.scn --target vehicle
 #

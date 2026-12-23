@@ -586,7 +586,7 @@ def run_edit(args: argparse.Namespace) -> int:
     reuse_window = bool(getattr(args, "reuse_window", False))
 
     # VSCode: open in a new window by default so this project does not
-    # piggyback into an unrelated workspace already open in VSCode.
+    # open inside an unrelated workspace already open in VSCode.
     # VSCode: 既に開いている別プロジェクトのウィンドウに紛れないよう、デフォルトで新規ウィンドウ
     extra_flags: List[str] = []
     if editor_name.startswith("VSCode") and not reuse_window:
@@ -619,7 +619,7 @@ def _embedded_app_common_flags(app_dir: Path) -> List[str]:
     CMakeLists.txt's SF_APP_DIR handling, sf-app-sils-plan.md Phase 1).
     組み込み型 app のビルド・書き込みで共有する idf.py グローバルフラグ:
     app 自身のディレクトリ配下のビルドツリー（-B、app を切り替えても
-    ビルドキャッシュを共有・汚染しない）と、vehicle の CMakeLists.txt に
+    ビルドキャッシュを共有・混在させない）と、vehicle の CMakeLists.txt に
     この app のソースを指させる -D SF_APP_DIR。
     """
     return ["-B", str(app_dir / "build"), "-D", f"SF_APP_DIR={app_dir.resolve()}"]

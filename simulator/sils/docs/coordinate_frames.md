@@ -122,7 +122,7 @@ q_nb = q_we ⊗ q_mj ⊗ q_bf        # ⊗ は Hamilton 積（左が後から作
 
 導出: `v_frd →(M_bf)→ v_flu →(q_mj)→ v_enu →(M_we)→ v_ned` なので `R_nb = M_we · R(q_mj) · M_bf`。
 
-**検算（水平・北向き）:** 機体が水平で北を向くとき、StampFly では body FRD が NED と一致 → `q_nb = 単位元`。このとき MuJoCo は `q_mj = [0.7071,0,0,0.7071]`（ENU で北=+Y を向く 90°ヨー）。上式に代入すると `q_nb = (−1,0,0,0)`＝単位元（`q` と `−q` は同一回転）。✓
+**検算（水平・北向き）:** 機体が水平で北を向くとき、StampFly では body FRD が NED と一致 → `q_nb = 単位元`。このとき MuJoCo は `q_mj = [0.7071,0,0,0.7071]`（ENU で北=+Y を向く 90°ヨー）。上式に代入すると `q_nb = (−1,0,0,0)`＝単位元（`q` と `−q` は同一回転）。
 
 > 逆変換が要る場合（StampFly→MuJoCo）は各回転の共役/転置を使う: `q_mj = q_we* ⊗ q_nb ⊗ q_bf*`、`v_enu = M_we^T·v_ned`、`v_flu = M_bf·v_frd`。
 
@@ -136,7 +136,7 @@ q_nb = q_we ⊗ q_mj ⊗ q_bf        # ⊗ は Hamilton 積（左が後から作
 
 - **ドライバ出力（機体 FRD、重力を −9.8 として返す）**: `out_frd = R_bn·(a_world_ned − g_ned)`、`g_ned=[0,0,+9.81]`、`R_bn = inv_rotate(q_nb)`。水平静止で `[0,0,−9.81]`（重力が下軸 −9.8）。
 - a_world_ned は機体 CG の運動加速度（MuJoCo の機体加速度を §3.1 で NED へ）。
-- **MuJoCo `<accelerometer>` と直接一致**: MuJoCo の加速度計は a−g を site(FLU) 系で返す。FLU site・水平静止で `[0,0,+9.81]`、これを §3.2 で FRD にすると `[0,0,−9.81]` ＝ **ドライバ出力と符号まで一致**（新方針は MuJoCo の加速度計規約と整合 → 検算が素直）。
+- **MuJoCo `<accelerometer>` と直接一致**: MuJoCo の加速度計は a−g を site(FLU) 系で返す。FLU site・水平静止で `[0,0,+9.81]`、これを §3.2 で FRD にすると `[0,0,−9.81]` ＝ **ドライバ出力と符号まで一致**（新方針は MuJoCo の加速度計規約と整合 → 検算が容易）。
 - `ba_z≈+2g` の起動時補正は**不要**（ドライバが −9.8 を直接返す）。SILS の sim ドライバも `out_frd` を直接返す。
 
 ### 4.2 ジャイロ

@@ -268,7 +268,7 @@ def run_headless(input_file, output_file, duration=10.0):
         # converted to NED here. sim_io.save_output_bundle() does that
         # conversion exactly once, centrally, for every field together
         # (position/velocity/euler/rate), keyed off metadata['simulator']
-        # == 'genesis' below. Converting here AND there would silently
+        # == 'genesis' below. Converting here AND there would (with no warning)
         # double-convert attitude/rate while leaving position unconverted
         # (that mismatch existed in this script before 2026-09-11 -- see
         # sim_io.py's frame-conversion comment for the single source of

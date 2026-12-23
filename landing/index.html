@@ -196,7 +196,8 @@ section{position:relative}
 .flow-step{position:relative;padding:26px 20px;border-radius:var(--radius);background:var(--panel);
   border:1px solid var(--panel-border);backdrop-filter:blur(8px);overflow:hidden}
 .flow-step::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad)}
-.flow-step .ic{font-size:1.7rem}
+.flow-step .ic{color:var(--cyan);margin-bottom:10px}
+.flow-step .ic svg{display:block;width:32px;height:32px}
 .flow-step .n{font-family:"Space Grotesk",sans-serif;color:var(--cyan);font-weight:700;font-size:.8rem;letter-spacing:.1em}
 .flow-step h3{font-size:1.15rem;margin:8px 0 8px}
 .flow-step p{color:var(--muted);font-size:.9rem;margin:0}
@@ -237,8 +238,9 @@ section{position:relative}
 .feat{padding:28px 24px;border-radius:var(--radius);background:var(--panel);
   border:1px solid var(--panel-border);backdrop-filter:blur(8px);transition:transform .2s,border-color .2s}
 .feat:hover{transform:translateY(-4px);border-color:rgba(34,211,238,.45)}
-.feat .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.4rem;
+.feat .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;color:var(--cyan);
   background:var(--grad-soft);border:1px solid var(--panel-border);margin-bottom:14px}
+.feat .ic svg{display:block;width:24px;height:24px}
 .feat h3{font-size:1.1rem;margin-bottom:8px}
 .feat p{color:var(--muted);font-size:.92rem;margin:0}
 @media(max-width:900px){.feat-grid{grid-template-columns:1fr}}
@@ -403,9 +405,9 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <p class="section-lead" data-i18n="clsLead">安価・軽量・安全。だから「受講生全員が自分の機体を飛ばす」授業が現実になります。</p>
     </div>
     <div class="feat-grid">
-      <div class="feat reveal"><div class="ic">🛩️</div><h3 data-i18n="cls1h">30機を同時飛行</h3><p data-i18n="cls1p">ESP-NOW のチャンネル分離で混信を避け、1教室で最大 30 機を同時運用。受講生全員が自分の機体で実習できます。</p></div>
-      <div class="feat reveal d1"><div class="ic">💴</div><h3 data-i18n="cls2h">1機 約 $50 の低コスト</h3><p data-i18n="cls2p">高価な研究機材は不要。クラス全員分を揃えても導入しやすく、台数を気にせず実験・実習に使えます。</p></div>
-      <div class="feat reveal d2"><div class="ic">🪶</div><h3 data-i18n="cls3h">37 g・安全設計</h3><p data-i18n="cls3p">手のひらサイズの超軽量機体＋ダクトガード。屋内・教室でも安全に飛ばせ、初学者の練習に最適です。</p></div>
+      <div class="feat reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M9.5 9.5 7 7M14.5 9.5 17 7M9.5 14.5 7 17M14.5 14.5 17 17"/></svg></div><h3 data-i18n="cls1h">30機を同時飛行</h3><p data-i18n="cls1p">ESP-NOW のチャンネル分離で混信を避け、1教室で最大 30 機を同時運用。受講生全員が自分の機体で実習できます。</p></div>
+      <div class="feat reveal d1"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.6-.9-1.6-1.3-2.5-1.3-1.5 0-2.5.8-2.5 1.9s1 1.6 2.5 1.9 2.5.8 2.5 1.9-1 1.9-2.5 1.9c-1 0-2-.4-2.5-1.3M12 6v2.2M12 15.8V18"/></svg></div><h3 data-i18n="cls2h">1機 約 $50 の低コスト</h3><p data-i18n="cls2p">高価な研究機材は不要。クラス全員分を揃えても導入しやすく、台数を気にせず実験・実習に使えます。</p></div>
+      <div class="feat reveal d2"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4C11 4 6 9 6 15l-2 5 5-2c6 0 11-5 11-14z"/><path d="M8 16 15 9"/></svg></div><h3 data-i18n="cls3h">37 g・安全設計</h3><p data-i18n="cls3p">手のひらサイズの超軽量機体＋ダクトガード。屋内・教室でも安全に飛ばせ、初学者の練習に最適です。</p></div>
     </div>
   </div>
 </section>
@@ -419,11 +421,11 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <p class="section-lead" data-i18n="wfLead">アイデアを飛行制御として形にし、データで検証し、教材に還元する。研究と教育の両輪を1つのエコシステムで回します。</p>
     </div>
     <div class="flow">
-      <div class="flow-step reveal"><div class="ic">📐</div><div class="n">STEP 01</div><h3 data-i18n="st1h">設計</h3><p data-i18n="st1p">プラントモデル・カスケード制御・ループ整形を数値で設計。</p></div>
-      <div class="flow-step reveal d1"><div class="ic">⚙️</div><div class="n">STEP 02</div><h3 data-i18n="st2h">実装</h3><p data-i18n="st2p">ESP-IDF 上に模範的なC++ファームウェアとして実装。</p></div>
-      <div class="flow-step reveal d2"><div class="ic">🛰️</div><div class="n">STEP 03</div><h3 data-i18n="st3h">実験</h3><p data-i18n="st3p">SILSシミュレータと実機で飛行試験。同じコードを検証。</p></div>
-      <div class="flow-step reveal d3"><div class="ic">📊</div><div class="n">STEP 04</div><h3 data-i18n="st4h">解析</h3><p data-i18n="st4p">テレメトリ・ログをPythonで可視化し挙動を定量評価。</p></div>
-      <div class="flow-step reveal d4"><div class="ic">🎓</div><div class="n">STEP 05</div><h3 data-i18n="st5h">教育</h3><p data-i18n="st5p">得られた知見をワークショップ教材へフィードバック。</p></div>
+      <div class="flow-step reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16z"/><path d="M4 9h3M4 13h3M9 20v-3M13 20v-3"/></svg></div><div class="n">STEP 01</div><h3 data-i18n="st1h">設計</h3><p data-i18n="st1p">プラントモデル・カスケード制御・ループ整形を数値で設計。</p></div>
+      <div class="flow-step reveal d1"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg></div><div class="n">STEP 02</div><h3 data-i18n="st2h">実装</h3><p data-i18n="st2p">ESP-IDF 上に模範的なC++ファームウェアとして実装。</p></div>
+      <div class="flow-step reveal d2"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="9.5" y="9" width="5" height="6" rx="1"/><rect x="2" y="9.5" width="5.5" height="5"/><rect x="16.5" y="9.5" width="5.5" height="5"/><path d="M7.5 12h2M14.5 12h2M12 15v3"/></g></svg></div><div class="n">STEP 03</div><h3 data-i18n="st3h">実験</h3><p data-i18n="st3p">SILSシミュレータと実機で飛行試験。同じコードを検証。</p></div>
+      <div class="flow-step reveal d3"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><rect x="5" y="12" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="16"/><rect x="15.5" y="9" width="3.5" height="12"/></svg></div><div class="n">STEP 04</div><h3 data-i18n="st4h">解析</h3><p data-i18n="st4p">テレメトリ・ログをPythonで可視化し挙動を定量評価。</p></div>
+      <div class="flow-step reveal d4"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3 2.5 9 2.5 12 0v-4.5M22 9v6"/></svg></div><div class="n">STEP 05</div><h3 data-i18n="st5h">教育</h3><p data-i18n="st5p">得られた知見をワークショップ教材へフィードバック。</p></div>
     </div>
   </div>
 </section>
@@ -489,12 +491,12 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <p class="section-lead" data-i18n="ftLead">学習から本格的な研究まで。コマンド1つでビルド・書き込み・解析まで完結します。</p>
     </div>
     <div class="feat-grid">
-      <div class="feat reveal"><div class="ic">🎮</div><h3 data-i18n="f1h">シミュレータで練習</h3><p data-i18n="f1p">実機なしでドローン操縦を体験。制御アルゴリズムの検証にも使えます。</p></div>
-      <div class="feat reveal d1"><div class="ic">🚀</div><h3 data-i18n="f2h">すぐに飛ばせる</h3><p data-i18n="f2p">ファームウェアをビルドして実機で飛行。<code>sf flash vehicle -m</code> の一発。</p></div>
-      <div class="feat reveal d2"><div class="ic">📡</div><h3 data-i18n="f3h">WiFi経由で制御</h3><p data-i18n="f3p">PC/スマホから takeoff・hover・land などの高レベルコマンドを送信。</p></div>
-      <div class="feat reveal"><div class="ic">🛠️</div><h3 data-i18n="f4h">制御を自作できる</h3><p data-i18n="f4p">4つの飛行モードを搭載。カスケード制御を学びカスタマイズ可能。</p></div>
-      <div class="feat reveal d1"><div class="ic">📈</div><h3 data-i18n="f5h">センサーデータを見れる</h3><p data-i18n="f5p">IMU・気圧・ToF・オプティカルフローをリアルタイム取得。</p></div>
-      <div class="feat reveal d2"><div class="ic">🔬</div><h3 data-i18n="f6h">実験データを解析できる</h3><p data-i18n="f6p">ログを記録し、Pythonで解析・可視化。研究にそのまま使えます。</p></div>
+      <div class="feat reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12a4 4 0 0 1 4 4v1a3.5 3.5 0 0 1-6.2 2.2L14.5 14h-5l-1.3 1.2A3.5 3.5 0 0 1 2 13v-1a4 4 0 0 1 4-4z"/><path d="M7 10.5v3M5.5 12h3M16.5 11h.01M18 13h.01"/></svg></div><h3 data-i18n="f1h">シミュレータで練習</h3><p data-i18n="f1p">実機なしでドローン操縦を体験。制御アルゴリズムの検証にも使えます。</p></div>
+      <div class="feat reveal d1"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c3 2 5 5.5 5 10l-2 3h-6l-2-3c0-4.5 2-8 5-10z"/><circle cx="12" cy="9" r="1.8"/><path d="M7 12l-3 3v3l4-2M17 12l3 3v3l-4-2M12 18v3"/></svg></div><h3 data-i18n="f2h">すぐに飛ばせる</h3><p data-i18n="f2p">ファームウェアをビルドして実機で飛行。<code>sf flash vehicle -m</code> の一発。</p></div>
+      <div class="feat reveal d2"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></svg></div><h3 data-i18n="f3h">WiFi経由で制御</h3><p data-i18n="f3p">PC/スマホから takeoff・hover・land などの高レベルコマンドを送信。</p></div>
+      <div class="feat reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M8.5 2.5V6a3.5 3.5 0 0 0 7 0V2.5M12 9.5V21"/></g></svg></div><h3 data-i18n="f4h">制御を自作できる</h3><p data-i18n="f4p">4つの飛行モードを搭載。カスケード制御を学びカスタマイズ可能。</p></div>
+      <div class="feat reveal d1"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg></div><h3 data-i18n="f5h">センサーデータを見れる</h3><p data-i18n="f5p">IMU・気圧・ToF・オプティカルフローをリアルタイム取得。</p></div>
+      <div class="feat reveal d2"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(20 12 8)"><rect x="9.5" y="2.5" width="5" height="10" rx="1"/></g><path d="M7 21h10M9 17h5M16.5 8a6 6 0 0 1-2.5 10"/></svg></div><h3 data-i18n="f6h">実験データを解析できる</h3><p data-i18n="f6p">ログを記録し、Pythonで解析・可視化。研究にそのまま使えます。</p></div>
     </div>
   </div>
 </section>
@@ -581,7 +583,7 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <div class="lesson reveal d3"><div class="ln">LESSON 8</div><h3 data-i18n="l8h">PID 制御</h3><p data-i18n="l8p">姿勢角の PID 制御と飛行</p></div>
     </div>
     <div class="reveal" style="text-align:center;margin-top:28px">
-      <a class="btn btn-ghost" href="assets/workshop_slides.pdf" target="_blank" rel="noopener" data-i18n="wsBtn">📑 ワークショップスライド全156ページを開く</a>
+      <a class="btn btn-ghost" href="assets/workshop_slides.pdf" target="_blank" rel="noopener" data-i18n="wsBtn">ワークショップスライド全156ページを開く</a>
     </div>
   </div>
 </section>
@@ -594,7 +596,7 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
         <h2 data-i18n="ctaTitle">さあ、<span class="grad-text">飛ばしてみよう</span></h2>
         <p data-i18n="ctaP">GUI インストーラ「StampFly Setup」をダウンロードして実行するだけ。sf CLI・ESP-IDF・書き込みアプリを一括で導入します（ターミナル不要）。</p>
         <div class="btns">
-          <a class="btn btn-primary" id="setupDownloadBtn" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" rel="noopener" data-i18n="ctaBtnSetup">⬇ StampFly Setup をダウンロード</a>
+          <a class="btn btn-primary" id="setupDownloadBtn" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" rel="noopener" data-i18n="ctaBtnSetup">StampFly Setup をダウンロード</a>
           <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/gui-installer.md" target="_blank" rel="noopener" data-i18n="ctaBtnSetupGuide">使い方ガイド</a>
         </div>
         <p class="setup-os-links"><span data-i18n="ctaOtherOs">他のOS:</span>
@@ -713,10 +715,10 @@ const I18N = {
     l6h:'Attitude estimation', l6p:'Compute attitude with a complementary filter',
     l7h:'Rate P control', l7p:'Stabilization via angular-rate feedback',
     l8h:'PID control', l8p:'PID attitude control and flight',
-    wsBtn:'📑 Open all 156 workshop slides',
+    wsBtn:'Open all 156 workshop slides',
     ctaTitle:'Ready to <span class="grad-text">take off</span>?',
     ctaP:'Download and run the "StampFly Setup" wizard — it installs the sf CLI, ESP-IDF, and the flashing app in one go. No terminal needed.',
-    ctaBtnSetup:'⬇ Download StampFly Setup',
+    ctaBtnSetup:'Download StampFly Setup',
     ctaBtnSetupGuide:'Setup guide',
     ctaOtherOs:'Other OS:',
     ctaCliLabel:'Prefer the command line?',
@@ -784,10 +786,10 @@ const I18N = {
     l6h:'姿态估计', l6p:'用互补滤波器计算姿态角',
     l7h:'角速度 P 控制', l7p:'通过角速度反馈实现稳定',
     l8h:'PID 控制', l8p:'姿态角 PID 控制与飞行',
-    wsBtn:'📑 打开全部 156 页工作坊幻灯片',
+    wsBtn:'打开全部 156 页工作坊幻灯片',
     ctaTitle:'现在就<span class="grad-text">起飞吧</span>',
     ctaP:'下载并运行图形安装向导「StampFly Setup」，即可一键安装 sf CLI、ESP-IDF 与烧录应用，无需终端。',
-    ctaBtnSetup:'⬇ 下载 StampFly Setup',
+    ctaBtnSetup:'下载 StampFly Setup',
     ctaBtnSetupGuide:'安装指南',
     ctaOtherOs:'其他操作系统：',
     ctaCliLabel:'使用命令行安装：',
@@ -804,9 +806,9 @@ const TITLES = {
   zh:'StampFly Ecosystem — 亲手打造无人机飞行控制',
 };
 const COPYMSG = {
-  ja:{label:'コピー',copied:'コピー済み ✓',manual:'手動でコピー'},
-  en:{label:'Copy',copied:'Copied ✓',manual:'Copy manually'},
-  zh:{label:'复制',copied:'已复制 ✓',manual:'请手动复制'},
+  ja:{label:'コピー',copied:'コピー済み',manual:'手動でコピー'},
+  en:{label:'Copy',copied:'Copied',manual:'Copy manually'},
+  zh:{label:'复制',copied:'已复制',manual:'请手动复制'},
 };
 let LANG = 'ja';
 const copyBtn = document.getElementById('copyBtn');

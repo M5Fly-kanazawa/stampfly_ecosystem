@@ -351,7 +351,7 @@ k_τ_yaw        = 4 × (0.25/3.7) × 0.23 × 0.00971 ≈ 5.9×10⁻⁴ Nm/V
 
 > **注記:** 以下 Phase 1〜4 は `firmware/vehicle_old`（旧レイヤード命名の当時の `firmware/vehicle`）での実装記録。現行の `firmware/vehicle` では、この移行計画のゴールである「物理単位ベース制御アロケーション」がコンパイルスイッチなしの唯一の実装として `sf_actuator/actuator.cpp` に存在する（`ControlAllocator`/`motor_model.hpp`のような分離クラス構成ではなく、ミキサー式と推力→duty変換を1ファイル内の関数群で実装）。
 
-### Phase 1: 制御アロケーションモジュール作成 ✅ 完了（`firmware/vehicle_old` にて）
+### Phase 1: 制御アロケーションモジュール作成 完了（`firmware/vehicle_old` にて）
 
 **実装ファイル（`firmware/vehicle_old`）:** `components/sf_algo_control/`
 
@@ -392,7 +392,7 @@ private:
 } // namespace stampfly
 ```
 
-### Phase 2: モータモデル統合 ✅ 完了（`firmware/vehicle_old` にて）
+### Phase 2: モータモデル統合 完了（`firmware/vehicle_old` にて）
 
 **実装ファイル（`firmware/vehicle_old`）:** `components/sf_algo_control/`
 
@@ -424,7 +424,7 @@ extern const MotorParams DEFAULT_MOTOR_PARAMS;
 } // namespace stampfly
 ```
 
-### Phase 3: PIDゲイン再設計 ✅ 完了（`firmware/vehicle_old` にて）
+### Phase 3: PIDゲイン再設計 完了（`firmware/vehicle_old` にて）
 
 **実装ファイル（`firmware/vehicle_old`）:** `main/config.hpp`
 
@@ -459,7 +459,7 @@ inline constexpr float ROLL_RATE_TD = 0.01f;
 } // namespace rate_control
 ```
 
-### Phase 4: 段階的移行 ✅ 完了（コード統合、`firmware/vehicle_old` にて）
+### Phase 4: 段階的移行 完了（コード統合、`firmware/vehicle_old` にて）
 
 **実装内容（`firmware/vehicle_old`）:**
 
@@ -486,12 +486,12 @@ PID出力 [Nm] → ロール/ピッチ/ヨートルク
 
 | ステップ | 内容 | 状態（`firmware/vehicle_old` 時点） |
 |---------|------|------|
-| Step 1 | 新アロケーションモジュールを追加（既存と並存） | ✅ 完了 |
-| Step 2 | コンパイルスイッチで切り替え可能に | ✅ 完了 |
-| Step 3 | control_task.cppに統合 | ✅ 完了 |
-| Step 4 | シミュレータで検証 | 🔄 未実施 |
-| Step 5 | 実機テスト | 🔄 未実施 |
-| Step 6 | 旧コード削除（オプション） | 🔄 未実施 |
+| Step 1 | 新アロケーションモジュールを追加（既存と並存） | 完了 |
+| Step 2 | コンパイルスイッチで切り替え可能に | 完了 |
+| Step 3 | control_task.cppに統合 | 完了 |
+| Step 4 | シミュレータで検証 | 未実施 |
+| Step 5 | 実機テスト | 未実施 |
+| Step 6 | 旧コード削除（オプション） | 未実施 |
 
 > **その後の展開:** 実機テスト・移行完了は、`firmware/vehicle_old` 上でのStep 5/6としてではなく、並行して開発されていた新設計ファーム（`vehicle_new`）側で達成された。`vehicle_new` は実機でのPOS_HOLD位置保持検証を経て2026年に `firmware/vehicle`（主力機）へpromotionされ、物理単位ベースの制御アロケーションが `sf_actuator/actuator.cpp` として恒久実装になっている。`firmware/vehicle_old`（旧レイヤード構成）は87フライトの実績を持つ凍結版として保持され、新規開発の対象ではない。
 
@@ -503,18 +503,18 @@ PID出力 [Nm] → ロール/ピッチ/ヨートルク
 
 | ファイル（`firmware/vehicle_old`） | 変更内容 | 状態 |
 |---------|---------|------|
-| `components/sf_algo_control/include/control_allocation.hpp` | 新規作成 | ✅ |
-| `components/sf_algo_control/control_allocation.cpp` | 新規作成 | ✅ |
-| `components/sf_algo_control/include/motor_model.hpp` | 新規作成 | ✅ |
-| `components/sf_algo_control/motor_model.cpp` | 新規作成 | ✅ |
-| `components/sf_algo_control/CMakeLists.txt` | 新規作成 | ✅ |
-| `main/config.hpp` | 物理単位PIDゲイン追加、USE_PHYSICAL_UNITSスイッチ | ✅ |
-| `components/sf_hal_motor/motor_driver.hpp` | setMotorDuties()追加 | ✅ |
-| `components/sf_hal_motor/motor_driver.cpp` | setMotorDuties()実装 | ✅ |
-| `main/rate_controller.hpp` | ControlAllocatorメンバ追加 | ✅ |
-| `main/tasks/control_task.cpp` | ControlAllocator統合、条件コンパイル | ✅ |
-| `main/CMakeLists.txt` | sf_algo_control依存追加 | ✅ |
-| `components/sf_svc_cli/CMakeLists.txt` | sf_algo_control依存追加 | ✅ |
+| `components/sf_algo_control/include/control_allocation.hpp` | 新規作成 | 完了 |
+| `components/sf_algo_control/control_allocation.cpp` | 新規作成 | 完了 |
+| `components/sf_algo_control/include/motor_model.hpp` | 新規作成 | 完了 |
+| `components/sf_algo_control/motor_model.cpp` | 新規作成 | 完了 |
+| `components/sf_algo_control/CMakeLists.txt` | 新規作成 | 完了 |
+| `main/config.hpp` | 物理単位PIDゲイン追加、USE_PHYSICAL_UNITSスイッチ | 完了 |
+| `components/sf_hal_motor/motor_driver.hpp` | setMotorDuties()追加 | 完了 |
+| `components/sf_hal_motor/motor_driver.cpp` | setMotorDuties()実装 | 完了 |
+| `main/rate_controller.hpp` | ControlAllocatorメンバ追加 | 完了 |
+| `main/tasks/control_task.cpp` | ControlAllocator統合、条件コンパイル | 完了 |
+| `main/CMakeLists.txt` | sf_algo_control依存追加 | 完了 |
+| `components/sf_svc_cli/CMakeLists.txt` | sf_algo_control依存追加 | 完了 |
 
 ---
 
@@ -671,7 +671,7 @@ Design gains for physical unit output based on inertia and target bandwidth. In 
 4. Test on hardware
 5. Remove legacy code
 
-**What happened next:** Hardware testing and full migration were not completed as Steps 4-6 above in `firmware/vehicle_old`; instead they were achieved in the parallel clean-slate redesign (`vehicle_new`), which reached real-hardware POS_HOLD validation and was promoted to `firmware/vehicle` (the primary firmware) in 2026, with physical-units control allocation as its permanent `sf_actuator/actuator.cpp` implementation. `firmware/vehicle_old` (the earlier layered design) is retained as a frozen reference with 87 real flights, not a target for new development.
+**What happened next:** Hardware testing and full migration were not completed as Steps 4-6 above in `firmware/vehicle_old`; instead they were achieved in the parallel from-scratch redesign (`vehicle_new`), which reached real-hardware POS_HOLD validation and was promoted to `firmware/vehicle` (the primary firmware) in 2026, with physical-units control allocation as its permanent `sf_actuator/actuator.cpp` implementation. `firmware/vehicle_old` (the earlier layered design) is retained as a frozen reference with 87 real flights, not a target for new development.
 
 ---
 

@@ -21,7 +21,7 @@
 | 観点 | 内容 |
 |------|------|
 | 現状 | `sf app` プロジェクトは例題 09 / 10 の複製で、vehicle 本体とは別の独立した ESP-IDF プロジェクト。例題は vehicle のタスクを起動せず、10 番は合成信号でコントローラだけを回す**ベンチ**。実機で飛ばすには vehicle 本体の `control_task.cpp` を手で 1 行書き換える必要があり、`sf app` も SILS もそれを自動化していない |
-| 何が無いか | (1) vehicle 本体に「ユーザーのコントローラ／推定器／タスク」を差し込む正式な口、(2) 実機ビルドと SILS ビルドの両方に外部ディレクトリ（`firmware/apps/<name>`）を取り込む CMake の口、(3) それを呼ぶ `sf app` / `sf sils` の配線 |
+| 何が無いか | (1) vehicle 本体に「ユーザーのコントローラ／推定器／タスク」を差し込む正式な差し込み点、(2) 実機ビルドと SILS ビルドの両方に外部ディレクトリ（`firmware/apps/<name>`）を取り込む CMake の設定、(3) それを呼ぶ `sf app` / `sf sils` の配線 |
 | 方針 | vehicle 本体に **アプリフック**（`sf::app::start()`、`sf::app::controller()`、`sf::app::estimator()`）を 1 組定義し、`firmware/apps/<name>` をその実装として **vehicle の main コンポーネントに直接コンパイルする**。実機ビルドも SILS の `emu_vehicle` も同じ変数 `SF_APP_DIR` でそのディレクトリを取り込む。L0（workshop）とは並列に共存する層であり、置き換えない |
 | 成果 | `sf app new my_ctrl` → `sf app build my_ctrl`（実機）／ `sf app sils my_ctrl`（SILS）が**同一ソース**を vehicle 本体に組み込んで動かす。Code Identity（実機と SILS で同じコードが動く）を自作プログラムに拡張する |
 | 見積り | Phase 0〜3 で 5〜7 日。Phase 4（書き込み系 API の拡張）は別途設計 |
@@ -29,19 +29,19 @@
 
 ## 1. 何ができていないか（事実）
 
-調査は 2026-09-07 に実施し、行番号はその時点のもの。★は計画立案者が直接コードで再確認した項目。
+調査は 2026-09-07 に実施し、行番号はその時点のもの。「再確認済み」は計画立案者が直接コードで再確認した項目。
 
 ### vehicle ファームウェア層
 
 | 項目 | 現状 | 根拠 |
 |------|------|------|
-| コントローラの選択 ★ | `static sf::PidController controller;` の 1 行で固定。ファクトリ・レジストリ・弱シンボル・マクロは無い | `firmware/vehicle/tasks/control_task.cpp:63` |
-| 推定器の選択 ★ | `createEstimator()` がパラメータ `estimator.type` で ESKF と相補フィルタの**既存 2 実装**から選ぶだけ。ユーザー実装を差し込む口は無い | `firmware/vehicle/tasks/imu_task.cpp:115-129` |
+| コントローラの選択（再確認済み） | `static sf::PidController controller;` の 1 行で固定。ファクトリ・レジストリ・弱シンボル・マクロは無い | `firmware/vehicle/tasks/control_task.cpp:63` |
+| 推定器の選択（再確認済み） | `createEstimator()` がパラメータ `estimator.type` で ESKF と相補フィルタの**既存 2 実装**から選ぶだけ。ユーザー実装を差し込む口は無い | `firmware/vehicle/tasks/imu_task.cpp:115-129` |
 | タスク起動 | `start_all()` は 16 タスクの固定列挙。`app_main()` は 5 フェーズ（NVS → BSP → topics → params → `start_all()`）。ユーザー追加タスクを起動するフックは無い | `firmware/vehicle/tasks/tasks.cpp:42-104`、`firmware/vehicle/main/main.cpp:38-89` |
-| Topic API の範囲 ★ | `sf::api::` は「最新値の読み取り」のみ（`imu_latest()`、`estimate_latest()`、`command_latest()`、`control_latest()`、`motor_latest()`、`power_latest()`、`current_mode()`、`is_armed()`）。アクチュエータ操作・状態要求は「M5 に先送り」と明記 | `firmware/vehicle/components/sf_api/include/sf_api.hpp:24-34, 55-162` |
+| Topic API の範囲（再確認済み） | `sf::api::` は「最新値の読み取り」のみ（`imu_latest()`、`estimate_latest()`、`command_latest()`、`control_latest()`、`motor_latest()`、`power_latest()`、`current_mode()`、`is_armed()`）。アクチュエータ操作・状態要求は「M5 に先送り」と明記 | `firmware/vehicle/components/sf_api/include/sf_api.hpp:24-34, 55-162` |
 | `IController` | 12 メソッド（`compute` / `reset` / `onModeChange` / `onLanding` / `onTakeoff` / `onTakeoffComplete` / `isTakeoffComplete` / `setGuidanceTarget` / `isGuidanceActive` / `startExcitation` / `fetchSysidResult` / `reloadParams`）。実装は `PidController` のみ | `firmware/vehicle/components/sf_controller/include/controller.hpp:56-201` |
 | `IEstimator` | 実装は `EskfEstimator`、`ComplementaryEstimator` | `firmware/vehicle/components/sf_estimator/include/estimator.hpp:54-248` |
-| 外部ディレクトリの取り込み ★ | `EXTRA_COMPONENT_DIRS` は `components` と `../common` の 2 つ固定。`main/CMakeLists.txt` の `REQUIRES` は 27 コンポーネントの静的列挙 | `firmware/vehicle/CMakeLists.txt:13-16`、`firmware/vehicle/main/CMakeLists.txt:21-55` |
+| 外部ディレクトリの取り込み（再確認済み） | `EXTRA_COMPONENT_DIRS` は `components` と `../common` の 2 つ固定。`main/CMakeLists.txt` の `REQUIRES` は 27 コンポーネントの静的列挙 | `firmware/vehicle/CMakeLists.txt:13-16`、`firmware/vehicle/main/CMakeLists.txt:21-55` |
 | 新規 Topic の追加 | `data_types.hpp` → `topics.hpp` → `topics.cpp` → 文書更新、の vehicle 本体編集が前提。外部から追加する経路は無い | `firmware/vehicle/docs/topic_reference.md` §7（335-346 行） |
 
 ### 例題・`sf app` 層
@@ -49,17 +49,17 @@
 | 項目 | 現状 | 根拠 |
 |------|------|------|
 | `sf app` の実体 | `firmware/vehicle/examples/<N>` を `firmware/apps/<name>` に複製し、`EXTRA_COMPONENT_DIRS` を `../../vehicle/components` に向け直すだけ。`build` / `flash` は `sf build apps/<name>` / `sf flash apps/<name>` への委譲。SILS には触れない | `lib/sfcli/commands/app.py:238-268, 397-425` |
-| 09_topic_api_hello | vehicle のタスクを起動せず、`internal_sensor_feed.cpp` が自前で BMI270 を読み相補フィルタで `estimate_state` を publish する独立プロジェクト（README で「L2 の下ごしらえ」と明記） | `firmware/vehicle/examples/09_topic_api_hello/main/main.cpp:75-131` |
+| 09_topic_api_hello | vehicle のタスクを起動せず、`internal_sensor_feed.cpp` が自前で BMI270 を読み相補フィルタで `estimate_state` を publish する独立プロジェクト（README で「L2 相当の準備用コード」と明記） | `firmware/vehicle/examples/09_topic_api_hello/main/main.cpp:75-131` |
 | 10_custom_controller | `LearnerController` は `IController` を実装しているが、`main.cpp` は合成サイン波に対して単体で回すベンチ。README §8 が「実機で飛ばすレシピ」として、新コンポーネント化 → `main/CMakeLists.txt` の `REQUIRES` 追加 → `control_task.cpp` に include 追加 → 63 行目を `static sf::LearnerController controller;` に書き換え → `sf build vehicle` と SILS 再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、を**手作業**で示す | `firmware/vehicle/examples/10_custom_controller/README.md`（§2、§8） |
 | 設計原則との関係 | 例題集は「単独でビルド・実行可能（vehicle 全体のビルド不要）」を設計原則としており、計画中の L1 例題（`11_pid_single_axis` 〜 `20_pubsub_basics`）も同じ単独ベンチ路線の見積りになっている。vehicle 組み込みを前提とした例題計画は無い | `firmware/vehicle/docs/coding_and_education.md:218-227, 254-284` |
-| 廃止された先行例 | `firmware/my_drone`（2026-03 最終更新）は vehicle のタスクを共有するユーザーファームを試みた形跡があるが、参照するコンポーネント名が現行と異なり、現状はビルドできない可能性が高い（推測） | `firmware/my_drone/main/CMakeLists.txt` |
+| 廃止された先行例 | `firmware/my_drone`（2026-03 最終更新）は vehicle のタスクを共有するユーザーファームを構成しようとした形跡があるが、参照するコンポーネント名が現行と異なり、現状はビルドできない可能性が高い（推測） | `firmware/my_drone/main/CMakeLists.txt` |
 
 ### SILS・sf CLI 層
 
 | 項目 | 現状 | 根拠 |
 |------|------|------|
 | SILS ターゲット | `SILS_TARGETS = ("vehicle", "vehicle_old", "workshop")` 固定。`sf sils scenario --target` は `choices` で `apps/<name>` を引数解析の段階で拒否 | `lib/sfcli/commands/sils.py:122-123, 374` |
-| `emu_vehicle` のソース ★ | `firmware/vehicle` の `main` / `tasks` / `components` を `GLOB_RECURSE` で収集し `docs` / `examples` / `test` / `build` を除外。外部ディレクトリを足す変数は無い | `simulator/sils/CMakeLists.txt:289-293` |
+| `emu_vehicle` のソース（再確認済み） | `firmware/vehicle` の `main` / `tasks` / `components` を `GLOB_RECURSE` で収集し `docs` / `examples` / `test` / `build` を除外。外部ディレクトリを足す変数は無い | `simulator/sils/CMakeLists.txt:289-293` |
 | `sf sils build` の configure | `-D` は `CMAKE_BUILD_TYPE`・コンパイラ・ジェネレータのみ | `sils.py:634-647` |
 | 近い前例 | `emu_workshop` は vehicle のソースから `main.cpp` / `control_task.cpp` / `tasks.cpp` を除き、`firmware/workshop/main/*.cpp` を足す。実機側 `firmware/workshop/main/CMakeLists.txt` も同じ除外をする。「vehicle の main コンポーネントに外部ソースを混ぜる」実働例 | `simulator/sils/CMakeLists.txt:437-511`、`firmware/workshop/main/CMakeLists.txt:30-92` |
 | テスト・CI | apps 向けシナリオ・CI ジョブは無い | `simulator/sils/scenarios/`、`.github/workflows/sils-regression.yml` |
@@ -78,7 +78,7 @@ Phase 0 で確定）。
 | `void sf::app::start()` | 何もしない | トピックを読んで記録・判定・通知するタスクを起動する（`sf::api::*_latest()` を使う） |
 
 - `control_task.cpp:63` と `imu_task.cpp` の `createEstimator()` は、このフックを呼ぶ形に置き換える。
-  現行の手作業レシピ（README §8）を正式な口にするだけで、制御則そのものは変えない。
+  現行の手作業レシピ（README §8）を正式な手順にするだけで、制御則そのものは変えない。
 - `main.cpp` の起動フェーズ末尾で `sf::app::start()` を呼ぶ。
 - 既定実装は `firmware/vehicle/main/app_default.cpp` に置く。
 
@@ -136,7 +136,7 @@ sf app sils my_ctrl
 | 同一ソース | `sf app build` と `sf app sils` が `firmware/apps/my_ctrl/*.cpp` を vehicle 本体の main コンポーネントに組み込む |
 | 既定挙動の維持 | app 無しの vehicle（既定実装）は現行と同じバイナリ挙動。SILS 再確認試験（vehicle / vehicle_old / workshop）に既存動作の破壊が無い |
 | 合格基準 | 既定テンプレート（PID と同等の `IController`）で既存シナリオ `alt_flight`・`acro_flight` が PASS する |
-| 分離 | app ごとに実機・SILS のビルド成果物が分かれ、app の切替でキャッシュ汚染が起きない |
+| 分離 | app ごとに実機・SILS のビルド成果物が分かれ、app の切替でキャッシュに別 app の内容が混入しない |
 | 3 OS | Windows（CMD）/ macOS / Ubuntu で同じコマンドが通る（パスに空白を含む場合を含む） |
 
 ## 4. 実装計画
@@ -195,7 +195,7 @@ sf app sils my_ctrl
 | 推定器差し替えの影響 | 自作推定器が発散した場合の安全装置（現行の ESKF 発散検知は ESKF 専用か） | Phase 0 で `imu_task.cpp` の発散検知の対象を確認し、`IEstimator` 共通の監視に寄せるか判断 |
 | Windows のパス | CMake 変数に空白・バックスラッシュを含む絶対パスを渡す | 実装は `Path.resolve()` で絶対パス化して `-D SF_APP_DIR=...` に渡す（`app.py`/`sils.py`）。**未検証（2026-09-08 時点）**: `windows-e2e.yml` への `sf app` ケース追加はまだ行っていない。Windows 実機・CI での確認が残作業 |
 | 例題の設計原則との整合 | 「単独ビルド可能」原則との例外を文書で明示しないと、後続の例題が再びベンチ路線に戻る | Phase 0 の設計文書更新を先に行う |
-| `firmware/my_drone` の遺物 | 現行構成でビルドできない可能性が高く、読者を混乱させる | 2026-09-12 に main から削除済み（タグ `archive/2026-09-12` で参照可） |
+| `firmware/my_drone` の旧構成の残り | 現行構成でビルドできない可能性が高く、読者を混乱させる | 2026-09-12 に main から削除済み（タグ `archive/2026-09-12` で参照可） |
 
 ## 6. 関連文書
 
@@ -204,7 +204,7 @@ sf app sils my_ctrl
 | `firmware/vehicle/docs/architecture.md` §2.5 | 4 階層アクセス（L0〜L3）の定義。本計画は L1 の入口を定める |
 | `firmware/vehicle/docs/coding_and_education.md` | 例題の設計原則と Level / Tier の分類 |
 | `firmware/vehicle/docs/topic_reference.md` | Topic 一覧と追加手順 |
-| `firmware/vehicle/examples/10_custom_controller/README.md` §8 | 現行の手作業による実機統合手順。本計画で正式な口に置き換える |
+| `firmware/vehicle/examples/10_custom_controller/README.md` §8 | 現行の手作業による実機統合手順。本計画で正式なインタフェースに置き換える |
 | `docs/architecture/simulation-policy.md` | SILS の位置づけと忠実度目標 |
 | `firmware/vehicle/docs/development_roadmap.md` | Code / Param / Model Identity の 3 原則 |
 | `docs/guides/custom_program.md` | 独自プログラム開発入門（利用者向け。本計画の Phase 3 で新方式に更新） |

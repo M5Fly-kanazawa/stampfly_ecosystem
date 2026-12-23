@@ -16,7 +16,7 @@
  *
  * Why a separate estimator: while the downward ToF is silent the ESKF has no altitude observation,
  * and while the ground-contact flag says "on the ground" it pins its vertical velocity to ZERO (the
- * take-off climb below the ToF handoff height). In both cases state.velocity says nothing about a
+ * take-off climb below the ToF handoff height). In both cases state.velocity does not represent a
  * climb that is under way, yet the blind descent has to remove that climb. This estimator keeps its
  * own number, by three rules (up positive, g = 9.80665):
  *   1. At rest on the ground (DISARM, ARMED_GROUND below the take-off thrust): velocity := 0 and the
@@ -37,12 +37,12 @@
  *      impact: kBlindTouchdownAccelG) for kBlindTouchdownSamples consecutive samples, the floor has stopped the craft;
  *      once the reading falls back below the release level the velocity is set to ZERO (a zero-velocity update).
  *      Without it the integral of the impact (clipped by the accelerometer range, noisy) leaves an error of
- *      +0.2 m/s on the ground (SILS noise n2: 22 of 80 runs) which keeps the touchdown detector from seeing "not moving".
+ *      +0.2 m/s on the ground (SILS noise n2: 22 of 80 runs) which keeps the touchdown detector from detecting "not moving".
  * Why not copy the ESKF velocity (reset to it every cycle): right after the
  * ground-to-air handoff the ESKF velocity is wrong for ~1 s (SILS: 0.56 m/s while the craft climbs at
  * 1.27 m/s), and its hover noise is +-0.1-0.2 m/s; the observer keeps the accelerometer's fast part.
  * The error of rule 3 is (offset error) x (time since the last reset): 0.1 m/s^2 for 3 s is 0.3 m/s.
- * That is why the descent without a ToF trusts it for only kVerticalVelocityTrustS after its last reset, never lets the thrust exceed a ceiling below the weight, and keeps the late thrust fall as the last safety
+ * That is why the descent without a ToF uses it for only kVerticalVelocityTrustS after its last reset, never lets the thrust exceed a ceiling below the weight, and keeps the late thrust fall as the last safety
  * (blind_landing.hpp), and why fuseExternalVelocity() exists: the barometer (next stage) feeds its
  * velocity into rule 3 through it, with no change to the callers.
  *
@@ -60,17 +60,17 @@
  *      （オフセット・振動による読みの偏り・ESKF のバイアス誤差）を学習する。
  *   3. それ以外（エピソード中の ToF 出力停止・無効、ESKF の鉛直状態が固定中、または引き継ぎ直後）:
  *      v += (f_raw − g − B) dt。B は固定されたまま: 規則 1・2 が最後に成り立ってからの加速度計の積分。B は生の
- *      加速度計のオフセットなので、エピソード中に ESKF が自分のバイアス推定を動かしても（動く: SILS で降下の
+ *      加速度計のオフセットなので、エピソード中に ESKF が自身のバイアス推定を動かしても（動く: SILS で降下の
  *      最初の 0.6 s に +0.19 m/s^2）積分は動かない。
  *   接触（規則 3 の一部）: 上向きの読みが接触の閾値（接地の衝撃と同じ kBlindTouchdownAccelG）を kBlindTouchdownSamples
  *      サンプル連続で超えたら、床が機体を止めた。読みが解除の水準を下回った時点で速度を「0」にする（ゼロ速度更新）。
  *      無いと、衝撃の積分（加速度計のレンジで頭打ちになり、ノイズも乗る）が地上で +0.2 m/s の誤差を残し、接地検出器が
- *      「動いていない」を見られない（SILS のノイズ n2 で 80 本中 22 本）。
+ *      「動いていない」を検出できない（SILS のノイズ n2 で 80 本中 22 本）。
  * ESKF の速度をそのまま写さない理由（毎周期そのままリセットする方式）: 接地→空中のハンドオフの直後、ESKF の
  * 速度は約 1 s 間違っており（SILS: 機体が 1.27 m/s で上昇中に 0.56 m/s）、ホバーでのノイズも ±0.1〜0.2 m/s
  * ある。オブザーバは加速度計の速い成分を残す。
  * 規則 3 の誤差は（オフセット誤差）×（最後のリセットからの時間）: 0.1 m/s^2 で 3 s なら 0.3 m/s。だから
- * ToF なしの降下はこの値を最後のリセットから kVerticalVelocityTrustS の間だけ信用し、推力を重さ未満の上限で抑え、最後の安全策として推力の後半の低下を残し（blind_landing.hpp）、気圧計（次の段階）が
+ * ToF なしの降下はこの値を最後のリセットから kVerticalVelocityTrustS の間だけ採用し、推力を重さ未満の上限で抑え、最後の安全策として推力の後半の低下を残し（blind_landing.hpp）、気圧計（次の段階）が
  * fuseExternalVelocity() 経由で規則 3 に速度を融合できるようにしてある（呼び出し側は変わらない）。
  *
  * @design detailed_design.md §3.1 — ToF silent: blind descent by vertical-velocity loop [OK]
@@ -151,7 +151,7 @@ public:
             learnOffsetAtRest(in, force_valid);
             return velocity_up_;
         }
-        rest_primed_ = false;   // the next rest seeds the offset afresh / 次の静止でオフセットを取り直す
+        rest_primed_ = false;   // the next rest initializes the offset afresh / 次の静止でオフセットを取り直す
         if (in.eskf_trusted) {   // the contact rule belongs to the integral / 接触の規則は積分に属する
             contact_streak_ = 0;
             contact_        = false;
@@ -173,14 +173,14 @@ public:
     }
 
     /// Set the velocity to the ESKF's at once, when the ESKF has just taken a ToF sample again after a silence episode in flight (the
-    /// estimator re-acquired the altitude, its vertical state is free and it knows the climb rate). The integral of a long episode carries the
+    /// estimator re-acquired the altitude, its vertical state is free and it has the climb rate). The integral of a long episode carries the
     /// whole accelerometer offset error (SILS scenario ceiling_brake_stale_velocity: offset -0.4 m/s^2, 3.7 m/s after 15 s on a craft that was not climbing), and rule 2
     /// would wait kVerticalVelocityHandoffSettleS before it follows the ESKF; for that time every reader of the integral (the ceiling brake, the
-    /// blind descent) would see a stale value. The integral error restarts at zero. The rise is not touched.
+    /// blind descent) would read a stale value. The integral error restarts at zero. The rise is not touched.
     /// ESKF が飛行中の ToF 出力停止のエピソードの後で ToF サンプルを再び取り込んだとき（推定器は高度を取り込み直し、鉛直状態は自由で、上昇率を持っている）、
     /// 速度を ESKF の値へ一度に合わせる。長いエピソードの積分は加速度オフセットの誤差を丸ごと持つ（SILS のシナリオ ceiling_brake_stale_velocity: オフセット −0.4 m/s^2、
     /// 上昇していない機体で 15 s 後に 3.7 m/s）。規則 2 は ESKF に従うまで kVerticalVelocityHandoffSettleS 待つので、その間、積分を読む側
-    /// （天井ブレーキ、ToF なしの降下）は古い値を見る。積分の誤差は 0 から数え直す。上昇量には触れない。
+    /// （天井ブレーキ、ToF なしの降下）は古い値を読む。積分の誤差は 0 から数え直す。上昇量には触れない。
     /// @param eskf_velocity_up ESKF vertical velocity, up positive [m/s]  ESKF の鉛直速度（上が正）[m/s]
     void alignToEskf(float eskf_velocity_up)
     {
@@ -218,15 +218,15 @@ public:
     /// 数え、窓は「早く」開き、支持推力は「低く」しか出ない）。安全判断の判定条件には使わない。
     float riseM() const { return rise_m_; }
     /// Time the value has been an integral since its last reset (rule 1 at rest, or rule 2 following the ESKF) [s]. The
-    /// error of the integral grows with it (offset error x time), so the PI of the descent without a ToF trusts the
+    /// error of the integral grows with it (offset error x time), so the PI of the descent without a ToF uses the
     /// value only while this is below kVerticalVelocityTrustS.
     /// 値が最後のリセット（規則 1 の静止、または規則 2 の ESKF への追従）から積分であり続けた時間 [s]。積分の誤差は
     /// これとともに増える（オフセット誤差 × 時間）ので、ToF なしの降下の PI は、これが kVerticalVelocityTrustS 未満の間
-    /// だけ値を信用する。
+    /// だけ値を採用する。
     float sinceResetS() const { return since_reset_s_; }
     float offsetUp() const { return offset_up_; }                      ///< Accelerometer offset B [m/s^2] / 加速度計のオフセット B
     VerticalVelocitySource source() const { return source_; }          ///< Rule that made it / 値を作った規則
-    float trustedSeconds() const { return trusted_s_; }                ///< Time the ESKF has been trusted [s] / ESKF を信用した時間
+    float trustedSeconds() const { return trusted_s_; }                ///< Time the ESKF has been used [s] / ESKF を採用した時間
 
 private:
     /// Velocity gain of the critically damped 2nd-order observer is 2 / tau (offset gain 1 / tau^2).
@@ -250,7 +250,7 @@ private:
         }
     }
 
-    /// Rule 1: the offset is the low-passed (reading - g); the first sample at rest seeds it.
+    /// Rule 1: the offset is the low-passed (reading - g); the first sample at rest initializes it.
     /// 規則 1: オフセットは（読み − g）のローパス値。静止での最初のサンプルが初期値になる。
     void learnOffsetAtRest(const VerticalVelocityInput& in, bool force_valid)
     {
@@ -269,7 +269,7 @@ private:
     /// 規則 2: 相補オブザーバ（v' = a + (2/tau) e、B' = −(1/tau^2) e）。
     void followEskf(const VerticalVelocityInput& in, float acceleration, bool force_valid)
     {
-        if (!force_valid) {   // no accelerometer: nothing to complement / 加速度計が無い: 補う相手が無い
+        if (!force_valid) {   // no accelerometer: nothing to complement / 加速度計が無い: 補う対象が無い
             velocity_up_ = clampVelocity(in.eskf_velocity_up);
             return;
         }

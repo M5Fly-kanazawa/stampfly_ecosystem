@@ -270,14 +270,14 @@ class WindowedImitationDataset(Dataset):
             # window (dropna(subset=["thrust"])) and we've verified
             # numerically that none of the columns used above contain NaN
             # in the current 5 scenarios -- fail loudly rather than
-            # silently corrupting training if a future scenario violates
+            # corrupting training without a warning if a future scenario violates
             # that assumption (NaN inside a window would poison the
             # recurrent hidden state for every later timestep in that
             # window, which a per-timestep valid_mask cannot fix).
             # 防御的チェック: build_dataset.py は ARM 中の飛行区間に絞って
             # おり、現行5シナリオでは上記の列にNaNが無いことを数値確認済み。
-            # 将来のシナリオがこの前提を破ったら黙らず失敗させる（ウィンドウ
-            # 内のNaNは再帰隠れ状態を通じて以降の全タイムステップを汚染し、
+            # 将来のシナリオがこの前提を破ったらエラーで失敗させる（ウィンドウ
+            # 内のNaNは再帰隠れ状態を通じて以降の全タイムステップに混入し、
             # タイムステップ単位のvalid_maskでは救えないため）。
             if np.isnan(x).any() or np.isnan(y).any():
                 raise ValueError(

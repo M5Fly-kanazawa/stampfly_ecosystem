@@ -24,7 +24,7 @@
  * estimator; it decides whether to use each observation.
  *
  * センサ観測のON/OFFは推定器実装内部でパラメータ制御する。
- * 生データは常に推定器に届き、各観測を使うかは推定器が判断する。
+ * 生データは常に推定器に届き、各観測を使うかはパラメータに従って推定器が決める。
  *
  * @design requirements.md §4 — Component #2: replaceable estimation   [OK]
  * @design requirements.md §10 — Replaceable estimation                [OK]
@@ -44,7 +44,7 @@ namespace sf {
 ///
 /// All estimator implementations (ESKF, EKF, etc.) inherit from this
 /// class and implement the virtual methods. The estimation task calls
-/// these methods; the estimator does not know about FreeRTOS tasks.
+/// these methods; the estimator has no dependency on FreeRTOS tasks.
 ///
 /// 全推定器実装（ESKF、EKF等）はこのクラスを継承し、
 /// 仮想メソッドを実装する。推定タスクがこれらのメソッドを呼ぶ。
@@ -79,7 +79,7 @@ public:
     // (e.g., eskf.use_tof = false → skip ToF update).
     //
     // 各メソッドは生センサデータを受け取る。推定器内部で
-    // パラメータ設定に基づいて使用するか判断する
+    // パラメータ設定に基づいて使用または省略する
     // （例: eskf.use_tof = false → ToF更新をスキップ）。
     //
     // @design detailed_design.md §5 — Sensor observation switch       [OK]
@@ -140,12 +140,12 @@ public:
     ///
     /// While on the ground the only vertical observation (ToF) is invalid below its
     /// minimum range, so the predict-only vertical state would drift (vel_z
-    /// integrates into a pos_z ramp). Clamping pos/vel to zero anchors the estimate
+    /// integrates into a pos_z ramp). Clamping pos/vel to zero fixes the estimate
     /// at the known ground state. Default no-op: estimators that do not track
     /// position (e.g. attitude-only filters) need not implement it.
     /// 接地中は唯一の鉛直観測 ToF が最小レンジ未満で無効なため、予測のみの鉛直状態が
     /// ドリフトする（vel_z が積分され pos_z がランプ）。pos/vel をゼロに固定して既知の
-    /// 地上状態に錨を打つ。既定 no-op: 位置を推定しない推定器（姿勢のみ等）は未実装でよい。
+    /// 地上状態に固定する。既定 no-op: 位置を推定しない推定器（姿勢のみ等）は未実装でよい。
     virtual void holdPositionVelocity() {}
 
     // =========================================================================
@@ -158,11 +158,11 @@ public:
     /// ResumeAttitudeCorrection (FlightState::FLIP onEnter/onExit — StateManager
     /// side, dispatched by ImuTask). Gyro-only prediction stays accurate enough
     /// over the <=0.6s flip window (flip-maneuver-plan.md §3.6), so holding just
-    /// stops the accel/mag observation updates from fighting the maneuver's own
+    /// stops the accel/mag observation updates from conflicting with the maneuver's own
     /// specific-force signature; predict() is UNAFFECTED and keeps running.
     /// Resuming is more than a flag flip: an estimator with an explicit
     /// covariance (ESKF) should also re-inflate the vertical position/velocity
-    /// confidence and give the ToF gate a fresh chance to re-acquire, because
+    /// uncertainty and allow the ToF gate to re-acquire, because
     /// altitude can have drifted out of gate range while corrections were held
     /// (flip-maneuver-plan.md §3.6, "ToFの絶対イノベーション判定"). Default no-op
     /// for estimators without an accel/mag attitude correction to hold (e.g. the
@@ -175,7 +175,7 @@ public:
     /// （flip-maneuver-plan.md §3.6）ため、ホールドは加速度/磁気の観測更新が
     /// マニューバ自身の比力（specific force）と衝突するのを止めるだけ。predict()
     /// は影響を受けず動き続ける。再開は単なるフラグ反転ではない: 明示的な共分散を
-    /// 持つ推定器（ESKF）は、ホールド中に鉛直位置・速度の自信が実際のずれより
+    /// 持つ推定器（ESKF）は、ホールド中に鉛直位置・速度の信頼度が実際のずれより
     /// 高いまま残る（＝共分散を再膨張すべき）ことと、高度が ToF 判定の範囲外へ
     /// ドリフトしている可能性（＝ToF 判定に再取り込みの猶予を与えるべきこと）にも
     /// 対応する（flip-maneuver-plan.md §3.6「ToFの絶対イノベーション判定」）。
@@ -197,13 +197,13 @@ public:
     /// Re-acquire the vertical channel from the ToF: the estimator may hold an altitude that is
     /// metres off (position/velocity pinned or integrated blind while the ToF was silent), and its
     /// innovation gate would reject the very samples that correct it. Inflate the vertical
-    /// confidence and lift the ToF innovation gate for the next accepted sample. It is the SAME
+    /// uncertainty (covariance) and lift the ToF innovation gate for the next accepted sample. It is the SAME
     /// mechanism the end of a flip uses (holdAttitudeCorrection(false)); there is one
     /// implementation, not a parallel one. Called by ImuTask before the first valid ToF sample
     /// after a loss. Default no-op for estimators without an innovation gate.
     /// 鉛直チャネルを ToF から取り込み直す: 推定器は数 m ずれた高度を保持しているかもしれず（ToF の
     /// 出力停止中に位置・速度が固定された、または ToF なしで積分された）、そのイノベーション判定は
-    /// 直すはずのサンプルをまさに棄却する。鉛直の自信を広げ、次に採用するサンプルだけ ToF の
+    /// 直すはずのサンプルをまさに棄却する。鉛直の不確かさ（共分散）を広げ、次に採用するサンプルだけ ToF の
     /// イノベーション判定を外す。宙返りの終わり（holdAttitudeCorrection(false)）と「同じ」仕組みで、
     /// 実装は 1 つ（並列に作らない）。喪失後の最初の有効な ToF サンプルの前に ImuTask が呼ぶ。
     /// イノベーション判定を持たない推定器では既定で何もしない。
@@ -213,10 +213,10 @@ public:
 
     /// What happened to the last ToF sample passed to updateTof(): adopted or not, and how far the
     /// estimate was from it. Default: every valid sample is adopted with a zero innovation (an
-    /// estimator without an innovation gate trusts the ToF as it comes).
+    /// estimator without an innovation gate uses the ToF as it comes).
     /// 直近に updateTof() へ渡した ToF サンプルがどうなったか: 採用されたか、推定がどれだけ離れて
     /// いたか。既定: 有効なサンプルは全て、イノベーション 0 で採用（イノベーション判定を持たない
-    /// 推定器は ToF をそのまま信用する）。
+    /// 推定器は ToF をそのまま採用する）。
     virtual ToFObservation lastToFObservation() const { return ToFObservation{true, 0.0f}; }
 
     // =========================================================================
@@ -224,21 +224,21 @@ public:
     // キャリブレーション
     // =========================================================================
 
-    /// Seed the estimator with boot-calibration biases measured at rest (gyro and
+    /// Initialize the estimator with boot-calibration biases measured at rest (gyro and
     /// accel offsets, body frame, gravity already removed). Called ONCE on the ground
     /// before flight so the filter starts at the true bias instead of converging from
     /// zero during the critical takeoff transient — an uncalibrated accel bias is the
     /// documented ESKF attitude-loop destabilizer.
     ///
-    /// Default no-op so an estimator that does not seed bias (e.g. an attitude-only
+    /// Default no-op so an estimator that does not initialize bias (e.g. an attitude-only
     /// complementary filter) need not implement it. NOTE: a full reset() zeros the
     /// bias, so if a future onEnter(ARMED_GROUND) wires an ESKF reset, the calibration
     /// must be re-applied AFTER that reset.
     ///
     /// 静止で測った起動校正バイアス（機体系のジャイロ/加速度オフセット、重力は除去済み）を
-    /// 推定器に種付けする。飛行前に地上で1回呼び、フィルタがゼロから収束する代わりに真の
+    /// 推定器の初期値として設定する。飛行前に地上で1回呼び、フィルタがゼロから収束する代わりに真の
     /// バイアスから始められるようにする（離陸過渡で未校正の加速度バイアスは ESKF 姿勢ループを
-    /// 不安定化させる既知の要因）。既定 no-op: バイアスを種付けしない推定器（姿勢のみの相補
+    /// 不安定化させる既知の要因）。既定 no-op: バイアスの初期値を設定しない推定器（姿勢のみの相補
     /// フィルタ等）は未実装でよい。注意: full reset() はバイアスをゼロ化するため、将来
     /// onEnter(ARMED_GROUND) で ESKF reset を配線したら、その後に校正を再適用すること。
     ///

@@ -21,7 +21,7 @@
  * 本ファイルの Tier 対応: app_main() の ">>> L1 TOPIC API LESSON <<<" バナーより
  * 下（と printRollPitchYaw()）が Tier L1。バナーより上と internal_sensor_feed.cpp
  * は、L1 コードに読ませる本物のデータを用意するためだけに存在する Tier L2 の
- * 下ごしらえ — internal_sensor_feed.hpp と README.md「この例がどう組み立てられて
+ * 準備処理 — internal_sensor_feed.hpp と README.md「この例がどう組み立てられて
  * いるか」を参照。
  *
  * Hardware: StampFly — BMI270 on SPI2 (same wiring as examples/04_read_imu)
@@ -94,7 +94,7 @@ extern "C" void app_main(void)
     uint32_t cycle_count = 0;
     while (true) {
         // Boilerplate: keep estimate_state fresh (Tier L2 — see file banner).
-        // 下ごしらえ: estimate_state を最新に保つ（Tier L2 — ファイル冒頭のバナー参照）。
+        // 準備処理: estimate_state を最新に保つ（Tier L2 — ファイル冒頭のバナー参照）。
         internal_feed::step(config::kSensorFeedPeriodSeconds);
 
         // =====================================================================

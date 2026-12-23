@@ -46,10 +46,10 @@
 # one-step difference (rate.yaw.td=0.01, filter eta=0.125, dt=2.5 ms ->
 # alpha=1) and resonates with the SILS plant's rotor-inertia reaction
 # torque (Jmp*omega_dot in plant.cpp): the flip's Recover->split motor step
-# is enough of a yaw kick to start a self-sustaining 200 Hz (Nyquist) limit
+# is enough of a yaw disturbance to start a self-sustaining 200 Hz (Nyquist) limit
 # cycle — torque_yaw alternates +/-1.226 mNm every control step, the
 # diagonal motor pairs alternate 1.00/0.41 duty, and once the settle-window
-# yaw cap (0.3 mNm) lifts the clipped collective thrust starves lift (see
+# yaw cap (0.3 mNm) lifts the clipped collective thrust leaves too little lift (see
 # rc_flip.expect's Forward-window metric comment for the measured numbers).
 # This keeps perturbing v_h past the settle window, so a second PITCH flip
 # stays NotSteady (C4) no matter how long the wait is. `--param
@@ -119,7 +119,7 @@
 # docs/architecture/simulation-policy.md バックログ #16 として追跡 —
 # 原因#1 の帰結であり独立した宙返りの不具合ではない）: 水平方向に並進した
 # まま着陸する（原因#1）ことで、接地時の跳ね（60-100°/s の機体角速度）が
-# 接地中の ESKF を直撃し、推定姿勢が数度水平からずれた後 まったく一定の
+# 接地中の ESKF に直接影響し、推定姿勢が数度水平からずれた後 まったく一定の
 # まま（漂流ではなく固着）地上滞在の残り時間ずっと変化しない — 静止中の
 # 加速度計による姿勢補正が再収束しない。次の自動離陸はこの固着した誤った
 # 推定値に合わせて水平化するため、機体は実際には傾いている。SILS プラント

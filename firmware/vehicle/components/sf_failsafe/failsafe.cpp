@@ -55,11 +55,11 @@ static void raiseAlert(AlertType type, AlertSeverity severity)
 // enforceCriticalBelowLow — keep critical_battery_v strictly below low_battery_v.
 // Both are user parameters with overlapping ranges (low 2.8-4.2 V, critical 2.5-3.5 V), so a
 // misordered pair is possible. With critical >= low the WARNING stage is never reached and the
-// EMERGENCY would re-fire around the threshold. Critical (the safety net) is the one lowered.
+// EMERGENCY would re-fire around the threshold. Critical (the last protection) is the one lowered.
 // enforceCriticalBelowLow — critical_battery_v を low_battery_v より厳密に下に保つ。
 // どちらもユーザーのパラメータで範囲が重なる（low 2.8〜4.2 V、critical 2.5〜3.5 V）ので、
 // 逆順の組が起こりうる。critical >= low だと WARNING の段階に入れず、EMERGENCY が閾値の
-// まわりで再発報する。下げるのは critical（安全網）の側。
+// まわりで再発報する。下げるのは critical（最後の保護）の側。
 // -----------------------------------------------------------------------------
 static void enforceCriticalBelowLow(FailsafeConfig& config)
 {
@@ -139,8 +139,8 @@ void Failsafe::update()
 // the time since the last NEW setpoint (stamp changed), not the stamp itself.
 // setpoint の時刻印は comm.cpp（別タスク）が書く uint32 マイクロ秒（71.6 分で巻き戻る）。単純な
 // (now - stamp) は 2 通りに誤る: こちらの now より数 us 「新しい」時刻印は ~4.29e9 に桁あふれ
-// して COMM_LOST を誤発報し、35.8 分・71.6 分を超える本物の途絶は小さな経過に戻って解除して
-// しまう。sf::SilenceWatch は新しい setpoint の経過を符号付きで取り、停止時間を飽和させるので、
+// して COMM_LOST を誤発報し、35.8 分・71.6 分を超える本物の途絶は小さな経過に戻って解除される。
+// sf::SilenceWatch は新しい setpoint の経過を符号付きで取り、停止時間を飽和させるので、
 // どちらも起きない（sensor_freshness.hpp）。監視器の時間は時刻印そのものでなく、最後の
 // 「新しい」setpoint（時刻印が変化）からの経過。
 // -----------------------------------------------------------------------------
@@ -212,7 +212,7 @@ void Failsafe::raiseCommLost(uint32_t age_ms)
 // Same shape as the comm-loss failsafe: Failsafe DETECTS (here, on the 10 Hz PowerTask tick),
 // StateManager DECIDES and transitions (R16, INV-3). Two outputs:
 //  - failsafe_status.tof_silent: the standing LEVEL, published every update, read by the
-//    StateManager pre-arm / mode gates, ImuTask (do not trust the frozen ground-contact flag) and
+//    StateManager pre-arm / mode gates, ImuTask (do not use the frozen ground-contact flag) and
 //    ControlTask (blind landing).
 //  - AlertType::TOF_SILENT: the EVENT, raised while ARMED — immediately at the first armed
 //    update and then re-raised about once a second (level semantics, like COMM_LOST), so an alert
@@ -221,12 +221,12 @@ void Failsafe::raiseCommLost(uint32_t age_ms)
 // A single "out of range" sample is NOT silence: the sample stamp is what is watched. Only invalid
 // samples for kTofInvalidPersistUs WHILE FLYING (tof_health.invalid_stuck) are an episode, and the
 // episode does not end when samples return but when the estimator has re-acquired the ToF
-// (tof_health.altitude_reliable): a sample that merely arrives proves nothing.
+// (tof_health.altitude_reliable): a sample that merely arrives does not end the episode.
 // A sensor that has never produced a sample (stamp 0 since boot) counts as silent.
 // 通信断のフェイルセーフと同じ形: Failsafe が「検出」（ここ、PowerTask の 10 Hz ティック）し、
 // StateManager が「判断」して遷移する（R16、INV-3）。出力は 2 つ:
 //  - failsafe_status.tof_silent: 継続状態（レベル）。毎回発行し、StateManager の ARM 前・モード判定、
-//    ImuTask（固定されたままの接地フラグを信用しない）、ControlTask（ToF なしの着陸）が読む。
+//    ImuTask（固定されたままの接地フラグを採用しない）、ControlTask（ToF なしの着陸）が読む。
 //  - AlertType::TOF_SILENT: イベント。ARM 中だけ発報 — ARM 中の最初の更新で即座に、以後は約 1 秒ごとに
 //    再発報（COMM_LOST と同じレベル意味論）するので、無視する状態（FLIP）で消費されても失われない。
 //    DISARM 中はすることが無いのでアラートを出さない（ToF が動かない機体で毎秒ログが埋まるため）。
@@ -242,14 +242,14 @@ void Failsafe::raiseCommLost(uint32_t age_ms)
 void Failsafe::checkTofSilence()
 {
     // The stamp ImuTask put in sensor_snapshot when it last consumed a ToF sample. Observed on
-    // EVERY update, every flight state, so the watch never sees a long gap (sensor_freshness.hpp).
+    // EVERY update, every flight state, so the watch never has a long gap (sensor_freshness.hpp).
     // ImuTask が最後に ToF サンプルを消費したときに sensor_snapshot へ入れた時刻印。毎回の更新で・
-    // 全飛行状態で観測するので、監視器が長い空きを見ることはない（sensor_freshness.hpp）。
+    // 全飛行状態で観測するので、監視器に長い空きが生じることはない（sensor_freshness.hpp）。
     const uint32_t now = static_cast<uint32_t>(esp_timer_get_time());
     tof_watch_.observe(now, sensor_snapshot.latest().tof_timestamp);
     const bool no_new_sample = !tof_watch_.hasSeenSample() || tof_watch_.isSilent(limits::kTofSilenceUs);
 
-    // What the estimator side knows (ImuTask, tof_health): invalid samples only while flying, and
+    // What the estimator side holds (ImuTask, tof_health): invalid samples only while flying, and
     // whether the estimator has re-acquired the ToF. The episode lasts until it has.
     // 推定器側が持っていること（ImuTask、tof_health）: 飛行中に無効サンプルだけが続くか、推定器が ToF を
     // 取り込み直したか。エピソードは取り込み直すまで続く。

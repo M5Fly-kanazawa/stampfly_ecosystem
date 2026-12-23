@@ -36,8 +36,8 @@ angle = alpha * (angle + gyro * dt) + (1 - alpha) * accel_angle
 
 | Parameter | Value | Meaning |
 |-----------|-------|---------|
-| `alpha` | 0.98 | Trust gyro 98% (short-term accuracy) |
-| `1 - alpha` | 0.02 | Trust accelerometer 2% (long-term correction) |
+| `alpha` | 0.98 | Weight gyro 98% (short-term accuracy) |
+| `1 - alpha` | 0.02 | Weight accelerometer 2% (long-term correction) |
 
 ### Block Diagram / ブロック図
 ```
@@ -119,7 +119,7 @@ ws::print(">eskf_pitch:%.2f", eskf_pitch * 57.3f);
 7. View telemetry: `sf monitor` + Teleplot
 
 ## Challenge / チャレンジ
-- Try alpha = 0.5 (equal trust) and observe the noise
+- Try alpha = 0.5 (equal weight) and observe the noise
 - Shake the drone rapidly and see which estimate is more stable
 - Why does the complementary filter not estimate yaw? (Hint: gravity is vertical)
 

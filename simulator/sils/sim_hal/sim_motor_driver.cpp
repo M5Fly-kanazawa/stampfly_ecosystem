@@ -55,7 +55,7 @@ esp_err_t MotorDriver::init(const Config& config)
 // topic, not from the HAL. Defined only because Actuator::update() references it
 // (guarded by isInitialized(), so it is never actually called on the host).
 // setMotorDuties — host では何もしない。Plant はトピックから duty を読む。
-// Actuator::update() が参照するため定義のみ置く（isInitialized() で守られ host では
+// Actuator::update() が参照するため定義のみ置く（isInitialized() でガードされ host では
 // 呼ばれない）。
 void MotorDriver::setMotorDuties(const float duties[4])
 {

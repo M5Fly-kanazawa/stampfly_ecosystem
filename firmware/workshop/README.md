@@ -16,8 +16,8 @@ firmware/workshop/
 ├── sdkconfig.defaults          # ESP32-S3 設定（vehicle から流用）
 ├── partitions.csv              # パーティションテーブル
 ├── main/
-│   ├── workshop_api.hpp        # ★ 学生向け簡易 API（これだけ読めばOK）
-│   ├── user_code.cpp           # ★ 学生が編集するファイル（sf lesson switch で差替え）
+│   ├── workshop_api.hpp        # 学生向け簡易 API（これだけ読めばOK）
+│   ├── user_code.cpp           # 学生が編集するファイル（sf lesson switch で差替え）
 │   ├── workshop_main.cpp       # タスク起動（触らない）
 │   ├── workshop_task.cpp       # 400Hz ループ実行（触らない）
 │   ├── workshop_api.cpp        # ws:: API 実装（触らない）
@@ -181,14 +181,14 @@ Workshop は vehicle の `StateTask`・`ImuTask`・`Failsafe`（ToF の出力が
 
 | 場面 | Workshop での挙動 |
 |------|------------------|
-| 地上（ARM 前） | **ARM を拒否する**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF が 1 s 生存）まで拒否が続くので、復帰後も約 1 s 待つ |
+| 地上（ARM 前） | **ARM を受け付けない**（ACRO を含む全モード。`ws::is_armed()` は偽のまま）。ToF が戻っても、推定器が取り込み直す（連続 10 サンプルが採用され、ToF のサンプルが 1 s 途切れずに届く）まで ARM を受け付けない状態が続くので、復帰後も約 1 s 待つ |
 | ARM 中・地上（ARMED_GROUND） | 自動で DISARM（モータ停止） |
 | 飛行中・ACRO / STABILIZE（既定） | **強制着陸しない**。LED と音で警告するだけで、学習者のコード（`loop_400Hz()`）はそのまま動き続ける |
 | 飛行中・ALT_HOLD / POS_HOLD（送信機のモードスイッチ） | LANDING に入り、**モータを止める**（下記） |
 
 ### Workshop にないもの
 
-- **ToF なし降下がない。** vehicle は ToF が止まった ALT_HOLD / POS_HOLD で、加速度計だけを頼りに重さ未満の推力で降りる（自動着陸）。Workshop には制御器（`PidController`）がなく、学習者のコードがモータを駆動するので、その降下則は使えない。LANDING に入ると `WorkshopControlTask` が**モータを止める**（自由落下）。ALT_HOLD / POS_HOLD は Workshop では高度を保つ機能を持たない（学習者のコードが推力を決める）ので、ToF が故障する可能性のある場所では ACRO / STABILIZE で飛ばすこと。
+- **ToF なし降下がない。** vehicle は ToF が止まった ALT_HOLD / POS_HOLD で、加速度計だけを使って重さ未満の推力で降りる（自動着陸）。Workshop には制御器（`PidController`）がなく、学習者のコードがモータを駆動するので、その降下則は使えない。LANDING に入ると `WorkshopControlTask` が**モータを止める**（自由落下）。ALT_HOLD / POS_HOLD は Workshop では高度を保つ機能を持たない（学習者のコードが推力を決める）ので、ToF が故障する可能性のある場所では ACRO / STABILIZE で飛ばすこと。
 - **`controller_status` を出さない。** vehicle の制御器は、上昇量の推定（加速度の積分）などを `controller_status` に出し、`ImuTask` の ToF 健全性の判定が使う。Workshop はこれを出さないので上昇量は常に 0 と読まれ、**離陸中（TAKEOFF）の無効サンプルは TAKEOFF に入ってから 2 s 後にしか数えられない**（vehicle は上昇が 5 cm に達した 0.15 s 後）。つまり、離陸中に ToF が無効のままでも、判定が出るまでに最大で約 2.15 s かかる。FLYING に入った後は vehicle と同じ（0.5 s）。
 - 高度センサの値 `ws::tof_bottom()` / `ws::estimated_altitude()` は、ToF が止まっている間は古い値のまま、または無効な値になる。レッスンのコードで高度を使うときは、無効な値（範囲外）を前提にすること。
 
@@ -259,10 +259,10 @@ sf competition hover-time / score
 |---------|-----|
 | Build error | Clean build with `sf lesson build -c` |
 | Port not found | Check the USB cable, diagnose with `sf doctor` |
-| Motors do not spin | Check the ARM state (`ws::is_armed()`); also see chapter 7 (a silent ToF refuses ARM) |
+| Motors do not spin | Check the ARM state (`ws::is_armed()`); also see chapter 7 (ARM is refused while the ToF output has stopped) |
 | No telemetry | Check that you are connected to the WiFi AP |
 
-## 7. Behaviour when the downward ToF goes silent
+## 7. Behaviour when the downward ToF output stops
 
 ### What applies
 
@@ -270,7 +270,7 @@ Workshop reuses vehicle's `StateTask`, `ImuTask` and `Failsafe` (the judgement t
 
 | Situation | Behaviour in Workshop |
 |-----------|-----------------------|
-| On the ground (before ARM) | **ARM is refused** (every mode, ACRO included; `ws::is_armed()` stays false). The refusal lasts until the estimator has re-acquired the ToF (10 consecutive samples adopted and the ToF alive for 1 s), so wait about 1 s after it returns |
+| On the ground (before ARM) | **ARM is refused** (every mode, ACRO included; `ws::is_armed()` stays false). The refusal lasts until the estimator has re-acquired the ToF (10 consecutive samples adopted and ToF samples arriving without a break for 1 s), so wait about 1 s after it returns |
 | Armed on the ground (ARMED_GROUND) | Automatic DISARM (motors stop) |
 | In flight, ACRO / STABILIZE (default) | **No forced landing.** Only a LED and tone warning; the learner code (`loop_400Hz()`) keeps running |
 | In flight, ALT_HOLD / POS_HOLD (transmitter mode switch) | LANDING is entered and the **motors are stopped** (below) |

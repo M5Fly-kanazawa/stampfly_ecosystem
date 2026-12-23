@@ -234,11 +234,11 @@ def make_run_args(**overrides) -> argparse.Namespace:
     Single source of truth for the defaults consumed by run() (and the
     helpers it dispatches to: _flash_legacy(), _launch_gui()), so callers
     that delegate to this module (e.g. `sf lesson flash`) do not need to
-    hand-assemble a Namespace and silently drift out of sync when run()
+    hand-assemble a Namespace and drift out of sync without a warning when run()
     grows a new attribute. Defaults mirror register()'s argparse defaults.
 
     This replaces the previous pattern where each delegating command built
-    its own ad-hoc Namespace and forgot to add new attributes (e.g. --gui
+    its own ad-hoc Namespace and did not include new attributes (e.g. --gui
     added in 7022efc broke `sf lesson flash` because its hand-built
     Namespace lacked a `gui` attribute).
 
@@ -264,9 +264,9 @@ def make_run_args(**overrides) -> argparse.Namespace:
         monitor=False,
         gui=False,
     )
-    # Reject unknown keys so a typo fails loudly instead of silently
-    # leaving the real attribute at its default.
-    # 未知のキーは即エラーにする。タイポが黙って無視され、本来の属性が
+    # Reject unknown keys so a typo raises an error instead of being
+    # ignored and leaving the real attribute at its default.
+    # 未知のキーは即エラーにする。タイポが何も出力されずに無視され、本来の属性が
     # デフォルトのまま残る事故を防ぐ。
     unknown = set(overrides) - set(defaults)
     if unknown:

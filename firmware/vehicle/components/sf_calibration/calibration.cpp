@@ -118,7 +118,7 @@ bool CalibrationMgr::updateStillness(const float gyro[3], const float accel[3])
     // Prime the EMAs with the first sample so the gate has no artificial
     // zero-start transient (a zero start would fake "still" at boot).
     // 初サンプルでEMAを初期化し、ゼロ始まりの偽過渡を作らない（ゼロ始まりは起動時に
-    // 偽の「静止」を見せてしまう）。
+    // 偽の「静止」を示す）。
     if (!ema_primed_) {
         gyro_mag_ema_   = gyro_mag;
         accel_norm_ema_ = accel_norm;
@@ -219,11 +219,11 @@ float CalibrationMgr::meanAccelTiltDeg() const
 bool CalibrationMgr::isWindowAcceptable()
 {
     // The EMA gate can miss slow, smooth motion (e.g. a gentle hand sway), but that
-    // motion leaves a variance fingerprint over the whole window. Variance is
+    // motion shows up in the variance over the whole window. Variance is
     // bias-insensitive (computed around the window's own mean), so it judges precisely
     // even though the sensor offsets are not yet known.
     // EMA 判定はゆっくり滑らかな動き（手のゆったりした揺れ等）を見逃しうるが、その動きは
-    // 窓全体の分散に痕跡を残す。分散は窓自身の平均まわりで計算されバイアス不感のため、
+    // 窓全体の分散に現れる。分散は窓自身の平均まわりで計算されバイアス不感のため、
     // センサオフセット未知でも精密に判定できる。
     const float gyro_var  = windowVariance(gyro_sum_,  gyro_sq_sum_,  sample_count_);
     const float accel_var = windowVariance(accel_sum_, accel_sq_sum_, sample_count_);

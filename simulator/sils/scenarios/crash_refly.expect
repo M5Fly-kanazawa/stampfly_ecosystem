@@ -1,4 +1,4 @@
-# crash_refly.expect — Phase-8 ★robust re-flight capstone gate.
+# crash_refly.expect — Phase-8 robust re-flight integration check.
 # G1 state-machine chain (logs + order) + G3 physical-truth milestones (numbers from
 # the run's flight-log bundle — truth.csv/attitude.csv/...). Proves the full re-fly readiness chain: hover → crash + auto-DISARM →
 # physical handling (lift/right/carry/place) → re-calibrate → re-ARM → re-takeoff →
@@ -7,7 +7,7 @@
 # Timeline (absolute s): hover D 8.5–11.5, crash 11.5, on-ground 12–14, handle K 14–17.6
 # (carry alt 0.40), re-calib dwell to ~24, re-takeoff N 25–27.5, recovered hover O 27.5–32.5.
 #
-# crash_refly.expect — Phase-8 ★ロバスト再飛行キャップストーン判定。G1 状態機械の連鎖
+# crash_refly.expect — Phase-8 ロバスト再飛行の総合判定。G1 状態機械の連鎖
 # （ログ＋順序）＋ G3 物理真値マイルストーン（実行結果のフライトログ一式 truth.csv/attitude.csv 等の数値）。再飛行 readiness の
 # 全鎖を実証: ホバー→墜落＋自動DISARM→物理ハンドリング（持上げ/正立/運搬/設置）→再校正→
 # 再ARM→再離陸→水平回復ホバー。

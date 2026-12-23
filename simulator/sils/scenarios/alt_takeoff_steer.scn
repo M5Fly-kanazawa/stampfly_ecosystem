@@ -3,7 +3,7 @@
 #
 # Design: the auto-takeoff is auto-VERTICAL ONLY — the controller
 # climbs to 0.5 m, but the PILOT keeps full attitude control in every phase, exactly as in
-# flight. A level-attitude hold in TakeoffClimb (roll/pitch dead) would dead-stick
+# flight. A level-attitude hold in TakeoffClimb (roll/pitch inputs ignored) would dead-stick
 # the sticks if the craft stayed in that phase (a bug found in flight test), so attitude is never
 # locked out: roll the stick DURING the climb and the craft tilts (and still climbs to 0.5 m).
 #   C0: ARM in ALT_HOLD, stick still centred — a short head start so the auto-vertical loop
@@ -30,9 +30,9 @@
    # the auto-vertical has margin for the same tilt disturbance, and after centring the craft recovers to 0.5 m and
    # settles (measured: [14.5,15.5] alt_mean=0.588).
    # C0: ARM 後 2.0 s は中立スティックのままにしてからロールを当てる。ARM 直後(climb=0)にロールを当てると、
-   # 傾き分の垂直推力損失を ALT_HOLD が取り戻す前に評価窓へ入ってしまい（ホバー duty=0.7245）、alt_mean が
+   # 傾き分の垂直推力損失を ALT_HOLD が取り戻す前に評価窓へ入り（ホバー duty=0.7245）、alt_mean が
    # 目標未達のまま沈下し続ける(頭出しなしの実測: [12.5,13.5]で alt_mean=0.296、0.43m 止まりで沈下)。
-   # 2.0s の頭出しで上昇に助走を付けると、同じ傾き外乱でも自動垂直側に余裕が生まれ、
+   # 2.0s の頭出しで上昇を先に始めておくと、同じ傾き外乱でも自動垂直側に余裕ができ、
    # centre後は0.5mへ回復・整定する(実測: [14.5,15.5]でalt_mean=0.588)。
    +    rc   2048  2048   2048    2048  1     2000      50        1              # C0: ARM in ALT_HOLD, stick centred — let the climb get a head start
    +    rc   2048  2700   2048    2048  1     3000      50        1              # C: roll RIGHT → tilt DURING the auto-takeoff climb

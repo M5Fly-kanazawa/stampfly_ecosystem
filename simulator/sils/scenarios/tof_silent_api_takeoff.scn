@@ -1,4 +1,4 @@
-# tof_silent_api_takeoff.scn — API takeoff (POS_HOLD), ToF goes silent: guard against the in-flight failure
+# tof_silent_api_takeoff.scn — API takeoff (POS_HOLD), ToF stops sending: guard against the in-flight failure
 #                              API 離陸（POS_HOLD）の最中に ToF が出力停止: 実機飛行で見つかった不具合の再発防止試験
 #
 # The failure chain found in flight: the Tello-style `takeoff` verb (ground mode change to POS_HOLD ->

@@ -25,9 +25,9 @@
  * while accelerating. Before the window (take-off not yet made) the estimate is used, lowered further
  * (kBlindUncalibratedFrac), and the thrust ceiling follows the support thrust.
  * Thrust ceiling (blindThrustCeiling): kNoTofThrustCapRatio x support thrust, below the weight: the descent
- * without a ToF cannot climb, whatever the velocity estimate says.
+ * without a ToF cannot climb, whatever the velocity estimate is.
  * Late fall (blindLandingLateFactor): the thrust factor that starts falling after kBlindLandingLateStartS and reaches
- * zero at kBlindLandingLateStartS + 1 / kBlindLandingLateRampPerS, whatever the velocity estimate says: the last
+ * zero at kBlindLandingLateStartS + 1 / kBlindLandingLateRampPerS, whatever the velocity estimate is: the last
  * safety when the integrated velocity has drifted.
  *
  * 支持推力（SupportThrustFilter、blindLandingStartThrust）: 機体を支えていた指令推力を加速度計（測るのは
@@ -94,7 +94,7 @@ inline bool upwardSpecificForceValid(float upward_specific_force)
  *        機体が床を離れた後の「ホバー近傍」のサンプルでの、指令推力と上向きの加速度計の測定値の平均（支持推力はその商 × g）
  *
  * Nothing is averaged before the craft leaves the floor (the floor carries part of the weight: the reading is about g while the
- * thrust rises). It has left when the healthy ToF says it is airborne, or the estimated rise since rest reaches kSupportLeaveRiseM,
+ * thrust rises). It has left when the healthy ToF reports it is airborne, or the estimated rise since rest reaches kSupportLeaveRiseM,
  * or the low-passed excess of the reading over g reaches kSupportLeaveExcessMps2 (the last two are accelerometer integrals / readings:
  * an offset error can hide a gentle take-off from them, SILS: rise -1.9 m after +0.2 m/s^2 from the take-off). This verdict only OPENS THE WINDOW
  * and is not a safety gate (nobody asks "has it left the floor?" of it): a window that opens too early averages floor samples (reading g, a small thrust), so the support
@@ -102,12 +102,12 @@ inline bool upwardSpecificForceValid(float upward_specific_force)
  * estimate in force (also the safe side). After that only the samples whose low-passed reading is within
  * kSupportHoverBandFrac x g of g enter the means: there the thrust is the weight, so the quotient is the hover thrust
  * and the nonlinearity of the thrust against the command (SILS: the quotient is 12 % high in a climb of +0.2 g) does not
- * matter. The means are plain means over the first kBlindThrustFilterTauS of such samples (equal weights: no seed noise), then a
+ * matter. The means are plain means over the first kBlindThrustFilterTauS of such samples (equal weights: no initial-value noise), then a
  * low-pass of that time constant (it follows the battery sag over a long flight). The commanded thrust is first passed through the
  * actuation lag (kSupportThrustLagS). calibrated() holds once kSupportWindowS of near-hover samples have been averaged:
  * real hovers show a 2 s mean within +-1 % of the long mean (0.3 s: +-5 %, 1 s: +-2.5 %).
  * 機体が床を離れるまでは何も平均しない（床が重さの一部を支え、推力が上がっても読みは約 g）。離れたとは、健全な ToF が空中と
- * 言っている、静止からの上昇量の推定が kSupportLeaveRiseM に達する、または読みの g に対するろ波した超過が kSupportLeaveExcessMps2 に達すること。この判定は窓を「開く」
+ * 判定している、静止からの上昇量の推定が kSupportLeaveRiseM に達する、または読みの g に対するろ波した超過が kSupportLeaveExcessMps2 に達すること。この判定は窓を「開く」
  * だけで、安全判断の判定条件ではない（「床を離れたか」を誰もここに問わない）: 窓が早く開きすぎれば床の上のサンプル（読みは g、推力は小さい）を平均して、支持推力が「低く」出て、
  * ToF なしの降下の推力の上限もそれに従って下がる（安全側）。遅すぎれば低くした hover 推力の見積もりが効き続ける（これも安全側）。その後は、
  * ろ波した読みが g の ±kSupportHoverBandFrac × g 以内のサンプルだけを平均に入れる: そこでは推力は重さに等しく、商はホバー
@@ -141,8 +141,8 @@ public:
     /// @param thrust_n          Commanded thrust this cycle [N]                       今周期の指令推力 [N]
     /// @param upward_force      Upward specific force (bias-corrected) [m/s^2]        上向きの加速度計の測定値（バイアス補正済み）[m/s^2]
     /// @param rise_m            Estimated rise since the craft last rested [m]        機体が最後に静止してからの上昇量の推定 [m]
-    /// @param tof_airborne      The healthy ToF says the craft is above the ground (ground-contact verdict) - a fact the accelerometer
-    ///                          integral cannot spoil with an offset error     健全な ToF が「地面から離れた」と言っている（接地の判定）。
+    /// @param tof_airborne      The healthy ToF reports the craft is above the ground (ground-contact verdict) - a fact the accelerometer
+    ///                          integral cannot spoil with an offset error     健全な ToF が「地面から離れた」と判定している（接地の判定）。
     ///                          加速度計の積分がオフセット誤差で狂っても影響されない事実
     void update(float dt_s, float thrust_n, float upward_force, float rise_m, bool tof_airborne = false)
     {
@@ -271,8 +271,8 @@ inline float blindThrustCeiling(float support_thrust, float cap_ratio = limits::
 }
 
 /**
- * @brief Base thrust of the closed-loop landing (ToF alive): the hover-thrust estimate, bounded by the support reference
- *        閉ループ着陸（ToF 生存）の基準推力: ホバー推力の見積もり。支持推力の基準で上を抑える
+ * @brief Base thrust of the closed-loop landing on the ToF: the hover-thrust estimate, bounded by the support reference
+ *        ToF を使う閉ループ着陸の基準推力: ホバー推力の見積もり。支持推力の基準で上を抑える
  *
  * min(hover_thrust, kLandingBaseOverSupportMax x support_reference). The bound holds before the calibration too (the support reference is then the
  * early estimate, or the lowered hover estimate): an estimate that is too high must not start the descent above the weight.

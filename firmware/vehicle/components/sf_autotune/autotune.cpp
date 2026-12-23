@@ -70,11 +70,11 @@ float wrapAngle(float a)
 
 /// Fit cost: Σ coh² · [(Δlog|G|)² + (wrapped Δarg G)²] over the points.
 /// The per-point coherence weight (FreqPoint.coh, the on/off-tone SNR proxy; 1 = fully
-/// trusted, 0 = disturbance-dominated) DOWN-WEIGHTS frequencies corrupted by a
+/// weighted, 0 = disturbance-dominated) DOWN-WEIGHTS frequencies disturbed by a
 /// disturbance — the onboard mirror of the offline coherence-weighted ETFE (CIFER /
 /// Pintelon-Schoukens). With coh=1 for every point this is the plain unweighted cost, so
 /// clean axes (roll/pitch) are unaffected.
-/// フィットコスト: コヒーレンス重み coh² 付き。外乱で汚れた周波数を軽視（offline ETFE の移植）。
+/// フィットコスト: コヒーレンス重み coh² 付き。外乱が混入した周波数の重みを下げる（offline ETFE の移植）。
 /// 全点 coh=1 なら重みなしの単純なコストと同一 — clean な roll/pitch は影響を受けない。
 float fitCost(const float p[3], const FreqPoint* pts, const Cplx* G_hat, int n)
 {
@@ -96,8 +96,8 @@ float fitCost(const float p[3], const FreqPoint* pts, const Cplx* G_hat, int n)
 }  // namespace
 
 // =============================================================================
-// fitPlant — Nelder-Mead over (b, T, L), seeded from the spec inertia.
-// fitPlant — (b,T,L) の Nelder-Mead。仕様慣性を種にする。
+// fitPlant — Nelder-Mead over (b, T, L), initialized from the spec inertia.
+// fitPlant — (b,T,L) の Nelder-Mead。仕様慣性を初期値にする。
 // =============================================================================
 bool fitPlant(const FreqPoint* points, int count, float b0, Plant& out)
 {
@@ -203,17 +203,17 @@ bool fitPlant(const FreqPoint* points, int count, float b0, Plant& out)
     // residual magnitude (a coh²-weighted cost → 0 as all coh → 0 would FALSE-PASS the
     // <0.3 residual gate on all-noise data). Require enough EFFECTIVE coherent points.
     //
-    // (A "worst trusted-tone error > 0.9" gate is NOT used: it would reject the
+    // (A "worst high-coherence-tone error > 0.9" gate is NOT used: it would reject the
     // DELIBERATE yaw integrator+delay simplification. Yaw's unmodeled minimum-phase LHP
     // reaction zero gives a large per-tone PHASE LEAD at the low tones (e.g. 2 Hz at -41°
-    // vs the model's -95°), so a TRUSTED low tone reaches ~1.0 > 0.9 and the fit would be
+    // vs the model's -95°), so a high-coherence low tone reaches ~1.0 > 0.9 and the fit would be
     // rejected — even though that mismatch is the SAFE lead that only ADDS phase margin (designing
     // as integrator+delay is conservative). The residual<0.3 + GM-floor + physical-bounds
     // gates carry the real safety. See yaw_axis_model.md.)
-    // 残差非依存のデータ充足判定。「最悪信頼周波数点」判定は採用しない: ヨーの意図的な簡略化(積分器+遅れ)の
-    // 安全な LHP リード不一致(低域で大きな位相リード)を棄却してしまうため。残差<0.3＋GM下限＋物理境界が安全を担保。
+    // 残差非依存のデータ充足判定。「最悪の高コヒーレンス周波数点」判定は採用しない: ヨーの意図的な簡略化(積分器+遅れ)の
+    // 安全な LHP リード不一致(低域で大きな位相リード)を棄却するため。残差<0.3＋GM下限＋物理境界が安全を担保。
     float wsum = 0.0f;
-    int   n_eff = 0;          // points with coh>0.5 (TRUSTED) / 信頼できる点数
+    int   n_eff = 0;          // points with coh>0.5 (high weight) / 重みの大きい点数
     for (int i = 0; i < n; i++) {
         wsum += pts[i].coh * pts[i].coh;
         if (pts[i].coh > 0.5f) n_eff++;
@@ -261,11 +261,11 @@ bool tunePid(const Plant& plant, float wc, float pm_deg, float ti_factor,
     // Use phi_needed directly (do NOT wrap): the realizable PID lead is < 90°
     // (capped by eta), so phase_max gates the feasible range and an out-of-range
     // requirement returns false here — same as the host rate_sysid.py, which the
-    // header pledges to mirror. Wrapping would diverge from the host and could fold a
+    // header states it mirrors. Wrapping would diverge from the host and could fold a
     // >180° requirement into a spurious td=0 "success".
     // phi_needed をそのまま使う（wrap しない）: 実現可能な PID リードは < 90°（eta で
-    // 上限）ゆえ phase_max が可否を仕切り、範囲外は false を返す — ヘッダが「同一」と
-    // 約束するホスト rate_sysid.py と一致。wrap はホストと乖離し、>180° の要求を誤って
+    // 上限）ゆえ phase_max が可否を仕切り、範囲外は false を返す — ヘッダが
+    // 合わせると述べているホスト rate_sysid.py と一致。wrap はホストと乖離し、>180° の要求を誤って
     // td=0 の偽「成功」に畳み込みうる。
     float td;
     const float needed = phi_needed;

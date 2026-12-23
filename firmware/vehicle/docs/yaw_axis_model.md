@@ -3,7 +3,7 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-> ## ⚠️ 最終決着（2026-06-21）— この問題はクローズ。再オープンしないこと
+> ## 最終決着（2026-06-21）— この問題はクローズ。再オープンしないこと
 >
 > 実飛行ログ（`sf log wifi`）の per-tone 解析で決着。タイトル「RHP 零点」は**誤り**（符号が逆）。以下が最終結論：
 >
@@ -31,7 +31,7 @@
 
 ### このドキュメントについて
 
-本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に張り付き残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
+本文書は **StampFly のヨー（yaw）軸の制御対象（プラント）モデル**を定義する。ロール/ピッチ軸が単純な「積分器＋1次遅れ＋むだ時間」で表せるのに対し、ヨー軸は**モータの反トルク（反作用トルク）**により**零点**を持つ（当初 RHP＝非最小位相と考えられたが、冒頭注記の通り 2026-06-21 に **LHP＝最小位相・位相リード**と決着）。この零点が未モデルであることが、オンボード自動チューニング（autotune）でヨーの同定が退化（tau が下限に達したまま動かず残差が悪化）した原因であり、本文書はその物理・伝達関数・同定法・PID設計への影響をまとめる。
 
 ### 対象読者
 
@@ -131,7 +131,7 @@ $$ \tau_{yaw}(0^+) = +\,K\,\tau_z/\tau_m > K = \tau_{yaw}(\infty) $$
 
 ### 5.2 帯域への影響（制限しない）
 
-LHPリード零点は位相を**進める**ため帯域を制限しない（交差 2.9 Hz で +20〜30° のリード＝タダの位相余裕）。
+LHPリード零点は位相を**進める**ため帯域を制限しない（交差 2.9 Hz で +20〜30° のリード＝追加のコストなしで得られる位相余裕）。
 ただし零点と極の**個別値**は現行の飛行励振帯域では同定不能（冒頭注記）。設計は積分器＋遅れで保守的に行う。
 
 ### 5.3 「ヨーは制御しやすい」と両立
@@ -144,10 +144,10 @@ LHPリード零点は位相を**進める**ため帯域を制限しない（交�
 
 零点なしモデル $b e^{-Ls}/(s(Ts+1))$ をヨーに当てると、零点の位相遅れ・振幅形状を表せず、フィットは
 
-- 零点の位相を **むだ時間 $L$ に押し込む**（$L$ が膨らむ）、または
+- 零点の位相を **むだ時間 $L$ で表す**（$L$ が大きくなる）、または
 - **$T \to 0$ に崩す**
 
-→ 残差が悪化（実機 0.15〜0.21、ロール/ピッチの約5倍）。**tau が下限に張り付く**のはこの退化。
+→ 残差が悪化（実機 0.15〜0.21、ロール/ピッチの約5倍）。**tau が下限に固定される**のはこの退化。
 
 ### 6.2 4パラメータ同定（採用）
 
@@ -155,10 +155,10 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 | 判断 | 理由 |
 |---|---|
-| **L を固定** | 位相だけでは $L$ と $\tau_z$ を分離不能（$e^{-Ls}\approx 1-Ls$ で混同）。**振幅**で分離可能（$\lvert 1-\tau_z j\omega\rvert$ は高域で上昇＝むだ時間が真似できない指紋）。$L$ を既知値に固定すれば $(b,T,\tau_z)$ は良条件（条件数 3.5）。 |
+| **L を固定** | 位相だけでは $L$ と $\tau_z$ を分離不能（$e^{-Ls}\approx 1-Ls$ で混同）。**振幅**で分離可能（$\lvert 1-\tau_z j\omega\rvert$ は高域で上昇＝むだ時間では再現できない特徴）。$L$ を既知値に固定すれば $(b,T,\tau_z)$ は良条件（条件数 3.5）。 |
 | $\tau_z \ge 0$（RHPのみ） | 物理的に反トルクはRHP。下限0で零点なしへ自然退化。 |
-| 境界 $\tau_z \in [0, 30]\,\text{ms}$ | 零点 $\ge 5.3$ Hz＝掃引帯域内。広すぎる境界は不良フィットを隠す。 |
-| 種 $T\approx25\,\text{ms}$, $\tau_z\in[0,15]\,\text{ms}$ | v0 は $\tau_z=0$（既知良の3パラ最適へ退化）。 |
+| 境界 $\tau_z \in [0, 30]\,\text{ms}$ | 零点 $\ge 5.3$ Hz＝掃引帯域内。広すぎる境界は不良フィットを見分けにくくする。 |
+| 初期値 $T\approx25\,\text{ms}$, $\tau_z\in[0,15]\,\text{ms}$ | v0 は $\tau_z=0$（既知良の3パラ最適へ退化）。 |
 
 実装：`fitPlantYaw()`（`fitPlant` のNelder-Meadループを複製＝ロール/ピッチは一字一句不変）。
 
@@ -216,13 +216,13 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 | param | 期待 | 旧（退化時） |
 |---|---|---|
 | `autotune.yaw.resid` | 0.03〜0.06 | 0.15〜0.21 |
-| `autotune.yaw.tauz` | (0, 30) ms 内・**境界に張り付かない** | （無）|
+| `autotune.yaw.tauz` | (0, 30) ms 内・**境界に固定されない** | （無）|
 | `autotune.yaw.tau`（$T$）| 20〜34 ms・**ロール/ピッチと一致** | 退化 |
 | `autotune.yaw.gm` | ≥ 6 dB（適用条件・期待 ~7-8 dB） | 0.92 |
 
 適用に成功すれば**緑LED＋ゲイン変化**（着陸後 `param save`）、棄却なら赤。零点モデル化＋GM下限6dB＋$\omega_c$上限で、**健全な設計は適用されるようになった**（従来は8dB下限が~7-8dBの設計を弾いていた）。
 
-**最重要**：ヨーの $T$ がロール/ピッチの $T$ と数 ms 以内で一致すれば「$L=5$ ms固定が正しい・$\tau_z$ が本物の零点」の確証。大きくズレたら $L_0$ が誤り。$\tau_z$ が境界に張り付いていたら励振不足/モデル不足のサイン。
+**最重要**：ヨーの $T$ がロール/ピッチの $T$ と数 ms 以内で一致すれば「$L=5$ ms固定が正しい・$\tau_z$ が本物の零点」の確証。大きくズレたら $L_0$ が誤り。$\tau_z$ が境界に固定されていたら励振不足/モデル不足のサイン。
 
 ### 9.3 実機での 200 Hz の不安定（2026-11-22、事実の記録）
 
@@ -245,7 +245,7 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 <a id="english"></a>
 
-> ## ⚠️ FINAL RESOLUTION (2026-06-21) — CLOSED. Do not reopen.
+> ## FINAL RESOLUTION (2026-06-21) — CLOSED. Do not reopen.
 >
 > Flight-log per-tone analysis settled this. The title's original "RHP zero" was **wrong** (sign error): drag and
 > reaction torque act with the **same sign**, so the true model is
@@ -262,7 +262,7 @@ $\{b, T, \tau_z\}$ を自由、**$L$ は共通遅れ 5 ms に固定**して同�
 
 ### About This Document
 
-This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau pinned to its floor, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
+This document defines the **plant model of the StampFly yaw axis**. Where roll/pitch are a simple "integrator + first-order lag + dead time", the yaw axis carries a **right-half-plane (RHP) zero — non-minimum phase** caused by the motor **reaction torque**. That structure is why the on-board autotune's yaw identification degenerated (tau stuck at its lower bound, residual ~5× worse). This doc covers the physics, transfer function, identification, and PID-design implications.
 
 ### Related
 
@@ -307,7 +307,7 @@ $G_{yaw}(s)=b(1-\tau_z s)e^{-Ls}/(s(Ts+1))$.
 
 ## 6. 4-Parameter Identification
 
-The 3-param (no-zero) fit is degenerate on yaw (crams the zero into $L$ or collapses $T$; residual 0.15–0.21). Fit $\{b,T,\tau_z\}$ with **$L$ fixed at the common 5 ms**: phase alone cannot separate $L$ from $\tau_z$ (confounded), but the **magnitude rise of $|1-\tau_z j\omega|$** at high frequency does — making the fit well-conditioned (Jacobian condition ~3.5). Bounds $\tau_z\in[0,30]$ ms (RHP-only). Implemented as `fitPlantYaw()` (Nelder-Mead loop duplicated so roll/pitch's 3-param path is byte-identical).
+The 3-param (no-zero) fit is degenerate on yaw (represents the zero as a larger $L$ or collapses $T$; residual 0.15–0.21). Fit $\{b,T,\tau_z\}$ with **$L$ fixed at the common 5 ms**: phase alone cannot separate $L$ from $\tau_z$ (confounded), but the **magnitude rise of $|1-\tau_z j\omega|$** at high frequency does — making the fit well-conditioned (Jacobian condition ~3.5). Bounds $\tau_z\in[0,30]$ ms (RHP-only). Implemented as `fitPlantYaw()` (Nelder-Mead loop duplicated so roll/pitch's 3-param path is byte-identical).
 
 ## 7. PID-Design Impact
 
@@ -326,13 +326,13 @@ Hardware acceptance (`autotune yaw`, default $\omega_c=18$, then `param save`):
 | param | expect | was |
 |---|---|---|
 | `autotune.yaw.resid` | 0.03–0.06 | 0.15–0.21 |
-| `autotune.yaw.tauz` | inside (0, 30) ms, NOT pinned | — |
+| `autotune.yaw.tauz` | inside (0, 30) ms, NOT fixed at a bound | — |
 | `autotune.yaw.tau` ($T$) | 20–34 ms, matching roll/pitch | degenerate |
 | `autotune.yaw.gm` | ≥ 6 dB (apply floor; expect ~7-8 dB) | 0.92 |
 
 The yaw GM floor was lowered 8→6 dB: the old 8 dB compensated for the unmodelled zero (unreliable margin); with the zero now modelled + the wc cap, a sound yaw design (~7-8 dB GM) applies instead of being blocked.
 
-**Key check:** yaw $T$ matching roll/pitch $T$ (within a few ms) confirms $L_0=5$ ms is the right common delay and $\tau_z$ is a real zero; a large mismatch means $L_0$ is wrong; $\tau_z$ pinned at a bound signals weak excitation / model gaps.
+**Key check:** yaw $T$ matching roll/pitch $T$ (within a few ms) confirms $L_0=5$ ms is the right common delay and $\tau_z$ is a real zero; a large mismatch means $L_0$ is wrong; $\tau_z$ fixed at a bound signals weak excitation / model gaps.
 
 ### 9.3 The 200 Hz instability on hardware (2026-11-22, a record of facts)
 

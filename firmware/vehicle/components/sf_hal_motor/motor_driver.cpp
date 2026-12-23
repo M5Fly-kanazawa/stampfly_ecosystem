@@ -127,11 +127,11 @@ esp_err_t MotorDriver::disarm()
 
     // Set all motors to 0. This is the SAFETY path — check every LEDC write and
     // retry once on failure, then report the aggregate result instead of
-    // assuming the zero landed (a silently failed write here means a motor
-    // keeps spinning while the system believes it is stopped).
+    // assuming the zero landed (a write that failed without a warning here means a motor
+    // keeps spinning while the system records it as stopped).
     // 全モータを 0 に。ここは「安全」経路 — LEDC 書き込みを毎回検査し、失敗時は
-    // 1回リトライした上で集約結果を返す（ここで黙って失敗すると、システムは停止した
-    // つもりなのにモータが回り続ける）。
+    // 1回リトライした上で集約結果を返す（ここで警告なく失敗すると、システムは停止したと扱うが
+    // 実際にはモータが回り続ける）。
     esp_err_t result = ESP_OK;
     for (int i = 0; i < NUM_MOTORS; i++) {
         motor_output_[i] = 0.0f;
@@ -172,9 +172,9 @@ void MotorDriver::setMotor(int motor, float value)
     uint32_t duty = static_cast<uint32_t>(motor_output_[motor] * max_duty);
 
     // Log (rate-limited by rarity — these calls only fail on bad arguments) so a
-    // wiring/config regression is not silently swallowed at 400Hz.
+    // wiring/config regression is not left unreported at 400Hz.
     // 失敗時はログする（これらは引数不正時のみ失敗するため実質まれ）。配線/設定の
-    // 既存動作の破壊が 400Hz で黙って無視されないようにする。
+    // 既存動作の破壊が 400Hz で警告なく無視されないようにする。
     esp_err_t e1 = ledc_set_duty(LEDC_MODE, MOTOR_CHANNELS[motor], duty);
     esp_err_t e2 = ledc_update_duty(LEDC_MODE, MOTOR_CHANNELS[motor]);
     if (e1 != ESP_OK || e2 != ESP_OK) {

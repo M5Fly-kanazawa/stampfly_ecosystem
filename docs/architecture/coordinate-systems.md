@@ -411,7 +411,7 @@ BMI270 は StampFly 基板上で以下のように実装されている：
 
 ### センサー座標系 → NED 機体座標系の変換
 
-軸変換自体は、`firmware/vehicle`（旧 `vehicle_new`。2026年のpromotionで現行機に昇格、レイヤードの旧ファームは `firmware/vehicle_old` として凍結）では、タスク層ではなくHALドライバ本体（`firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp`）で吸収する（方針: ドライバは呼び出し側に機体軸[FRD]の量を返し、チップ軸を意識させない）。加速度はここでは単位[g]のまま軸のみ変換され、[m/s²]への換算は呼び出し側（`firmware/vehicle/tasks/imu_task.cpp`）で行う：
+軸変換自体は、`firmware/vehicle`（旧 `vehicle_new`。2026年のpromotionで現行機に昇格、レイヤードの旧ファームは `firmware/vehicle_old` として凍結）では、タスク層ではなくHALドライバ本体（`firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp`）で吸収する（方針: ドライバは呼び出し側に機体軸[FRD]の量を返し、チップ軸を呼び出し側に公開しない）。加速度はここでは単位[g]のまま軸のみ変換され、[m/s²]への換算は呼び出し側（`firmware/vehicle/tasks/imu_task.cpp`）で行う：
 
 | NED機体軸 | = | BMI270軸 | 説明 |
 |-----------|---|----------|------|

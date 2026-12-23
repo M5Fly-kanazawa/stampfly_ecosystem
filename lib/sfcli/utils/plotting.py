@@ -4,7 +4,7 @@ sf CLI のプロットコマンド向け matplotlib バックエンド選択。
 
 sf CLI plot commands (log viz, sysid fit/noise) must not depend on
 matplotlib's automatic backend selection, because Windows Pythons
-frequently lack a working tcl/tk: matplotlib silently falls back to the
+frequently lack a working tcl/tk: matplotlib falls back, without any message, to the
 headless "Agg" backend (plt.show() then prints a UserWarning and no
 window ever appears) or tkinter raises TclError ("Can't find a usable
 init.tcl") when the pyenv-win install has no complete Tcl/Tk runtime.
@@ -20,7 +20,7 @@ still produces something useful with zero GUI backend.
 
 sf CLI のプロットコマンド（log viz、sysid fit/noise）は matplotlib の自動
 バックエンド選択に依存してはならない。Windows の Python には tcl/tk が
-正しく動作しないことが多く、matplotlib は無言でヘッドレスな "Agg"
+正しく動作しないことが多く、matplotlib は何も出力せずにヘッドレスな "Agg"
 バックエンドへフォールバックする（plt.show() は UserWarning を出すだけで
 ウィンドウは一切現れない）か、あるいは pyenv-win 環境で Tcl/Tk 一式が
 不完全だと tkinter が TclError（"Can't find a usable init.tcl"）を送出する。
@@ -265,7 +265,7 @@ def select_backend(want_window: bool = True) -> BackendInfo:
 
     env_backend = os.environ.get("MPLBACKEND")
     if env_backend:
-        # An explicit override wins outright -- we neither probe nor
+        # An explicit override takes precedence outright -- we neither probe nor
         # call matplotlib.use() here; matplotlib itself will honor it.
         # 明示的な上書きは無条件で優先する -- ここではプローブも
         # matplotlib.use() も行わない。matplotlib 自身が尊重する。
@@ -321,7 +321,7 @@ def ensure_gui_backend(pip_install: Callable[[List[str]], bool], log: Any) -> Ba
     「この」Pythonに導入し、再プローブする。これがインストール時/アップ
     グレード時の根本対処であり、select_backend()のPNGフォールバック
     （モジュールdocstring参照）はこれが省略・辞退・失敗した場合の
-    実行時の安全網に過ぎない。
+    実行時の代替手段に過ぎない。
 
     log: info/success/warning/print メソッドを持つオブジェクト（sfの
     コンソール、またはインストーラのシム）。
@@ -474,7 +474,7 @@ def _main(argv: List[str]) -> int:
     別のPythonから、このモジュールを直接importせずにバックエンドプローブ
     結果を取得できるようにするCLIエントリポイント -- 実際に使うのは
     scripts/installer.py で、`sf` が実際に動くESP-IDF venvのpythonを
-    プローブする必要があり、自分自身の(システム)インタプリタでは
+    プローブする必要があり、自身の(システム)インタプリタでは
     ないため。JSONオブジェクトを1つ標準出力に印字し、プローブが実際に
     動いた時点で常にexit 0とする（ヘッドレスという結果自体は正常な
     回答）-- exit 1は「matplotlibがそもそも未インストール」という

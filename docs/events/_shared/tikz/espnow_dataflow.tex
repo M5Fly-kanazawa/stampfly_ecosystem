@@ -39,9 +39,9 @@
   %   lstick: top=-44, center_x = -(20+5+17) = -42.  lstick.north=(-42,-44)
   %   rstick: top=-44, center_x = +(20+5+17) = +42.  rstick.north=(+42,-44)
   %   fork_ctrl at yshift=-12mm from ctrl.south → (0,-21)
-  %     Trunk: (0,-21)→(0,-9) = 12mm (head=3mm, shaft=9mm) ✓
-  %     Bar: (-42,-21)—(+42,-21), above lstick/rstick top (-44) ✓
-  %     Rises: (-42,-44)→(-42,-21) = 23mm, (+42,-44)→(+42,-21) = 23mm ✓
+  %     Trunk: (0,-21)→(0,-9) = 12mm (head=3mm, shaft=9mm)
+  %     Bar: (-42,-21)—(+42,-21), above lstick/rstick top (-44)
+  %     Rises: (-42,-44)→(-42,-21) = 23mm, (+42,-44)→(+42,-21) = 23mm
   %
   \node[smallbox=ctrlcolor, below left=35mm and 5mm of ctrl]
     (lstick) {Left Stick\\[-1pt]{\footnotesize\color{gray1} Pitch / Roll}};
@@ -70,12 +70,12 @@
   %     Same x ranges as api1/api2
   %
   %   fork1 at yshift=-12mm → y=-21 (10mm above api1/api2 top=-31)
-  %     Bar: (S-22,-21)—(S+22,-21), above api1/api2 ✓
-  %     Drops: 10mm each (head=3mm, shaft=7mm) ✓
+  %     Bar: (S-22,-21)—(S+22,-21), above api1/api2
+  %     Drops: 10mm each (head=3mm, shaft=7mm)
   %   fork2 at yshift=-39mm → y=-48 (3mm below api1/api2 bottom=-45)
-  %     Trunk (S,-21)→(S,-48) through 10mm gap ✓
-  %     Bar: (S-22,-48)—(S+22,-48), below api1/api2 ✓
-  %     Drops to api3/api4: 11mm each (head=3mm, shaft=8mm) ✓
+  %     Trunk (S,-21)→(S,-48) through 10mm gap
+  %     Bar: (S-22,-48)—(S+22,-48), below api1/api2
+  %     Drops to api3/api4: 11mm each (head=3mm, shaft=8mm)
   %
   \node[smallbox=apicolor, below=22mm of stampfly, xshift=-22mm]
     (api1) {rc\_throttle()\\[-1pt]{\footnotesize\color{gray1} 0.0\,--\,1.0}};

@@ -36,7 +36,7 @@ float norm3(const float v[3])
 /// (the same convention as the ESKF's expected gravity R^T * [0,0,-g], eskf_core.cpp).
 /// At rest the accelerometer reads +up (specific force), i.e. ≈ [0,0,-g] when level.
 /// body 座標の「上」方向: body→NED クォータニオン q に対する R^T * [0,0,-1]
-/// （ESKF の期待重力 R^T * [0,0,-g] と同じ規約、eskf_core.cpp）。静止時の加速度計は
+/// （ESKF が予測する重力 R^T * [0,0,-g] と同じ規約、eskf_core.cpp）。静止時の加速度計は
 /// +上（比力）を測るので、水平なら ≈ [0,0,-g]。
 void estimatedUpInBody(const float q[4], float up[3])
 {
@@ -86,8 +86,8 @@ void TiltConsistencyMonitor::update(float dt_s, const float accel[3],
     }
 
     // Cumulative mean for the first lpf_s seconds, then a first-order low-pass: the filter
-    // seeds from the first sample (alpha = 1) without a single noisy sample dominating it.
-    // 最初の lpf_s 秒は累積平均、以後は1次ローパス: 初回サンプルで再シード（alpha=1）しつつ、
+    // initializes from the first sample (alpha = 1) without a single noisy sample dominating it.
+    // 最初の lpf_s 秒は累積平均、以後は1次ローパス: 初回サンプルで再初期化（alpha=1）しつつ、
     // 1サンプルのノイズがフィルタを支配しない。
     filter_age_s_ += dt_s;
     const float window_s = (filter_age_s_ < config_.lpf_s) ? filter_age_s_ : config_.lpf_s;

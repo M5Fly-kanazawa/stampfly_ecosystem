@@ -1,4 +1,4 @@
-# tof_silent_flip_end.expect — the ToF goes silent during a flip: decided the moment the flip ends
+# tof_silent_flip_end.expect — the ToF stops sending during a flip: decided the moment the flip ends
 # 宙返りの最中に ToF が出力停止: 宙返りが終わった瞬間に判断する
 exit 0
 log_contains any "Flip requested (direction=Forward)"

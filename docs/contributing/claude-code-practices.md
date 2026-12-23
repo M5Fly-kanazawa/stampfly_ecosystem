@@ -199,7 +199,7 @@ CLAUDE.md は一度書いて終わりではない。作業中に発見した問�
 - **画像確認はサブエージェント限定**: rate limit（一定期間内に使えるトークン量・利用量の上限）に抵触する問題が発生し、ルール化した
 - **BL8（コードブロック下端）**: 同じレイアウト崩れが6回発生し、チェックリストに追加した
 
-CLAUDE.md 自体が「プロジェクト固有の学習済みルールブック」として成長する。
+CLAUDE.md 自体が「プロジェクト固有の学習済みルールブック」として内容が蓄積される。
 
 ---
 
@@ -283,4 +283,4 @@ Update related documentation in the same session as code changes. "Do it later" 
 | Large changes at once | Break into stages (ESKF refactoring example) |
 | Context loss between sessions | Include Next steps in every commit |
 | Deferred documentation | "Update docs alongside code changes" in CLAUDE.md |
-| Iterating CLAUDE.md | Add rules as problems are discovered; it grows into a project-specific rulebook over time |
+| Iterating CLAUDE.md | Add rules as problems are discovered; it accumulates into a project-specific rulebook over time |

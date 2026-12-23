@@ -116,9 +116,9 @@ Webフラッシャのページ（`https://m5fly-kanazawa.github.io/stampfly_ecos
 
 1. **機体の電源を入れ、USB-Cケーブルでパソコンに接続する**
 
-2. **ページの「StampFly 本体」カードにある「⚡ インストール」ボタンをクリックする**
+2. **ページの「StampFly 本体」カードにある「インストール」ボタンをクリックする**
 
-   【スクリーンショット: 「StampFly 本体」カードと「⚡ インストール」ボタンが表示されたWebフラッシャのトップ画面】
+   【スクリーンショット: 「StampFly 本体」カードと「インストール」ボタンが表示されたWebフラッシャのトップ画面】
 
 3. **ブラウザ上部にポート選択ダイアログが表示されるので、一覧から機体のポート（「USB JTAG/serial debug unit」のような名前）を選び「接続」をクリックする**
 
@@ -350,7 +350,7 @@ void loop_400Hz(float dt)
 
 | ファイル名 | 撮影対象 | 画面の状態 |
 |-----------|---------|-----------|
-| `images/01_flash_top_install_button.png` | Webフラッシャのトップ画面 | 「StampFly 本体」カードと「⚡ インストール」ボタンが見える状態（機体未接続でも可） |
+| `images/01_flash_top_install_button.png` | Webフラッシャのトップ画面 | 「StampFly 本体」カードと「インストール」ボタンが見える状態（機体未接続でも可） |
 | `images/02_port_select_dialog.png` | ブラウザのポート選択ダイアログ | ポート一覧に機体（「USB JTAG/serial debug unit」等）が表示され、「接続」ボタンが見える状態 |
 | `images/03_install_dialog_erase_off.png` | インストール画面 | 「Erase device」チェックボックスが**OFF**になっている状態とINSTALLボタン |
 | `images/04_install_progress.png` | 書き込み中の画面 | 進捗（%）バーが表示されている状態 |

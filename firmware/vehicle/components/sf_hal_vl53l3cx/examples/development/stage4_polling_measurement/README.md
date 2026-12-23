@@ -54,12 +54,12 @@ Front ToF (GPIO9): DISABLED (requires battery)
 I2C master initialized successfully
 SDA: GPIO3, SCL: GPIO4
 Initializing VL53L3CX sensor...
-✓ Device booted
-✓ Data initialized
-✓ Product Type: 0xAA, Rev: 1.1
+[OK] Device booted
+[OK] Data initialized
+[OK] Product Type: 0xAA, Rev: 1.1
 Configuring measurement parameters...
-✓ Distance mode: MEDIUM
-✓ Timing budget: 33 ms
+[OK] Distance mode: MEDIUM
+[OK] Timing budget: 33 ms
 ==================================
 Starting distance measurements
 Polling mode, 20 measurements
@@ -129,7 +129,7 @@ typedef struct {
 
 ### 重要：電源要件
 
-**⚠️ センサー別の電源供給の違いに注意**
+**センサー別の電源供給の違いに注意**
 
 - **Bottom ToF (底面センサー)**: USB給電で動作 **[デフォルトテスト対象]**
   - 書き込み用USBケーブルからの電源で動作します

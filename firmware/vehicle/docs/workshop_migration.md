@@ -117,7 +117,7 @@ firmware/workshop/
 │   ├── ws_api.hpp           # ws::* API 宣言（vehicle からの依存ラッパー）
 │   └── ws_api.cpp           # ws::* 実装（sf::api::* と Topic に委譲）
 ├── lessons/                 # Lesson 教材（既存維持）
-└── components/              # ★ HAL コピーを削除
+└── components/              # HAL コピーを削除
                              # vehicle/components/sf_hal_* を直接参照する
 ```
 
@@ -177,7 +177,7 @@ bool is_armed() {
 |-----|-----|
 | HAL コピー廃止 | 30+ ファイルの二重メンテ解消、バグ修正・新機能追加が片方だけで済む |
 | 同一 estimator | Workshop と vehicle で同じ ESKF を使うため、Lesson 9 の「相補フィルタ vs ESKF 比較」が常に最新の挙動と一致 |
-| Examples からの階段 | Workshop で L0 を経験した学習者が、Examples Level 1〜4 で L1/L2 へ降りる導線が滑らか |
+| Examples から L1/L2 への移行 | Workshop で L0 を経験した学習者が、Examples Level 1〜4 を経て L1/L2 へ進む流れが滑らか |
 | 設計改善の伝播 | vehicle の `@design`、横断ルール R1〜R16、Topic SSOT 等が Workshop にも適用される |
 
 ---
@@ -204,7 +204,7 @@ bool is_armed() {
 
 ### 論点 3: 400Hz タイミング同期の信頼性
 
-**問題**: 現行 Workshop は IMU timer → semaphore で 400Hz 同期（ESP timer 2500μs 周期）。`loop_400Hz()` が遅延すると IMU semaphore を取り損ねて skip される。Bluetooth/WiFi タスクが Core 1 を奪うと制御ゲイン調整（Lesson 5-8）の再現性が損なわれる。
+**問題**: 現行 Workshop は IMU timer → semaphore で 400Hz 同期（ESP timer 2500μs 周期）。`loop_400Hz()` が遅延すると IMU semaphore を取り損ねて skip される。Bluetooth/WiFi タスクが Core 1 の CPU 時間を消費すると制御ゲイン調整（Lesson 5-8）の再現性が損なわれる。
 
 **解決策**:
 - ImuTask と ControlTask（または `loop_400Hz` 駆動タスク）を **Core 1 固定**、優先度 24 / 23 で起動
@@ -223,7 +223,7 @@ bool is_armed() {
 
 ### 論点 5: NVS namespace 分離
 
-**問題**: 現行 Workshop の `ws::set_channel()` は `nvs_set_u8(handle, "wifi_ch")` で共有 NVS namespace を汚染する。Workshop と vehicle のデュアルビルド環境で値が迷走する。
+**問題**: 現行 Workshop の `ws::set_channel()` は `nvs_set_u8(handle, "wifi_ch")` で共有 NVS namespace の値を上書きする。Workshop と vehicle のデュアルビルド環境で値が意図せず変わる。
 
 **解決策**:
 - vehicle は **`nvs_open("vehicle", ...)` namespace** を使う
@@ -343,7 +343,7 @@ M5 完了後、`firmware/workshop/` は vehicle と同じファームウェア�
 **本計画（M5）は 2026-07-18 に実施した。** `firmware/workshop/` は現行 `firmware/vehicle/`
 のコンポーネント基盤上に再構築され、vehicle_old への依存は解消された。DXH 講座
 （2026-07-18）で発生した「workshop 課題を書き込むとチャンネルが変わりペアリングが崩れる」
-事象（＝本文書 論点5 が予言していた NVS 保存場所の分裂）が実施の直接の契機である。
+事象（＝本文書 論点5 が予測していた NVS 保存場所の分裂）が実施の直接の契機である。
 
 ### 実施時に確定した設計判断（本文からの更新点）
 
@@ -351,7 +351,7 @@ M5 完了後、`firmware/workshop/` は vehicle と同じファームウェア�
 |------|--------|------------|
 | §4 論点1（ESKF API 凍結） | ADR 要求 | 変更なし（同一コンポーネント共有で自然に一致。凍結ルールは引き続き有効） |
 | §4 論点2（ARM guard） | StateManager に guard 追加 | **既存実装で充足**。`StateManager::requestArm()` は状態判定（IDLE_GROUND のみ受理）で冪等。`ws::arm()` は `api_command` トピックに ApiCmd::Arm を発行するだけ |
-| §4 論点3（400Hz 同期） | xTaskNotify 化 | **既存実装で充足**。vehicle の ImuTask→ControlTask 通知（タイムアウト安全網付き）をそのまま流用。WorkshopControlTask が `sf::tasks::control_handle()` を提供 |
+| §4 論点3（400Hz 同期） | xTaskNotify 化 | **既存実装で充足**。vehicle の ImuTask→ControlTask 通知（タイムアウトによる追加の保護付き）をそのまま流用。WorkshopControlTask が `sf::tasks::control_handle()` を提供 |
 | §4 論点4（ControlPacket バージョニング） | v1/v2 共存 | **不要になり廃止**。workshop が vehicle と同じ sf_comm/sf_command を共有するため乖離が構造的に発生しない |
 | §4 論点5（NVS namespace） | vehicle 専用 namespace | `sf_params`/`wifi.channel`（param 系）に一本化。旧キー `stampfly`/`wifi_ch` は**初回起動時に一度だけ取り込み**（workshop_main.cpp の importLegacyWifiChannel、param 系未保存の場合のみ） |
 | §5.2（最新値取得 A案/B案） | M2 で決定 | **B 案相当が既に実装済み**: `sf::api::imu_latest()`（RingBuffer の latest() peek、任意タスクから安全） |

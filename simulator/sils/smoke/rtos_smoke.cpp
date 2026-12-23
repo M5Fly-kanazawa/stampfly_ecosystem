@@ -26,7 +26,7 @@
  * Pass/criteria (P1.1 gate): the schedule is the expected multi-rate cadence
  * and is identical across runs (a trace hash printed for comparison).
  *
- * 合格基準（P1.1 判定）: スケジュールが期待の多レートのリズムで、実行間で
+ * 合格基準（P1.1 判定）: スケジュールが想定する多レートの周期で、実行間で
  * 同一（比較用にトレースのハッシュを表示）。
  */
 
@@ -42,7 +42,7 @@
 
 // Firmware task functions (unmodified). ControlTask self-registers its handle
 // via sf::tasks::control_handle() now (R3), so no extern wiring here.
-// 本体タスク関数（無改変）。ControlTask が sf::tasks::control_handle() で自分自身の
+// 本体タスク関数（無改変）。ControlTask が sf::tasks::control_handle() で自身の
 // ハンドルを登録する（R3）ため、ここでの extern 配線は不要。
 void ImuTask(void*);
 void ControlTask(void*);
@@ -114,7 +114,7 @@ int main()
     xTaskCreatePinnedToCore(ControlTask, "ControlTask", config::STACK_CONTROL,
                             nullptr, config::PRIORITY_CONTROL, &h_control, 1);
     // ControlTask registers its own handle in setup (sf::tasks::control_handle()).
-    // ControlTask は setup で自分自身のハンドルを登録する（sf::tasks::control_handle()）。
+    // ControlTask は setup で自身のハンドルを登録する（sf::tasks::control_handle()）。
     xTaskCreatePinnedToCore(ImuTask,     "ImuTask",     config::STACK_IMU,
                             nullptr, config::PRIORITY_IMU,     &h_imu,     1);
 
@@ -156,8 +156,8 @@ int main()
     // Expected cadence: ImuTask every 2.5 ms (true 400Hz via esp_timer) over 0.5 s
     // ⇒ ~200 runs. Control must match ImuTask EXACTLY (strict lock-step): each IMU
     // cycle notifies Control once and Control takes it. Requiring equality (not
-    // ≥-1) makes a silently dropped/collapsed notification fail the gate.
-    // 期待のリズム: ImuTask は 0.5 s で 2.5 ms ごと（esp_timer による真の 400Hz）⇒
+    // ≥-1) makes a notification dropped/collapsed without a warning fail the gate.
+    // 想定する周期: ImuTask は 0.5 s で 2.5 ms ごと（esp_timer による真の 400Hz）⇒
     // 約200回。Control は ImuTask と厳密に一致（ロックステップ）すること: 各 IMU
     // サイクルが Control を1回通知し Control が受ける。≥-1 でなく等号を要求することで、
     // 静かに落ちた/まとめられた通知を判定で弾く。

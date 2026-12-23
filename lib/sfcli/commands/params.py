@@ -78,7 +78,7 @@ def run_check(args: argparse.Namespace) -> int:
     broken params_audit module only disables `sf params`, never `sf` itself.
     tools/ を一時的に sys.path に載せて import する（sf sysid / sf sils と
     同じ流儀、lib/sfcli/commands/sysid.py 参照）— params_audit が壊れていても
-    `sf params` だけが無効化され、`sf` 全体は道連れにならない。
+    `sf params` だけが無効化され、`sf` 全体は停止しない。
     """
     tools_dir = str(paths.root() / "tools")
     sys.path.insert(0, tools_dir)
@@ -108,7 +108,7 @@ def run_generate(args: argparse.Namespace) -> int:
     `sf params generate`, never `sf` itself.
     run_check() と同じ tools/ を sys.path に載せる import パターン --
     params_audit/generate.py の欠落・破損（または PyYAML 未導入）があっても
-    `sf params generate` だけが無効化され、`sf` 全体は道連れにならない。
+    `sf params generate` だけが無効化され、`sf` 全体は停止しない。
     """
     tools_dir = str(paths.root() / "tools")
     sys.path.insert(0, tools_dir)

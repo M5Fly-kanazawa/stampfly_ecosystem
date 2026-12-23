@@ -16,7 +16,7 @@
 #
 # The accel bias is injected AFTER the boot calibration (which would otherwise measure and
 # remove it), so the estimator carries a residual tilt error while sitting on the floor.
-# 加速度バイアスは起動校正の「後」に注入する（校正が測って除去してしまうため）。
+# 加速度バイアスは起動校正の「後」に注入する（校正が測って除去するため）。
 # 結果として機体は床の上で残差の傾き推定誤差を持つ。
 #
 # Sticks are raw 12-bit ADC, centre 2048, throttle_norm = (raw-2048)/2048.

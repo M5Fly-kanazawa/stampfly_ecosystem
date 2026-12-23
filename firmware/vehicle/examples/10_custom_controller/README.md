@@ -20,7 +20,7 @@ static sf::PidController controller;
 ```
 
 という **1個の static インスタンス**でコンパイル時に制御器を決めている。単体
-サンプルプロジェクトから REQUIRES して差し込めるコンポーネント単位の口は
+サンプルプロジェクトから REQUIRES して差し込めるコンポーネント単位のインターフェースは
 存在しない。そこで本サンプルは、`LearnerController`（`IController` 実装）を
 **合成入力に対してスタンドアロンで動かすベンチ**として構成した — HAL も
 Topic も実ファームも一切使わず、このクラスが単体でビルドでき、
@@ -164,7 +164,7 @@ custom change. This is the smallest first step toward what
 `docs/architecture.md` §2.5 calls "implement `IController` and swap it in for
 the existing one".
 
-## 2. How Far This Example Goes (an honest scope statement)
+## 2. How Far This Example Goes (scope statement)
 
 **This example does not fly real hardware.** `IController` has no runtime
 factory — the real firmware picks its controller at COMPILE TIME with **one

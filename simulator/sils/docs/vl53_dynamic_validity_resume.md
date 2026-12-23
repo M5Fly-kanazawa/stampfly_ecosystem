@@ -16,8 +16,8 @@
 
 | 項目 | 状態 |
 |------|------|
-| **VL53 動的 valid 性** | **✅ 解決**（commit `59bf02b`）。ToF が ~1.5 m/s の鉛直運動まで status=0 を維持（旧: 0.30 m/s でしきい値を超えると一斉に無効になっていた）。probe + フル emu で検証済み。 |
-| ToF-only ALT_HOLD 空中ホバー | **✅ 成立**（commit `cea0d8c`, 2026-06-03）。§2 の「残ブロッカー」の真因は **SILS Plant 時間基準バグ＝物理が仮想時間の約3倍速**だった（推力でもESKFでもない）。修正（timestep 0.0025→0.00025=4000Hz ＋ Plant::step の固定timestep累積器）で hover_alt peak 900m→0.677m, ESKF ALT capture 0.62m（修正前 -0.00m 発散）, ALT_HOLD 0.62m 保持。**§2 以降の記述は二次症状の観察であり真因ではない — 詳細は `simulator/sils/docs/plant_timebase_bug.md`**。 |
+| **VL53 動的 valid 性** | **解決**（commit `59bf02b`）。ToF が ~1.5 m/s の鉛直運動まで status=0 を維持（旧: 0.30 m/s でしきい値を超えると一斉に無効になっていた）。probe + フル emu で検証済み。 |
+| ToF-only ALT_HOLD 空中ホバー | **成立**（commit `cea0d8c`, 2026-06-03）。§2 の「残ブロッカー」の真因は **SILS Plant 時間基準バグ＝物理が仮想時間の約3倍速**だった（推力でもESKFでもない）。修正（timestep 0.0025→0.00025=4000Hz ＋ Plant::step の固定timestep累積器）で hover_alt peak 900m→0.677m, ESKF ALT capture 0.62m（修正前 -0.00m 発散）, ALT_HOLD 0.62m 保持。**§2 以降の記述は二次的な現象の観察であり真因ではない — 詳細は `simulator/sils/docs/plant_timebase_bug.md`**。 |
 
 ---
 
@@ -71,7 +71,7 @@ gen4 内部 zdp/位相窓/p_011/status をダンプ）。`cmake -S simulator/sil
 
 ## 2. 空中ホバーの残ブロッカー：ESKF 離陸ハンドオフ（次の作業対象）
 
-VL53 valid 化＋過推力修正の後も hover_alt は runaway 上昇する。VDBG（imu_task:393 直後,
+VL53 valid 化＋過推力修正の後も hover_alt は高度が上昇し続ける。VDBG（imu_task:393 直後,
 検証後 revert）で確定した残る故障連鎖:
 
 - **ToF は valid で climb を追従している**（tofH=1, tof=0.29→1.38m）。VL53 修正は効いている。
@@ -80,7 +80,7 @@ VL53 valid 化＋過推力修正の後も hover_alt は runaway 上昇する。V
   頃には既に空中(~0.3m+)。直後 ToF は 10サイクル(~0.33s)スキップ(imu_task.cpp:324)。
   スキップ明けに ToF イノベーション(真alt − (−pz=0) ≈ 0.5m+)が TOF_INNOV_GATE(0.5m,
   config.hpp:172)を超え**棄却→pz が 0 に固着→以後 accel-bias 発散(baz 0.07→負)→ESKF alt が
-  負へ発散**。ALT_HOLD はこの盲目 ESKF を追って増推(thrust>hover)→ climb → 正帰還 runaway。
+  負へ発散**。ALT_HOLD はこの誤った ESKF 高度を追って増推(thrust>hover)→ climb → 正帰還で発散。
 
 **未解明**: STABILIZE 開ループ phase C の climb が η 適用後のモデル予測(raw3310→net~0.13 m/s²)
 より速い（trajectory/DUTYDBG とも ~2-3 m/s²）。推力/スロットル経路にもう1つ subtlety がある
@@ -89,25 +89,25 @@ VL53 valid 化＋過推力修正の後も hover_alt は runaway 上昇する。V
 **ユーザー原則に照らした解釈**: ①離陸ハンドオフは firmware の正しい挙動（実機で飛んだ）→
 エミュレータ側の何か（ToF/高度タイミング, 残る過推力, シナリオ）が実機と違う。②シナリオは
 「STABILIZE で穏やかに離陸→空中で ToF ロック確立→ALT_HOLD 切替」が正しい構造（地上 engage は
-NG）。現 hover_alt.scn はこの構造だが phase C の過推力で 1.4m を突破してしまう。
+NG）。現 hover_alt.scn はこの構造だが phase C の過推力で 1.4m を超える。
 
 ## 2bis. 旧ノートの「真のブロッカー」記述（参考・上記 §2 に統合）
 
-**hover_alt.scn を実行すると機体が runaway上昇（数百〜数千m）し crash-disarm する。** VDBG
+**hover_alt.scn を実行すると機体が発散的に上昇（数百〜数千m）し crash-disarm する。** VDBG
 （imu_task.cpp に一時挿入し検証後 revert 済み）で確定した故障連鎖:
 
 1. **Plant 過推力**: firmware が hover と思う duty（~0.70, hover FF=0.407N=0.363×1.12
    HOVER_THRUST_CORRECTION）で、Plant は net 上昇推力を出す → 機体が上昇。
 2. **離陸後 ToF 10サイクル(~0.3s)スキップ**（imu_task.cpp:324-326, 共分散リセット過補正防止）
-   → この盲目窓で機体が 1.4m 超＆5m/s超へ。
+   → この ToF 観測のない窓で機体が 1.4m 超＆5m/s超へ。
 3. **firmware jump filter（TOF_MAX_CHANGE=5m/s）** が高速上昇で ToF を凍結（VDBG: tof=1.089m で
    固着, tofH 1→0）。
 4. ToF 喪失 → **ESKF 加速度バイアス z が上昇加速度を吸収**（VDBG: baz 0.07→-0.87）→ 鉛直推定が
-   真値と乖離（pz≈0 のまま）→ vz の符号も反転 → vel PID が誤って増推 → **正帰還 runaway**。
+   真値と乖離（pz≈0 のまま）→ vz の符号も反転 → vel PID が誤って増推 → **正帰還で発散**。
 
-**核心**: VL53 修正で 0-1.4m 帯の ToF は valid になったが、**firmware 自身の制限（離陸後スキップ
+**要点**: VL53 修正で 0-1.4m 帯の ToF は valid になったが、**firmware 自身の制限（離陸後スキップ
 ＋jump filter）＋ Plant 過推力**が、離陸過渡の決定的な ~0.5s で ToF を活かせない。機体は ToF が
-再融合される前に 1.4m（ToF レンジ上限）を突破し、以後は鉛直センサ皆無（baro off）で盲目になる。
+再融合される前に 1.4m（ToF レンジ上限）を超え、以後は鉛直方向の観測がなくなる（baro off）。
 
 **未解明・要判断の論点**:
 - **Plant 過推力は真か**: メモリ §1 は「thrust 正しい(0.28 m/s² @ duty0.663)」とするが、本試験では
@@ -124,7 +124,7 @@ NG）。現 hover_alt.scn はこの構造だが phase C の過推力で 1.4m を
 
 **目標**: ToF-only ALT_HOLD の安定ホバー → `hover_alt.scn --video` でレビュー動画。
 
-1. **過渡を抑え 1.4m 以内・<5m/s に収める**のが鍵。候補（要・数値検証、firmware は無改変）:
+1. **過渡を抑え 1.4m 以内・<5m/s に収める**ことが必要条件。候補（要・数値検証、firmware は無改変）:
    - 離陸を更に緩やかに（ALT_HOLD setpoint をゆっくりランプ、climb stick を最小に）。だが
      離陸後 ToF スキップ(0.3s)中の Plant 過推力が過渡を作るため、過推力の理解が先。
    - Plant の duty→thrust を PLANTDBG で再計測し、firmware hover duty（~0.63）での net accel を
@@ -154,7 +154,7 @@ if (has_taken_off && (++g_vdbg % 20 == 0))
 
 - メモリ: `project_eskf_vertical_divergence.md`（全経緯）、`project_stampfly_emulator.md`、
   `project_altitude_hold.md`（実機 ToF-only ALT_HOLD 成功）。
-- VL53 修正の詳細: commit `59bf02b`、`simulator/sils/docs/vl53_m2_resume.md`（合成 histogram の土台）。
+- VL53 修正の詳細: commit `59bf02b`、`simulator/sils/docs/vl53_m2_resume.md`（合成 histogram の基礎となる実装）。
 - 主要ファイル: `simulator/sils/devices/vl53_device.cpp`（config応答型）、
   `simulator/sils/smoke/vl53_probe.cpp`（診断）、`firmware/vehicle/main/tasks/imu_task.cpp`（ToF スキップ・
   jump filter・無改変）、`firmware/vehicle/main/altitude_controller.hpp`（ALT_HOLD 制御）、

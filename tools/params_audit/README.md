@@ -22,7 +22,7 @@ stampfly_physical.yaml` を基準とし、`sf params generate` が
 もう手書きの数値リテラルを持たない — YAML を編集して `sf params generate` を
 実行するだけで全て揃う。
 
-**Phase 0（監査、現役）:** 上記3箇所以外——`simulator/genesis/motor_model.py`・
+**Phase 0（監査、運用中）:** 上記3箇所以外——`simulator/genesis/motor_model.py`・
 `simulator/vpython/core/motors.py`・`firmware/vehicle/components/sf_actuator/
 actuator.cpp`（firmware は生成対象外）・MuJoCo XML・URDF・
 `stampfly-parameters.md` の既存手書き表 等——は、引き続き同じ物理定数を手書きで
@@ -77,7 +77,7 @@ python3 tools/params_audit/check_params.py --json
 | `MISMATCH` | 現在値が期待値と食い違っている（要修正） |
 | `UNRESOLVED` | 正解値がまだ決まっておらず複数の候補値が並立中（`--strict` でのみ失敗扱い） |
 | `EXEMPT` | 不一致が既知・意図的で許容されている（理由付き） |
-| `ERROR` | ファイルが存在しない、または正規表現が1件もマッチしない（ファイル改変でパターンが失効した可能性。**黙ってスキップせず必ず失敗扱い**） |
+| `ERROR` | ファイルが存在しない、または正規表現が1件もマッチしない（ファイル改変でパターンが失効した可能性。**警告なしにスキップせず必ず失敗扱い**） |
 
 終了コード: `MISMATCH` または `ERROR` が1件でもあれば 1、それ以外は 0
 （`--strict` 指定時は `UNRESOLVED` も 1 扱いに追加される）。
@@ -167,13 +167,13 @@ machine-generates `tools/sysid/_generated_params.py`,
 hold hand-typed numeric literals -- edit the YAML and run `sf params
 generate`.
 
-**Phase 0 (audit, still active):** Everywhere else -- `simulator/genesis/
+**Phase 0 (audit, in operation):** Everywhere else -- `simulator/genesis/
 motor_model.py`, `simulator/vpython/core/motors.py`,
 `firmware/vehicle/components/sf_actuator/actuator.cpp` (firmware is out of
 generation scope), MuJoCo XML, URDF files, and the pre-existing hand-written
 tables in `stampfly-parameters.md` -- still hand-duplicates the same physical
 constants in 10+ places. Whenever a measured value is updated, any copy that
-was missed is silently left stale. `sf params check`'s purpose is to detect
+was missed is left stale without any warning. `sf params check`'s purpose is to detect
 that mechanically instead of relying on manual review. This audited surface
 shrinks as `sf params generate` covers more consumers.
 
@@ -225,7 +225,7 @@ python3 tools/params_audit/check_params.py --json
 | `MISMATCH` | Current value diverges from the expected value (needs fixing) |
 | `UNRESOLVED` | No single correct value has been decided; multiple candidates coexist (fails only under `--strict`) |
 | `EXEMPT` | The mismatch is known, intentional, and accepted (with a reason) |
-| `ERROR` | File not found, or the regex matched zero times (the pattern may have gone stale after an edit — **never silently skipped, always a failure**) |
+| `ERROR` | File not found, or the regex matched zero times (the pattern may have gone stale after an edit — **never skipped without a warning, always a failure**) |
 
 Exit code: 1 if any `MISMATCH` or `ERROR`, 0 otherwise (`--strict` also
 counts `UNRESOLVED` toward failure).

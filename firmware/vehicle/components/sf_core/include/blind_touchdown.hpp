@@ -121,7 +121,7 @@ public:
     }
 
     bool touchdown() const { return touchdown_; }        ///< Latched touchdown / ラッチした接地
-    bool impactSeen() const { return impact_seen_; }     ///< An impact has been seen / 衝撃を見た
+    bool impactSeen() const { return impact_seen_; }     ///< An impact has been detected / 衝撃を検出した
     float stillSeconds() const { return still_s_; }      ///< Current stillness run [s] / 現在の静止の継続 [s]
     float floorSeconds() const { return floor_s_; }      ///< Current floor-holds-the-craft run [s] / 現在の「床が支えている」の継続 [s]
     bool  byFloorSupport() const { return by_floor_; }   ///< The latch came from the floor path (no impact) / ラッチは床の経路（衝撃なし）から

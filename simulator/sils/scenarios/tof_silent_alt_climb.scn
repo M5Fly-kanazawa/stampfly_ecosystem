@@ -1,4 +1,4 @@
-# tof_silent_alt_climb.scn — downward ToF goes silent while CLIMBING with the ALT_HOLD stick (~0.8 m, ~0.3 m/s)
+# tof_silent_alt_climb.scn — downward ToF stops sending while CLIMBING with the ALT_HOLD stick (~0.8 m, ~0.3 m/s)
 #                            ALT_HOLD のスティックで上昇中（約 0.8 m、約 0.3 m/s）に下向き ToF が出力停止する
 #
 # The 1.2 m altitude ceiling bounds the ALT_HOLD stick climb too (alt_ceiling_stick.scn): a pilot cannot

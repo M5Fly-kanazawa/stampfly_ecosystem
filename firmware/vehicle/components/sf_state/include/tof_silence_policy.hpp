@@ -8,7 +8,7 @@
 
 /**
  * @file tof_silence_policy.hpp
- * @brief What the state machine does when the downward ToF goes silent (pure decision)
+ * @brief What the state machine does when the downward ToF stops sending (pure decision)
  *        下向き ToF が出力停止したとき状態機械が何をするか（純粋な判断関数）
  *
  * "Silent" = a ToF-silence EPISODE is in progress (failsafe_status.tof_silent). It starts when the
@@ -25,7 +25,7 @@
  * samples only. When the ToF stops, the flag stays at its last value; if that value is "on the ground" the estimator
  * keeps pinning position/velocity to zero while the craft climbs, and the auto-takeoff keeps
  * integrating thrust (the craft climbs into the ceiling). ImuTask therefore does not
- * trust the fixed flag while the ToF is silent, the landing descends blind, and the response
+ * use the fixed flag while the ToF is silent, the landing descends blind, and the response
  * depends on whether the flight mode needs altitude:
  *  - ALT_HOLD / POS_HOLD / auto-takeoff NEED the altitude  -> land (blind descent).
  *  - ACRO / STABILIZE do not (the pilot owns the vertical axis) -> NEVER force a landing:
@@ -48,7 +48,7 @@
  * なぜ重要か: 接地フラグ（TakeoffLandingMgr::on_ground_）は ToF サンプルだけで解除される。ToF が
  * 止まるとフラグは最後の値のまま固定され、「接地」のまま固定されると、機体が上昇しても推定器が位置・速度を 0 に固定
  * し続け、自動離陸は推力を積分し続ける（機体は天井に衝突する）。そのため ToF の出力停止中は
- * ImuTask が固定されたままのフラグを信用せず、着陸は ToF なしで降り、応答は飛行モードが高度を必要とするか
+ * ImuTask が固定されたままのフラグを採用せず、着陸は ToF なしで降り、応答は飛行モードが高度を必要とするか
  * で分かれる:
  *  - ALT_HOLD・POS_HOLD・自動離陸は高度を必要とする → 着陸（ToF なしの降下）。
  *  - ACRO・STABILIZE は必要としない（鉛直軸はパイロットのもの）→ 強制着陸は「しない」:
@@ -78,7 +78,7 @@ namespace sf {
 /// 現在の ToF 出力停止の判定に対して状態機械が取る動作。
 enum class ToFSilenceAction : uint8_t {
     None,              // nothing to do / 何もしない
-    Disarm,            // ARMED_GROUND -> IDLE_GROUND (never launch blind) / 見えないまま離陸しない
+    Disarm,            // ARMED_GROUND -> IDLE_GROUND (never launch blind) / ToF の高さが得られないまま離陸しない
     StartLanding,      // TAKEOFF or FLYING (altitude mode) -> LANDING (blind descent) / ToF なしの降下で着陸
     WarnOnly,          // ACRO/STABILIZE flight: LED + tone, NO forced landing / 警告のみ（強制着陸しない）
     CompleteLanding,   // LANDING -> IDLE_GROUND after the blind-landing time / ToF なしの着陸の時間切れ
@@ -95,10 +95,10 @@ inline constexpr bool flightModeNeedsAltitude(FlightMode mode)
 }
 
 /// True when a request to switch INTO `requested` must be refused because the downward ToF is
-/// silent: the altitude modes would fly on an altitude nobody can see. Leaving them (to ACRO or
+/// silent: the altitude modes would fly on an altitude that cannot be detected. Leaving them (to ACRO or
 /// STABILIZE) is never refused.
 /// 下向き ToF が出力停止しているために、`requested` への切り替え要求を拒否すべきなら true:
-/// 高度モードは誰も見られない高度で飛ぶことになる。そこから出る方向（ACRO・STABILIZE へ）は拒否しない。
+/// 高度モードは検出できない高度で飛ぶことになる。そこから出る方向（ACRO・STABILIZE へ）は拒否しない。
 inline constexpr bool toFSilenceRefusesMode(FlightMode requested, bool silent)
 {
     return silent && flightModeNeedsAltitude(requested);
@@ -131,7 +131,7 @@ inline constexpr ToFModeRefusal decideToFModeRefusal(FlightState state, FlightMo
 }
 
 /// True when ARM must be refused: during an episode in EVERY mode, ACRO included (the craft may be
-/// flown manually, but not launched while its altitude sensor is unvouched for).
+/// flown manually, but not launched while its altitude sensor is not confirmed to work).
 /// ARM を拒否すべきなら true: エピソード中は ACRO を含む「全モード」（手動で飛ばせても、高度センサが
 /// 保証されないまま離陸させない）。
 inline constexpr bool toFSilenceRefusesArm(bool silent)
@@ -156,11 +156,11 @@ inline constexpr bool toFSilenceRefusesArm(bool silent)
 ///              exists in those modes); WarnOnly in ACRO / STABILIZE.
 ///  - LANDING : CompleteLanding once blind_landing_elapsed_us >= kBlindLandingTimeoutUs AND
 ///              silent_elapsed_us >= kBlindLandingMinSilentUs, because without ToF no touchdown can be detected
-///              by height (the second condition: a ToF that dies after a long LANDING gets the minimum time of a
+///              by height (the second condition: a ToF that stops responding after a long LANDING gets the minimum time of a
 ///              descent without a ToF before the motors are cut in the air).
 ///  - FLIP : None. Interrupting the maneuver would only add a second sequence owner. The response
 ///           is applied AT ONCE when FLIP returns to FLYING: StateManager::notifyFlipComplete()
-///           looks at the standing level and decides on the spot, it does not wait for the next
+///           reads the standing level and decides on the spot, it does not wait for the next
 ///           re-raised alert (which cost up to ~1 s of ALT_HOLD flown on the estimate).
 ///  - INIT / IDLE_GROUND / IDLE_HELD : None here. The ARM refusal (ArmBlock::TofSilent) is the
 ///           pre-arm gate in StateManager::evaluateArmBlock, and the refusal of the altitude
@@ -174,7 +174,7 @@ inline constexpr bool toFSilenceRefusesArm(bool silent)
 ///             ときも、ToF なしの降下の最低時間を与えてから、空中でモータを切る）。
 ///  - FLIP: None。マニューバを中断すると、シーケンスの所有者が 2 つになるだけ。応答は FLIP が
 ///          FLYING に戻った「その場で」適用する: StateManager::notifyFlipComplete() が継続状態
-///          （レベル）を見てその場で判断し、次に再発報されるアラートを待たない（待つと、推定だけで
+///          （レベル）を読んでその場で判断し、次に再発報されるアラートを待たない（待つと、推定だけで
 ///          飛ぶ ALT_HOLD が最大約 1 s 続いた）。
 ///  - INIT・IDLE_GROUND・IDLE_HELD: ここでは None。ARM 拒否（ArmBlock::TofSilent）は
 ///          StateManager::evaluateArmBlock の ARM 前判定が、高度モードの拒否は
@@ -204,11 +204,11 @@ inline constexpr ToFSilenceAction decideToFSilenceAction(FlightState state, Flig
     }
 }
 
-/// Time since the state ENTERED LANDING, whether the downward ToF is alive or silent: the clock of the landing time limit
+/// Time since the state ENTERED LANDING, whether the downward ToF is in use or silent: the clock of the landing time limit
 /// (kBlindLandingTimeoutUs). It restarts only when LANDING has ended, so a ToF that returns and stops again does not extend it.
 /// It also counts the time the ToF has been continuously silent in this LANDING (the descent without a ToF): the minimum time that a
-/// ToF that dies after a long LANDING gets before the motors are cut (kBlindLandingMinSilentUs).
-/// 状態が LANDING に「入った」時刻からの経過時間（下向き ToF が動作していても出力停止でも）: 着陸の時間切れ
+/// ToF that stops responding after a long LANDING gets before the motors are cut (kBlindLandingMinSilentUs).
+/// 状態が LANDING に「入った」時刻からの経過時間（下向き ToF を使っていても出力停止でも）: 着陸の時間切れ
 /// （kBlindLandingTimeoutUs）の時計。LANDING が終わったときだけ数え直すので、ToF が戻ってまた止まっても延びない。
 /// この LANDING の中で ToF が連続して出力停止している時間（ToF なしの降下）も数える: 長い LANDING の後に ToF が止まったときに、
 /// モータを切る前に与える最低時間（kBlindLandingMinSilentUs）。
@@ -236,7 +236,7 @@ public:
         silent_elapsed_us_ = silent_running_ ? (now_us - silent_since_us_) : 0u;
     }
     uint32_t elapsedUs() const { return elapsed_us_; }   ///< Time in LANDING [us], 0 when not landing / LANDING の経過 [us]。着陸中でなければ 0
-    uint32_t silentElapsedUs() const { return silent_elapsed_us_; }   ///< Continuous silence in this LANDING [us], 0 when the ToF is alive / この LANDING での連続した出力停止 [us]。ToF が動作していれば 0
+    uint32_t silentElapsedUs() const { return silent_elapsed_us_; }   ///< Continuous silence in this LANDING [us], 0 when the ToF is in use / この LANDING での連続した出力停止 [us]。ToF が動作していれば 0
 
 private:
     bool     running_    = false;
@@ -252,8 +252,8 @@ private:
 // 下向き ToF の再初期化（純粋な判断 + TofTask が与える時計）
 // =============================================================================
 
-/// What TofTask observed, and what Failsafe has declared, when it asks "may I re-initialise the downward ToF now?".
-/// TofTask が「今、下向き ToF を再初期化してよいか」と尋ねるときの、TofTask の観測と Failsafe の宣言。
+/// What TofTask observed, and what Failsafe has declared, when it checks whether the downward ToF may be re-initialised now.
+/// TofTask が「今、下向き ToF を再初期化してよいか」を確認するときの、TofTask の観測と Failsafe の宣言。
 struct ToFReinitFacts {
     FlightState state;              ///< Flight state (system_mode)                                       / 飛行状態（system_mode）
     bool        no_sample_episode;  ///< Failsafe has declared the episode with the reason "no new sample"

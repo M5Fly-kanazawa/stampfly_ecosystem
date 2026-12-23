@@ -24,12 +24,12 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 
-/// IMU SPI driver debug breadcrumb, referenced `extern` by the BMI270 C
+/// IMU SPI driver debug trace variable, referenced `extern` by the BMI270 C
 /// driver (components/sf_hal_bmi270/src/bmi270_spi.c) for crash-dump
 /// checkpoint codes (40..44). The driver only DECLARES it — whoever owns the
 /// BMI270 instance must DEFINE it, exactly as tasks/imu_task.cpp does for the
 /// real firmware. C linkage matches the driver's `extern` declaration.
-/// IMU SPI ドライバのデバッグ用ブレッドクラム。BMI270 の C ドライバ
+/// IMU SPI ドライバのデバッグ用の経過記録変数。BMI270 の C ドライバ
 /// （components/sf_hal_bmi270/src/bmi270_spi.c）がクラッシュダンプ用の
 /// チェックポイント値（40..44）記録のため `extern` 参照する。ドライバ側は
 /// 宣言のみ — BMI270 インスタンスを所有する側が定義する必要がある。実ファームの
@@ -52,7 +52,7 @@ stampfly::BMI270Wrapper imu_driver;
 
 /// Attitude estimator instance. ComplementaryEstimator (not the 15-state
 /// ESKF) is used here because it needs only ImuData to produce roll/pitch/
-/// yaw; the ESKF also wants ToF/Baro/Mag for its position states, which this
+/// yaw; the ESKF also requires ToF/Baro/Mag for its position states, which this
 /// "hello" example does not read.
 /// 姿勢推定器インスタンス。ここでは（15状態のESKFでなく）ComplementaryEstimator
 /// を使う — roll/pitch/yaw を出すのに ImuData だけで済むため（ESKF は位置状態の
@@ -91,7 +91,7 @@ esp_err_t init()
     // this driver owns its own SPI bus (no sf_board dependency) — the same
     // standalone pattern as examples/04_read_imu.
     // BMI270Wrapper::Config::defaultStampFly() は skip_bus_init = false のため、
-    // このドライバは自分自身の SPI バスを所有する（sf_board 不要）—
+    // このドライバは自身の SPI バスを所有する（sf_board 不要）—
     // examples/04_read_imu と同じ単体パターン。
     auto imu_config = stampfly::BMI270Wrapper::Config::defaultStampFly();
     esp_err_t result = imu_driver.init(imu_config);
@@ -117,11 +117,11 @@ void step(float dt_seconds)
 
     // Publish the raw sample first (sensor_imu), then the estimate derived
     // from it (estimate_state) — same order as tasks/imu_task.cpp Step 1/2,
-    // so a subscriber reading both never sees an estimate newer than the
+    // so a subscriber reading both never reads an estimate newer than the
     // sample it came from.
     // まず生サンプル（sensor_imu）、次にそこから導いた推定値（estimate_state）を
     // 発行する — tasks/imu_task.cpp の Step 1/2 と同じ順序。両方を読む購読者が
-    // 「元サンプルより新しい推定値」を見ることがないようにするため。
+    // 「元サンプルより新しい推定値」を読むことがないようにするため。
     uint32_t now_microseconds = static_cast<uint32_t>(esp_timer_get_time());
     sf::ImuData imu_sample = buildImuSample(accel_g, gyro_rad_per_s, now_microseconds);
     sf::sensor_imu.publish(imu_sample);

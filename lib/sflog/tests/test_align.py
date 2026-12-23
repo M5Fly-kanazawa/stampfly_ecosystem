@@ -111,7 +111,7 @@ def test_lockstep_join_uses_seq_not_timestamp_when_timestamps_repeat():
     NOT collapsed onto each other the way a timestamp_us-keyed join would.
     同じ timestamp_us を共有する2つのロックステップ系の行（制御周期が
     古い IMU 標本を再利用した場合）でも `seq` で 1:1 に対応付けられる --
-    timestamp_us をキーにした結合のように互いに潰れたりしない。
+    timestamp_us をキーにした結合のように互いに 1 行に集約されたりしない。
     """
     imu = pd.DataFrame({
         "timestamp_us": [1000, 1000, 2000],

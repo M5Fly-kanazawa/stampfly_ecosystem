@@ -17,7 +17,7 @@
  * task is blocked, so the schedule is a deterministic discrete-event sequence:
  * same inputs → same trace, every run (reproducibility).
  *
- * 本体タスク関数を無改変で PC 上で動かす。各タスクは自分自身の std::thread を
+ * 本体タスク関数を無改変で PC 上で動かす。各タスクは自身の std::thread を
  * 持つが、単一の実行トークンで常に1個だけ動く（協調）。単一の仮想マイクロ秒
  * 時計は、全タスクがブロックしたときだけ進む。よってスケジュールは決定論的な
  * 離散事象列になる: 同じ入力 → 毎回同じトレース（再現性）。

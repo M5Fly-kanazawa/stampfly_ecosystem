@@ -1,4 +1,4 @@
-# tof_silent_bias_minus.scn — downward ToF goes silent while hovering at ~1.1 m with an accelerometer offset error of -0.2 m/s^2 (ALT_HOLD)
+# tof_silent_bias_minus.scn — downward ToF stops sending while hovering at ~1.1 m with an accelerometer offset error of -0.2 m/s^2 (ALT_HOLD)
 #                       約 1.1 m でホバー中に、加速度計のオフセット誤差 −0.2 m/s^2 のまま下向き ToF が出力停止する（ALT_HOLD）
 #
 # tof_silent_hover_1p2.scn plus `bias 0 0 -0.2 0 0 0` at the moment the ToF stops (body z, FRD: the upward reading is off by +0.2 m/s^2). The velocity of the descent is an accelerometer integral, so its error

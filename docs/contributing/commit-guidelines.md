@@ -89,7 +89,7 @@ Related files:
 
 **f) フェーズ進捗**
 ```
-Phase 3-3 Status: Complete ✅
+Phase 3-3 Status: Complete
 Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 ```
 
@@ -97,7 +97,7 @@ Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 
 現在は使用していないが、追加すべき要素：
 
-**a) Next steps（次回作業予定）** ⭐ **NEW**
+**a) Next steps（次回作業予定）**
 ```
 Next steps:
 - Flash firmware and test jump command on hardware
@@ -121,9 +121,9 @@ Related to #456
 **d) テスト結果サマリー**
 ```
 Tested:
-- ✅ Boot sequence: INIT → CALIBRATING → IDLE
-- ✅ Jump command: climb to 15cm, free fall, landing
-- ⚠️  Pending: consecutive command execution test
+- Done: Boot sequence: INIT → CALIBRATING → IDLE
+- Done: Jump command: climb to 15cm, free fall, landing
+- Pending: consecutive command execution test
 ```
 
 **e) パフォーマンス影響**
@@ -208,7 +208,7 @@ Behavior:
 - <新しい動作1>
 - <新しい動作2>
 
-Phase <X-Y> Status: Complete ✅
+Phase <X-Y> Status: Complete
 Next: Phase <X-Z> (<次のフェーズの説明>)
 
 Next steps:
@@ -233,7 +233,7 @@ Behavior:
 - Calibration state changes → FlightState transitions → LED callback
 - Reduced polling overhead and code duplication
 
-Phase 3-3 Status: Complete ✅
+Phase 3-3 Status: Complete
 Next: Phase 3-4 (ControlArbiter integration with SystemStateManager)
 
 Next steps:
@@ -301,7 +301,7 @@ Next steps:
 - [ ] 修正後の動作を説明
 - [ ] 技術的詳細（パラメータ、コード位置）を記載
 - [ ] 設計判断の理由を記載
-- [ ] **Next stepsセクションを追加** ⭐ **NEW**
+- [ ] **Next stepsセクションを追加**
 
 ### オプション項目
 - [ ] フェーズ進捗を記載（該当する場合）
@@ -378,15 +378,29 @@ git diff --cached
 
 ## PR（プルリクエスト）を作るかどうかの基準
 
-**main への取り込みは、すべて PR で行う**（2026-12-05 にリポジトリのオーナーが決めた。CLAUDE.md「ブランチと作業ツリーの運用」と同じ）。PR とは、変更をブランチに置いて main への取り込みを申請し、GitHub の自動検査と了承を経てから統合する手順のこと。
+**取り込み方は、動作が変わるかどうかで分ける**（2026-12-18 にリポジトリのオーナーが決めた。CLAUDE.md「ブランチと作業ツリーの運用」と同じ）。PR とは、変更をブランチに置いて main への取り込みを申請し、GitHub の自動検査と了承を経てから統合する手順のこと。迷ったら PR にする。
+
+| 区分 | 対象 | 取り込み方 |
+|---|---|---|
+| PR にする | ファーム・sf CLI・ツール・解析スクリプトのコード、SILS のシナリオと合否の基準、パラメータの既定値、プロトコルの仕様と生成物、CI・インストーラの設定、新しい文書・教材・計画、PROJECT_PLAN の構成の変更 | GitHub の自動検査が通ったものを、オーナーが了承してから統合する |
+| main に直接 push してよい | 誤字・言い回しの修正、コメントだけの修正、リンク切れの修正、用語辞書への追記、既存の文書の事実の更新 | 下の 4 条件をすべて満たせば、作業ツリーでコミットして origin/main へ早送りで push する（強制 push はしない） |
+
+直接 push の条件:
+
+1. 動作が変わらないことを機械的に確かめる（ソースはコメントと docstring だけが変わっている。生成物を伴う変更は PR）
+2. 文書を変えたら、サイトのビルド（mkdocs）を手元で通し、警告が増えていない
+3. 作業中の他のブランチと同じ行を変えない
+4. コミットメッセージに経緯（背景・理由・確かめた結果・Next steps）を書く
+
+**PR を開く時期**: 作業が終わってから開く。終わったとは、オーナーの判断が要る点がすべて決まり、その作業に要ると決めた確認（試験・SILS・文書の更新、実機の確認が要るものはそれも）が済み、すぐ取り込める状態をいう。判断待ち・確認待ち・試作のまま PR を出さない。判断が要る点は作業の途中でオーナーに聞く。途中で止める作業は懸案タスクとして記録し、ブランチは origin に push して残す。
 
 | 手順 | やり方 |
 |---|---|
-| 作業の始め | 1 つの作業に 1 つのブランチと作業ツリーを作り、早めに push して下書きの PR を開く（CLAUDE.md の手順） |
-| 取り込み | GitHub の自動検査が通ったものを、オーナーが了承してから統合する。セッションは main へ直接 push しない |
-| コミットメッセージ | PR の中の各コミットにも、経緯（背景・理由・確かめた結果・Next steps）をきちんと書く |
+| 作業の始め | 1 つの作業に 1 つのブランチと作業ツリーを作る（CLAUDE.md の手順）。ブランチは早めに origin に push する |
+| 取り込み | PR の区分は、自動検査の合格とオーナーの了承の後に統合する。直接 push の区分は、上の 4 条件を満たしてから push する |
+| コミットメッセージ | どちらの区分でも、各コミットに経緯をきちんと書く |
 
-経緯: 2026-11-01 から 2026-12-05 までは「main のままでは誤動作するバグの修正だけ PR、それ以外は main に直接 push」としていた。複数のセッションが同時に作業するようになり、誰が何をしているかを PR の一覧で見えるようにするため、すべて PR にした。
+経緯: 2026-11-01 から 2026-12-05 までは「main のままでは誤動作するバグの修正だけ PR、それ以外は main に直接 push」としていた。2026-12-05 に、誰が何をしているかを PR の一覧で見えるようにするため、すべてを PR にし、作業を始めたらすぐ下書きの PR を開くことにした。2026-12-18 に改めた。細かい修正まで PR にすると一覧の件数が増えて見てほしい PR が見つけにくくなり、自分たちで出した PR が判断待ちで止まる状態が続いたため、動作の変わらない修正は直接 push とし、PR は作業が終わってから開くことにした。
 
 ---
 
@@ -421,7 +435,7 @@ git diff --cached
 
 #### 3. Footer (Optional)
 
-**NEW: Next steps section** ⭐
+**NEW: Next steps section**
 ```
 Next steps:
 - Flash firmware and test on hardware
@@ -454,7 +468,7 @@ See Japanese section for detailed templates and examples.
 - [ ] Problem background explained
 - [ ] Solution behavior described
 - [ ] Technical details included
-- [ ] **Next steps section added** ⭐ **NEW**
+- [ ] **Next steps section added**
 
 ### Optional
 - [ ] Phase progress noted
@@ -517,12 +531,26 @@ Next steps:
 
 ## When to Open a Pull Request
 
-**Every change reaches main through a pull request** (decided by the repository owner on 2026-12-05; the same rule as CLAUDE.md, "ブランチと作業ツリーの運用").
+**How a change reaches main depends on whether it changes behaviour** (decided by the repository owner on 2026-12-18; the same rule as CLAUDE.md, "ブランチと作業ツリーの運用"). When in doubt, open a pull request.
+
+| Kind | What | How it reaches main |
+|---|---|---|
+| Pull request | Code of the firmware, the sf CLI, tools and analysis scripts; SILS scenarios and their pass criteria; parameter defaults; the protocol spec and generated files; CI and installer settings; new documents, teaching material and plans; changes to the structure in PROJECT_PLAN | Merged after GitHub CI passes and the owner approves |
+| Direct push to main | Typos and wording, comment-only changes, broken links, additions to the terminology dictionary, factual updates of existing documents | Committed in a worktree and fast-forward pushed to origin/main (never force-pushed) when all four conditions below hold |
+
+Conditions for a direct push:
+
+1. Checked mechanically that behaviour does not change (in sources only comments and docstrings change; a change with generated files goes through a pull request)
+2. When documents change, the site build (mkdocs) passes locally with no new warnings
+3. No line that another branch in progress changes is touched
+4. The commit message explains the background, reasons, checks and Next steps
+
+**When to open the pull request**: when the work is finished, that is, every point that needs the owner's decision is decided, the checks the work needs (tests, SILS, documents, and a check on the vehicle where one is required) are done, and it can be merged as it is. Do not open a pull request that waits for a decision, a check, or is a prototype. Ask the owner during the work. Work that stops halfway is recorded as a pending task, and its branch is pushed to origin and kept.
 
 | Step | How |
 |---|---|
-| Starting work | One branch and one worktree per piece of work; push early and open a draft pull request (procedure in CLAUDE.md) |
-| Merging | Merge after GitHub CI passes and the owner approves. Sessions do not push to main directly |
-| Commit messages | Every commit in the pull request still explains the background, reasons, checks and Next steps |
+| Starting work | One branch and one worktree per piece of work (procedure in CLAUDE.md); push the branch to origin early |
+| Merging | Pull-request kind: after CI passes and the owner approves. Direct-push kind: after the four conditions hold |
+| Commit messages | In both kinds every commit explains the background, reasons, checks and Next steps |
 
-History: from 2026-11-01 to 2026-12-05 only fixes of bugs that made main malfunction went through a pull request, and everything else was pushed to main directly. With several sessions working at the same time, every change now goes through a pull request so that the list of pull requests shows who is doing what.
+History: from 2026-11-01 to 2026-12-05 only fixes of bugs that made main malfunction went through a pull request, and everything else was pushed to main directly. On 2026-12-05 every change was put through a pull request, opened as a draft as soon as work started, so that the list of pull requests showed who was doing what. On 2026-12-18 this was revised: with small fixes as pull requests the list grew long and the ones that needed attention were hard to find, and our own pull requests sat waiting for decisions, so changes that do not alter behaviour are pushed directly and a pull request is opened only when the work is finished.

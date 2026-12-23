@@ -41,14 +41,14 @@ def format_text_log(
     """Printable lines of the bundle's text log.
 
     Each line is `[<vehicle time> s] <text>`; a line the vehicle had to cut carries ` [truncated]` at the
-    end; where the vehicle's log sink refused lines (ring full) a marker `*** N lines dropped here ***`
+    end; where the vehicle's log sink rejected lines (ring full) a marker `*** N lines dropped here ***`
     comes BEFORE the line that followed the loss, whatever the filter (a loss is never hidden by `grep`).
     `grep` keeps the lines containing the substring (a plain substring, not a pattern); `since_s` / `until_s`
     keep the lines whose vehicle time (seconds since boot) lies in [since_s, until_s].
     Returns [] when the bundle has no text_log (the caller says so; this is not an error).
 
     一式のテキストログの表示用の行。各行は `[<機体時刻> s] <本文>`。機体が切り詰めた行は末尾に ` [truncated]` が付く。機体の
-    ログシンクが行を断った（リングが満杯）位置では、欠落の直後の行の「前」に `*** N lines dropped here ***` の印を置く。絞り込みに
+    ログシンクが行を受け付けなかった（リングが満杯）位置では、欠落の直後の行の「前」に `*** N lines dropped here ***` の印を置く。絞り込みに
     関わらず出す（欠落は `grep` で隠れない）。`grep` は部分文字列（パターンではない）を含む行を残し、`since_s` / `until_s` は
     機体時刻（起動からの秒）が [since_s, until_s] にある行を残す。一式に text_log が無ければ [] を返す（呼び出し側が知らせる。
     エラーではない）。
