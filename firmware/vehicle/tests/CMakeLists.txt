@@ -121,7 +121,9 @@ function(sf_add_test name)
     if(UNIX)
         target_link_libraries(${name} PRIVATE m)
     endif()
-    target_link_libraries(${name} PRIVATE GTest::gtest_main)
+    # gMock (Google Mock, shipped with GoogleTest) for the tests that replace a HAL with a mock object.
+    # gMock（GoogleTest に付属）は、HAL をモックのオブジェクトに差し替える試験が使う。
+    target_link_libraries(${name} PRIVATE GTest::gtest_main GTest::gmock)
     gtest_discover_tests(${name} DISCOVERY_TIMEOUT 60)
 endfunction()
 
@@ -246,3 +248,63 @@ foreach(controller_test
             ${SILS_SHIMS}
         INCLUDES ${INCLUDES_SILS_CONTROLLER})
 endforeach()
+
+# ---------------------------------------------------------------------------
+# Test programs that replace a HAL with a gMock object (mocks/). Each seam file defines the HAL class's member
+# functions in place of the real driver and forwards them to a mock, the same link-time replacement the SILS uses.
+# HAL を gMock のモック（呼び出しを記録し、戻り値を指定できる代替オブジェクト）に差し替える試験プログラム
+# （mocks/）。差し替え用の各ファイルが、実物のドライバの代わりに HAL のクラスのメンバ関数を定義してモックに渡す。SILS と同じリンク時の差し替え。
+# ---------------------------------------------------------------------------
+
+# Actuator: the calls it makes to the motor HAL (init, arm/disarm edges, duties, halt on a failed init) and the mixer.
+# Actuator: モータの HAL への呼び出し（初期化、ARM/DISARM の切り替わり、duty、初期化の失敗での停止）とミキサ。
+sf_add_test(test_actuator
+    SOURCES test_actuator.cpp
+        ${COMPONENTS}/sf_actuator/actuator.cpp
+        ${COMPONENTS}/sf_core/params.cpp
+        mocks/motor_driver_seam.cpp
+        mocks/task_halt.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_actuator/include
+        ${COMPONENTS}/sf_hal_motor/include)
+
+# CalibrationMgr: the stillness gate, the window checks (variance, level limit), the biases and the level offset.
+# calibration.cpp is compiled unmodified on the SILS shims (in-memory NVS).
+# CalibrationMgr: 静止判定、窓の検査（分散・水平の上限）、バイアス、水平オフセット。calibration.cpp は無改変で、
+# SILS のシム（インメモリ NVS）の上でコンパイルする。
+sf_add_test(test_calibration
+    SOURCES test_calibration.cpp
+        ${COMPONENTS}/sf_calibration/calibration.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_calibration/include)
+
+# CalibrationMgr's NVS load path (open, get_blob, close; error paths) through a gMock replacement of the NVS C
+# functions. nvs_shim.cpp is NOT linked (the seam defines the same symbols); the clock and the log come from the shims.
+# CalibrationMgr の NVS の読み込み経路（open、get_blob、close。エラーの経路）を、NVS の C 関数の gMock の
+# 差し替えで調べる。nvs_shim.cpp はリンクしない（差し替え用の .cpp が同じシンボルを定義する）。時計とログはシムから取る。
+sf_add_test(test_calibration_nvs
+    SOURCES test_calibration_nvs.cpp
+        ${COMPONENTS}/sf_calibration/calibration.cpp
+        mocks/nvs_seam.cpp
+        ${SILS_SHIMS_CLOCK_LOG}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_calibration/include)
+
+# Notify: LED colour and blink per state, mode, battery and ToF warnings; buzzer sound per event; boot mute window.
+# Notify: 状態・モード・電池・ToF 警告ごとの LED の色と点滅、イベントごとのブザー音、起動ミュート窓。
+# task_halt.cpp supplies vTaskDelay(), which the host queue shim calls when Notify reads an empty queue.
+# task_halt.cpp は vTaskDelay() を与える。Notify が空のキューを読むと、ホスト用のキューの代用がこれを呼ぶ。
+sf_add_test(test_notify
+    SOURCES test_notify.cpp
+        ${COMPONENTS}/sf_notify/notify.cpp
+        ${COMPONENTS}/sf_core/params.cpp
+        mocks/led_seam.cpp
+        mocks/buzzer_seam.cpp
+        mocks/task_halt.cpp
+        ${SILS_SHIMS}
+    INCLUDES ${INCLUDES_SILS}
+        ${COMPONENTS}/sf_notify/include
+        ${COMPONENTS}/sf_hal_led/include
+        ${COMPONENTS}/sf_hal_buzzer/include)
