@@ -68,15 +68,14 @@ def hex_to_rgb(h):
 BLADE_RGBA = np.array([1.0, 0.169, 0.239, 0.62])   # 0xff2b3d, opacity .62
 
 # Propeller hub centre height = axis_height_mm of simulator/shared/assets/meshes/propeller_geometry.json
-# (blade tips at Y = 6.3-6.85 mm). The hub top (Y = 7.5 mm) is therefore about 0.7 mm above the
-# motor-shaft tip (6.814); the old rule "hub top flush with the shaft tip" (2026-07-20) no longer holds.
-# プロペラのハブ中心の高さ。翼端が Y = 6.3〜6.85 mm になる値。ハブ上面(Y = 7.5 mm)はモータ軸先端
-# (6.814)より約 0.7 mm 高く、旧方針「ハブ上面を軸先端と面一」(2026-07-20)は成り立たない。
-PROP_Y = 6.535
+# (blade tips at Y = 6.35-6.9 mm). The hub top (Y = 8.65 mm) is 0.4 mm above the motor-shaft tip (8.25).
+# プロペラのハブ中心の高さ。翼端が Y = 6.35〜6.9 mm になる値。ハブ上面(Y = 8.65 mm)はモータ軸先端
+# (8.25)より 0.4 mm 高い。
+PROP_Y = 6.575
 # (position, spin) of the 4 props; spin "ccw" or "cw" seen from above: M1 FR ccw, M2 RR cw, M3 RL ccw, M4 FL cw.
 # 4 基の位置と回転方向(上から見て)。M1 前右=ccw、M2 後右=cw、M3 後左=ccw、M4 前左=cw。
-PROP_HUBS = [((22.8042, PROP_Y,  22.8081), "cw"), ((-22.8042, PROP_Y,  22.8081), "ccw"),
-             ((22.8042, PROP_Y, -22.8003), "ccw"), ((-22.8042, PROP_Y, -22.8003), "cw")]
+PROP_HUBS = [((22.981, PROP_Y,  22.981), "cw"), ((-22.981, PROP_Y,  22.981), "ccw"),
+             ((22.981, PROP_Y, -22.981), "ccw"), ((-22.981, PROP_Y, -22.981), "cw")]
 
 
 def rot_y(a):

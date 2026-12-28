@@ -961,14 +961,14 @@ const bladeMat = new THREE.MeshStandardMaterial({
 
 // Propeller: the measured 4-blade shape, loaded from STL (origin = hub centre, axis = +Y).
 // Spin: M1 (FR) ccw, M2 (RR) cw, M3 (RL) ccw, M4 (FL) cw seen from above; rotation.y > 0 is ccw seen from +Y.
-// Hub centre height 6.535 mm (simulator/shared/assets/meshes/propeller_geometry.json, axis_height_mm).
+// Hub centre height 6.575 mm (simulator/shared/assets/meshes/propeller_geometry.json, axis_height_mm).
 // プロペラ: 実測の 4 枚羽根形状を STL から読む(原点=ハブ中心、軸=+Y)。回転方向は上から見て
 // M1(前右)反時計回り・M2(後右)時計回り・M3(後左)反時計回り・M4(前左)時計回り。
 const propHubs = [
-  { pos:[ 22.8042, 6.535,  22.8081], dir:-1, mesh:'propeller_rotor_cw'  },  // FL M4 cw
-  { pos:[-22.8042, 6.535,  22.8081], dir: 1, mesh:'propeller_rotor_ccw' },  // FR M1 ccw
-  { pos:[ 22.8042, 6.535, -22.8003], dir: 1, mesh:'propeller_rotor_ccw' },  // RL M3 ccw
-  { pos:[-22.8042, 6.535, -22.8003], dir:-1, mesh:'propeller_rotor_cw'  },  // RR M2 cw
+  { pos:[ 22.981, 6.575,  22.981], dir:-1, mesh:'propeller_rotor_cw'  },  // FL M4 cw
+  { pos:[-22.981, 6.575,  22.981], dir: 1, mesh:'propeller_rotor_ccw' },  // FR M1 ccw
+  { pos:[ 22.981, 6.575, -22.981], dir: 1, mesh:'propeller_rotor_ccw' },  // RL M3 ccw
+  { pos:[-22.981, 6.575, -22.981], dir:-1, mesh:'propeller_rotor_cw'  },  // RR M2 cw
 ];
 
 const loader = new STLLoader();

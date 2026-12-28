@@ -329,7 +329,7 @@ tools/
 ```
 
 - sf を経由しない補助は上記 4 つと、次の 1 つに限り、増やすときは本節に追記する
-  - `simulator/shared/assets/meshes/tools/`: プロペラの 3 次元形状ファイルを作る開発用の補助スクリプト（`build_propeller.py`）と、その照合・試験。利用者に提供する道具ではなく資産の生成用なので sf のコマンドにしない（2026-11-23 開発者の決定）。使い方は `simulator/shared/README.md`
+  - `simulator/shared/assets/meshes/tools/`: 機体とプロペラの 3 次元形状ファイルを作る開発用の補助スクリプト（`import_vehicle_cad.py`＝採寸した CAD の STEP から機体の部品、`build_propeller.py`＝プロペラ）と、その照合・試験。利用者に提供する道具ではなく資産の生成用なので sf のコマンドにしない（2026-11-23 開発者の決定）。使い方は `simulator/shared/README.md`
 - 書き込み・ログ取得の実装は sf CLI 側にある（以前の `flashing/` は空のまま 2026-09-12 に削除、`log_capture/` は不在）
 
 ---

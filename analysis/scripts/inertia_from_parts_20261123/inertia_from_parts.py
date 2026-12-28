@@ -32,7 +32,11 @@ from collections import Counter, defaultdict
 import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-PARTS_DIR = os.path.join(REPO, "simulator", "shared", "assets", "meshes", "parts")
+# The adopted inertia was computed from the part shapes of 2026-11-23. They are frozen here because
+# simulator/shared/assets/meshes/parts/ has since been replaced by the measured CAD shapes.
+# 採用値は 2026-11-23 時点の部品の形から計算した。simulator/shared 側の STL はその後
+# 採寸した CAD の形に差し替えたので、計算に使った形をここに固定して残す。
+PARTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parts_20261123")
 
 MM = 1e-3  # mm -> m
 # STL (X left, Y up, Z forward) -> FRD (x forward, y right, z down); det = +1
