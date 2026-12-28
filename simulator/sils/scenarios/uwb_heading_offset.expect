@@ -1,0 +1,8 @@
+# uwb_heading_offset.expect — POS_HOLD with the nose 30 deg off the room X axis / 機首が部屋の X 軸から 30 度ずれた POS_HOLD
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+metric launch_offset_max < 0.30 in 11.0 32.0
+metric tilt_max < 0.1745 in 11.0 32.0  # 10 deg

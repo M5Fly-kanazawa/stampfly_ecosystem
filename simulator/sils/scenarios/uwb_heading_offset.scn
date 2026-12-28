@@ -1,0 +1,21 @@
+# uwb_heading_offset.scn — POS_HOLD with the nose 30 deg off the room X axis / 機首が部屋の X 軸から 30 度ずれた POS_HOLD
+#
+# The operating rule is to put the craft down with its nose along room +X. Here it is 30 deg off, which turns every
+# correction by 30 deg. The hold must stay stable. (At 60 deg the offset grows, at 90 deg the craft circles outwards.)
+# 運用の決まりは、機首を部屋の +X に向けて置くこと。ここでは 30 度ずれていて、補正の向きがすべて 30 度回る。それでも
+# 保持は安定であること。（60 度ではずれが大きくなり、90 度では機体が外へ回りながら離れていく。）
+#
+# See docs/plans/uwb-positioning.md for the design and the keys of `uwb` in devices/scenario.hpp.
+# 設計は docs/plans/uwb-positioning.md、`uwb` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_heading_offset.scn --target vehicle --duration 33000000 --noise n2 --seed 1
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    param eskf.use_uwb 1
+   0    uwb   on
+   0    uwb   heading 30
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest, calibration; the UWB origin is learned / 起動して静止、校正。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     24000     50        0     0     1  # climb to 0.5 m and hold / 0.5 m まで上昇して保持
+   +    rc   2048  2048   2048    2048  0     200       50                       # release the ARM button / ARM ボタンを離す

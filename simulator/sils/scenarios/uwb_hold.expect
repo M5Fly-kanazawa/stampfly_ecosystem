@@ -1,0 +1,11 @@
+# uwb_hold.expect — POS_HOLD with UWB aiding, 100 ms delay and 10 % outliers / UWB 補正ありの POS_HOLD（遅れ 100 ms、外れ値 10 %）
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+metric launch_offset_max < 0.30 in 11.0 32.0
+metric tilt_max < 0.1745 in 11.0 32.0  # 10 deg
+metric att_rmse < 0.08727 in 11.0 32.0  # 5 deg
+metric alt_mean > 0.40 in 14.0 32.0
+metric alt_mean < 0.65 in 14.0 32.0

@@ -1,0 +1,12 @@
+# uwb_refly.expect — Two flights: the origin is learned again after a landing / 2 回の飛行: 着陸のあとに原点を学習し直す
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+# the first flight ended away from the launch point / 1 回目は離陸点から離れて終わった
+metric launch_offset_last > 0.40 in 18.5 21.0
+# the second one stays where it took off / 2 回目は離陸した場所にとどまる
+metric alt_mean > 0.40 in 38.0 49.0
+metric horizontal_drift_max < 0.35 in 36.0 49.0
+metric launch_offset_last > 0.40 in 38.0 49.0

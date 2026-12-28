@@ -1,0 +1,27 @@
+# uwb_refly.scn — Two flights: the origin is learned again after a landing / 2 回の飛行: 着陸のあとに原点を学習し直す
+#
+# The craft moves east by the stick, lands there, and flies again. The estimate restarts at zero at the second
+# takeoff. If the origin of the first flight were kept, the second flight would run back to the first launch point.
+# 機体はスティックで横へ動き、そこに着陸し、もう一度飛ぶ。2 回目の離陸で推定は 0 から始まる。1 回目の原点を持ち続けて
+# いれば、2 回目の飛行は最初の離陸点へ戻っていってしまう。
+#
+# See docs/plans/uwb-positioning.md for the design and the keys of `uwb` in devices/scenario.hpp.
+# 設計は docs/plans/uwb-positioning.md、`uwb` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_refly.scn --target vehicle --duration 52000000 --noise n2 --seed 1
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    param eskf.use_uwb 1
+   0    uwb   on
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest, calibration; the UWB origin is learned / 起動して静止、校正。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     5000      50        0     0     1  # climb and hold / 上昇して保持
+   +    rc   2048  3000   2048    2048  1     5000      50        0     0     1  # roll stick: move sideways / ロールスティック: 横へ動く
+   +    rc   2048  2048   2048    2048  1     3000      50        0     0     1  # hold there / そこで保持
+   +    rc   2048  2048   2048    2048  0     200       50        0     0     1  # release the button / ボタンを離す
+   +    rc   2048  2048   2048    2048  1     200       50        0     0     1  # press again: land / もう一度押す: 着陸
+   +    rc   2048  2048   2048    2048  0     10000     50        0     0     1  # landing, then at rest / 着陸して静止
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM: second flight / ARM: 2 回目の飛行
+   +    rc   2048  2048   2048    2048  1     17000     50        0     0     1  # climb and hold at the new place / 上昇して新しい場所で保持
+   +    rc   2048  2048   2048    2048  0     200       50                       # release the ARM button / ARM ボタンを離す

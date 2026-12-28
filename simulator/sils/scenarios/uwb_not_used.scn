@@ -1,0 +1,19 @@
+# uwb_not_used.scn — Fixes arrive but eskf.use_uwb is 0 (the default) / 測位値は届くが eskf.use_uwb は 0（既定）
+#
+# The fixes jump by 5 m in flight. With the switch off they must have no effect at all.
+# 飛行中に測位値が 5 m 跳ぶ。スイッチが切れているので、何の影響もないこと。
+#
+# See docs/plans/uwb-positioning.md for the design and the keys of `uwb` in devices/scenario.hpp.
+# 設計は docs/plans/uwb-positioning.md、`uwb` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_not_used.scn --target vehicle --duration 25000000 --noise n2 --seed 1
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    uwb   on
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest, calibration; the UWB origin is learned / 起動して静止、校正。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     6500      50        0     0     1  # climb and hold / 上昇して保持
+   +    uwb   shift 5.0
+   +    rc   2048  2048   2048    2048  1     9000      50        0     0     1  # the fixes are 5 m off / 測位値は 5 m ずれている
+   +    rc   2048  2048   2048    2048  0     200       50                       # release the ARM button / ARM ボタンを離す

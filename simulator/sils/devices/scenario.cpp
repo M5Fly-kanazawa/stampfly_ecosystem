@@ -16,6 +16,7 @@
 #include "scenario_inject.hpp"
 #include "console_feeder.hpp"
 #include "emu_record.hpp"
+#include "uwb_source.hpp"        // scenario `uwb`: simulated UWB fixes / 模擬の UWB 測位値
 #include "virtual_board.hpp"     // P7: sils_board_set_wind / sils_board_set_motor_health
 #include "params.hpp"            // scenario `param`: set a firmware parameter mid-run / 実行中のパラメータ設定
 
@@ -46,7 +47,7 @@ extern "C" void sils_scenario_register_api_inject(void (*fn)(const char*))
     g_api_inject_fn = fn;
 }
 
-enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro, Surface };
+enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro, Surface, Uwb };
 
 // Which injector an "rc"-family event uses: the paired transmitter (rc), a
 // different non-paired one exercised AFTER bind (rc_foreign — crosstalk test), or
@@ -449,6 +450,32 @@ int parseSurfaceChannel(const std::string& ch, std::istringstream& iss, Event& e
     return 1;
 }
 
+// Parse the `uwb` channel (same return convention as parseTofChannel()).
+// `uwb` チャネルを解釈する（戻り値の約束は parseTofChannel() と同じ）。
+int parseUwbChannel(const std::string& ch, std::istringstream& iss, Event& e, const char* path, int lineno)
+{
+    if (ch != "uwb") return 0;
+    // uwb on | off | <key> <value> — see scenario.hpp for the keys. / キーは scenario.hpp を参照。
+    e.ch = Channel::Uwb;
+    if (!(iss >> e.text)) { err(path, lineno, "uwb needs on, off or <key> <value>"); return -1; }
+    if (!sils::uwb_key_known(e.text)) {
+        err(path, lineno, "uwb key must be on|off|noise|delay|heading|outlier_rate|outlier_size|shift"); return -1;
+    }
+    const bool needs_value = (e.text != "on" && e.text != "off");
+    if (needs_value && !(iss >> e.param_value)) { err(path, lineno, "uwb <key> needs a value"); return -1; }
+    return 1;
+}
+
+// Apply a `uwb` event.
+// `uwb` の事象を適用する。
+void applyUwbEvent(const Event& e)
+{
+    sils::uwb_set(e.text, static_cast<float>(e.param_value));
+    char note[64];
+    std::snprintf(note, sizeof(note), "%s %g", e.text.c_str(), e.param_value);
+    sils_emu_record_note("uwb", note);
+}
+
 // Apply a `surface` event.
 // `surface` の事象を適用する。
 void applySurfaceEvent(const Event& e)
@@ -480,6 +507,8 @@ int parseExtraChannel(const std::string& ch, std::istringstream& iss, Event& e, 
     result = parseBaroChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     result = parseSurfaceChannel(ch, iss, e, path, lineno);
+    if (result != 0) return result;
+    result = parseUwbChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     return parseHandleChannel(ch, iss, e, path, lineno);
 }
@@ -617,6 +646,7 @@ void applyExtraEvent(const Event& e)
         case Channel::Battery:     applyBatteryEvent(e); break;
         case Channel::Baro:        applyBaroEvent(e);   break;
         case Channel::Surface:     applySurfaceEvent(e); break;
+        case Channel::Uwb:         applyUwbEvent(e);    break;
         default:                   break;
     }
 }
@@ -1027,6 +1057,7 @@ void sils_scenario_driver_task(void* /*arg*/)
             case Channel::Battery:
             case Channel::Baro:
             case Channel::Surface:
+            case Channel::Uwb:
             case Channel::Handle:
                 applyExtraEvent(e);   // ToF fault injection, param, handle / ToF の故障注入、param、handle
                 break;
