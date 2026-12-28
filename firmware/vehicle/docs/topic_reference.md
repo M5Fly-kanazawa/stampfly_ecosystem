@@ -100,6 +100,7 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | 3 | `sensor_flow` | `FlowData` | Queue | 2 | FlowTask | ImuTask::processAsyncSensors | 100Hz | OptFlow 速度 |
 | 4 | `sensor_mag` | `MagData` | Queue | 2 | MagTask | ImuTask::processAsyncSensors | 25Hz | 地磁気 |
 | 5 | `sensor_baro` | `BaroData` | Queue | 2 | BaroTask | ImuTask::processAsyncSensors | 50Hz | 気圧・高度 |
+| 5b | `sensor_uwb` | `UwbFix` | Queue | 2 | （段階 1 では実機の発行者なし。SILS のシナリオ `uwb`） | ImuTask::processAsyncSensors | 約 28 Hz | UWB 測位の位置（部屋座標、z が上）・標準偏差・使ったアンカーの数・**測距した時刻**。`CONFIG_SF_ENABLE_UWB=y` のビルドでだけ存在する（既定は無効）。`docs/plans/uwb-positioning.md` |
 | 6 | `sensor_power` | `PowerData` | Latest | 1 | PowerTask | TelemetryTask, FailsafeTask | 10Hz | 電源・電流 |
 | 7 | `estimate_state` | `StateEstimate` | Latest | 1 | ImuTask | ControlTask, TelemetryTask | 400Hz | 姿勢・位置・速度 |
 | 8 | `command_setpoint` | `CommandSetpoint` | Latest | 1 | CommTask (ESP-NOW recv) | ControlTask | 50Hz | パイロット指令 |
@@ -381,6 +382,7 @@ struct SensorHealth {
 | 2026-11-10 | 追加 | system_status | `system_status.verdict_state_since_us`（ImuTask → StateTask。着陸の判定が属する状態の刻印。LANDING の突入で、以前から残った判定を数えないための、等しいかの比較）を追加。`tof_health.floor_seen` の解除の条件（5 cm 超の有効な読みが 1 s、または 15 cm 超が 1 つ）と、`system_mode` の読み手（`state_since_us` を読む ImuTask・StateTask）を明記 |
 | 2026-11-10 | 追加 | tof_health | 床の積極的な証拠。`tof_health.floor_stays`（ImuTask → StateTask。健全な ToF が床の近くの有効な高さを読み続ける間 true。自動離陸の中止の判断に読む）を追加。加速度計だけの「床を離れた」は、状態機械の安全判断の判定条件にしない（制御器の内部の `SupportThrustFilter::leftFloor()` は、支持推力の窓を開く内部の判定で、推力の上限の基準値（較正した値、早い推定、低くしたホバー推力の見積もりのどれか）の選択にだけ使う。制御器の中だけにあり、判断の条件ではない。blind_landing.hpp） |
 | 2026-11-10 | 追加 | imu_loop_timing, control_loop_timing | 400Hz タスクの周期の監視（ImuTask・ControlTask が毎秒発行、CLI の `status` が表示）。型 `LoopTiming`（`data_types.hpp`）を追加。ARM の遷移で ESP_LOG が 400Hz の周期を 5〜50 ms 止めた原因（USB コンソールの待ち）への対策（ログシンク）の効果を、実機で数で確かめるため |
+| 2026-12-28 | 追加 | sensor_uwb | UWB 測位の水平位置を推定器へ渡す（段階 1: コードと SILS のみ、既定のビルドには入らない）。Queue 2: ほかの低レートのセンサと同じで、400 Hz の ImuTask が毎周期排出するので溜まらない。溢れた場合に失うのは測位値 1 つ |
 
 ---
 
@@ -403,3 +405,5 @@ See the Japanese section above for full content.
 
 > **Non-topic service (log sink):** `ESP_LOG` lines are not carried by a Topic. The log sink (`sf_core/log_sink.hpp`, `sf::log_sink`) is a shared facility of `sf_core` like `sf::params`: one entry (the `ESP_LOG` output function) and two exits (console: LogTask; WiFi capture: the Data Stream in TelemetryTask). Variable-length text does not fit a fixed-size Topic type and callers may only copy within a few microseconds, so it uses fixed-size rings (`sf::LogRing`) guarded by a critical section (`detailed_design.md` §8).
 > **Added fields:** `TofData` carries `signal_rate`, `ambient_rate` [Mcps] and `sigma_mm` [mm] besides `distance` and `status` (the VL53LX range status); `SensorSnapshot` mirrors them for both ToF sensors; `imu_loop_timing`, `control_loop_timing` and `nonfinite_status` are also read by TelemetryTask for the status packet v4.
+
+> **Optional topic (2026-12-28):** `sensor_uwb` (`UwbFix`, Queue 2, ImuTask consumes) exists only in a build with `CONFIG_SF_ENABLE_UWB`. It carries positions from UWB positioning in the room frame with the time of ranging. In stage 1 only the SILS publishes it. See `docs/plans/uwb-positioning.md`.
