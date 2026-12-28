@@ -104,6 +104,23 @@ struct EskfConfig {
     // 判定停止が永久化してはならない。1s は計画の最悪復帰時間の見積りに合わせた。
     float tof_reacquire_timeout_s = 1.0f; // [s]
 
+    // UWB horizontal position / UWB の水平位置
+    // The noise is the smallest standard deviation given to a fix; the solver's own value is used when larger.
+    // ノイズは測位値に与える標準偏差の下限。ソルバ自身の値のほうが大きければそちらを使う。
+    float uwb_noise          = 0.15f;     // [m] eskf.obs.uwb_noise
+    float uwb_innov_gate     = 0.5f;      // [m] eskf.gate.uwb_innov, distance / 距離
+    // Largest move of the estimate by one fix: a jump of the estimate is a jump of the position error, and the
+    // position loop would answer it with speed.
+    // 測位値 1 つで推定を動かす量の上限: 推定が跳ぶと位置の誤差が跳び、位置ループが速度で応えてしまう。
+    float uwb_max_step       = 0.02f;     // [m] eskf.gate.uwb_step
+    float uwb_max_age_s      = 0.5f;      // [s] older fixes are not used / これより古い測位値は使わない
+    // Fixes outside the gate that must agree with each other before they are believed: about 0.5 s at 28.6 Hz.
+    // Without this way back, an estimate that drifted past the gate during a dropout would reject every fix for good.
+    // 判定しきい値の外の測位値を信用する前に、互いに一致しなければならない数: 28.6 Hz で約 0.5 s。この戻り道がないと、
+    // 途切れている間にしきい値を超えてずれた推定は、以後の測位値をすべて棄却し続ける。
+    int   uwb_reacquire_fixes = 15;
+    int   uwb_disagree_cost   = 3;        // agreement lost by one stray fix / 外れた測位値 1 つで失う一致の数
+
     // Flow / フロー
     float flow_rad_per_pixel = 0.00222f;
     float flow_gyro_scale    = 1.0f;
@@ -177,6 +194,7 @@ struct EskfConfig {
     bool use_flow          = true;
     bool use_baro          = false;
     bool use_mag           = false;
+    bool use_uwb           = false;       // the parameter exists only with CONFIG_SF_ENABLE_UWB / パラメータは CONFIG_SF_ENABLE_UWB のときだけ存在する
 };
 
 /// ESKF core class / ESKFコアクラス
@@ -243,6 +261,16 @@ public:
     void updateAccelAttitude(const Vec3& accel);
     void updateFlowRaw(int16_t dx, int16_t dy, float height,
                        float dt, float gyro_x, float gyro_y, uint8_t squal);
+
+    /// Correct the horizontal position from a UWB fix. ONLY POS_X and POS_Y move: velocity, attitude and the
+    /// biases are untouched, so a wrong fix cannot reach the attitude and rate loops through the estimator.
+    /// Needs the optical flow (the horizontal states are frozen without it). Returns true when it was applied.
+    /// UWB の測位値で水平位置を直す。動くのは POS_X と POS_Y「だけ」: 速度・姿勢・バイアスには触れないので、誤った
+    /// 測位値が推定器を通って姿勢・角速度ループに届くことはない。オプティカルフローが要る（無いと水平の状態は
+    /// フリーズされる）。適用したら true を返す。
+    ///
+    /// @design docs/plans/uwb-positioning.md §4 — position correction in the estimator [OK]
+    bool updateUwbPosition(const UwbPosition& uwb);
 
     // =========================================================================
     // State access / 状態アクセス
@@ -405,7 +433,18 @@ private:
     ToFObservation last_tof_;   // outcome of the last updateToF() / 直近の updateToF() の結果
     float tof_gate_suspended_elapsed_s_    = 0.0f;
 
+    // UWB fixes outside the gate that agree with each other (acceptUwbResidual) / 判定しきい値の外で互いに一致する UWB の測位値
+    int   uwb_agreeing_       = 0;
+    float uwb_agreed_north_   = 0.0f;   // [m] residual they agree on / 一致している残差
+    float uwb_agreed_east_    = 0.0f;   // [m]
+
     // Internal / 内部
+    /// Judge the residual of a UWB fix: near the estimate, or one of a run of fixes that agree with each other.
+    /// UWB の測位値の残差を判定する: 推定に近いか、互いに一致する測位値の並びの 1 つか。
+    bool acceptUwbResidual(float north, float east);
+    /// Move one position state by gain x residual and update the covariance for that gain (other states keep their value).
+    /// 位置の状態 1 つを「ゲイン × 残差」だけ動かし、そのゲインで共分散を更新する（ほかの状態の値は変えない）。
+    void correctPositionState(int index, float& position, float residual, float gain, float variance);
     void recomputeActiveMask();
     void enforceCovarianceConstraints();
     void applyMaskedErrorState(float dx[N]);

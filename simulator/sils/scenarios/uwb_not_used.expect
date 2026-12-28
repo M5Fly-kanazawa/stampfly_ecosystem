@@ -1,0 +1,7 @@
+# uwb_not_used.expect — Fixes arrive but eskf.use_uwb is 0 (the default) / 測位値は届くが eskf.use_uwb は 0（既定）
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_absent any "UWB re-acquisition"
+metric launch_offset_max < 0.30 in 11.0 24.0
+metric tilt_max < 0.1745 in 11.0 24.0  # 10 deg

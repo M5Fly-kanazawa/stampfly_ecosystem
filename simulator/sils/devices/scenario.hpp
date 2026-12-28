@@ -52,6 +52,11 @@
  *                                                  y east, as `wind`), top height [m above the floor]; while the
  *                                                  craft's TRUE horizontal position is inside it the downward ToF
  *                                                  and the optical flow see its top. `surface off` removes it
+ *   <t> uwb     <on|off|key value>                simulated UWB fixes on sensor_uwb (plant truth, 28.6 Hz, anchors'
+ *                                                  room frame); `off` = the fixes stop (dropout). Keys: `noise` [m, 1 sigma],
+ *                                                  `delay` [s], `heading` [deg, room X axis to the nose at boot, + = clockwise
+ *                                                  from above], `outlier_rate` [0-1], `outlier_size` [m], `shift` [m, a constant
+ *                                                  error along room X]. The estimator uses them only with eskf.use_uwb = 1
  *   <t> param   <name> <value>                     set one firmware parameter mid-run (type-correct,
  *                                                  range-validated; the change callback fires, so a
  *                                                  controller parameter is reloaded)

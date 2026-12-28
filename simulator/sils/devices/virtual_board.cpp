@@ -448,6 +448,16 @@ void sils_board_step_plant(float dt_s)
     g_plant->step(dt_s);
 }
 
+int sils_board_true_horizontal_pose(float* north_m, float* east_m, float* yaw_rad)
+{
+    if (g_plant == nullptr) return 0;
+    const sils::Plant::Truth truth = g_plant->truth();
+    *north_m = truth.pos_ned.x;
+    *east_m  = truth.pos_ned.y;
+    *yaw_rad = truth.q_nb.to_euler().z;
+    return 1;
+}
+
 void sils_board_set_wind(float fx, float fy, float fz)
 {
     if (g_plant == nullptr) return;

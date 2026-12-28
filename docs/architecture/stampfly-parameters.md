@@ -470,6 +470,7 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | `eskf.use_flow` | 1（有効） | |
 | `eskf.use_baro` | 0（無効） | 鉛直はToF専用（設計方針、気圧は不使用） |
 | `eskf.use_mag` | 0（無効） | |
+| `eskf.use_uwb` | 0（無効） | UWB 測位の水平位置。`CONFIG_SF_ENABLE_UWB` のビルドだけにある（`docs/plans/uwb-positioning.md`）。観測ノイズは `eskf.obs.uwb_noise`（0.15 m、暫定値） |
 
 #### 前方 ToF のヒストグラム併合
 
@@ -488,6 +489,8 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | `eskf.gate.baro_innov` | 0.5 m | 気圧イノベーションクランプ |
 | `eskf.gate.flow_clamp` | 0.3 | オプティカルフローイノベーションクランプ |
 | `eskf.gate.flow_squal` | 10 | オプティカルフロー品質（SQUAL）最小閾値 |
+| `eskf.gate.uwb_innov` | 0.5 m | UWB 測位値の距離の判定（`CONFIG_SF_ENABLE_UWB` のビルドだけ。暫定値） |
+| `eskf.gate.uwb_step` | 0.02 m | UWB 測位値 1 つで位置を動かす量の上限（同上） |
 | `eskf.att.chi2_gate` | 7.81 | 加速度ベース姿勢更新専用のχ²閾値（自由度3、旧ACCEL_ATT閾値を継承） |
 | `eskf.att.k_adaptive` | 10.0 | 加速度ベース姿勢の適応ゲイン |
 | `eskf.att.corr_clamp` | 0.05 rad | 加速度ベース姿勢補正クランプ |
@@ -976,6 +979,7 @@ Parameter namespace: `eskf.*`
 | `eskf.use_flow` | 1 (on) | |
 | `eskf.use_baro` | 0 (off) | Vertical estimation is ToF-only by design; barometer unused |
 | `eskf.use_mag` | 0 (off) | |
+| `eskf.use_uwb` | 0 (off) | Horizontal position from UWB; exists only in a build with `CONFIG_SF_ENABLE_UWB` (`docs/plans/uwb-positioning.md`). Observation noise `eskf.obs.uwb_noise` (0.15 m, provisional) |
 
 #### Front ToF Histogram Merge
 
@@ -994,6 +998,8 @@ Redesigned from the earlier scheme of one chi-squared threshold per observation 
 | `eskf.gate.baro_innov` | 0.5 m | Barometer innovation clamp |
 | `eskf.gate.flow_clamp` | 0.3 | Optical-flow innovation clamp |
 | `eskf.gate.flow_squal` | 10 | Optical-flow quality (SQUAL) minimum threshold |
+| `eskf.gate.uwb_innov` | 0.5 m | Distance gate of the UWB fixes (only in a build with `CONFIG_SF_ENABLE_UWB`; provisional) |
+| `eskf.gate.uwb_step` | 0.02 m | Largest move of the position by one UWB fix (same) |
 | `eskf.att.chi2_gate` | 7.81 | Chi-squared threshold specific to the accel-based attitude update (3 DoF; carried over from the old ACCEL_ATT threshold) |
 | `eskf.att.k_adaptive` | 10.0 | Adaptive gain for accel-based attitude |
 | `eskf.att.corr_clamp` | 0.05 rad | Accel-based attitude correction clamp |

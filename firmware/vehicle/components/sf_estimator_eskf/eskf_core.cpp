@@ -61,6 +61,7 @@ void EskfCore::reset()
     ang_rate_ = {0, 0, 0};
     since_tof_s_     = kNeverS;   // no ToF reading, no release yet (flow-height window) / ToF の読みも解除もまだ無い（フローの高さの窓）
     since_release_s_ = kNeverS;
+    uwb_agreeing_    = 0;
 
     // Initialize P with config standard deviations
     // 設定の標準偏差でPを初期化
@@ -123,6 +124,7 @@ void EskfCore::resetPositionVelocity()
     have_flow_vel_ = false;
     flow_vel_lpf_  = {0, 0, 0};
     a_kin_ned_     = {0, 0, 0};
+    uwb_agreeing_    = 0;      // the residuals were relative to the old position / 残差は古い位置に対するものだった
     since_release_s_ = 0.0f;   // the flow-height window opens (flowHeightM) / フローの高さの窓が開く（flowHeightM）
     for (int i = 0; i < 3; i++) {
         P_.set_diag(POS_X + i, cfg_.init_pos_std * cfg_.init_pos_std);
@@ -943,6 +945,84 @@ void EskfCore::updateFlowRaw(int16_t dx, int16_t dy, float height,
         }
         have_flow_vel_ = true;
     }
+}
+
+// =============================================================================
+// UWB horizontal position / UWB の水平位置
+// =============================================================================
+
+bool EskfCore::updateUwbPosition(const UwbPosition& uwb)
+{
+    if (!cfg_.use_uwb || !cfg_.use_flow) return false;
+    const bool finite = std::isfinite(uwb.north_m) && std::isfinite(uwb.east_m) && std::isfinite(uwb.sigma_m);
+    if (!finite || !(uwb.age_s >= 0.0f && uwb.age_s <= cfg_.uwb_max_age_s)) return false;
+
+    // The fix tells where the craft WAS: carry it forward by the estimated velocity to now.
+    // 測位値は機体が「いた」場所を示す: 推定速度で現在まで進める。
+    const float residual_north = uwb.north_m + vel_.x * uwb.age_s - pos_.x;
+    const float residual_east  = uwb.east_m  + vel_.y * uwb.age_s - pos_.y;
+    if (!acceptUwbResidual(residual_north, residual_east)) return false;
+
+    const float sigma    = fmaxf(cfg_.uwb_noise, uwb.sigma_m);
+    const float variance = sigma * sigma;
+    float gain_north = P_(POS_X, POS_X) / (P_(POS_X, POS_X) + variance);
+    float gain_east  = P_(POS_Y, POS_Y) / (P_(POS_Y, POS_Y) + variance);
+
+    // Limit the move by lowering both gains: the direction stays, and the covariance update below is told the gain
+    // that was really used.
+    // 動かす量は両方のゲインを下げて制限する: 向きは変わらず、下の共分散の更新にも、実際に使ったゲインが伝わる。
+    const float step = hypotf(gain_north * residual_north, gain_east * residual_east);
+    if (step > cfg_.uwb_max_step) {
+        gain_north *= cfg_.uwb_max_step / step;
+        gain_east  *= cfg_.uwb_max_step / step;
+    }
+    correctPositionState(POS_X, pos_.x, residual_north, gain_north, variance);
+    correctPositionState(POS_Y, pos_.y, residual_east,  gain_east,  variance);
+    return true;
+}
+
+bool EskfCore::acceptUwbResidual(float north, float east)
+{
+    if (hypotf(north, east) <= cfg_.uwb_innov_gate) {
+        uwb_agreeing_ = 0;
+        return true;
+    }
+
+    const bool agrees = uwb_agreeing_ > 0 &&
+                        hypotf(north - uwb_agreed_north_, east - uwb_agreed_east_) <= cfg_.uwb_innov_gate;
+    if (!agrees) {
+        // A stray fix lowers the count instead of clearing it: occasional outliers must not block the way back.
+        // 外れた測位値は数を消さずに減らす: たまの外れ値で戻り道をふさがないため。
+        uwb_agreeing_ = std::max(uwb_agreeing_ - cfg_.uwb_disagree_cost, 0);
+        if (uwb_agreeing_ > 0) return false;
+    }
+    uwb_agreed_north_ = north;   // follow the residual as it shrinks / 縮んでいく残差に合わせる
+    uwb_agreed_east_  = east;
+    const bool was_believed = uwb_agreeing_ >= cfg_.uwb_reacquire_fixes;
+    uwb_agreeing_ = std::min(uwb_agreeing_ + 1, cfg_.uwb_reacquire_fixes);
+    const bool believed = uwb_agreeing_ >= cfg_.uwb_reacquire_fixes;
+    if (believed && !was_believed) {
+        ESP_LOGW(TAG, "UWB re-acquisition: %d fixes agree, %.2f m from the estimate",
+                 uwb_agreeing_, static_cast<double>(hypotf(north, east)));
+    }
+    return believed;
+}
+
+void EskfCore::correctPositionState(int index, float& position, float residual, float gain, float variance)
+{
+    position += gain * residual;
+
+    // Joseph form (I - KH) P (I - KH)^T + K R K^T with K non-zero in one row only: that row and column shrink by
+    // (1 - gain) and the diagonal gets the noise. Valid for ANY gain, so also for a limited one.
+    // Joseph 形 (I − KH) P (I − KH)^T + K R K^T で、K が 1 行だけ非ゼロの場合: その行と列が (1 − ゲイン) 倍になり、
+    // 対角にノイズが加わる。「どんな」ゲインでも成り立つので、制限したゲインでもよい。
+    const float keep     = 1.0f - gain;
+    const float diagonal = keep * keep * P_(index, index) + gain * gain * variance;
+    for (int j = 0; j < N; j++) {
+        P_(index, j) *= keep;
+        P_(j, index) = P_(index, j);
+    }
+    P_(index, index) = diagonal;
 }
 
 // =============================================================================

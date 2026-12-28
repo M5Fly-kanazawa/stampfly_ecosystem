@@ -43,6 +43,9 @@ Topic<TofData,         Queue, 2>       sensor_tof_front;
 Topic<FlowData,        Queue, 2>       sensor_flow;
 Topic<MagData,         Queue, 2>       sensor_mag;
 Topic<BaroData,        Queue, 2>       sensor_baro;
+#if CONFIG_SF_ENABLE_UWB
+Topic<UwbFix,          Queue, 2>       sensor_uwb;
+#endif
 Topic<PowerData,       Latest, 1>      sensor_power;
 Topic<SensorSnapshot,  Latest, 1>      sensor_snapshot;
 Topic<StateEstimate,   Latest, 1>      estimate_state;
@@ -88,6 +91,9 @@ void topics_init()
     sensor_flow.init();
     sensor_mag.init();
     sensor_baro.init();
+#if CONFIG_SF_ENABLE_UWB
+    sensor_uwb.init();
+#endif
     sensor_power.init();
     sensor_snapshot.init();
     estimate_state.init();
@@ -727,6 +733,14 @@ namespace param_vars {
     bool eskf_use_flow  = true;
     bool eskf_use_baro  = false;
     bool eskf_use_mag   = false;
+#if CONFIG_SF_ENABLE_UWB
+    // UWB position aiding (build option). PROVISIONAL defaults: SILS only, not flown.
+    // UWB 位置補正（ビルドの選択肢）。暫定の既定値: SILS だけで確かめ、実機では未飛行。
+    bool  eskf_use_uwb       = false;
+    float eskf_uwb_noise     = 0.15f;
+    float eskf_uwb_innov     = 0.5f;
+    float eskf_uwb_max_step  = 0.02f;
+#endif
 
     // ESKF gates
     float eskf_mahalanobis  = 15.0f;
@@ -1029,6 +1043,16 @@ static const ParamEntry table[] = {
     {"eskf.use_flow", ParamType::BOOL, &eskf_use_flow, 1.0f, 0.0f, 1.0f, &notifyEstimatorReload},
     {"eskf.use_baro", ParamType::BOOL, &eskf_use_baro, 0.0f, 0.0f, 1.0f, &notifyEstimatorReload},
     {"eskf.use_mag",  ParamType::BOOL, &eskf_use_mag,  0.0f, 0.0f, 1.0f, &notifyEstimatorReload},
+#if CONFIG_SF_ENABLE_UWB
+    // UWB position aiding (docs/plans/uwb-positioning.md): switch, observation noise [m], distance gate [m] and
+    // the largest correction of one fix [m].
+    // UWB 位置補正（docs/plans/uwb-positioning.md）: スイッチ、観測ノイズ [m]、距離の判定しきい値 [m]、
+    // 測位値 1 つで直す量の上限 [m]。
+    {"eskf.use_uwb",         ParamType::BOOL,  &eskf_use_uwb,      0.0f,  0.0f,   1.0f, &notifyEstimatorReload},
+    {"eskf.obs.uwb_noise",   ParamType::FLOAT, &eskf_uwb_noise,    0.15f, 0.01f,  5.0f, &notifyEstimatorReload},
+    {"eskf.gate.uwb_innov",  ParamType::FLOAT, &eskf_uwb_innov,    0.5f,  0.05f,  5.0f, &notifyEstimatorReload},
+    {"eskf.gate.uwb_step",   ParamType::FLOAT, &eskf_uwb_max_step, 0.02f, 0.001f, 0.5f, &notifyEstimatorReload},
+#endif
 
     // ESKF gates
     {"eskf.gate.mahalanobis", ParamType::FLOAT, &eskf_mahalanobis, 15.0f, 1.0f,  100.0f, &notifyEstimatorReload},

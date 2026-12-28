@@ -108,7 +108,9 @@ if(SILS_BUILD_CORES_SMOKE OR SILS_BUILD_RTOS_SMOKE)
   # defaults to n on the vehicle) so estimator.type=2 / controller.type=1 keep working.
   # SILS は研究用 SNN を常にビルドする（実機ファームの CONFIG_SF_ENABLE_SNN は既定 n）
   # ので、estimator.type=2 / controller.type=1 は SILS で使える状態を保つ。
-  target_compile_definitions(sf_cores PUBLIC CONFIG_SF_ENABLE_SNN=1)
+  # CONFIG_SF_ENABLE_UWB: the UWB position aiding, also off by default on the vehicle (docs/plans/uwb-positioning.md).
+  # CONFIG_SF_ENABLE_UWB: UWB 位置補正。これも実機では既定で無効（docs/plans/uwb-positioning.md）。
+  target_compile_definitions(sf_cores PUBLIC CONFIG_SF_ENABLE_SNN=1 CONFIG_SF_ENABLE_UWB=1)
 endif()
 
 if(SILS_BUILD_CORES_SMOKE)
@@ -368,6 +370,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_flightlog_vehicle.cpp # vehicle-topic glue (imu/attitude/posvel/rate_ref/motor/ctrl_output/...)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_vehicle_glue.cpp  # ApiTask scenario-injection registration
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario.cpp          # P8: *.scn scripted-input driver
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_source.cpp        # scenario `uwb`: simulated UWB fixes → sensor_uwb
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario_inject.cpp   # P8: 14B ControlPacket builder (SSOT)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/console_feeder.cpp    # P8: scripted console bytes → stdin
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
@@ -389,7 +392,9 @@ if(SILS_BUILD_EMU)
   target_link_libraries(emu_vehicle PRIVATE Threads::Threads mujoco)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
-  target_compile_definitions(emu_vehicle PRIVATE CONFIG_SF_ENABLE_SNN=1)
+  # CONFIG_SF_ENABLE_UWB: the UWB position aiding, also off by default on the vehicle (docs/plans/uwb-positioning.md).
+  # CONFIG_SF_ENABLE_UWB: UWB 位置補正。これも実機では既定で無効（docs/plans/uwb-positioning.md）。
+  target_compile_definitions(emu_vehicle PRIVATE CONFIG_SF_ENABLE_SNN=1 CONFIG_SF_ENABLE_UWB=1)
   if(SF_APP_DIR)
     target_include_directories(emu_vehicle PRIVATE ${SF_APP_DIR})
   endif()
@@ -476,6 +481,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_flightlog_vehicle.cpp # vehicle-topic glue; reused unchanged (imu/attitude/posvel always publish — WorkshopControlTask's rate_ref/motor/ctrl_output/ctrl_ref stay absent, no PID-specific assumption)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_vehicle_glue.cpp  # ApiTask scenario-injection registration; reused unchanged
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario.cpp          # P8: *.scn scripted-input driver
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_source.cpp        # scenario `uwb`: simulated UWB fixes → sensor_uwb
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario_inject.cpp   # P8: 14B ControlPacket builder (SSOT)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/console_feeder.cpp    # P8: scripted console bytes → stdin
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
@@ -503,7 +509,9 @@ if(SILS_BUILD_EMU)
   target_link_libraries(emu_workshop PRIVATE Threads::Threads mujoco)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
-  target_compile_definitions(emu_workshop PRIVATE CONFIG_SF_ENABLE_SNN=1)
+  # CONFIG_SF_ENABLE_UWB: the UWB position aiding, also off by default on the vehicle (docs/plans/uwb-positioning.md).
+  # CONFIG_SF_ENABLE_UWB: UWB 位置補正。これも実機では既定で無効（docs/plans/uwb-positioning.md）。
+  target_compile_definitions(emu_workshop PRIVATE CONFIG_SF_ENABLE_SNN=1 CONFIG_SF_ENABLE_UWB=1)
 endif()
 
 # -----------------------------------------------------------------------------

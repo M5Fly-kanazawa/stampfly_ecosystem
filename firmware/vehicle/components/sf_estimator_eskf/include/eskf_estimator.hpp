@@ -35,6 +35,7 @@ public:
     void updateFlow(const FlowData& flow) override;
     void updateMag(const MagData& mag) override;
     void updateBaro(const BaroData& baro) override;
+    void updateUwb(const UwbPosition& uwb) override;
     StateEstimate getState() const override;
     void reset() override;
     void resetPositionVelocity() override;

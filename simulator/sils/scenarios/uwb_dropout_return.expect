@@ -1,0 +1,16 @@
+# uwb_dropout_return.expect — The fixes stop for 10 s and come back 1 m away / 測位値が 10 s 途切れ、1 m 離れて戻る
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+log_contains any "UWB fixes stopped"
+log_contains any "UWB re-acquisition"
+order "UWB fixes stopped" "UWB re-acquisition"
+# hold without UWB / UWB なしの保持
+metric launch_offset_max < 0.35 in 15.0 25.0
+# arrived near the shifted point, without a violent move / ずれた点の近くに、急な動きなしで着く
+metric launch_offset_last > 0.75 in 35.0 43.0
+metric launch_offset_max < 1.40 in 25.0 43.0
+metric horizontal_drift_max < 0.45 in 36.0 43.0
+metric tilt_max < 0.1745 in 25.0 43.0  # 10 deg
