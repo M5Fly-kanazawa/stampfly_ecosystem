@@ -101,6 +101,14 @@ public:
     /// 気圧観測更新
     virtual void updateBaro(const BaroData& baro) = 0;
 
+    /// UWB horizontal position observation update (optional, eskf.use_uwb). Default no-op: an estimator that
+    /// does not track the horizontal position has nothing to correct.
+    /// UWB の水平位置の観測更新（任意。eskf.use_uwb）。既定では何もしない: 水平位置を推定しない推定器には、
+    /// 直すものがない。
+    ///
+    /// @design docs/plans/uwb-positioning.md §4 — position correction in the estimator [OK]
+    virtual void updateUwb(const UwbPosition& uwb) { (void)uwb; }
+
     // =========================================================================
     // State Output
     // 状態出力

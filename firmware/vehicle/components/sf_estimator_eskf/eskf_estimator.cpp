@@ -73,6 +73,13 @@ static EskfConfig loadConfigFromParams()
     params::get_bool("eskf.use_baro", cfg.use_baro);
     params::get_bool("eskf.use_mag", cfg.use_mag);
 
+#if CONFIG_SF_ENABLE_UWB
+    params::get_bool("eskf.use_uwb", cfg.use_uwb);
+    params::get_float("eskf.obs.uwb_noise", cfg.uwb_noise);
+    params::get_float("eskf.gate.uwb_innov", cfg.uwb_innov_gate);
+    params::get_float("eskf.gate.uwb_step", cfg.uwb_max_step);
+#endif
+
     // Acceleration-compensated accel-attitude (POS_HOLD; α-β flow-acceleration tracker).
     // 運動加速度補償の accel-attitude（POS_HOLD; α-β フロー加速度トラッカ）。
     params::get_bool("eskf.accel_comp.enable", cfg.accel_comp_enable);
@@ -187,6 +194,11 @@ void EskfEstimator::updateMag(const MagData& mag)
 void EskfEstimator::updateBaro(const BaroData& baro)
 {
     core_.updateBaro(baro.altitude);
+}
+
+void EskfEstimator::updateUwb(const UwbPosition& uwb)
+{
+    core_.updateUwbPosition(uwb);
 }
 
 StateEstimate EskfEstimator::getState() const

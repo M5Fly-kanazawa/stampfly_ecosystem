@@ -1,0 +1,22 @@
+menu "StampFly UWB Positioning"
+
+    config SF_ENABLE_UWB
+        bool "Build the UWB position aiding (stage 1: no driver yet)"
+        default n
+        help
+            Builds the path that takes horizontal position fixes of an
+            ultra-wideband (UWB) positioning system from the sensor_uwb topic
+            into the estimator (docs/plans/uwb-positioning.md).
+
+            Stage 1 contains no driver of the UWB module: on the real vehicle
+            nothing publishes sensor_uwb, so enabling this has no effect on
+            flight. The host simulation (SILS) always builds it and publishes
+            simulated fixes.
+
+            Even when built, the fixes correct the estimate only while the
+            parameter eskf.use_uwb is 1 (default 0).
+
+            When disabled (the default), the topic, the parameters and the
+            code in ImuTask that reads the topic are not built.
+
+endmenu

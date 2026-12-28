@@ -70,6 +70,28 @@ struct FlowData {
     uint32_t timestamp;   // [us]
 };
 
+/// Position fix of the ultra-wideband (UWB) positioning system (about 28 Hz with 4 anchors)
+/// 超広帯域無線（UWB）測位の測位値（アンカー 4 台で約 28 Hz）
+///
+/// Room frame: right-handed, z up, origin and axes as the anchor positions define them.
+/// 部屋座標: z が上の右手系。原点と軸はアンカーの座標の決め方による。
+struct UwbFix {
+    float    position_room[3]; // [m] x, y, z in the room frame / 部屋座標の x, y, z
+    float    sigma_m;          // [m] horizontal standard deviation reported by the solver (0 = not reported) / ソルバが出す水平の標準偏差（0 = なし）
+    uint8_t  anchors_used;     // anchors in the solution / 計算に使ったアンカーの数
+    bool     valid;            // the solver accepted the fix / ソルバが測位値を有効とした
+    uint32_t timestamp;        // [us] when the ranges were MEASURED, not when the fix was published / 発行した時刻でなく、測距した時刻
+};
+
+/// One UWB fix expressed in the estimator's frame (UwbRoomAlignment → IEstimator::updateUwb)
+/// 推定器の座標系で表した UWB の測位値 1 つ（UwbRoomAlignment → IEstimator::updateUwb）
+struct UwbPosition {
+    float north_m;   // [m] at the time of the measurement / 測定した時刻の位置
+    float east_m;    // [m] at the time of the measurement / 測定した時刻の位置
+    float sigma_m;   // [m] horizontal standard deviation (0 = not reported) / 水平の標準偏差（0 = なし）
+    float age_s;     // [s] time since the measurement / 測定からの経過時間
+};
+
 /// Magnetometer data from BMM150 (25Hz)
 /// 地磁気データ — BMM150（25Hz）
 struct MagData {

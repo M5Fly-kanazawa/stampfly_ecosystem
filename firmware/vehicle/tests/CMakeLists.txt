@@ -151,6 +151,12 @@ sf_add_test(test_eskf_flip_hold
     SOURCES test_eskf_flip_hold.cpp ${COMPONENTS}/sf_estimator_eskf/eskf_core.cpp
     INCLUDES ${INCLUDES_STUB})
 
+# UWB position aiding: room frame alignment (header-only) and the ESKF position correction (docs/plans/uwb-positioning.md).
+# UWB 位置補正: 部屋座標の位置合わせ（ヘッダのみ）と、ESKF の位置の補正（docs/plans/uwb-positioning.md）。
+sf_add_test(test_uwb_position
+    SOURCES test_uwb_position.cpp ${COMPONENTS}/sf_estimator_eskf/eskf_core.cpp
+    INCLUDES ${INCLUDES_STUB})
+
 # Flip maneuver: setpoint sequencer (flip-maneuver-plan.md §3.2/§3.5/§7); no ESP-IDF dependency.
 # 宙返りマニューバ: 設定点列生成器（flip-maneuver-plan.md §3.2/§3.5/§7）。ESP-IDF 依存なし。
 sf_add_test(test_flip_sequencer

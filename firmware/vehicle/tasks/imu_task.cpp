@@ -20,7 +20,7 @@
  * 状態推定値を発行し、制御タスクに通知する。
  *
  * @publisher sensor_imu, estimate_state, system_status
- * @subscriber sensor_tof, sensor_flow, sensor_mag, sensor_baro, estimator_command, system_mode
+ * @subscriber sensor_tof, sensor_flow, sensor_mag, sensor_baro, sensor_uwb (CONFIG_SF_ENABLE_UWB), estimator_command, system_mode
  * @design architecture.md §5 — Main pipeline: IMU → Estimation        [OK]
  * @design architecture.md §6 — ImuTask: Sensing(IMU) + Estimation     [OK]
  * @design detailed_design.md §8 — ImuTask: 400Hz, priority 24        [OK]
@@ -48,6 +48,7 @@
 #include "failsafe_status_guard.hpp"   // reader-side guard: a stale failsafe_status reads as ToF silent
 #include "tof_health_tracker.hpp"       // has the estimator re-acquired the downward ToF?
 #include "barometric_height_estimator.hpp"   // floor-relative barometric height (observation only)
+#include "uwb_room_alignment.hpp"       // room frame -> estimator frame (CONFIG_SF_ENABLE_UWB) / 部屋座標 → 推定器の座標系
 #include "takeoff_policy.hpp"           // TakeoffFloorWatch / LiftoffWatch: the positive evidence that an auto-takeoff is still on the floor / that a craft in ARMED_GROUND is off it
 #include "bmi270_wrapper.hpp"
 #include "config.hpp"
@@ -696,6 +697,56 @@ static bool consumeBaroSamples(bool armed, sf::SensorSnapshot& snap)
     return snap_dirty;
 }
 
+#if CONFIG_SF_ENABLE_UWB
+/// Room frame → estimator frame for the UWB fixes; learns the origin while the estimate is held on the floor.
+/// UWB の測位値の部屋座標 → 推定器の座標系の変換。床の上で推定が固定されている間に原点を学習する。
+/// @design docs/plans/uwb-positioning.md §3 — room frame, heading and origin [OK]
+static sf::UwbRoomAlignment g_uwb_alignment;
+
+/// Log when the origin is learned in time for the flight, and when the fixes stop or come back: the only
+/// trace of the UWB in stage 1. Called every cycle.
+/// 原点の学習が済んだとき、測位値が途切れたとき・戻ったときにログを出す: 段階 1 で UWB の様子がわかる唯一の記録。
+/// 毎周期呼ぶ。
+static void logUwbChanges(bool had_fix, uint32_t now_us)
+{
+    static bool     origin_was_set = false;
+    static bool     receiving      = false;
+    static uint32_t last_fix_us    = 0;
+
+    if (had_fix) last_fix_us = now_us;
+    const bool receives_now = had_fix || (receiving && now_us - last_fix_us <= sf::UwbRoomAlignment::kMaxGapUs);
+    if (receives_now != receiving) {
+        ESP_LOGI(TAG, "UWB fixes %s", receives_now ? "arriving" : "stopped");
+    }
+    receiving = receives_now;
+
+    const bool origin_set = g_uwb_alignment.originSet();
+    if (origin_set && !origin_was_set) {
+        ESP_LOGI(TAG, "UWB origin learned: room x=%.2f y=%.2f m",
+                 static_cast<double>(g_uwb_alignment.originRoomX()),
+                 static_cast<double>(g_uwb_alignment.originRoomY()));
+    }
+    origin_was_set = origin_set;
+}
+
+/// Convert every UWB fix to the estimator's frame and give it to the estimator (which uses it only with eskf.use_uwb).
+/// UWB の全測位値を推定器の座標系に変換して推定器に渡す（推定器が使うのは eskf.use_uwb のときだけ）。
+static void consumeUwbFixes()
+{
+    const uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
+    bool had_fix = false;
+    sf::UwbFix fix;
+    sf::UwbPosition position;
+    while (sf::sensor_uwb.read(fix)) {
+        had_fix = true;
+        if (g_uwb_alignment.convert(fix, g_estimator->getState(), now_us, position)) {
+            g_estimator->updateUwb(position);
+        }
+    }
+    logUwbChanges(had_fix, now_us);
+}
+#endif
+
 /// SystemMode.state_since_us that processAsyncSensors() read in this cycle: the state the landing verdict of the cycle belongs to (published as SystemStatus.verdict_state_since_us).
 /// この周期に processAsyncSensors() が読んだ SystemMode.state_since_us: その周期の着陸判定が属する状態（SystemStatus.verdict_state_since_us として発行）。
 static uint32_t g_verdict_state_since_us = 0;
@@ -751,6 +802,10 @@ static void processAsyncSensors()
     kind_dirty = consumeBaroSamples(armed, snap);
     stepRecordObservation(TimedStep::BaroUpdate, kind_dirty, step_clock_us);
     snap_dirty = kind_dirty || snap_dirty;
+
+#if CONFIG_SF_ENABLE_UWB
+    consumeUwbFixes();   // its time is counted in TimedStep::Rest / かかった時間は TimedStep::Rest に入る
+#endif
 
     if (snap_dirty) {
         snap.timestamp = static_cast<uint32_t>(esp_timer_get_time());
@@ -824,6 +879,10 @@ static void applyVerticalGroundHandoff()
     }
 
     was_on_ground = on_ground;
+
+#if CONFIG_SF_ENABLE_UWB
+    g_uwb_alignment.setHeld(on_ground, static_cast<uint32_t>(esp_timer_get_time()));   // the same fact that pins the estimate at zero / 推定を 0 に固定するのと同じ事実
+#endif
 }
 
 // Boot-calibration loop state. The calibration runs INSIDE the 400Hz loop (not as a
@@ -1122,11 +1181,17 @@ static void processEstimatorCommands()
         switch (static_cast<sf::EstimatorCmd>(cmd.command)) {
         case sf::EstimatorCmd::Reset:
             g_estimator->reset();
+#if CONFIG_SF_ENABLE_UWB
+            g_uwb_alignment.onAttitudeReset();
+#endif
             g_tilt_monitor.reset();   // re-seed the tilt filter from the fresh attitude / 新姿勢で再シード
             reseedCalibration();   // reset zeroed the bias — re-apply the calibration
             break;
         case sf::EstimatorCmd::ResetPosVel:
             g_estimator->resetPositionVelocity();
+#if CONFIG_SF_ENABLE_UWB
+            g_uwb_alignment.onPositionReset();
+#endif
             ESP_LOGI(TAG, "Estimator pos/vel reset (takeoff handoff)");
             break;
         case sf::EstimatorCmd::FreezeBias:
