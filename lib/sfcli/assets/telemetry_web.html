@@ -346,12 +346,12 @@ const PROP_MESH = { ccw: "propeller_rotor_ccw", cw: "propeller_rotor_cw" };
 // m1..m4 (packet) = M1 FR / M2 RR / M3 RL / M4 FL; CCW=+1 / CW=-1 (real turn direction).
 // パケットの m1..m4 と実回転方向の対応（MJCF と同一）。
 const PROP_HUBS = [
-  { pos: [ 22.8042, 6.535,  22.8081], motor: "m4", dir: -1 },  // FL = M4  CW
-  { pos: [-22.8042, 6.535,  22.8081], motor: "m1", dir: +1 },  // FR = M1  CCW
-  { pos: [ 22.8042, 6.535, -22.8003], motor: "m3", dir: +1 },  // RL = M3  CCW
-  { pos: [-22.8042, 6.535, -22.8003], motor: "m2", dir: -1 },  // RR = M2  CW
-// Hub centre height 6.535 mm = axis_height_mm of simulator/shared/assets/meshes/propeller_geometry.json.
-// ハブ中心の高さ 6.535 mm は propeller_geometry.json の axis_height_mm。
+  { pos: [ 22.981, 6.575,  22.981], motor: "m4", dir: -1 },  // FL = M4  CW
+  { pos: [-22.981, 6.575,  22.981], motor: "m1", dir: +1 },  // FR = M1  CCW
+  { pos: [ 22.981, 6.575, -22.981], motor: "m3", dir: +1 },  // RL = M3  CCW
+  { pos: [-22.981, 6.575, -22.981], motor: "m2", dir: -1 },  // RR = M2  CW
+// Hub centre height 6.575 mm = axis_height_mm of simulator/shared/assets/meshes/propeller_geometry.json.
+// ハブ中心の高さ 6.575 mm は propeller_geometry.json の axis_height_mm。
 ];
 const BODY_PARTS = ["frame", "pcb", "m5stamps3", "battery", "battery_adapter",
                     "motor_fl", "motor_fr", "motor_rl", "motor_rr"];

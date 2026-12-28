@@ -605,7 +605,7 @@ def face_normals(triangles: np.ndarray) -> np.ndarray:
 
 # Hub-centre height in the raw (pre-recentering) landing Y coordinate = axis_height_mm of
 # propeller_geometry.json. ハブ中心の高さ(センタリング前の landing Y)。propeller_geometry.json の axis_height_mm。
-PROP_MOUNT_Y_LANDING_RAW_MM = 6.535
+PROP_MOUNT_Y_LANDING_RAW_MM = 6.575
 # Spin direction seen from above: M1 FR ccw, M2 RR cw, M3 RL ccw, M4 FL cw (the shape of the cw
 # file is the mirror image of the ccw one). 回転方向(上から見て)。cw 用の形は ccw 用の鏡像。
 PROP_HAND_BY_MOTOR = {"motor_fr": "ccw", "motor_rr": "cw", "motor_rl": "ccw", "motor_fl": "cw"}

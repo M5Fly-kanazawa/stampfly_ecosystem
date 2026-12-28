@@ -148,10 +148,10 @@
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <!-- One real propeller: 0.2525 g measured (2026-11-23). Inertia from the display shape at uniform
-           density (propeller_derived.json): axis 13.71e-9, in-plane 7.01e-9 kg m^2. The joint axis is z.
-           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 13.71e-9、面内 7.01e-9)。 -->
+           density (propeller_derived.json): axis 14.71e-9, in-plane 7.64e-9 kg m^2. The joint axis is z.
+           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 14.71e-9、面内 7.64e-9)。 -->
       <mass value="0.0002525"/>
-      <inertia ixx="7.01e-9" ixy="0" ixz="0" iyy="7.01e-9" iyz="0" izz="13.71e-9"/>
+      <inertia ixx="7.64e-9" ixy="0" ixz="0" iyy="7.64e-9" iyz="0" izz="14.71e-9"/>
     </inertial>
   </link>
 
@@ -175,10 +175,10 @@
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <!-- One real propeller: 0.2525 g measured (2026-11-23). Inertia from the display shape at uniform
-           density (propeller_derived.json): axis 13.71e-9, in-plane 7.01e-9 kg m^2. The joint axis is z.
-           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 13.71e-9、面内 7.01e-9)。 -->
+           density (propeller_derived.json): axis 14.71e-9, in-plane 7.64e-9 kg m^2. The joint axis is z.
+           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 14.71e-9、面内 7.64e-9)。 -->
       <mass value="0.0002525"/>
-      <inertia ixx="7.01e-9" ixy="0" ixz="0" iyy="7.01e-9" iyz="0" izz="13.71e-9"/>
+      <inertia ixx="7.64e-9" ixy="0" ixz="0" iyy="7.64e-9" iyz="0" izz="14.71e-9"/>
     </inertial>
   </link>
 
@@ -202,10 +202,10 @@
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <!-- One real propeller: 0.2525 g measured (2026-11-23). Inertia from the display shape at uniform
-           density (propeller_derived.json): axis 13.71e-9, in-plane 7.01e-9 kg m^2. The joint axis is z.
-           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 13.71e-9、面内 7.01e-9)。 -->
+           density (propeller_derived.json): axis 14.71e-9, in-plane 7.64e-9 kg m^2. The joint axis is z.
+           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 14.71e-9、面内 7.64e-9)。 -->
       <mass value="0.0002525"/>
-      <inertia ixx="7.01e-9" ixy="0" ixz="0" iyy="7.01e-9" iyz="0" izz="13.71e-9"/>
+      <inertia ixx="7.64e-9" ixy="0" ixz="0" iyy="7.64e-9" iyz="0" izz="14.71e-9"/>
     </inertial>
   </link>
 
@@ -229,10 +229,10 @@
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <!-- One real propeller: 0.2525 g measured (2026-11-23). Inertia from the display shape at uniform
-           density (propeller_derived.json): axis 13.71e-9, in-plane 7.01e-9 kg m^2. The joint axis is z.
-           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 13.71e-9、面内 7.01e-9)。 -->
+           density (propeller_derived.json): axis 14.71e-9, in-plane 7.64e-9 kg m^2. The joint axis is z.
+           実物のプロペラ 1 枚(実測 0.2525 g)。慣性は表示用形状の一様密度の計算値(軸 14.71e-9、面内 7.64e-9)。 -->
       <mass value="0.0002525"/>
-      <inertia ixx="7.01e-9" ixy="0" ixz="0" iyy="7.01e-9" iyz="0" izz="13.71e-9"/>
+      <inertia ixx="7.64e-9" ixy="0" ixz="0" iyy="7.64e-9" iyz="0" izz="14.71e-9"/>
     </inertial>
   </link>
 

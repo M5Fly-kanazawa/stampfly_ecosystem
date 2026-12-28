@@ -86,17 +86,17 @@ const bladeMat = new THREE.MeshStandardMaterial({ color: 0xff2b3d, transparent: 
 
 // Prop hubs in the STL native frame (mm; X left, Y up, Z front), the motor index in data
 // order (FR, RR, RL, FL) that drives each, and its turn direction about body up
-// (+1 CCW, -1 CW). The hub centre height 6.535 mm is axis_height_mm of
+// (+1 CCW, -1 CW). The hub centre height 6.575 mm is axis_height_mm of
 // simulator/shared/assets/meshes/propeller_geometry.json. The measured 4-blade propeller is
 // loaded from STL (origin = hub centre, axis = +Y); the cw file is the mirror image of the ccw one.
 // STL 元座標（mm; X 左, Y 上, Z 前）でのプロペラ位置、駆動するモータのデータ上の番号（FR, RR, RL, FL）、
-// 機体の上向き軸まわりの回転方向（+1 反時計, -1 時計）。ハブ中心の高さ 6.535 mm は propeller_geometry.json
+// 機体の上向き軸まわりの回転方向（+1 反時計, -1 時計）。ハブ中心の高さ 6.575 mm は propeller_geometry.json
 // の axis_height_mm。実測の 4 枚羽根を STL から読む（原点=ハブ中心、軸=+Y。cw は ccw の鏡像）。
 const PROP_HUBS = [
-  { pos: [22.8042, 6.535, 22.8081], motor: 3, dir: -1 },    // FL = M4 CW
-  { pos: [-22.8042, 6.535, 22.8081], motor: 0, dir: +1 },   // FR = M1 CCW
-  { pos: [22.8042, 6.535, -22.8003], motor: 2, dir: +1 },   // RL = M3 CCW
-  { pos: [-22.8042, 6.535, -22.8003], motor: 1, dir: -1 },  // RR = M2 CW
+  { pos: [22.981, 6.575, 22.981], motor: 3, dir: -1 },    // FL = M4 CW
+  { pos: [-22.981, 6.575, 22.981], motor: 0, dir: +1 },   // FR = M1 CCW
+  { pos: [22.981, 6.575, -22.981], motor: 2, dir: +1 },   // RL = M3 CCW
+  { pos: [-22.981, 6.575, -22.981], motor: 1, dir: -1 },  // RR = M2 CW
 ];
 const PROP_NAMES = { ccw: 'propeller_rotor_ccw', cw: 'propeller_rotor_cw' };
 

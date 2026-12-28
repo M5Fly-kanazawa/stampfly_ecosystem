@@ -119,10 +119,10 @@
       <geom type="mesh" mesh="m_motor_rl" material="mat_motor"   quat="0.5 0.5 0.5 0.5" contype="0" conaffinity="0" group="2"/>
       <geom type="mesh" mesh="m_motor_rr" material="mat_motor"   quat="0.5 0.5 0.5 0.5" contype="0" conaffinity="0" group="2"/>
       <!-- Propellers: 4-blade measured shape, already placed at the motor positions in the body STL
-           frame (hub centre at the motor shaft, tip height Y = 6.3 to 6.85 mm), so no position offset.
+           frame (hub centre at the motor shaft, tip height Y = 6.35 to 6.9 mm), so no position offset.
            Source: simulator/shared/assets/meshes/propeller_geometry.json. -->
       <!-- プロペラ: 実測の 4 枚羽根形状。機体 STL 座標でモータの位置に置いてあるので
-           (ハブ中心がモータ軸、翼端の高さ Y = 6.3〜6.85 mm)、位置の補正は不要。
+           (ハブ中心がモータ軸、翼端の高さ Y = 6.35〜6.9 mm)、位置の補正は不要。
            元データ: simulator/shared/assets/meshes/propeller_geometry.json -->
       <geom type="mesh" mesh="m_prop_fl"  material="mat_prop" quat="0.5 0.5 0.5 0.5" contype="0" conaffinity="0" group="2"/>
       <geom type="mesh" mesh="m_prop_fr"  material="mat_prop" quat="0.5 0.5 0.5 0.5" contype="0" conaffinity="0" group="2"/>

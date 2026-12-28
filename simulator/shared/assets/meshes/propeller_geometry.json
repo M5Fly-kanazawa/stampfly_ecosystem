@@ -34,6 +34,13 @@
    "source": "prop_sim STAMPFLY_1209_MEASURED['n_blades']; connected components of the photo"
   },
   "hub_diameter_mm": {
+   "value": 6.4,
+   "unit": "mm",
+   "kind": "developer_measurement_20261128",
+   "status": "confirmed",
+   "source": "developer's caliper measurement of the real vehicle, 2026-11-28 (SolidCraft model, caliper_readings #11). Replaces the photo value kept in hub_diameter_photo_mm"
+  },
+  "hub_diameter_photo_mm": {
    "value": 7.04,
    "unit": "mm",
    "kind": "photo_measurement",
@@ -337,12 +344,25 @@
    "source": "chord position of the twist axis; prop_sim models local blade elements and has no axis"
   },
   "hub_height_mm": {
-   "value": 2.0,
+   "value": 4.15,
+   "unit": "mm",
+   "kind": "developer_measurement_20261128",
+   "status": "confirmed",
+   "source": "developer's caliper measurement of the real vehicle, 2026-11-28 (SolidCraft model, caliper_readings #12, #12b, #12c): cup open at the bottom, flat top. The shaft boss and its 4 ribs are not modelled"
+  },
+  "hub_wall_mm": {
+   "value": 0.6,
    "unit": "mm",
    "kind": "assumption",
-   "status": "unconfirmed",
-   "source": "prop_sim mass estimate used a hub thickness of 2.0 mm without a recorded origin; here the hub is a cylinder of this height",
-   "note": "The real hub shape is not confirmed."
+   "status": "assumed",
+   "source": "radial wall of the hub cup in the SolidCraft model; not measured"
+  },
+  "hub_cap_mm": {
+   "value": 0.6,
+   "unit": "mm",
+   "kind": "assumption",
+   "status": "assumed",
+   "source": "top cap thickness of the hub cup in the SolidCraft model; not measured"
   },
   "hub_hole_radius_mm": {
    "value": 0.5,
@@ -442,18 +462,18 @@
    "source": "developer's measurement 2026-11-23 (cylindrical part of the guard, about 32 mm)"
   },
   "motor_can_height_mm": {
-   "value": 16.0,
+   "value": 16.6,
    "unit": "mm",
-   "kind": "developer_measurement_20261123",
+   "kind": "developer_measurement_20261128",
    "status": "confirmed",
-   "source": "developer's measurement 2026-11-23"
+   "source": "developer's caliper measurement of the real vehicle, 2026-11-28 (SolidCraft model, caliper_readings #22): can and end cap, without the shaft (the 2026-11-23 value was 16.0)"
   },
   "motor_shaft_length_mm": {
    "value": 5.0,
    "unit": "mm",
    "kind": "developer_measurement_20261123",
    "status": "confirmed",
-   "source": "developer's measurement 2026-11-23; the shaft top is at Y = 6.814 mm in the body STL frame"
+   "source": "developer's measurement 2026-11-23; the shaft top is at Y = 8.25 mm in the body STL frame"
   },
   "motor_shaft_diameter_mm": {
    "value": 0.8,
@@ -473,43 +493,43 @@
    "source": "developer's reading of the real propeller tip height in 3D-model coordinates (body STL frame, Y up), 2026-11-23"
   },
   "axis_height_mm": {
-   "value": 6.535,
+   "value": 6.575,
    "unit": "mm",
-   "kind": "repository_data",
+   "kind": "developer_measurement_20261128",
    "status": "confirmed",
-   "source": "hub centre height in the body STL frame, chosen so that the blade tip centre is 6.575 mm = the middle of tip_height_target_mm"
+   "source": "developer's caliper measurement of the real vehicle, 2026-11-28 (SolidCraft model, caliper_readings #12, #13, #23): hub top 5.4 mm above the motor can top, can top 5.5 mm below the ring top; hub centre height in the body STL frame. The blade tip centre is 6.615 mm, inside tip_height_target_mm"
   },
   "rotors": {
    "value": {
     "fr": {
      "motor": "M1",
      "hand": "ccw",
-     "x_mm": -22.8042,
-     "z_mm": 22.8081
+     "x_mm": -22.981,
+     "z_mm": 22.981
     },
     "rr": {
      "motor": "M2",
      "hand": "cw",
-     "x_mm": -22.8042,
-     "z_mm": -22.8003
+     "x_mm": -22.981,
+     "z_mm": -22.981
     },
     "rl": {
      "motor": "M3",
      "hand": "ccw",
-     "x_mm": 22.8042,
-     "z_mm": -22.8003
+     "x_mm": 22.981,
+     "z_mm": -22.981
     },
     "fl": {
      "motor": "M4",
      "hand": "cw",
-     "x_mm": 22.8042,
-     "z_mm": 22.8081
+     "x_mm": 22.981,
+     "z_mm": 22.981
     }
    },
    "unit": "mm",
    "kind": "repository_data",
    "status": "confirmed",
-   "source": "motor_*.stl shaft-top centres in simulator/shared/assets/meshes/parts; spin directions from the comment in simulator/sils/models/stampfly.xml (M1 FR ccw, M2 RR cw, M3 RL ccw, M4 FL cw, seen from above)"
+   "source": "motor axes of the official drawing as used in the SolidCraft model (+-22.981 mm); equal to the motor_*.stl centres; spin directions from the comment in simulator/sils/models/stampfly.xml (M1 FR ccw, M2 RR cw, M3 RL ccw, M4 FL cw, seen from above)"
   },
   "spin_definition": {
    "value": "ccw = counter-clockwise seen from +Y (above); the leading edge faces the rotation direction; the convex (suction) side is +Y; thrust is +Y",

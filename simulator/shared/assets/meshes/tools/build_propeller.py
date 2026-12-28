@@ -160,24 +160,24 @@ def blade_shell(g, pitch_inch=None, pitch_offset_deg=None, fidelity="display", d
 
 
 def hub_shell(g, fidelity="display"):
-    """Closed hub shell (annulus cylinder), hub frame, centred on z_h = 0. / ハブ(穴あき円柱)。"""
-    n, r_out, r_in = FIDELITY[fidelity]["hub_sections"], 0.5 * g["hub_diameter_mm"], g["hub_hole_radius_mm"]
-    z0, z1 = -0.5 * g["hub_height_mm"], 0.5 * g["hub_height_mm"]
+    """Closed hub shell in the hub frame, centred on z_h = 0: a cup open at the bottom with a shaft
+    hole in its top cap. The profile below is revolved about the axis.
+    ハブの閉じた殻。下側が開いたカップで、上面のふたに軸の穴がある。断面を軸まわりに回して作る。"""
+    n = FIDELITY[fidelity]["hub_sections"]
+    r_out, r_hole = 0.5 * g["hub_diameter_mm"], g["hub_hole_radius_mm"]
+    r_in = r_out - g["hub_wall_mm"]
+    bottom, top = -0.5 * g["hub_height_mm"], 0.5 * g["hub_height_mm"]
+    ceiling = top - g["hub_cap_mm"]                     # underside of the top cap / ふたの下面
+    profile = [(r_out, bottom), (r_out, top), (r_hole, top), (r_hole, ceiling), (r_in, ceiling), (r_in, bottom)]
     ang = np.linspace(0, 2 * np.pi, n, endpoint=False)
-    c, s = np.cos(ang), np.sin(ang)
-    # vertex blocks: outer bottom, outer top, inner bottom, inner top
-    verts = np.concatenate([np.stack([r_out * c, r_out * s, np.full(n, z0)], 1),
-                            np.stack([r_out * c, r_out * s, np.full(n, z1)], 1),
-                            np.stack([r_in * c, r_in * s, np.full(n, z0)], 1),
-                            np.stack([r_in * c, r_in * s, np.full(n, z1)], 1)])
-    ob, ot, ib, it = (np.arange(n) + k * n for k in range(4))
+    verts = np.concatenate([np.stack([r * np.cos(ang), r * np.sin(ang), np.full(n, z)], 1) for r, z in profile])
     faces = []
-    for k in range(n):
-        m = (k + 1) % n
-        faces += [(ob[k], ob[m], ot[m]), (ob[k], ot[m], ot[k]),        # outer wall, normal outward
-                  (ib[k], it[m], ib[m]), (ib[k], it[k], it[m]),        # hole wall, normal toward the axis
-                  (ot[k], ot[m], it[m]), (ot[k], it[m], it[k]),        # top face, normal +z
-                  (ob[k], ib[m], ob[m]), (ob[k], ib[k], ib[m])]        # bottom face, normal -z
+    for i in range(len(profile)):
+        j = (i + 1) % len(profile)
+        for k in range(n):
+            m = (k + 1) % n
+            a, b, c, d = i * n + k, i * n + m, j * n + m, j * n + k
+            faces += [(a, b, c), (a, c, d)]
     faces = np.array(faces)
     if signed_volume(verts, faces) < 0:
         faces = faces[:, ::-1]
@@ -255,7 +255,7 @@ def mass_properties(shells, mass_g):
     return dict(volume_mm3=volume, centroid_mm=centroid, density_g_per_mm3=rho, inertia_g_mm2=inertia)
 
 
-def write_binary_stl(path, verts, faces):
+def write_binary_stl(path, verts, faces, header=STL_HEADER):
     """Write a binary STL (little-endian float32), face normals from the winding. / バイナリ STL を書く。"""
     v = verts[faces].astype("<f4")
     n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
@@ -264,7 +264,7 @@ def write_binary_stl(path, verts, faces):
     rec = np.zeros(len(faces), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
     rec["n"], rec["v"] = n, v
     with open(path, "wb") as fp:
-        fp.write(STL_HEADER)
+        fp.write(header)
         fp.write(np.uint32(len(faces)).tobytes())
         fp.write(rec.tobytes())
 

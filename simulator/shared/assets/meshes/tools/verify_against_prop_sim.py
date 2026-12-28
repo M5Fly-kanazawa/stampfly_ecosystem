@@ -40,7 +40,7 @@ def main():
     check("section_table (24 rows x 3)", g["section_table_x_camber_thickness"], P._STAMPFLY_1209_SECTION)
     check("diameter_mm", g["diameter_mm"], M["diameter_mm"])
     check("blade_count", g["blade_count"], M["n_blades"])
-    check("hub_diameter_mm", g["hub_diameter_mm"], M["hub_outer_diameter_mm"])
+    check("hub_diameter_photo_mm", g["hub_diameter_photo_mm"], M["hub_outer_diameter_mm"])
     check("max_chord_mm", g["max_chord_mm"], M["max_chord_mm"])
     check("projected_area_mm2", g["projected_area_mm2"], M["projected_area_mm2"])
     check("tip_sweep_deg", g["tip_sweep_deg"], M["tip_sweep_deg"])

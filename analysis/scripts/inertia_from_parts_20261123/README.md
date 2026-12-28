@@ -25,7 +25,7 @@ Python 3 と numpy だけで動く。結果は `inertia_from_parts_output.txt`�
 | 座標 | STL（mm、X = 左・Y = 上・Z = 前）から機体座標 FRD（x = +Z、y = −X、z = −Y）。重心まわり |
 | 計算 | 乱数なし。中央の質量での 1 回の計算。**有効 3 桁に 1 回だけ丸めた値を採用値とする** |
 | プロペラ | 羽根 4 枚の STL がリポジトリに無いので、定数で置く。軸まわりの I/m = 55.28 mm²、面内の I/m = 28.17 mm²（公開リポジトリ `kouhei1970/prop_sim` の写真の実測から作った形の値）。ロータ中心は STL の (X, Z) = (±22.80, +22.80 / −22.81) mm。羽根の重心の高さは STL の Y = 6.6252 mm（羽根の先端の高さ Y = 6.4 mm に対応する位置） |
-| 部品の STL | `simulator/shared/assets/meshes/parts/` の `frame`・`pcb`・`battery`・`battery_adapter`・`m5stamps3`・`motor_fl/fr/rl/rr` |
+| 部品の STL | `parts_20261123/`（計算した時点の `simulator/shared/assets/meshes/parts/` の写し。元の場所の STL は 2026-12-28 に採寸した CAD の形へ差し替えた）の `frame`・`pcb`・`battery`・`battery_adapter`・`m5stamps3`・`motor_fl/fr/rl/rr` |
 
 ## 3. 結果
 
@@ -69,7 +69,7 @@ It needs only Python 3 and numpy. The result is saved as `inertia_from_parts_out
 | Coordinates | STL (mm, X = left, Y = up, Z = front) to body frame FRD (x = +Z, y = -X, z = -Y). About the centre of gravity |
 | Computation | No random numbers. One computation with the central masses. **The adopted value is the result rounded once to 3 significant digits** |
 | Propeller | The four-blade STL is not in the repository, so constants are used: I/m about the axis 55.28 mm^2, in-plane I/m 28.17 mm^2 (values from a shape built from the measured photographs of the public repository `kouhei1970/prop_sim`). Rotor centres at STL (X, Z) = (+-22.80, +22.80 / -22.81) mm. The blade centroid is at STL Y = 6.6252 mm (the position corresponding to a blade-tip height of Y = 6.4 mm) |
-| Part STL files | `frame`, `pcb`, `battery`, `battery_adapter`, `m5stamps3`, `motor_fl/fr/rl/rr` in `simulator/shared/assets/meshes/parts/` |
+| Part STL files | `frame`, `pcb`, `battery`, `battery_adapter`, `m5stamps3`, `motor_fl/fr/rl/rr` in `parts_20261123/` (a copy of `simulator/shared/assets/meshes/parts/` as of the calculation; the originals were replaced by the measured CAD shapes on 2026-12-28) |
 
 ## 3. Result
 

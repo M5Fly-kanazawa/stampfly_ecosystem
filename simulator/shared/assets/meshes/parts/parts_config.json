@@ -1,239 +1,153 @@
 {
-  "method": "manual_classification",
-  "source": "stampfly_v1.stl",
+  "method": "import_vehicle_cad.py / build_propeller.py",
+  "source": "vehicle_cad.json, propeller_geometry.json",
   "parts": [
     {
       "name": "motor_fl",
       "file": "motor_fl.stl",
-      "triangles": 208,
+      "triangles": 312,
       "color": [
         0.7764705882352941,
         0.8313725490196079,
         0.8431372549019608
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 4520,
-          "end": 4727
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "motor_rl",
       "file": "motor_rl.stl",
-      "triangles": 208,
+      "triangles": 312,
       "color": [
         0.7764705882352941,
         0.8313725490196079,
         0.8431372549019608
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 5418,
-          "end": 5625
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "motor_fr",
       "file": "motor_fr.stl",
-      "triangles": 208,
+      "triangles": 312,
       "color": [
         0.7764705882352941,
         0.8313725490196079,
         0.8431372549019608
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 5626,
-          "end": 5833
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "motor_rr",
       "file": "motor_rr.stl",
-      "triangles": 208,
+      "triangles": 312,
       "color": [
         0.7764705882352941,
         0.8313725490196079,
         0.8431372549019608
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 5834,
-          "end": 6041
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "propeller_fl",
       "file": "propeller_fl.stl",
-      "triangles": 1808,
+      "triangles": 1904,
       "color": [
         1,
         0,
         0
       ],
       "opacity": 0.7,
-      "ranges": [],
       "source": "simulator/shared/assets/meshes/tools/build_propeller.py"
     },
     {
       "name": "propeller_rr",
       "file": "propeller_rr.stl",
-      "triangles": 1808,
+      "triangles": 1904,
       "color": [
         1,
         0,
         0
       ],
       "opacity": 0.7,
-      "ranges": [],
       "source": "simulator/shared/assets/meshes/tools/build_propeller.py"
     },
     {
       "name": "propeller_rl",
       "file": "propeller_rl.stl",
-      "triangles": 1808,
+      "triangles": 1904,
       "color": [
         1,
         0,
         0
       ],
       "opacity": 0.7,
-      "ranges": [],
       "source": "simulator/shared/assets/meshes/tools/build_propeller.py"
     },
     {
       "name": "propeller_fr",
       "file": "propeller_fr.stl",
-      "triangles": 1808,
+      "triangles": 1904,
       "color": [
         1,
         0,
         0
       ],
       "opacity": 0.7,
-      "ranges": [],
       "source": "simulator/shared/assets/meshes/tools/build_propeller.py"
     },
     {
       "name": "battery",
       "file": "battery.stl",
-      "triangles": 52,
+      "triangles": 404,
       "color": [
         0.1568627450980392,
         0.06666666666666667,
         0.00392156862745098
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 9252,
-          "end": 9303
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "battery_adapter",
       "file": "battery_adapter.stl",
-      "triangles": 436,
+      "triangles": 632,
       "color": [
         0.2196078431372549,
         0.21176470588235294,
         0.2
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 9304,
-          "end": 9739
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "frame",
       "file": "frame.stl",
-      "triangles": 4520,
+      "triangles": 7154,
       "color": [
         0.9,
         0.9,
         0.9
       ],
-      "opacity": 0.9,
-      "ranges": [
-        {
-          "start": 0,
-          "end": 4519
-        }
-      ]
+      "opacity": 0.9
     },
     {
       "name": "pcb",
       "file": "pcb.stl",
-      "triangles": 1036,
+      "triangles": 4352,
       "color": [
         0.10196078431372549,
         0.09803921568627451,
         0.09803921568627451
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 8112,
-          "end": 8290
-        },
-        {
-          "start": 8365,
-          "end": 8372
-        },
-        {
-          "start": 8375,
-          "end": 8376
-        },
-        {
-          "start": 8395,
-          "end": 8400
-        },
-        {
-          "start": 8411,
-          "end": 9251
-        }
-      ]
+      "opacity": 1
     },
     {
       "name": "m5stamps3",
       "file": "m5stamps3.stl",
-      "triangles": 104,
+      "triangles": 9927,
       "color": [
         1,
         0.4,
         0
       ],
-      "opacity": 1,
-      "ranges": [
-        {
-          "start": 8291,
-          "end": 8364
-        },
-        {
-          "start": 8373,
-          "end": 8374
-        },
-        {
-          "start": 8377,
-          "end": 8394
-        },
-        {
-          "start": 8401,
-          "end": 8410
-        }
-      ]
+      "opacity": 1
     }
   ]
 }

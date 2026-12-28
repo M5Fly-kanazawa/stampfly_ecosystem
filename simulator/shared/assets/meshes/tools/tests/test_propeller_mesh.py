@@ -62,6 +62,14 @@ def volume(tri):
     return float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0)
 
 
+def circle_centre(points):
+    """Centre of the circle through the points (least squares); independent of how they are spaced.
+    点を通る円の中心（最小二乗）。頂点の間隔が不均等でもずれない。"""
+    p = np.unique(points.astype(np.float64), axis=0)
+    a = np.column_stack([2 * p, np.ones(len(p))])
+    return np.linalg.lstsq(a, (p ** 2).sum(1), rcond=None)[0][:2]
+
+
 ALL_FILES = ["propeller_rotor_ccw.stl", "propeller_rotor_cw.stl"] + [f"propeller_{p}.stl" for p in GEOMETRY["rotors"]]
 
 
@@ -139,7 +147,7 @@ def test_placed_files_equal_rotor_plus_offset(part):
     assert np.allclose(placed, base + off, atol=2e-5)
     motor = read_stl(PARTS / f"motor_{part}.stl")[0].reshape(-1, 3)
     top = motor[motor[:, 1] > motor[:, 1].max() - 1e-3]
-    assert top[:, [0, 2]].mean(0) == pytest.approx([rotor["x_mm"], rotor["z_mm"]], abs=0.01)   # hub on the motor shaft
+    assert circle_centre(top[:, [0, 2]]) == pytest.approx([rotor["x_mm"], rotor["z_mm"]], abs=0.01)   # hub on the motor shaft
 
 
 def test_tip_height_is_in_the_measured_range():

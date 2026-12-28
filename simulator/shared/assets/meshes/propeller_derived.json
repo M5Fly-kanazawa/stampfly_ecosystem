@@ -5,28 +5,28 @@
   "fidelity": "display",
   "files": {
     "propeller_rotor_ccw.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     },
     "propeller_fr.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     },
     "propeller_rl.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     },
     "propeller_rotor_cw.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     },
     "propeller_rr.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     },
     "propeller_fl.stl": {
-      "triangles": 1808,
-      "bytes": 90484
+      "triangles": 1904,
+      "bytes": 95284
     }
   },
   "ccw": {
@@ -35,17 +35,17 @@
       -2.822150231255165,
       2.793901514467585
     ],
-    "volume_mm3": 201.89418605620574,
+    "volume_mm3": 187.99397799385662,
     "centroid_mm": [
-      5.631010973736833e-16,
-      0.2771527027420255,
-      -4.927134602019728e-16
+      9.071048892214874e-16,
+      0.4246027967019272,
+      6.047365928143249e-16
     ],
-    "inertia_axis_g_mm2": 13.707160626423102,
-    "inertia_in_plane_g_mm2": 7.009408252059536,
+    "inertia_axis_g_mm2": 14.70559983027691,
+    "inertia_in_plane_g_mm2": 7.635206916067281,
     "tip_y_range_at_axis_height_mm": [
-      6.306441120188525,
-      6.844382387797751
+      6.346441120188525,
+      6.884382387797751
     ]
   },
   "cw": {
@@ -54,17 +54,17 @@
       -2.822150231255165,
       2.793901514467585
     ],
-    "volume_mm3": 201.89418605620574,
+    "volume_mm3": 187.99397799385656,
     "centroid_mm": [
-      -5.631010973736833e-16,
-      0.2771527027420255,
-      -5.2790727878782807e-17
+      -2.116578074850138e-15,
+      0.4246027967019273,
+      -1.889801852544766e-16
     ],
-    "inertia_axis_g_mm2": 13.707160626423102,
-    "inertia_in_plane_g_mm2": 7.009408252059536,
+    "inertia_axis_g_mm2": 14.705599830276904,
+    "inertia_in_plane_g_mm2": 7.635206916067279,
     "tip_y_range_at_axis_height_mm": [
-      6.306441120188525,
-      6.844382387797751
+      6.346441120188525,
+      6.884382387797751
     ]
   }
 }
