@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StampFly SLAM ダッシュボード</title>
+<meta name="claude:search" content="Flight dashboard for a palm-size drone that maps rooms with one forward distance sensor. Replays a simulated flight in 3D: point cloud, walls, sensor view, occupancy maps, position error, motors and battery, on a dark console. Also: SLAM viewer, robot mapping replay, mission control screen.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<header>
+  <h1>StampFly SLAM</h1>
+  <span class="pill source" id="source">読み込み中</span>
+  <span class="pill" id="phase">-</span>
+  <span class="note" id="run"></span>
+</header>
+
+<main>
+  <section class="view" aria-label="3D の地図">
+    <canvas id="scene"></canvas>
+    <div class="readout">
+      <strong id="height">-</strong>
+      <span>床からの高さ（下面 ToF）</span>
+      <span id="surface"></span>
+      <span class="lines"><i class="key slam"></i>SLAMの軌跡</span>
+      <span><i class="key raw"></i>ファームの推定の軌跡</span>
+      <span><i class="key truth"></i>実際の軌跡</span>
+    </div>
+    <div class="switches">
+      <div role="group" aria-label="視点" id="cameras">
+        <button data-camera="over" aria-pressed="true">俯瞰</button>
+        <button data-camera="chase" aria-pressed="false">追従</button>
+        <button data-camera="top" aria-pressed="false">真上</button>
+      </div>
+      <div role="group" aria-label="表示する物" id="layers">
+        <button data-layer="points" aria-pressed="true">点群</button>
+        <button data-layer="walls" aria-pressed="true">壁</button>
+        <button data-layer="room" aria-pressed="true">実際の部屋</button>
+        <button data-layer="corrected" aria-pressed="true">SLAM補正</button>
+      </div>
+    </div>
+    <dl class="figures">
+      <div><dt>左右の傾き</dt><dd id="roll">-</dd></div>
+      <div><dt>前後の傾き</dt><dd id="pitch">-</dd></div>
+      <div><dt>機首の向き</dt><dd id="yaw">-</dd></div>
+      <div><dt>速さ</dt><dd id="speed">-</dd></div>
+      <div><dt>離陸地点から</dt><dd id="home">-</dd></div>
+    </dl>
+    <p class="loading" id="loading">飛行の記録を読み込んでいます</p>
+  </section>
+
+  <aside>
+    <article class="sensor">
+      <canvas id="radar" role="img" aria-label="前方 ToF の読みを機体の向きを上にして描いた図"></canvas>
+      <div>
+        <h2>前方ToF</h2>
+        <strong id="front">-</strong>
+        <p id="front-note">25度の円すいの中で、最も近い面までの距離</p>
+        <p class="small">薄い弧は直近6秒の読み。上が機首の向き</p>
+      </div>
+    </article>
+    <article class="maps">
+      <h2>地図の比較</h2>
+      <figure><canvas id="map-slam" role="img" aria-label="SLAM で補正した地図"></canvas>
+        <figcaption><i class="key slam"></i>SLAMで補正<b id="err-slam">-</b></figcaption></figure>
+      <figure><canvas id="map-raw" role="img" aria-label="補正なしの地図"></canvas>
+        <figcaption><i class="key raw"></i>補正なし<b id="err-raw">-</b></figcaption></figure>
+      <p class="small">細い線は実際の壁。数字は真の位置からのずれ</p>
+    </article>
+  </aside>
+
+  <section class="gauges">
+    <article class="motors"><h2>モータの出力 %</h2><svg id="motors" viewBox="0 0 120 104" role="img" aria-label="4 つのモータの出力"></svg></article>
+    <article class="battery"><h2>電池</h2><strong id="battery">-</strong><canvas id="battery-plot"></canvas></article>
+    <article class="wide"><h2>位置のずれ</h2>
+      <p class="legend"><span><i class="key slam"></i>SLAM</span><span><i class="key raw"></i>ファームの推定のみ</span></p>
+      <canvas id="error-plot"></canvas></article>
+    <article class="wide"><h2>ToFの距離、直近30秒</h2>
+      <p class="legend"><span><i class="key front"></i>前方</span><span><i class="key bottom"></i>下面</span></p>
+      <canvas id="range-plot"></canvas></article>
+    <article class="filter"><h2>SLAMの状態</h2><dl>
+      <div><dt>有効な粒子</dt><dd id="effective">-</dd></div>
+      <div><dt>位置の不確かさ</dt><dd id="spread">-</dd></div>
+      <div><dt>分かった床</dt><dd id="area">-</dd></div>
+      <div><dt>1回の計算</dt><dd id="slam-ms">-</dd></div></dl></article>
+    <article class="log"><h2>機体の判断</h2><ol id="events"></ol></article>
+  </section>
+</main>
+
+<footer>
+  <button id="play" aria-label="再生">再生</button>
+  <button id="restart">最初から</button>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+  <output id="clock">0:00</output>
+  <label>速さ <select id="rate"><option value="1">1倍</option><option value="2" selected>2倍</option><option value="4">4倍</option><option value="8">8倍</option></select></label>
+</footer>
+<p class="caption" id="caption">飛行は実機と同じファームウェアをPC上の物理シミュレーションで動かしたもの。前方ToFの読みは模擬した値</p>
+<div id="tip" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

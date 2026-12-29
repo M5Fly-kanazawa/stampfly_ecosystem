@@ -1,0 +1,17 @@
+# Small apartment: two rooms and a corridor joined by doorways, with some furniture.
+# 小さな住居: 出入口でつながる 2 部屋と通路、いくつかの家具。
+# Lengths in metres from one corner of the room: x = heading at boot, y = to its right. / 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。
+title: Apartment
+size: [4.6, 6.0]
+start: [1.0, 1.0]
+ceiling: 2.4
+wall_thickness: 0.10
+boxes:
+  - {name: partition south, at: [0.70, 3.0], size: [1.40, 0.10]}
+  - {name: partition north, at: [3.60, 3.0], size: [2.00, 0.10]}
+  - {name: divider, at: [2.70, 0.85], size: [0.10, 1.70]}
+  - {name: shelf, at: [4.40, 1.60], size: [0.40, 1.10], z: [0.0, 1.8], kind: furniture}
+  - {name: sofa, at: [0.45, 4.60], size: [0.80, 1.60], z: [0.0, 0.85], kind: furniture}
+  - {name: cabinet, at: [2.55, 5.72], size: [1.00, 0.55], z: [0.0, 1.4], kind: furniture}
+  - {name: pillar, at: [3.20, 4.30], size: [0.30, 0.30], yaw_deg: 30, kind: furniture}
+  - {name: low table, at: [1.55, 4.05], size: [0.55, 0.55], z: [0.0, 0.22], kind: low}

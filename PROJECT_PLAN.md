@@ -365,6 +365,7 @@ simulator/
 ├── sandbox/    # STL 分割・WebGL ビューア等の実験
 ├── shared/     # 機体モデル・設定・シナリオ（assets/configs/scenarios）を各シミュレータが共有。プロペラの形状データと生成スクリプトは assets/meshes/（README は shared/README.md）
 ├── sils/       # Software-in-the-Loop 本体（決定論的・ESP-IDF ホストビルド）
+├── slam/       # 前方・下面 ToF による SLAM のシミュレーションとダッシュボード（`sf slam`。飛行は sils/ のエミュレータ）
 ├── tests/      # シミュレータ横断のテスト
 ├── tools/      # シミュレータ間比較などの補助
 └── vpython/    # VPython 版（軽量・ブラウザ 3D 表示）
@@ -413,7 +414,7 @@ simulator/
 
 | ワークフロー | 役割 |
 |-------------|------|
-| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト、各パッケージの `tests/` フォルダの Python の試験（`lib/sflog/tests`・`lib/sfcli/tests`・`scripts/tests`・`tools/*/tests`・`simulator/sils/tests`・`simulator/vpython/tests` ほか。フォルダ単位で回すので、新しい試験ファイルは一覧を編集せずに動く）。エミュレータが要る `simulator/tests` は `sf sils` が回す |
+| `sils-regression.yml` | SILS シナリオの再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）、`sf params check/generate --check`、フライトログ形式と `messages.yaml` の整合検査、`lib/sflog` のテスト、各パッケージの `tests/` フォルダの Python の試験（`lib/sflog/tests`・`lib/sfcli/tests`・`scripts/tests`・`tools/*/tests`・`simulator/sils/tests`・`simulator/vpython/tests`・`simulator/slam/tests` ほか。フォルダ単位で回すので、新しい試験ファイルは一覧を編集せずに動く）。エミュレータが要る `simulator/tests` は `sf sils` が回す |
 | `firmware-ci.yml` | ファーム（`firmware/` の下）を変えるたびに、機体の PC 単体試験（`firmware/vehicle/tests`、GoogleTest。`sf test` と同じ cmake + ctest の手順）の実行と、機体・送信機の ESP32 向けビルド（`release.yml` と同じ ESP-IDF の版） |
 | `macos-linux-e2e.yml` / `windows-e2e.yml` | インストーラの端末間 E2E |
 | `release.yml` | ファームウェア・フラッシャ・インストーラのリリースビルド |

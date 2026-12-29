@@ -376,6 +376,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_realtime.cpp      # P6 stage 1: wall-clock pacing (SILS_EMU_REALTIME)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/rc_stdin.cpp          # P6 stage 1: live RC-over-stdin (SILS_EMU_RC_STDIN)
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/lockstep_bridge.cpp   # external loop in step with the virtual clock (SILS_EMU_BRIDGE_OUT/IN)
     plant/plant.cpp                                           # MuJoCo physics plant
     rtos/scheduler.cpp
     rtos/esp_timer_shim.cpp
@@ -487,6 +488,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_realtime.cpp      # P6 stage 1: wall-clock pacing (SILS_EMU_REALTIME)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/rc_stdin.cpp          # P6 stage 1: live RC-over-stdin (SILS_EMU_RC_STDIN)
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/lockstep_bridge.cpp   # external loop in step with the virtual clock (SILS_EMU_BRIDGE_OUT/IN)
     plant/plant.cpp                                           # MuJoCo physics plant
     rtos/scheduler.cpp
     rtos/esp_timer_shim.cpp

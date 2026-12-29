@@ -1,0 +1,132 @@
+"""
+Local web server for the SLAM dashboard (standard library only).
+SLAM ダッシュボードのローカル Web サーバ（標準ライブラリのみ）。
+
+Serves the page, three.js and the airframe meshes where they already live in the repository,
+and either a recorded flight (`flight.json`) or a running one (`live`, server-sent events).
+ページ、three.js、機体の形状データをリポジトリ内の置き場所からそのまま配り、
+記録した飛行（`flight.json`）か、実行中の飛行（`live`、server-sent events）を渡す。
+
+@design docs/plans/tof-slam.md  [--]
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE.parent / "shared" / "assets"
+
+# URL prefix -> folder on disk; anything else is refused
+# URL の先頭とフォルダの対応。これ以外は拒否する
+FOLDERS = {
+    "vendor/three/": ASSETS / "vendor" / "three",
+    "meshes/": ASSETS / "meshes" / "parts",
+    "": HERE / "dashboard",
+}
+PARTS = ("frame", "pcb", "m5stamps3", "battery", "battery_adapter",
+         *(f"motor_{c}" for c in ("fl", "fr", "rl", "rr")),
+         *(f"propeller_{c}" for c in ("fl", "fr", "rl", "rr")))
+
+
+class LiveFlight:
+    """Records of a running flight, shared between its thread and the browsers.
+    実行中の飛行の記録。飛行のスレッドとブラウザの間で共有する。"""
+
+    def __init__(self) -> None:
+        self.records: list[str] = []
+        self.finished = False
+        self._changed = threading.Condition()
+
+    def add(self, record: dict) -> None:
+        with self._changed:
+            self.records.append(json.dumps(record, ensure_ascii=False))
+            self._changed.notify_all()
+
+    def finish(self) -> None:
+        with self._changed:
+            self.finished = True
+            self._changed.notify_all()
+
+    def wait_from(self, index: int, timeout: float = 5.0) -> tuple[list[str], bool]:
+        """New records after `index`, waiting for one if needed. / `index` 以降の新しい記録。"""
+        with self._changed:
+            self._changed.wait_for(lambda: len(self.records) > index or self.finished, timeout)
+            return self.records[index:], self.finished
+
+
+class _Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, recording: Path | None, live: LiveFlight | None, **kwargs) -> None:
+        self.recording, self.live = recording, live
+        super().__init__(*args, **kwargs)
+
+    def do_GET(self) -> None:  # noqa: N802 (name fixed by the base class)
+        path = self.path.split("?")[0].lstrip("/")
+        if path == "mode.json":
+            self._send_json(json.dumps({"live": self.live is not None}).encode())
+        elif path == "flight.json" and self.recording:
+            self._send_json(self.recording.read_bytes())
+        elif path == "live" and self.live:
+            self._stream()
+        else:
+            super().do_GET()
+
+    def translate_path(self, path: str) -> str:
+        path = path.split("?")[0].lstrip("/") or "index.html"
+        for prefix, folder in FOLDERS.items():
+            if path.startswith(prefix):
+                target = (folder / path[len(prefix):]).resolve()
+                inside = target.is_relative_to(folder.resolve())
+                return str(target if inside else HERE / "refused")
+        return str(HERE / "refused")
+
+    def _send_json(self, body: bytes) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _stream(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        sent, finished = 0, False
+        try:
+            while not finished:
+                records, finished = self.live.wait_from(sent)
+                sent += len(records)
+                self.wfile.write(f"data: [{','.join(records)}]\n\n".encode())
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the browser was closed / ブラウザが閉じられた
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+def make_server(port: int, recording: Path | None = None, live: LiveFlight | None = None) -> ThreadingHTTPServer:
+    """Server on localhost only; port 0 picks a free one. / localhost だけで待ち受ける。0 は空き番号。"""
+    server = ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, recording=recording, live=live))
+    server.daemon_threads = True
+    return server
+
+
+def export_site(recording: Path, target: Path) -> None:
+    """Copy page, libraries, meshes and one flight into a folder any web server can serve.
+    ページ・ライブラリ・形状データ・飛行 1 回分を、どの Web サーバでも配れるフォルダへ写す。"""
+    target.mkdir(parents=True, exist_ok=True)
+    for file in (HERE / "dashboard").iterdir():
+        shutil.copy(file, target / file.name)
+    shutil.copytree(ASSETS / "vendor" / "three", target / "vendor" / "three", dirs_exist_ok=True)
+    (target / "meshes").mkdir(exist_ok=True)
+    for part in PARTS:
+        shutil.copy(ASSETS / "meshes" / "parts" / f"{part}.stl", target / "meshes")
+    shutil.copy(recording, target / "flight.json")
+    (target / "mode.json").write_text('{"live": false}\n')

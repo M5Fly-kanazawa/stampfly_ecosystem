@@ -275,6 +275,7 @@ nav:
     - シミュレータ:
       - 概要: simulator/README.md
       - Genesis: simulator/genesis/README.md
+      - ToF SLAM: simulator/slam/README.md
       - URDF メッシュ法線: simulator/genesis/docs/urdf_mesh_normals.md
       - サンドボックス: simulator/sandbox/README.md
 
@@ -282,6 +283,7 @@ nav:
   - 計画:
     - 現行:
       - 専用環境移行: docs/plans/dedicated-environment-plan.md
+      - 前方・下面 ToF による SLAM: docs/plans/tof-slam.md
       - 教育普及戦略: docs/plans/education-outreach-strategy.md
       - フライトログ形式統一: docs/plans/flight-log-format-plan.md
       - GUI インストーラ: docs/plans/gui-installer-plan.md
