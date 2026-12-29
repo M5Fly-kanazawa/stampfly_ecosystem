@@ -404,7 +404,9 @@ simulator/
 - 現在の同梱資産: `lib/sfcli/assets/vendor/blockly/`（LICENSE, VERSION.txt）、
   `simulator/shared/assets/vendor/three/`（README に出典と MIT 表記）、
   `tools/log_analyzer/vendor/plotly.min.js`（`plotly.min.js.LICENSE.txt`）、
-  `tools/log_analyzer/replay_video/vendor/three/`（three.js r160、`LICENSE`・`VERSION.txt`）
+  `tools/log_analyzer/replay_video/vendor/three/`（three.js r160、`LICENSE`・`VERSION.txt`）、
+  `firmware/vehicle/components/sf_hal_uwb/vendor/m5stamp_uwb_localizer/`（UWB の測距・測位。
+  版とライセンスは `VERSION.md`。無線チップのドライバは Qorvo 製の IC と共に使う場合に限る）
 - Python の依存は `pyproject.toml` / `requirements*.txt` で管理し、同梱しない
 
 ---

@@ -75,6 +75,14 @@ VL53L3CX driver 自体の詳細ライセンス文は `components/sf_hal_vl53l3cx
 
 ---
 
+### 5.3 m5stamp_uwb_localizer / Qorvo DW3720 driver（任意。既定のビルドには入らない）
+- **コンポーネント**: `components/sf_hal_uwb/vendor/m5stamp_uwb_localizer/`（`CONFIG_SF_ENABLE_UWB=y` のビルドだけがコンパイルする）
+- **出所**: https://github.com/kouhei1970/m5stamp_uwb_localizer （版は同ディレクトリの `VERSION.md`）
+- **ライセンス**: 測位・測距の部分は MIT（M5Stack Technology CO LTD、Kouhei Ito）。無線チップのドライバ `qm33120w_sdk/` は **LicenseRef-QORVO-2**
+- **条件**: LicenseRef-QORVO-2 は、Qorvo 製の IC（またはそれを含むモジュール）と共に使う場合に限って利用を許す。UWB を有効にしたバイナリを配布するときは、`qm33120w_sdk/LICENSES/LicenseRef-QORVO-2.txt` の著作権表示・条件・免責を添えること
+
+---
+
 ## 6. ライセンス選択の根拠（要約）
 
 | 第三者要素 | 元ライセンス | 本プロジェクトの扱い |
@@ -84,8 +92,9 @@ VL53L3CX driver 自体の詳細ライセンス文は `components/sf_hal_vl53l3cx
 | PixArt PMW3901 | データシート参照のみ、独自実装 | MIT |
 | TI INA3221 | データシート参照のみ、独自実装 | MIT |
 | ESP-IDF / led_strip | Apache 2.0 | そのまま使用 |
+| Qorvo DW3720 driver（任意） | LicenseRef-QORVO-2 | 既定のビルドには含まない。有効にしたビルドは Qorvo 製の IC と共に使う場合に限る |
 
-これらの組み合わせにより、vehicle バイナリ全体は **MIT + BSD-3-Clause + Apache 2.0** の互換ライセンスのみで構成され、GPL コードを含まない。
+これらの組み合わせにより、既定のビルドの vehicle バイナリ全体は **MIT + BSD-3-Clause + Apache 2.0** の互換ライセンスのみで構成され、GPL コードを含まない。
 
 ---
 
