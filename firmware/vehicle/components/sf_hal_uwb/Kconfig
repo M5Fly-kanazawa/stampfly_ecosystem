@@ -1,0 +1,8 @@
+# The switch is in sf_core (SF_ENABLE_UWB), because the topic and the parameters need it too.
+# 有効・無効の切り替えは sf_core にある（SF_ENABLE_UWB）。トピックとパラメータも使うため。
+if SF_ENABLE_UWB
+
+    rsource "vendor/m5stamp_uwb_localizer/uwb_qm33120/Kconfig"
+    rsource "vendor/m5stamp_uwb_localizer/uwb_loc/Kconfig"
+
+endif

@@ -522,6 +522,19 @@ void DataStream::appendAbsoluteSensorEntries(datastream::UnifiedPacketBuilder& b
         }
         countDrop(builder.addEntry(datastream::kPktMag, &mag, sizeof(mag)));
     }
+#if CONFIG_SF_ENABLE_UWB
+    // UWB (0x53): UwbTask's own measurement, one entry per ranging cycle. Last, so it never takes the room of another
+    // entry; when it does not fit it is not lost, the next packet tries again (hence no countDrop).
+    // UWB（0x53）: UwbTask の測定。測距 1 周ごとに 1 エントリ。最後に積むので、他のエントリの場所を奪わない。
+    // 収まらないときも失われず、次のパケットで再び試す（だから countDrop は使わない）。
+    const UwbMeasurement uwb = uwb_measurement.latest();
+    if (uwb.timestamp != last_uwb_ts_) {
+        const datastream::WireUwb entry = datastream::makeWireUwb(uwb);
+        if (builder.addEntry(datastream::kPktUwb, &entry, sizeof(entry))) {
+            last_uwb_ts_ = uwb.timestamp;
+        }
+    }
+#endif
 }
 
 // -----------------------------------------------------------------------------

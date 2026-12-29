@@ -34,6 +34,9 @@ Packet IDs:
     0x52  Barometric height above the floor (50Hz, unified-packet entry --
           offset-corrected height, learned offset, its age and flags, written
           with every baro sample; see data_stream_wire.hpp kPktBaroHeight)
+    0x53  UWB distances and position (unified-packet entry, one per ranging
+          cycle, about 28Hz with 4 anchors; only from firmware built with
+          CONFIG_SF_ENABLE_UWB; see data_stream_wire.hpp kPktUwb)
     0x50  Unified packet: header carries a 16-bit `sequence`, unwrapped here
           and combined with each sub-sample's in-packet index to form the
           v1 flight-log `seq` column (protocol/spec/flight_log.yaml; see
@@ -110,6 +113,7 @@ PKT_STATUS    = 0x4F
 PKT_UNIFIED   = 0x50  # 8x IMU+ESKF + 8x PosVel + 8x RateRef + variable entries
 PKT_TEXT_LOG  = 0x51  # ESP_LOG text lines of the vehicle: [header 4B][record 8B + text]...[checksum 1B]
 PKT_BARO_HEIGHT = 0x52  # 50Hz barometric height above the floor (unified-packet entry, written with each baro sample)
+PKT_UWB       = 0x53  # UWB distances and position, one per ranging cycle (unified-packet entry; optional build of the firmware)
 
 # Packet types whose 8 sub-samples per PKT_UNIFIED datagram get a v1
 # flight-log `seq` (protocol/spec/flight_log.yaml): unwrapped unified-packet
@@ -264,6 +268,18 @@ assert struct.calcsize(FMT_TOF_SILENCE) == 19
 FMT_BARO_HEIGHT = '<I2fHB'
 assert struct.calcsize(FMT_BARO_HEIGHT) == 15
 
+# Uwb: 37 bytes (one kPktUwb entry) -- mirrors WireUwb. Lengths in mm, a distance of 0 = the anchor did not answer.
+#   timestamp_us(I) + position_mm(3h) + sigma_mm(H) + residual_mm(H) + distance_mm(8H)
+#   + flags(B) + anchors_used(B) + excluded_mask(B) + cycle_ms(H) + solve_us(H)
+FMT_UWB = '<I3hHH8H3BHH'
+assert struct.calcsize(FMT_UWB) == 37
+UWB_MAX_ANCHORS = 8
+# WireUwb::flags bits (data_stream_wire.hpp kUwbFlag*) / WireUwb::flags のビット
+UWB_FLAG_VALID = 0x01
+UWB_FLAG_AMBIGUOUS = 0x02
+UWB_FLAG_FIXED_HEIGHT = 0x04
+MM_PER_M = 1000.0
+
 # WireBaroHeight::flags bits and the age sentinel (barometric_height_estimator.hpp kBaroHeightFlag*)
 # WireBaroHeight::flags のビットと経過時間の特別値（barometric_height_estimator.hpp の kBaroHeightFlag*）
 BARO_HEIGHT_FLAG_VALID = 0x01
@@ -319,6 +335,7 @@ SAMPLE_INFO = {
     PKT_CTRL_REF:  ('CtrlRef',   FMT_CTRL_REF,  51),
     PKT_ESKF_PDIAG:('P_diag',   FMT_ESKF_PDIAG, 64),
     PKT_BARO_HEIGHT: ('BaroHeight', FMT_BARO_HEIGHT, 15),
+    PKT_UWB:       ('Uwb',       FMT_UWB,       37),
 }
 
 # CSV column names per packet type
@@ -362,6 +379,12 @@ CSV_COLUMNS = {
     PKT_BARO_HEIGHT: [
         'timestamp_us',
         'height_m', 'offset_m', 'offset_age_decis', 'flags',
+    ],
+    PKT_UWB: [
+        'timestamp_us',
+        'x_mm', 'y_mm', 'z_mm', 'sigma_mm', 'residual_mm',
+        *(f'distance{i + 1}_mm' for i in range(UWB_MAX_ANCHORS)),
+        'flags', 'anchors_used', 'excluded_mask', 'cycle_ms', 'solve_us',
     ],
     PKT_MAG: [
         'timestamp_us',
@@ -897,6 +920,24 @@ def _baro_height_row(sample: dict) -> dict:
         'offset_age': (BARO_AGE_NEVER_SECONDS if never_learned
                        else age_decis / BARO_AGE_DECIS_PER_SECOND),
     }
+
+
+def _uwb_row(sample: dict) -> dict:
+    row = {'timestamp_us': sample['timestamp_us']}
+    for column in ('x', 'y', 'z', 'sigma', 'residual'):
+        row[column] = sample[f'{column}_mm'] / MM_PER_M
+    for i in range(UWB_MAX_ANCHORS):
+        row[f'distance{i + 1}'] = sample[f'distance{i + 1}_mm'] / MM_PER_M
+    row.update({
+        'valid': int(bool(sample['flags'] & UWB_FLAG_VALID)),
+        'ambiguous': int(bool(sample['flags'] & UWB_FLAG_AMBIGUOUS)),
+        'fixed_height': int(bool(sample['flags'] & UWB_FLAG_FIXED_HEIGHT)),
+        'anchors_used': sample['anchors_used'],
+        'excluded_mask': sample['excluded_mask'],
+        'cycle_time': sample['cycle_ms'] / 1e3,
+        'solve_time': sample['solve_us'] / 1e6,
+    })
+    return row
 
 
 def _tof_row(sample: dict) -> dict:
@@ -1479,6 +1520,13 @@ class UDPTelemetryCapture:
             state = f'present ({n} samples)' if n else 'NOT present (older firmware)'
             print(f"  {label} (0x{pkt:02X}): {state}")
 
+        # UWB (0x53) comes only from firmware built with CONFIG_SF_ENABLE_UWB, so its absence is not reported.
+        # UWB（0x53）は CONFIG_SF_ENABLE_UWB のファームだけが送る。無いのが普通なので、無いことは表示しない。
+        uwb_samples = self.samples.get(PKT_UWB)
+        if uwb_samples:
+            valid = sum(1 for s in uwb_samples if s['flags'] & UWB_FLAG_VALID)
+            print(f"  UWB (0x{PKT_UWB:02X}): present ({len(uwb_samples)} cycles, {valid} with a position)")
+
         # 1Hz Status packet (0x4F) presence -- source of status.csv's
         # `voltage` column, needed only by `sf sysid fit --mixer vehicle`
         # (actuator.cpp's nonlinear thrust-to-duty motor curve is
@@ -1643,6 +1691,9 @@ class UDPTelemetryCapture:
         if self.samples.get(PKT_BARO_HEIGHT):
             streams['baro_height'] = self._build_stream(
                 [_baro_height_row(s) for s in self.samples[PKT_BARO_HEIGHT]], 'timestamp_us')
+        if self.samples.get(PKT_UWB):
+            streams['uwb'] = self._build_stream(
+                [_uwb_row(s) for s in self.samples[PKT_UWB]], 'timestamp_us')
         if self.samples.get(PKT_TOF_BOTTOM):
             streams['tof_bottom'] = self._build_stream(
                 [_tof_row(s) for s in self.samples[PKT_TOF_BOTTOM]], 'timestamp_us')

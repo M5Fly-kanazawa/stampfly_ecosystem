@@ -22,7 +22,7 @@ version: 1
 # `version` is bumped only for a change that breaks existing readers (renaming
 # or retyping a column, changing a unit). Streams added after v1.0:
 #   flight_phase (400 Hz), flight_flags (50 Hz) -- 2026-10-02; tof_silence (50 Hz) -- 2026-11-09.
-# Streams added in the current design (no date): baro_height (50 Hz).
+# Streams added in the current design (no date): baro_height (50 Hz), uwb (once per ranging cycle).
 # Streams added with the status packet v4 and the text-log packet (no date: they are part of the current design):
 #   tof_diagnostics, loop_timing, nonfinite, link_health (1 Hz each), text_log (event-driven).
 # 任意ストリーム（または末尾の任意列）の追加は後方互換で `version: 1` のまま:
@@ -30,7 +30,7 @@ version: 1
 # 単に持たない（「無いものは無い」）。`version` を上げるのは既存の読み込み側を
 # 壊す変更（列名・型・単位の変更）のときだけ。v1.0 以後に追加したストリーム:
 #   flight_phase（400 Hz）, flight_flags（50 Hz）-- 2026-10-02。tof_silence（50 Hz）-- 2026-11-09。
-# 現行の設計で加えたストリーム（日付なし）: baro_height（50 Hz）。
+# 現行の設計で加えたストリーム（日付なし）: baro_height（50 Hz）、uwb（測距 1 周ごと）。
 # ステータスパケット v4 とテキストログのパケットで加えたストリーム（日付なし: 現行の設計の一部）:
 #   tof_diagnostics・loop_timing・nonfinite・link_health（各 1 Hz）、text_log（イベント駆動）。
 
@@ -1032,6 +1032,124 @@ streams:
         unit: "s"
         description_ja: オフセットを最後に学習してからの経過時間（電文は 0.1 s 単位。−1 は未学習）。
         description_en: "Time since the offset was last learned (0.1 s units on the wire; -1 = never learned)."
+
+  - name: uwb
+    file: uwb.csv
+    source: "Uwb (0x53)"
+    nominal_rate_hz: 28
+    required: false
+    # Optional stream of the current design (see `versioning` above): what the UWB module on the craft measured in each
+    # ranging cycle, observation only (neither the estimator nor the control reads it). Only from firmware built with
+    # CONFIG_SF_ENABLE_UWB (default off). The rate depends on the number of anchors: about 9 ms per anchor.
+    # 現行の設計の任意ストリーム（上の `versioning` 参照）: 機体の UWB モジュールが測距 1 周ごとに測った内容。観測のみ
+    # （推定も制御も読まない）。CONFIG_SF_ENABLE_UWB のファームだけが送る（既定は無効）。レートはアンカーの台数で変わる:
+    # 1 台あたり約 9 ms。
+    columns:
+      - name: timestamp_us
+        type: int
+        unit: "us"
+        description_ja: 機体起動基準のマイクロ秒タイムスタンプ（測距した時刻の平均）。
+        description_en: "Vehicle boot-relative microsecond timestamp (mean time of the rangings)."
+      - name: x
+        type: float
+        unit: "m"
+        description_ja: 部屋座標の x（z が上の右手系）。valid=1 のときだけ有効。
+        description_en: "x in the room frame (right-handed, z up); valid only when `valid`=1."
+      - name: y
+        type: float
+        unit: "m"
+        description_ja: 部屋座標の y（z が上の右手系）。valid=1 のときだけ有効。
+        description_en: "y in the room frame (right-handed, z up); valid only when `valid`=1."
+      - name: z
+        type: float
+        unit: "m"
+        description_ja: 部屋座標の z（z が上の右手系）。valid=1 のときだけ有効。
+        description_en: "z in the room frame (right-handed, z up); valid only when `valid`=1."
+      - name: sigma
+        type: float
+        unit: "m"
+        description_ja: ソルバが出す位置の標準偏差。
+        description_en: "Position standard deviation reported by the solver."
+      - name: residual
+        type: float
+        unit: "m"
+        description_ja: 距離の残差の二乗平均平方根。
+        description_en: "RMS of the distance residuals."
+      - name: distance1
+        type: float
+        unit: "m"
+        description_ja: アンカー 1 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 1, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance2
+        type: float
+        unit: "m"
+        description_ja: アンカー 2 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 2, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance3
+        type: float
+        unit: "m"
+        description_ja: アンカー 3 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 3, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance4
+        type: float
+        unit: "m"
+        description_ja: アンカー 4 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 4, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance5
+        type: float
+        unit: "m"
+        description_ja: アンカー 5 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 5, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance6
+        type: float
+        unit: "m"
+        description_ja: アンカー 6 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 6, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance7
+        type: float
+        unit: "m"
+        description_ja: アンカー 7 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 7, antenna delay not removed; 0 = no answer or not configured."
+      - name: distance8
+        type: float
+        unit: "m"
+        description_ja: アンカー 8 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。
+        description_en: "Measured distance to anchor 8, antenna delay not removed; 0 = no answer or not configured."
+      - name: valid
+        type: int
+        unit: "0/1"
+        description_ja: ソルバが位置を有効とした。
+        description_en: "The solver accepted the position."
+      - name: ambiguous
+        type: int
+        unit: "0/1"
+        description_ja: 位置の鏡像も同じくらい合う（高さが信用できない）。
+        description_en: "A mirror image of the position fits as well (the height cannot be trusted)."
+      - name: fixed_height
+        type: int
+        unit: "0/1"
+        description_ja: z は測定値でなく、パラメータ uwb.fixed_height の値。
+        description_en: "z is the parameter uwb.fixed_height, not a measurement."
+      - name: anchors_used
+        type: int
+        unit: "count"
+        description_ja: ソルバが使った距離の数。
+        description_en: "Number of distances the solver used."
+      - name: excluded_mask
+        type: int
+        unit: "bitfield"
+        description_ja: 外れ値として捨てた距離（ビット 0 = アンカー 1）。
+        description_en: "Distances rejected as outliers (bit 0 = anchor 1)."
+      - name: cycle_time
+        type: float
+        unit: "s"
+        description_ja: 全アンカーとの測距にかかった時間。
+        description_en: "Time spent ranging with all anchors."
+      - name: solve_time
+        type: float
+        unit: "s"
+        description_ja: ソルバにかかった時間。
+        description_en: "Time spent in the solver."
 
   - name: tof_bottom
     file: tof_bottom.csv

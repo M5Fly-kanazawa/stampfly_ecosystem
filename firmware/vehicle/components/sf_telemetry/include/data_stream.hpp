@@ -118,6 +118,7 @@ private:
     uint32_t last_tof_front_ts_ = 0;
     uint32_t last_baro_ts_ = 0;
     uint32_t last_mag_ts_  = 0;
+    uint32_t last_uwb_ts_  = 0;   // used only with CONFIG_SF_ENABLE_UWB / CONFIG_SF_ENABLE_UWB のときだけ使う
 
     uint32_t send_drops_ = 0;          // sendto failures (counted, not fatal) / 送信失敗数
     uint32_t entry_drops_ = 0;         // packet-full entry rejections / パケット満杯による棄却数

@@ -81,6 +81,21 @@ constexpr gpio_num_t        kSpiSclk    = GPIO_NUM_44;
 // it plus a small header. 12 KiB matches sf_hal_bmi270's BMI270_CONFIG_FILE_SIZE.
 constexpr int kSpiMaxTransferSize = 12288;
 
+#if CONFIG_SF_ENABLE_UWB
+// ---------------------------------------------------------------------------
+// UWB SPI bus (only the UWB module, on the 12-pin FPC connector at the back of the StampS3A)
+// UWB SPI バス (StampS3A の背面 12 ピン FPC コネクタにつなぐ UWB モジュールだけが使う)
+// ---------------------------------------------------------------------------
+//
+// A bus of its own, so a UWB transfer never makes the 400 Hz IMU read wait.
+// 専用のバスなので、UWB の転送が 400 Hz の IMU の読み出しを待たせることはない。
+constexpr spi_host_device_t kUwbSpiHost            = SPI3_HOST;
+constexpr gpio_num_t        kUwbSpiMosi            = GPIO_NUM_35;
+constexpr gpio_num_t        kUwbSpiMiso            = GPIO_NUM_34;
+constexpr gpio_num_t        kUwbSpiSclk            = GPIO_NUM_36;
+constexpr int               kUwbSpiMaxTransferSize = 512;   // one radio frame is 127 B at most / 無線の 1 フレームは最大 127 B
+#endif
+
 // ---------------------------------------------------------------------------
 // Motor LEDC timer
 // モータ LEDC タイマー
@@ -323,6 +338,29 @@ esp_err_t init_spi_bus()
     return spi_bus_initialize(kImuSpiHost, &cfg, SPI_DMA_CH_AUTO);
 }
 
+#if CONFIG_SF_ENABLE_UWB
+/// UWB SPI bus. Optional (R4): a failure is logged and the craft flies without UWB; the driver then fails its own init.
+/// UWB SPI バス。Optional（R4）: 失敗はログに出し、機体は UWB なしで飛ぶ。そのときはドライバの init も失敗する。
+void init_uwb_spi_bus()
+{
+    spi_bus_config_t cfg = {};
+    cfg.mosi_io_num     = kUwbSpiMosi;
+    cfg.miso_io_num     = kUwbSpiMiso;
+    cfg.sclk_io_num     = kUwbSpiSclk;
+    cfg.quadwp_io_num   = -1;
+    cfg.quadhd_io_num   = -1;
+    cfg.max_transfer_sz = kUwbSpiMaxTransferSize;
+    cfg.flags           = SPICOMMON_BUSFLAG_MASTER;
+    const esp_err_t err = spi_bus_initialize(kUwbSpiHost, &cfg, SPI_DMA_CH_AUTO);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "  UWB SPI bus init failed: %s — UWB disabled (Optional)", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "  UWB SPI bus ready (host=%d, MOSI=%d, MISO=%d, SCLK=%d)",
+             kUwbSpiHost, kUwbSpiMosi, kUwbSpiMiso, kUwbSpiSclk);
+}
+#endif
+
 // ---------------------------------------------------------------------------
 // Step: LEDC motor timer
 // ステップ: LEDC モータタイマー
@@ -484,6 +522,10 @@ esp_err_t init()
     ESP_LOGI(TAG, "  L3: LEDC motor timer ready (timer=%d, freq=%d Hz, %d-bit)",
              kMotorTimer, kMotorPwmFreqHz, kMotorPwmResolution);
 
+#if CONFIG_SF_ENABLE_UWB
+    init_uwb_spi_bus();
+#endif
+
     g_initialized = true;
     ESP_LOGI(TAG, "Phase 1 complete: BSP ready");
     return ESP_OK;
@@ -515,6 +557,13 @@ spi_host_device_t flow_spi()
     // フローは IMU と物理 SPI バスを共有 (CS は別)。意図的に同一ホストを返す。
     return kImuSpiHost;
 }
+
+#if CONFIG_SF_ENABLE_UWB
+UwbSpiBus uwb_spi()
+{
+    return UwbSpiBus{kUwbSpiHost, kUwbSpiMosi, kUwbSpiMiso, kUwbSpiSclk};
+}
+#endif
 
 ledc_timer_t motor_timer()
 {

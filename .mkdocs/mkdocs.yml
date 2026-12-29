@@ -103,6 +103,7 @@ exclude_docs: |
   **/build/
   **/.cache/
   **/managed_components/
+  **/vendor/
   **/node_modules/
   **/venv/
   **/__pycache__/

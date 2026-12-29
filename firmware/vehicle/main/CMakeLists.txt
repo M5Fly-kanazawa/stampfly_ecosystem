@@ -33,6 +33,7 @@ idf_component_register(
         "../tasks/cli_task.cpp"
         "../tasks/log_task.cpp"
          "../tasks/api_task.cpp"
+        "../tasks/uwb_task.cpp"   # empty unless CONFIG_SF_ENABLE_UWB / CONFIG_SF_ENABLE_UWB でなければ空
         ${SF_APP_SRCS}
     INCLUDE_DIRS "." "../tasks" ${SF_APP_INCS}
     # Linker fragment: places the 400 Hz path (ImuTask, ESKF) code in IRAM.
@@ -81,4 +82,5 @@ idf_component_register(
         sf_hal_buzzer
         sf_hal_button
         sf_hal_power
+        sf_hal_uwb
 )

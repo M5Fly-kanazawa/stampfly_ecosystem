@@ -126,7 +126,7 @@
 
 | # | 責務 | ESP-IDF コンポーネント | 備考 |
 |---|------|----------------------|------|
-| 1 | センシング | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power` | センサごとに HAL コンポーネント |
+| 1 | センシング | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb`（任意、記録専用） | センサごとに HAL コンポーネント |
 | 2 | 状態推定 | `sf_estimator`（インターフェース）, `sf_estimator_eskf`（ESKF実装） | 差し替え可能設計のため2層 |
 | 3 | 状態管理 | `sf_state` | — |
 | 4 | フェイルセーフ | `sf_failsafe` | — |
@@ -144,7 +144,7 @@
 | — | （責務外）数学ライブラリ（Vector / Matrix / Quaternion） | `sf_math` | 推定/制御から共有 |
 | — | （責務外）BSP — 共有HW資源の所有・初期化 | `sf_board` | I2C/SPI/LEDC/netif/event_loop/NVS の所有者 |
 
-**実装コンポーネント数: 27**（HAL 10 + 責務系 14 + コア基盤 3）
+**実装コンポーネント数: 28**（HAL 11 + 責務系 14 + コア基盤 3）
 
 ### 学習者の入口（4 階層アクセス）
 
@@ -595,6 +595,8 @@ ESP_LOG（どのタスクでも）──→ ログシンク（sf_core/log_sink.c
 | CLITask | 20Hz | 5 | 8KB | CLI + パラメータ |
 | LogTask | 非同期 | 5 | 6KB | データロガー + Blackbox + ログシンク（ESP_LOG の出力） |
 
+`CONFIG_SF_ENABLE_UWB` のビルド（既定は無効）では、UwbTask（測距 1 周ごと、優先度 11、8KB、コア 0、記録専用）が加わる。モジュールが無いとき、またはアンカーが未設定のときは、起動時に終わる。
+
 ### 統合の理由
 
 | 統合 | 理由 |
@@ -661,6 +663,7 @@ vehicle では、これらを **`sf_board` という単一の BSP コンポー�
 | I2C master bus | 30Hz〜100Hz の低レートセンサ通信 | sf_hal_bmp280, sf_hal_bmm150, sf_hal_vl53l3cx, sf_hal_power |
 | SPI host (IMU) | 400Hz の IMU 通信 | sf_hal_bmi270 |
 | SPI host (Flow) | 100Hz の OptFlow 通信 | sf_hal_pmw3901 |
+| SPI host (UWB) | UWB モジュールの通信（`CONFIG_SF_ENABLE_UWB` のビルドだけ。専用のバス） | sf_hal_uwb |
 | LEDC timer | PWM モータ・LED・ブザー駆動 | sf_hal_motor, sf_hal_led, sf_hal_buzzer |
 | esp_netif + event_loop | TCP/IP スタックとイベントループ | sf_comm（WiFi/ESP-NOW実体）, sf_telemetry（UDP socket） |
 | NVS partition | パラメータ・キャリブレーション永続化 | sf_calibration, params system |
@@ -772,7 +775,7 @@ The 14 design responsibilities expand to ESP-IDF component granularity as follow
 
 | # | Responsibility | ESP-IDF Component(s) | Notes |
 |---|----------------|---------------------|-------|
-| 1 | Sensing | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power` | One HAL component per sensor |
+| 1 | Sensing | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb` (optional, record only) | One HAL component per sensor |
 | 2 | State Estimation | `sf_estimator` (interface), `sf_estimator_eskf` (ESKF impl) | Two layers for replaceability |
 | 3 | State Management | `sf_state` | — |
 | 4 | Failsafe | `sf_failsafe` | — |
@@ -933,6 +936,8 @@ The numeric streams (the unified packet 0x50 and the status packet 0x4F of the D
 | TelloStateTask | 10Hz | 6 | 4KB | Telemetry(Tello state UDP:8890) |
 | CLITask | 20Hz | 5 | 8KB | CLI + Parameters |
 | LogTask | Async | 5 | 6KB | Data Logger + Blackbox + log sink (ESP_LOG output) |
+
+A build with `CONFIG_SF_ENABLE_UWB` (off by default) adds UwbTask (one run per ranging cycle, priority 11, 8KB, core 0, record only). It ends at boot when there is no module or no anchor is configured.
 
 ### Log Output Path (400 Hz tasks never wait for the console)
 
