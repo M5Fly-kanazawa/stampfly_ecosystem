@@ -1527,6 +1527,9 @@ const StackRow kStackRows[] = {
     {"LogTask",        config::STACK_LOG},
     {"ApiTask",        config::STACK_API},
     {"TelloStateTask", config::STACK_TELLO_STATE},
+#if CONFIG_SF_ENABLE_UWB
+    {"UwbTask",        config::STACK_UWB},
+#endif
     {"main",           kStackSizeUnknown},
     {"esp_timer",      kStackSizeUnknown},
     {"ipc0",           kStackSizeUnknown},
@@ -1600,6 +1603,69 @@ int cmd_stack(int argc, char** argv)
                 static_cast<unsigned long>(total_min_free));
     return 0;
 }
+
+#if CONFIG_SF_ENABLE_UWB
+/// One line per anchor of the `uwb` command: how often it answered and the last distance.
+/// `uwb` コマンドの、アンカー 1 台ごとの行: 応答した割合と最後の距離。
+static void printUwbAnchor(const sf::UwbMeasurement& uwb, int index)
+{
+    const unsigned long attempts  = static_cast<unsigned long>(uwb.attempts[index]);
+    const unsigned long successes = static_cast<unsigned long>(uwb.successes[index]);
+    const double percent = (attempts > 0) ? 100.0 * static_cast<double>(successes) / static_cast<double>(attempts) : 0.0;
+    char distance[24] = "no answer";
+    if (uwb.distance_m[index] != 0.0f) {
+        std::snprintf(distance, sizeof(distance), "%.3f m", static_cast<double>(uwb.distance_m[index]));
+    }
+    std::printf("  anchor%d: %s, answered %lu of %lu cycles (%.1f%%)%s\n", index + 1, distance, successes, attempts,
+                percent, (uwb.excluded_mask & (1u << index)) ? ", outlier" : "");
+}
+
+/// The position part of the `uwb` command. / `uwb` コマンドの位置の部分。
+static void printUwbPosition(const sf::UwbMeasurement& uwb)
+{
+    if (!uwb.valid) {
+        std::printf("position: none (%u distances used)\n", static_cast<unsigned>(uwb.anchors_used));
+        return;
+    }
+    std::printf("position: x %.3f  y %.3f  z %.3f m (%u distances used, sigma %.3f m, residual %.3f m)%s%s\n",
+                static_cast<double>(uwb.position_room[0]), static_cast<double>(uwb.position_room[1]),
+                static_cast<double>(uwb.position_room[2]), static_cast<unsigned>(uwb.anchors_used),
+                static_cast<double>(uwb.sigma_m), static_cast<double>(uwb.residual_m),
+                uwb.fixed_height ? ", z is uwb.fixed_height" : "", uwb.ambiguous ? ", ambiguous" : "");
+}
+
+/// `uwb` — what the UWB module measured last. Record only: none of it is used for flight. Read-only fact display.
+/// `uwb` — UWB モジュールが最後に測った内容。記録専用で、飛行には使わない。読み取り専用の事実表示。
+int cmd_uwb(int argc, char** argv)
+{
+    (void)argc;
+    (void)argv;
+    const sf::UwbMeasurement uwb = sf::uwb_measurement.latest();
+    switch (uwb.state) {
+        case sf::UwbTaskState::NotStarted:
+            std::printf("uwb     : not started\n");
+            return 0;
+        case sf::UwbTaskState::ModuleAbsent:
+            std::printf("uwb     : no module (see the boot log)\n");
+            return 0;
+        case sf::UwbTaskState::NoAnchors:
+            std::printf("uwb     : radio 0x%08lx answers, uwb.anchor.count is 0: not measuring\n",
+                        static_cast<unsigned long>(uwb.device_id));
+            return 0;
+        case sf::UwbTaskState::Ranging:
+            break;
+    }
+    std::printf("uwb     : radio 0x%08lx, record only (not used for flight)\n", static_cast<unsigned long>(uwb.device_id));
+    for (int i = 0; i < uwb.anchors_configured; ++i) {
+        printUwbAnchor(uwb, i);
+    }
+    printUwbPosition(uwb);
+    std::printf("timing  : ranging %lu ms, solver %lu us, stack min free %lu B\n",
+                static_cast<unsigned long>(uwb.cycle_ms), static_cast<unsigned long>(uwb.solve_us),
+                static_cast<unsigned long>(uwb.stack_free_bytes));
+    return 0;
+}
+#endif  // CONFIG_SF_ENABLE_UWB
 
 /// `reboot` — restart the flight controller. DISARMED ONLY: the restart stops the motors at
 /// once, so it is refused with a message while armed, like `param save`.
@@ -1785,6 +1851,9 @@ const CliCommand kCommands[] = {
     {"param",   "param [list|get <name>|set <name> <value>|save]", &cmd_param},
     {"status",  "Show flight state, pairing, attitude, battery, sensors", &cmd_status},
     {"sensor",  "sensor [imu|mag|baro|tof|flow|power|all] — print readings", &cmd_sensor},
+#if CONFIG_SF_ENABLE_UWB
+    {"uwb",     "Show the UWB distances and position (record only)", &cmd_uwb},
+#endif
     {"version", "Show firmware version / build date",            &cmd_version},
     {"mac",     "Show this vehicle's MAC and 4-hex-digit label",  &cmd_mac},
     {"pair",    "pair [start|status] — (re-)enter pairing / show bind", &cmd_pair},

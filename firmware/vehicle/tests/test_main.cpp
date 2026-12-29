@@ -1319,6 +1319,87 @@ TEST(DataStreamWire, wire_baro_height_entry)
     ASSERT_TRUE(xorChecksum(buf, length - 1) == buf[length - 1]);
 }
 
+// The UWB entry (0x53): 37 bytes, field order as the PC side (udp_capture.py FMT_UWB '<I3hHH8H3BHH') decodes it;
+// lengths in millimetres, rounded and saturated.
+// UWB のエントリ（0x53）: 37 バイト、フィールド順は PC 側（udp_capture.py の FMT_UWB '<I3hHH8H3BHH'）のデコードと同じ。
+// 長さは mm で、四捨五入し、端で飽和する。
+TEST(DataStreamWire, wire_uwb_entry)
+{
+    using namespace sf::datastream;
+    static_assert(offsetof(WireUwb, position_mm) == 4 && offsetof(WireUwb, distance_mm) == 14, "wire drift");
+    static_assert(offsetof(WireUwb, flags) == 30 && offsetof(WireUwb, cycle_ms) == 33, "wire drift");
+    static_assert(kPktUwb == 0x53 && kPktUwb > kPktBaroHeight, "0x53 follows the ids in use / 0x53 は使用中の id の次");
+
+    sf::UwbMeasurement measurement = {};
+    measurement.timestamp        = 555555;
+    measurement.position_room[0] = 1.2346f;
+    measurement.position_room[1] = -0.5004f;
+    measurement.position_room[2] = 100.0f;    // beyond int16 millimetres / int16 の mm を超える
+    measurement.sigma_m          = 0.05f;
+    measurement.residual_m       = 100.0f;    // beyond uint16 millimetres / uint16 の mm を超える
+    measurement.distance_m[0]    = 2.5f;
+    measurement.distance_m[1]    = -0.02f;    // answered, but the antenna delay is not removed / 応答あり、アンテナ遅延を引く前
+    measurement.distance_m[7]    = 3.0f;
+    measurement.anchors_used     = 3;
+    measurement.excluded_mask    = 0x80;
+    measurement.cycle_ms         = 35;
+    measurement.solve_us         = 1500;
+    measurement.valid            = true;
+    measurement.fixed_height     = true;
+
+    const WireUwb entry = makeWireUwb(measurement);
+    ASSERT_EQ(entry.timestamp_us, 555555u);
+    ASSERT_EQ(entry.position_mm[0], 1235);
+    ASSERT_EQ(entry.position_mm[1], -500);
+    ASSERT_EQ(entry.position_mm[2], 32767);
+    ASSERT_EQ(entry.sigma_mm, 50);
+    ASSERT_EQ(entry.residual_mm, 65535);
+    ASSERT_EQ(entry.distance_mm[0], 2500);
+    ASSERT_EQ(entry.distance_mm[1], 1);       // never 0 when the anchor answered / 応答があれば 0 にしない
+    ASSERT_EQ(entry.distance_mm[2], 0);       // no answer / 応答なし
+    ASSERT_EQ(entry.distance_mm[7], 3000);
+    ASSERT_EQ(entry.flags, kUwbFlagValid | kUwbFlagFixedHeight);
+    ASSERT_EQ(entry.anchors_used, 3);
+    ASSERT_EQ(entry.excluded_mask, 0x80);
+    ASSERT_EQ(entry.cycle_ms, 35);
+    ASSERT_EQ(entry.solve_us, 1500);
+    ASSERT_EQ(saturate<int16_t>(-1e9f), -32768);
+    ASSERT_EQ(saturate<uint16_t>(std::nanf("")), 0);
+}
+
+// The UWB entry goes in last. With the 2 flow samples of an undelayed TelemetryTask it fits next to every other entry;
+// with 4 it is refused, the packet stays valid, and the entry waits for the next packet (DataStream::appendEntries).
+// UWB のエントリは最後に積む。遅れのない TelemetryTask のフロー 2 件なら、他の全エントリと並んで収まる。4 件では拒否され、
+// パケットは有効なまま、エントリは次のパケットに回る（DataStream::appendEntries）。
+TEST(DataStreamWire, wire_uwb_entry_fits_a_nominal_packet_and_waits_otherwise)
+{
+    using namespace sf::datastream;
+    for (const size_t flows : {kNominalFlowEntriesPerPacket, kMaxFlowEntriesPerPacket}) {
+        sf::LogStreamSample samples[kSamplesPerPacket] = {};
+        UnifiedPacketBuilder builder;
+        builder.begin(0, samples);
+        uint8_t payload[sizeof(WireControlOutput400) * kSamplesPerPacket] = {};
+        ASSERT_TRUE(builder.addEntry(kPktDuty400, payload, sizeof(WireDuty400) * kSamplesPerPacket));
+        ASSERT_TRUE(builder.addEntry(kPktCtrlOutput400, payload, sizeof(WireControlOutput400) * kSamplesPerPacket));
+        ASSERT_TRUE(builder.addEntry(kPktFlightPhase400, payload, sizeof(WireFlightPhase400) * kSamplesPerPacket));
+        ASSERT_TRUE(builder.addEntry(kPktFlightFlags, payload, sizeof(WireFlightFlags)));
+        ASSERT_TRUE(builder.addEntry(kPktToFSilence, payload, sizeof(WireToFSilence)));
+        ASSERT_TRUE(builder.addEntry(kPktControl, payload, sizeof(WireControl)));
+        ASSERT_TRUE(builder.addEntry(kPktCtrlRef, payload, sizeof(WireCtrlRef)));
+        for (size_t flow = 0; flow < flows; ++flow) {
+            ASSERT_TRUE(builder.addEntry(kPktFlow, payload, sizeof(WireFlow)));
+        }
+        ASSERT_TRUE(builder.addEntry(kPktTofBottom, payload, sizeof(WireTof)));
+        ASSERT_TRUE(builder.addEntry(kPktTofFront, payload, sizeof(WireTof)));
+        ASSERT_TRUE(builder.addEntry(kPktBaro, payload, sizeof(WireBaro)));
+        ASSERT_TRUE(builder.addEntry(kPktBaroHeight, payload, sizeof(WireBaroHeight)));
+        ASSERT_TRUE(builder.addEntry(kPktMag, payload, sizeof(WireMag)));
+        const bool fits = (flows == kNominalFlowEntriesPerPacket);
+        ASSERT_EQ(builder.addEntry(kPktUwb, payload, sizeof(WireUwb)), fits);
+        ASSERT_EQ(builder.finish(), fits ? kUnifiedNominalWithUwbBytes : kUnifiedWorstCaseBytes);
+    }
+}
+
 // Status packet v4: v3 prefix byte-identical (an older reader decodes it), the extension appended at offset 56,
 // total 224 B, every field at the offset udp_capture.py's struct format reads it from.
 // ステータスパケット v4: v3 の先頭部分はバイト単位で同一（旧い読み手がデコードできる）、拡張部は offset 56 から、

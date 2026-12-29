@@ -1,22 +1,28 @@
 menu "StampFly UWB Positioning"
 
     config SF_ENABLE_UWB
-        bool "Build the UWB position aiding (stage 1: no driver yet)"
+        bool "Build the UWB driver, its recording task and the position aiding"
         default n
         help
-            Builds the path that takes horizontal position fixes of an
-            ultra-wideband (UWB) positioning system from the sensor_uwb topic
-            into the estimator (docs/plans/uwb-positioning.md).
+            Builds the driver of the M5Stamp UWB Module (QM33120W, wired to
+            the 12-pin FPC connector at the back of the StampS3A) and UwbTask,
+            which measures the distances to the anchors, computes a position
+            and records both in the log (docs/plans/uwb-positioning.md).
 
-            Stage 1 contains no driver of the UWB module: on the real vehicle
-            nothing publishes sensor_uwb, so enabling this has no effect on
-            flight. The host simulation (SILS) always builds it and publishes
-            simulated fixes.
+            Stage 2: record only. UwbTask does not publish sensor_uwb, so the
+            position measured on the craft never reaches the estimator or the
+            control, whatever the parameters say. The path from sensor_uwb
+            into the estimator (stage 1) is built as well; only the host
+            simulation (SILS) publishes simulated fixes on it, and they
+            correct the estimate only while eskf.use_uwb is 1 (default 0).
 
-            Even when built, the fixes correct the estimate only while the
-            parameter eskf.use_uwb is 1 (default 0).
+            A craft without the module flies as usual: the task logs one
+            warning and ends.
 
-            When disabled (the default), the topic, the parameters and the
-            code in ImuTask that reads the topic are not built.
+            The radio driver (qm33120w_sdk) is licensed for use with ICs made
+            by Qorvo only: see
+            components/sf_hal_uwb/vendor/m5stamp_uwb_localizer/VERSION.md.
+
+            When disabled (the default), none of this is built.
 
 endmenu

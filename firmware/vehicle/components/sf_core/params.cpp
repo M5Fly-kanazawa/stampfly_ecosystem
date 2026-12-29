@@ -45,6 +45,7 @@ Topic<MagData,         Queue, 2>       sensor_mag;
 Topic<BaroData,        Queue, 2>       sensor_baro;
 #if CONFIG_SF_ENABLE_UWB
 Topic<UwbFix,          Queue, 2>       sensor_uwb;
+Topic<UwbMeasurement,  Latest, 1>      uwb_measurement;
 #endif
 Topic<PowerData,       Latest, 1>      sensor_power;
 Topic<SensorSnapshot,  Latest, 1>      sensor_snapshot;
@@ -93,6 +94,7 @@ void topics_init()
     sensor_baro.init();
 #if CONFIG_SF_ENABLE_UWB
     sensor_uwb.init();
+    uwb_measurement.init();
 #endif
     sensor_power.init();
     sensor_snapshot.init();
@@ -740,6 +742,16 @@ namespace param_vars {
     float eskf_uwb_noise     = 0.15f;
     float eskf_uwb_innov     = 0.5f;
     float eskf_uwb_max_step  = 0.02f;
+
+    // UWB anchors, read ONCE when UwbTask starts: param set -> param save -> reboot. 0 anchors (default) = the task
+    // only checks that the radio answers. Addresses 2..9 are what the anchor firmware is numbered from.
+    // UWB アンカー。UwbTask の開始時に 1 回だけ読む: param set → param save → 再起動で有効。0 台（既定）なら、無線チップが
+    // 応答するかを確かめるだけ。アドレスの既定値 2〜9 は、アンカーのファームの番号の付け方に合わせた。
+    int32_t uwb_anchor_count = 0;
+    int32_t uwb_anchor_address[kUwbMaxAnchors] = {2, 3, 4, 5, 6, 7, 8, 9};
+    float   uwb_anchor_position[kUwbMaxAnchors][3] = {};
+    float   uwb_anchor_delay[kUwbMaxAnchors] = {};
+    float   uwb_fixed_height = 0.0f;
 #endif
 
     // ESKF gates
@@ -1052,6 +1064,28 @@ static const ParamEntry table[] = {
     {"eskf.obs.uwb_noise",   ParamType::FLOAT, &eskf_uwb_noise,    0.15f, 0.01f,  5.0f, &notifyEstimatorReload},
     {"eskf.gate.uwb_innov",  ParamType::FLOAT, &eskf_uwb_innov,    0.5f,  0.05f,  5.0f, &notifyEstimatorReload},
     {"eskf.gate.uwb_step",   ParamType::FLOAT, &eskf_uwb_max_step, 0.02f, 0.001f, 0.5f, &notifyEstimatorReload},
+
+    // UWB anchors (UwbTask, read at boot only): how many, then for each its radio address, its place in the room [m]
+    // and the length subtracted from its distance [m]; and the height [m] used when the anchors do not determine z.
+    // UWB アンカー（UwbTask。起動時だけ読む）: 台数、続いて 1 台ごとに無線のアドレス、部屋の中の位置 [m]、距離から引く
+    // 長さ [m]。最後は、アンカーから z が決まらないときに使う高さ [m]。
+    {"uwb.anchor.count",     ParamType::INT,   &uwb_anchor_count,  0.0f,  0.0f,   static_cast<float>(kUwbMaxAnchors), nullptr},
+#define SF_UWB_ANCHOR_ROWS(name, index, address) \
+    {name ".addr",  ParamType::INT,   &uwb_anchor_address[index],     address, 1.0f, 65534.0f, nullptr}, \
+    {name ".x",     ParamType::FLOAT, &uwb_anchor_position[index][0], 0.0f, -30.0f, 30.0f, nullptr}, \
+    {name ".y",     ParamType::FLOAT, &uwb_anchor_position[index][1], 0.0f, -30.0f, 30.0f, nullptr}, \
+    {name ".z",     ParamType::FLOAT, &uwb_anchor_position[index][2], 0.0f, -30.0f, 30.0f, nullptr}, \
+    {name ".delay", ParamType::FLOAT, &uwb_anchor_delay[index],       0.0f,  -5.0f,  5.0f, nullptr},
+    SF_UWB_ANCHOR_ROWS("uwb.anchor1", 0, 2.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor2", 1, 3.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor3", 2, 4.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor4", 3, 5.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor5", 4, 6.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor6", 5, 7.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor7", 6, 8.0f)
+    SF_UWB_ANCHOR_ROWS("uwb.anchor8", 7, 9.0f)
+#undef SF_UWB_ANCHOR_ROWS
+    {"uwb.fixed_height",     ParamType::FLOAT, &uwb_fixed_height,  0.0f, -30.0f,  30.0f, nullptr},
 #endif
 
     // ESKF gates

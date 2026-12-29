@@ -15,7 +15,7 @@
 # 無いシンボルが試験から見えることはない。
 
 cmake_minimum_required(VERSION 3.16)
-project(stampfly_vehicle_tests CXX)
+project(stampfly_vehicle_tests C CXX)   # C: the vendored UWB solver / C: 取り込んだ UWB のソルバ
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -156,6 +156,26 @@ sf_add_test(test_eskf_flip_hold
 sf_add_test(test_uwb_position
     SOURCES test_uwb_position.cpp ${COMPONENTS}/sf_estimator_eskf/eskf_core.cpp
     INCLUDES ${INCLUDES_STUB})
+
+# UWB: the vendored solver with the pipeline the wrapper uses (sf_hal_uwb), on distances computed from known positions.
+# UWB: 取り込んだソルバと、ラッパ（sf_hal_uwb）が使う処理の流れを、既知の位置から計算した距離で試す。
+set(UWB_LOCALIZER ${COMPONENTS}/sf_hal_uwb/vendor/m5stamp_uwb_localizer)
+sf_add_test(test_uwb_solver
+    SOURCES test_uwb_solver.cpp
+        ${UWB_LOCALIZER}/uwb_loc/src/uwb_model.c
+        ${UWB_LOCALIZER}/uwb_loc/src/uwb_closed_form.c
+        ${UWB_LOCALIZER}/uwb_loc/src/uwb_nls.c
+        ${UWB_LOCALIZER}/uwb_loc/src/uwb_ekf.c
+        ${UWB_LOCALIZER}/uwb_math/src/uwb_math.c
+        ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_anchor_table.cpp
+        ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_mode.cpp
+        ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_pipeline.cpp
+    INCLUDES
+        ${UWB_LOCALIZER}/uwb_loc/include
+        ${UWB_LOCALIZER}/uwb_loc/src
+        ${UWB_LOCALIZER}/uwb_math/include
+        ${UWB_LOCALIZER}/uwb_ranging/include
+    DEFINITIONS UWB_MAX_ANCHORS=8 UWB_MAX_MEAS=8 UWB_ID_LEN=16)
 
 # Flip maneuver: setpoint sequencer (flip-maneuver-plan.md §3.2/§3.5/§7); no ESP-IDF dependency.
 # 宙返りマニューバ: 設定点列生成器（flip-maneuver-plan.md §3.2/§3.5/§7）。ESP-IDF 依存なし。

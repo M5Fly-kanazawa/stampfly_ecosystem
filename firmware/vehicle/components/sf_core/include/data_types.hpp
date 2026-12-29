@@ -92,6 +92,42 @@ struct UwbPosition {
     float age_s;     // [s] time since the measurement / 測定からの経過時間
 };
 
+/// Largest number of UWB anchors / UWB アンカーの最大数
+inline constexpr int kUwbMaxAnchors = 8;
+
+/// How far UwbTask has come / UwbTask がどこまで進んだか
+enum class UwbTaskState : uint8_t {
+    NotStarted = 0,  // the radio is not checked yet / 無線チップをまだ確認していない
+    ModuleAbsent,    // no radio, or it could not be started; the task has ended / 無線チップが無いか起動できず、タスクは終了した
+    NoAnchors,       // radio present, uwb.anchor.count is 0; the task has ended / 無線チップはあるが uwb.anchor.count が 0。タスクは終了した
+    Ranging,         // measuring / 測定中
+};
+
+/// What the UWB module on the craft measured in one ranging cycle (RECORD ONLY: nothing in the estimator or the
+/// control reads it; the fixes the estimator may use are `UwbFix` on sensor_uwb)
+/// 機体の UWB モジュールが測距 1 周で測った内容（**記録専用**: 推定も制御も読まない。推定器が使いうる測位値は
+/// sensor_uwb の `UwbFix`）
+struct UwbMeasurement {
+    float    position_room[3];            // [m] x, y, z in the room frame; valid only while `valid` / 部屋座標。`valid` のときだけ有効
+    float    sigma_m;                     // [m] position standard deviation reported by the solver / ソルバが出す位置の標準偏差
+    float    residual_m;                  // [m] RMS of the distance residuals / 距離の残差の二乗平均平方根
+    float    distance_m[kUwbMaxAnchors];  // [m] as measured, antenna delay not removed; 0 = no answer / 測定値のまま（アンテナ遅延を引く前）。0 = 応答なし
+    uint32_t attempts[kUwbMaxAnchors];    // cycles in which each anchor was polled, since boot / 各アンカーを呼んだ周の数（起動から）
+    uint32_t successes[kUwbMaxAnchors];   // cycles that gave a distance, since boot / 距離が得られた周の数（起動から）
+    uint32_t device_id;                   // radio chip id (0xDECA0314 = QM33120W) / 無線チップの識別番号（0xDECA0314 = QM33120W）
+    uint32_t cycle_ms;                    // time to range with all anchors / 全アンカーとの測距にかかった時間
+    uint32_t solve_us;                    // time spent in the solver / ソルバにかかった時間
+    uint32_t stack_free_bytes;            // smallest free stack of UwbTask since boot / UwbTask のスタックの空きの最小値（起動から）
+    uint32_t timestamp;                   // [us] when the distances were measured, 0 = nothing measured yet / 測距した時刻。0 = まだ測っていない
+    UwbTaskState state;
+    uint8_t  anchors_configured;          // uwb.anchor.count at boot / 起動時の uwb.anchor.count
+    uint8_t  anchors_used;                // distances the solver used / ソルバが使った距離の数
+    uint8_t  excluded_mask;               // bit i: distance of anchor i rejected as an outlier / ビット i: アンカー i の距離を外れ値として捨てた
+    bool     valid;                       // the solver accepted the position / ソルバが位置を有効とした
+    bool     ambiguous;                   // a mirror image of the position fits as well / 位置の鏡像も同じくらい合う
+    bool     fixed_height;                // z is uwb.fixed_height, not measured / z は測定値でなく uwb.fixed_height
+};
+
 /// Magnetometer data from BMM150 (25Hz)
 /// 地磁気データ — BMM150（25Hz）
 struct MagData {

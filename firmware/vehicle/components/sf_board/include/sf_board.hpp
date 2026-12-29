@@ -139,6 +139,26 @@ spi_host_device_t imu_spi();
  */
 spi_host_device_t flow_spi();
 
+#if CONFIG_SF_ENABLE_UWB
+/// SPI bus of the UWB module and its pins (the driver checks that the pins are given)
+/// UWB モジュールの SPI バスとそのピン（ドライバはピンが与えられていることを検査する）
+struct UwbSpiBus {
+    spi_host_device_t host;
+    int mosi;
+    int miso;
+    int sclk;
+};
+
+/**
+ * @brief Get the SPI bus of the UWB module (build option CONFIG_SF_ENABLE_UWB).
+ *        UWB モジュールの SPI バスを取得する（ビルドの選択肢 CONFIG_SF_ENABLE_UWB）。
+ *
+ * A bus of its own (SPI3_HOST), initialized in board::init(); the driver only adds its device (R1).
+ * 専用のバス（SPI3_HOST）。board::init() で初期化済みで、ドライバはデバイスを足すだけ（R1）。
+ */
+UwbSpiBus uwb_spi();
+#endif
+
 /**
  * @brief Get the LEDC timer used by motor PWM.
  *        モータ PWM が使う LEDC タイマーを取得する。

@@ -46,6 +46,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 #include "data_types.hpp"   // LogStreamSample
 #include "log_sink.hpp"     // log_sink::kMaxLineBytes (line limit; the header itself has no FreeRTOS) / 1 行の上限（このヘッダ自体は FreeRTOS を使わない）
@@ -101,6 +102,8 @@ inline constexpr uint8_t kPktTextLog   = 0x51;  // ESP_LOG text lines (separate 
                                                 // ESP_LOG の文字列の行（別パケット。行が待っている間だけ送る）
 inline constexpr uint8_t kPktBaroHeight = 0x52; // 50Hz barometric height above the floor (unified-packet entry)
                                                 // 50Hz 床からの気圧高度（統合パケットのエントリ）
+inline constexpr uint8_t kPktUwb        = 0x53; // UWB distances and position, one per ranging cycle (unified-packet entry; only with CONFIG_SF_ENABLE_UWB)
+                                                // UWB の距離と位置。測距 1 周ごと（統合パケットのエントリ。CONFIG_SF_ENABLE_UWB のときだけ）
 
 /// 8 control cycles (400 Hz) per unified packet → 50 sendto()/s, ≈48 KB/s.
 /// The packet rate, not the sample rate, is what determines the WiFi stack cost —
@@ -120,7 +123,8 @@ inline constexpr int    kSamplesPerPacket = 8;
 /// flow/tof/baro/mag ~70B combined) = 1237B typical, and 1400B leaves ~163B of
 /// headroom under the WiFi MTU (1472) and the PC capture buffer (2048).
 /// The 50Hz ToF-silence entry (kPktToFSilence, 2B + 19B = 21B) brings the worst
-/// case to 1317B, which still leaves 83B under this cap (test_main.cpp,
+/// case to 1317B; with the 50Hz barometric height entry (kPktBaroHeight, 2B + 15B
+/// = 17B) and the 51B ctrl_ref it is 1377B, which leaves 23B under this cap (test_main.cpp,
 /// wire_unified_worst_case_fits builds that worst case through the real builder
 /// and asserts that every entry is accepted).
 /// データグラム上限は 1400B。フロー全量配送（100Hz で 1 パケット 2 エントリ）だけで
@@ -132,9 +136,13 @@ inline constexpr int    kSamplesPerPacket = 8;
 /// flow/tof/baro/mag 計 ~70B）= 典型 1237B を収める必要があり、1400B なら WiFi MTU
 /// （1472）・PC 受信バッファ（2048）に対して ~163B の余白が残る。
 /// 50Hz の ToF 出力停止エントリ（kPktToFSilence、2B + 19B = 21B）を含めた最悪ケースは
-/// 1317B、50Hz の気圧高度エントリ（kPktBaroHeight、2B + 15B = 17B）を含めると 1334B で、この上限まで 66B の余裕が残る（test_main.cpp の
+/// 1317B、50Hz の気圧高度エントリ（kPktBaroHeight、2B + 15B = 17B）、51 B の ctrl_ref を含めると 1377B で、この上限まで 23B の余裕が残る（test_main.cpp の
 /// wire_unified_worst_case_fits が、実際のビルダでこの最悪ケースを組み、全エントリが
 /// 受理されることを検査する）。
+/// The UWB entry (39B, only with CONFIG_SF_ENABLE_UWB) is not part of that worst case: it goes in last, and only when it
+/// fits; otherwise it waits for the next packet (see kUnifiedNominalWithUwbBytes).
+/// UWB のエントリ（39B。CONFIG_SF_ENABLE_UWB のときだけ）はこの最悪ケースに含めない: 最後に、収まるときだけ載せ、
+/// 収まらなければ次のパケットに回す（kUnifiedNominalWithUwbBytes を参照）。
 inline constexpr size_t kUnifiedMaxSize   = 1400;
 
 /// Budget of the text-log exit. Two constants bound its cost:
@@ -398,6 +406,89 @@ struct WireBaroHeight {
     uint8_t  flags;               // kBaroHeightFlag* bits / kBaroHeightFlag* のビット
 };
 static_assert(sizeof(WireBaroHeight) == 15, "wire drift");
+
+// WireUwb::flags bits / WireUwb::flags のビット
+inline constexpr uint8_t kUwbFlagValid       = 0x01;  // the solver accepted the position / ソルバが位置を有効とした
+inline constexpr uint8_t kUwbFlagAmbiguous   = 0x02;  // a mirror image of the position fits as well / 位置の鏡像も同じくらい合う
+inline constexpr uint8_t kUwbFlagFixedHeight = 0x04;  // z is uwb.fixed_height, not measured / z は測定値でなく uwb.fixed_height
+
+/// UWB entry — what the UWB module on the craft measured in one ranging cycle (about 28 Hz with 4 anchors).
+/// Observation only: nothing in the estimator or the control reads it. Lengths are millimetres and saturate at the
+/// ends of their type. A distance of 0 means that the anchor did not answer. Entry id 0x53; a parser that does not
+/// support the id skips it by size.
+/// UWB のエントリ — 機体の UWB モジュールが測距 1 周で測った内容（アンカー 4 台で約 28 Hz）。観測のみで、推定も制御も
+/// 読まない。長さは mm で、型の端で飽和する。距離 0 は、そのアンカーが応答しなかったことを表す。エントリ id 0x53。
+/// id に対応していないパーサは size でスキップする。
+/// @design requirements.md §7 — Data Stream; protocol/spec/flight_log.yaml stream uwb [OK]
+struct WireUwb {
+    uint32_t timestamp_us;                 // mean time of the rangings / 測距した時刻の平均
+    int16_t  position_mm[3];               // [mm] room frame, valid only with kUwbFlagValid / 部屋座標。kUwbFlagValid があるときだけ有効
+    uint16_t sigma_mm;                     // [mm] position standard deviation / 位置の標準偏差
+    uint16_t residual_mm;                  // [mm] RMS of the distance residuals / 距離の残差の二乗平均平方根
+    uint16_t distance_mm[kUwbMaxAnchors];  // [mm] antenna delay not removed, 0 = no answer / アンテナ遅延を引く前。0 = 応答なし
+    uint8_t  flags;                        // kUwbFlag* bits / kUwbFlag* のビット
+    uint8_t  anchors_used;                 // distances the solver used / ソルバが使った距離の数
+    uint8_t  excluded_mask;                // bit i: anchor i rejected as an outlier / ビット i: アンカー i を外れ値として捨てた
+    uint16_t cycle_ms;                     // [ms] ranging with all anchors / 全アンカーとの測距の時間
+    uint16_t solve_us;                     // [us] solver time / ソルバの時間
+};
+static_assert(sizeof(WireUwb) == 37, "wire drift");
+
+/// value limited to the range of the integer type T (0 when it is not a number)
+/// 整数型 T の範囲に収めた value（数でなければ 0）
+template <typename T>
+inline T saturate(float value)
+{
+    constexpr float kLow  = static_cast<float>(std::numeric_limits<T>::min());
+    constexpr float kHigh = static_cast<float>(std::numeric_limits<T>::max());
+    if (!(value == value)) {
+        return 0;   // NaN
+    }
+    if (value <= kLow) {
+        return std::numeric_limits<T>::min();
+    }
+    if (value >= kHigh) {
+        return std::numeric_limits<T>::max();
+    }
+    return static_cast<T>(value + (value < 0.0f ? -0.5f : 0.5f));   // round to nearest / 四捨五入
+}
+
+/// Distance on the wire. An answered distance is never 0 (0 means no answer): without the antenna delay removed, a very
+/// short distance can come out as 0 or below, and is sent as 1 mm.
+/// 電文の距離。応答があった距離は 0 にしない（0 は応答なし）: アンテナ遅延を引く前なので、ごく短い距離は 0 以下に
+/// なりうる。それは 1 mm として送る。
+inline uint16_t wireUwbDistance(float distance_m)
+{
+    if (distance_m == 0.0f) {
+        return 0;
+    }
+    const uint16_t distance_mm = saturate<uint16_t>(distance_m * 1000.0f);
+    return (distance_mm == 0) ? 1 : distance_mm;
+}
+
+/// Pack one UWB measurement for the wire.
+/// UWB の測定 1 つを電文の形に詰める。
+inline WireUwb makeWireUwb(const UwbMeasurement& measurement)
+{
+    WireUwb entry = {};
+    entry.timestamp_us  = measurement.timestamp;
+    entry.sigma_mm      = saturate<uint16_t>(measurement.sigma_m * 1000.0f);
+    entry.residual_mm   = saturate<uint16_t>(measurement.residual_m * 1000.0f);
+    entry.anchors_used  = measurement.anchors_used;
+    entry.excluded_mask = measurement.excluded_mask;
+    entry.cycle_ms      = saturate<uint16_t>(static_cast<float>(measurement.cycle_ms));
+    entry.solve_us      = saturate<uint16_t>(static_cast<float>(measurement.solve_us));
+    for (int axis = 0; axis < 3; ++axis) {
+        entry.position_mm[axis] = saturate<int16_t>(measurement.position_room[axis] * 1000.0f);
+    }
+    for (int i = 0; i < kUwbMaxAnchors; ++i) {
+        entry.distance_mm[i] = wireUwbDistance(measurement.distance_m[i]);
+    }
+    entry.flags = static_cast<uint8_t>((measurement.valid ? kUwbFlagValid : 0) |
+                                       (measurement.ambiguous ? kUwbFlagAmbiguous : 0) |
+                                       (measurement.fixed_height ? kUwbFlagFixedHeight : 0));
+    return entry;
+}
 
 /// 50Hz pilot input entry — FMT_CONTROL '<I 4f' (20B)
 struct WireControl {
@@ -875,6 +966,19 @@ inline constexpr size_t kUnifiedWorstCaseBytes =
     1;                                        // checksum / チェックサム
 static_assert(kUnifiedWorstCaseBytes <= kUnifiedMaxSize,
               "the worst unified packet exceeds kUnifiedMaxSize: lower kMaxFlowEntriesPerPacket or shrink an entry");
+
+/// The largest packet that carries the UWB entry as well, with the 2 flow samples of an undelayed TelemetryTask. It must
+/// fit, or the UWB entry could wait forever. With 3 or 4 flow samples (a late TelemetryTask) and every other entry
+/// present, the UWB entry waits for the next packet 20 ms later; a ranging cycle takes about 35 ms with 4 anchors.
+/// UWB のエントリも載せた最大のパケット。フローは、遅れのない TelemetryTask の 2 件とする。これが収まらないと、UWB の
+/// エントリがいつまでも載らないことがありうる。フローが 3〜4 件（TelemetryTask の遅れ）で他のエントリも全部あるときは、
+/// UWB のエントリは 20 ms 後の次のパケットに回る。測距の 1 周はアンカー 4 台で約 35 ms。
+inline constexpr size_t kNominalFlowEntriesPerPacket = 2;
+inline constexpr size_t kUnifiedNominalWithUwbBytes =
+    kUnifiedWorstCaseBytes -
+    (kMaxFlowEntriesPerPacket - kNominalFlowEntriesPerPacket) * entryBytes(sizeof(WireFlow)) +
+    entryBytes(sizeof(WireUwb));
+static_assert(kUnifiedNominalWithUwbBytes <= kUnifiedMaxSize, "the UWB entry does not fit into a nominal packet");
 
 /// Result of one drain of the flow ring into a packet.
 /// フローのリングを 1 回排出した結果。

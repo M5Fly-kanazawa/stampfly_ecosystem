@@ -72,6 +72,17 @@ inline constexpr int GPIO_LED_BODY = 39;  // StampFly board LED (2x daisy-chain)
 inline constexpr int GPIO_BUZZER   = 40;
 inline constexpr int GPIO_BUTTON   = 0;
 
+// UWB module on the 12-pin FPC connector at the back of the StampS3A (build option CONFIG_SF_ENABLE_UWB).
+// The SPI bus pins belong to sf_board (board::uwb_spi).
+// StampS3A の背面 12 ピン FPC コネクタにつなぐ UWB モジュール（ビルドの選択肢 CONFIG_SF_ENABLE_UWB）。
+// SPI バスのピンは sf_board が持つ（board::uwb_spi）。
+inline constexpr int GPIO_UWB_CS     = 37;
+inline constexpr int GPIO_UWB_RESET  = 33;
+inline constexpr int GPIO_UWB_IRQ    = 16;
+inline constexpr int GPIO_UWB_WAKEUP = 17;
+inline constexpr uint32_t UWB_SPI_SLOW_HZ = 2000000;    // until the radio clock runs (limit 7 MHz) / 無線のクロックが動くまで（上限 7 MHz）
+inline constexpr uint32_t UWB_SPI_FAST_HZ = 16000000;   // while ranging / 測距中
+
 // =============================================================================
 // Task Priorities (higher number = higher priority)
 // タスク優先度（大きいほど高優先度）
@@ -90,6 +101,7 @@ inline constexpr UBaseType_t PRIORITY_COMM      = 15;
 inline constexpr UBaseType_t PRIORITY_TOF       = 14;
 inline constexpr UBaseType_t PRIORITY_TELEMETRY = 13;
 inline constexpr UBaseType_t PRIORITY_POWER     = 12;
+inline constexpr UBaseType_t PRIORITY_UWB       = 11;  // optional, record only: below every flight task / 任意・記録専用: 飛行に関わる全タスクより下
 inline constexpr UBaseType_t PRIORITY_BUTTON    = 10;
 inline constexpr UBaseType_t PRIORITY_NOTIFY    = 8;
 inline constexpr UBaseType_t PRIORITY_CLI       = 5;
@@ -120,6 +132,7 @@ inline constexpr uint32_t STACK_CLI       = 8192;
 inline constexpr uint32_t STACK_LOG       = 6144;   // writes the log sink to the console (printf needs ~1.5 KB) / ログシンクをコンソールへ書く（printf は約 1.5 KB 要る）
 inline constexpr uint32_t STACK_API       = 6144;   // Tello-style network API
 inline constexpr uint32_t STACK_TELLO_STATE = 4096; // Tello UDP:8890 state stream
+inline constexpr uint32_t STACK_UWB       = 8192;   // only with CONFIG_SF_ENABLE_UWB; the solver works in double / CONFIG_SF_ENABLE_UWB のときだけ。ソルバは double で計算する
 
 // =============================================================================
 // Timing Constants

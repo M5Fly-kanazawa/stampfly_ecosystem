@@ -63,6 +63,7 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
 | `baro_height` | `baro_height.csv` | BaroHeight (0x52) | 50 Hz | - |
+| `uwb` | `uwb.csv` | Uwb (0x53) | 28 Hz | - |
 | `tof_bottom` | `tof_bottom.csv` | ToF bottom (0x44) | 30 Hz | - |
 | `tof_front` | `tof_front.csv` | ToF front (0x47) | 30 Hz | - |
 | `flow` | `flow.csv` | Flow (0x43) | 100 Hz | - |
@@ -284,6 +285,34 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `valid` | int | 0/1 | 床のゼロを持つか、オフセットを学習済みで、height が有効。 |
 | `learned` | int | 0/1 | 最後の ARM 以降にオフセットを学習した。 |
 | `offset_age` | float | s | オフセットを最後に学習してからの経過時間（電文は 0.1 s 単位。−1 は未学習）。 |
+
+#### uwb（`uwb.csv`）
+
+由来: Uwb (0x53) ／ 公称レート: 28 Hz ／ 必須: 任意
+
+| 列名 | 型 | 単位 | 説明 |
+|---|---|---|---|
+| `timestamp_us` | int | us | 機体起動基準のマイクロ秒タイムスタンプ（測距した時刻の平均）。 |
+| `x` | float | m | 部屋座標の x（z が上の右手系）。valid=1 のときだけ有効。 |
+| `y` | float | m | 部屋座標の y（z が上の右手系）。valid=1 のときだけ有効。 |
+| `z` | float | m | 部屋座標の z（z が上の右手系）。valid=1 のときだけ有効。 |
+| `sigma` | float | m | ソルバが出す位置の標準偏差。 |
+| `residual` | float | m | 距離の残差の二乗平均平方根。 |
+| `distance1` | float | m | アンカー 1 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance2` | float | m | アンカー 2 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance3` | float | m | アンカー 3 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance4` | float | m | アンカー 4 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance5` | float | m | アンカー 5 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance6` | float | m | アンカー 6 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance7` | float | m | アンカー 7 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `distance8` | float | m | アンカー 8 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
+| `valid` | int | 0/1 | ソルバが位置を有効とした。 |
+| `ambiguous` | int | 0/1 | 位置の鏡像も同じくらい合う（高さが信用できない）。 |
+| `fixed_height` | int | 0/1 | z は測定値でなく、パラメータ uwb.fixed_height の値。 |
+| `anchors_used` | int | count | ソルバが使った距離の数。 |
+| `excluded_mask` | int | bitfield | 外れ値として捨てた距離（ビット 0 = アンカー 1）。 |
+| `cycle_time` | float | s | 全アンカーとの測距にかかった時間。 |
+| `solve_time` | float | s | ソルバにかかった時間。 |
 
 #### tof_bottom（`tof_bottom.csv`）
 
@@ -570,6 +599,7 @@ Encoding utf-8, header row, no comment rows. Column 1 is always `timestamp_us` (
 | `ctrl_ref` | `ctrl_ref.csv` | CtrlRef (0x48) | 50 Hz | - |
 | `baro` | `baro.csv` | Baro (0x45) | 50 Hz | - |
 | `baro_height` | `baro_height.csv` | BaroHeight (0x52) | 50 Hz | - |
+| `uwb` | `uwb.csv` | Uwb (0x53) | 28 Hz | - |
 | `tof_bottom` | `tof_bottom.csv` | ToF bottom (0x44) | 30 Hz | - |
 | `tof_front` | `tof_front.csv` | ToF front (0x47) | 30 Hz | - |
 | `flow` | `flow.csv` | Flow (0x43) | 100 Hz | - |
@@ -791,6 +821,34 @@ Source: BaroHeight (0x52) / Nominal rate: 50 Hz / Required: no
 | `valid` | int | 0/1 | A floor zero is held or an offset is learned, so `height` is valid. |
 | `learned` | int | 0/1 | The offset was learned since the last ARM. |
 | `offset_age` | float | s | Time since the offset was last learned (0.1 s units on the wire; -1 = never learned). |
+
+#### uwb (`uwb.csv`)
+
+Source: Uwb (0x53) / Nominal rate: 28 Hz / Required: no
+
+| Column | Type | Unit | Description |
+|---|---|---|---|
+| `timestamp_us` | int | us | Vehicle boot-relative microsecond timestamp (mean time of the rangings). |
+| `x` | float | m | x in the room frame (right-handed, z up); valid only when `valid`=1. |
+| `y` | float | m | y in the room frame (right-handed, z up); valid only when `valid`=1. |
+| `z` | float | m | z in the room frame (right-handed, z up); valid only when `valid`=1. |
+| `sigma` | float | m | Position standard deviation reported by the solver. |
+| `residual` | float | m | RMS of the distance residuals. |
+| `distance1` | float | m | Measured distance to anchor 1, antenna delay not removed; 0 = no answer or not configured. |
+| `distance2` | float | m | Measured distance to anchor 2, antenna delay not removed; 0 = no answer or not configured. |
+| `distance3` | float | m | Measured distance to anchor 3, antenna delay not removed; 0 = no answer or not configured. |
+| `distance4` | float | m | Measured distance to anchor 4, antenna delay not removed; 0 = no answer or not configured. |
+| `distance5` | float | m | Measured distance to anchor 5, antenna delay not removed; 0 = no answer or not configured. |
+| `distance6` | float | m | Measured distance to anchor 6, antenna delay not removed; 0 = no answer or not configured. |
+| `distance7` | float | m | Measured distance to anchor 7, antenna delay not removed; 0 = no answer or not configured. |
+| `distance8` | float | m | Measured distance to anchor 8, antenna delay not removed; 0 = no answer or not configured. |
+| `valid` | int | 0/1 | The solver accepted the position. |
+| `ambiguous` | int | 0/1 | A mirror image of the position fits as well (the height cannot be trusted). |
+| `fixed_height` | int | 0/1 | z is the parameter uwb.fixed_height, not a measurement. |
+| `anchors_used` | int | count | Number of distances the solver used. |
+| `excluded_mask` | int | bitfield | Distances rejected as outliers (bit 0 = anchor 1). |
+| `cycle_time` | float | s | Time spent ranging with all anchors. |
+| `solve_time` | float | s | Time spent in the solver. |
 
 #### tof_bottom (`tof_bottom.csv`)
 

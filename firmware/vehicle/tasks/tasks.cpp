@@ -100,6 +100,15 @@ void start_all()
     xTaskCreatePinnedToCore(TelloStateTask, "TelloStateTask",
         config::STACK_TELLO_STATE, nullptr, config::PRIORITY_TELLO_STATE, nullptr, 0);
 
+#if CONFIG_SF_ENABLE_UWB
+    // Optional UWB positioning, record only (core 0, below every flight task).
+    // 任意の UWB 測位、記録専用（コア 0、飛行に関わる全タスクより下）。
+    if (xTaskCreatePinnedToCore(UwbTask, "UwbTask",
+            config::STACK_UWB, nullptr, config::PRIORITY_UWB, nullptr, 0) != pdPASS) {
+        ESP_LOGW(TAG, "UwbTask not started (no memory) — UWB disabled (Optional)");
+    }
+#endif
+
     ESP_LOGI(TAG, "All 16 tasks started");
 }
 

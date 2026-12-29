@@ -1,0 +1,4 @@
+# Build option set for the UWB module (docs/plans/uwb-positioning.md), used on top of sdkconfig.defaults:
+# UWB モジュールを使うビルドの設定（docs/plans/uwb-positioning.md）。sdkconfig.defaults に重ねて使う:
+#   idf.py -B build/uwb -DSDKCONFIG=build/uwb/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.uwb" build
+CONFIG_SF_ENABLE_UWB=y

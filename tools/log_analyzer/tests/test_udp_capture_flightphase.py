@@ -218,6 +218,46 @@ def test_baro_height_entry_decodes_and_neighbours_are_intact():
     assert [s for pid, s in results if pid == udp_capture.PKT_CONTROL][0]['timestamp_us'] == 42
 
 
+def _uwb_entry(ts, position_mm, distance_mm, flags, *, sigma_mm=50, residual_mm=20, used=4, excluded=0):
+    """[id][size][payload] for kPktUwb (0x53, 37 bytes)."""
+    payload = struct.pack('<I3hHH8H3BHH', ts, *position_mm, sigma_mm, residual_mm, *distance_mm,
+                          flags, used, excluded, 35, 1500)
+    assert len(payload) == 37
+    return bytes([udp_capture.PKT_UWB, 37]) + payload
+
+
+def test_save_bundle_writes_uwb_stream_and_default_firmware_has_none():
+    distances = [2500, 3000, 0, 1500, 0, 0, 0, 0]
+    entries = (_uwb_entry(3_000_000, (1234, -500, 800), distances, 0x05)
+               + _uwb_entry(3_035_000, (0, 0, 0), [0] * 8, 0x00, used=0))
+    pkt, _ = build_unified(1, entries=entries, entry_count=2)
+    cap = udp_capture.UDPTelemetryCapture()
+    cap._process_datagram(pkt)
+    with tempfile.TemporaryDirectory() as td:
+        bundle_path = Path(td) / "uwb.sflog.zip"
+        cap.start_time, cap.end_time = 0, 1.0
+        cap.save_bundle(str(bundle_path))
+        log = sflog.load(bundle_path)
+        rows = log.streams['uwb']
+        assert len(rows) == 2
+        first, second = rows.iloc[0], rows.iloc[1]
+        assert (first['x'], first['y'], first['z']) == pytest.approx((1.234, -0.5, 0.8))
+        assert [first[f'distance{i}'] for i in range(1, 9)] == pytest.approx([d / 1000 for d in distances])
+        assert (first['valid'], first['ambiguous'], first['fixed_height']) == (1, 0, 1)
+        assert (first['cycle_time'], first['solve_time']) == pytest.approx((0.035, 0.0015))
+        assert (second['valid'], second['anchors_used']) == (0, 0)
+        assert not [f for f in sflog.check_bundle(log) if f.level == 'error' and 'uwb' in str(f)]
+
+    plain_pkt, _ = build_unified(1, entries=b'', entry_count=0)
+    cap = udp_capture.UDPTelemetryCapture()
+    cap._process_datagram(plain_pkt)
+    with tempfile.TemporaryDirectory() as td:
+        bundle_path = Path(td) / "plain.sflog.zip"
+        cap.start_time, cap.end_time = 0, 1.0
+        cap.save_bundle(str(bundle_path))
+        assert 'uwb' not in sflog.load(bundle_path).streams
+
+
 def test_unknown_entry_id_is_skipped_by_size():
     """A reader that does not know an id skips it by [id][size] (new captures stay readable by old readers)."""
     unknown = bytes([0x7E, 15]) + bytes(15)

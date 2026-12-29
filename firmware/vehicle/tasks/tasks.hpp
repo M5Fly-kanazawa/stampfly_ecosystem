@@ -147,3 +147,7 @@ void ApiTask(void* pvParameters);
 /// Tello state stream — UDP:8890 ~10Hz state string for djitellopy (priority 6)
 /// Tello 状態ストリーム — UDP:8890 で djitellopy 用状態文字列を ~10Hz 送出（優先度6）
 void TelloStateTask(void* pvParameters);
+
+/// UWB positioning, record only (one cycle per ~9 ms and anchor, priority 11); build option CONFIG_SF_ENABLE_UWB
+/// UWB 測位、記録専用（1 周はアンカー 1 台あたり約 9 ms、優先度11）。ビルドの選択肢 CONFIG_SF_ENABLE_UWB
+void UwbTask(void* pvParameters);
