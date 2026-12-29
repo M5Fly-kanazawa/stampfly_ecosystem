@@ -125,6 +125,12 @@ void sils_board_set_tof_deadzone(int enabled);
 // 気圧計と Plant の床との接触は変えない（箱は障害物ではない）。
 void sils_board_set_surface(int enabled, float x_min, float x_max, float y_min, float y_max, float height_m);
 
+// Scenario `flow_bias`: velocity [m/s, body axes] added to the true one the optical flow sees (0, 0 = none, the default).
+// A steady error of the flow makes the estimated position drift away from the true one.
+// シナリオ `flow_bias`: オプティカルフローが見る真の速度に足す速度 [m/s、機体軸]（0, 0 = 無し、既定）。
+// フローの一定の誤差で、推定位置が真の位置からずれていく。
+void sils_board_set_flow_bias(float forward_mps, float right_mps);
+
 // The craft's TRUE horizontal position NED [m] and yaw [rad], for the simulated UWB positioning (devices/uwb_source.cpp). Returns 0 when
 // no Plant is attached.
 // 機体の「真の」水平位置 NED [m] とヨー [rad]。模擬の UWB 測位（devices/uwb_source.cpp）が使う。Plant が接続されていなければ 0 を返す。

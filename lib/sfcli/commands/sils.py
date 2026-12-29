@@ -1039,6 +1039,34 @@ def _load_bundle_for_metric(bundle_path: Path):
 _ANGULAR_METRICS = {"roll_rmse", "pitch_rmse", "att_rmse", "tilt_max", "yaw_band"}
 
 
+def _position_estimate_error(log, truth, name: str):
+    """Horizontal distance [m] between the estimated and the true position: its max or last value in the window.
+    The estimate starts at (0, 0) with yaw 0 where the craft was launched, so the true position is first taken
+    relative to the first row of the whole run and turned by its yaw. Valid until the craft lands: the estimator
+    then starts a new frame. None without the posvel stream or matching rows (nearest within 5 ms).
+    推定位置と真の位置の水平距離 [m] の、窓の中の最大または最後の値。推定は離陸点を (0, 0)・ヨー 0 とするので、
+    真の位置を実行全体の最初の行からの相対にし、その行のヨーだけ回してから比べる。着陸すると推定器の座標が
+    決め直されるので、使えるのは着陸まで。posvel が無いか、対応する行（5 ms 以内の最近傍）が無ければ None。
+    """
+    import numpy as np
+    import pandas as pd
+    if "posvel" not in log.streams:
+        return None
+    first = log.streams["truth"].sort_values("timestamp_us").iloc[0]
+    yaw0 = float(_quat_to_euler(first["quat_w"], first["quat_x"], first["quat_y"], first["quat_z"])[2])
+    estimate = log.streams["posvel"].sort_values("timestamp_us")[["timestamp_us", "pos_x", "pos_y"]]
+    rows = pd.merge_asof(truth[["timestamp_us", "pos_x", "pos_y"]], estimate, on="timestamp_us",
+                         direction="nearest", tolerance=5000, suffixes=("", "_est")).dropna()
+    if rows.empty:
+        return None
+    north = rows["pos_x"].to_numpy() - float(first["pos_x"])
+    east = rows["pos_y"].to_numpy() - float(first["pos_y"])
+    forward = np.cos(yaw0) * north + np.sin(yaw0) * east
+    right = -np.sin(yaw0) * north + np.cos(yaw0) * east
+    error = np.hypot(rows["pos_x_est"].to_numpy() - forward, rows["pos_y_est"].to_numpy() - right)
+    return float(np.max(error)) if name == "position_est_err_max" else float(error[-1])
+
+
 def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
     """Compute a physical-truth metric from a StampFly flight-log v1 bundle
     for the numerical gates (G2 estimate tracking, G3 bounded attitude/
@@ -1105,6 +1133,8 @@ def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
         px, py = truth["pos_x"].to_numpy(), truth["pos_y"].to_numpy()
         distance = np.hypot(px - float(first["pos_x"]), py - float(first["pos_y"]))
         return float(np.max(distance)) if name == "launch_offset_max" else float(distance[-1])
+    if name in ("position_est_err_max", "position_est_err_last"):
+        return _position_estimate_error(log, truth, name)
     if name == "tilt_max":                # G3: max true tilt magnitude (no tumble)
         return float(np.max(np.hypot(roll, pitch)))
     if name == "alt_band":                # G3: peak-to-peak altitude over the window
@@ -1452,7 +1482,8 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
                                               op ∈ < <= > >= ; optional "in t0 t1"
                                               restricts to a phase. names:
                                               horizontal_drift_max, launch_offset_max,
-                                              launch_offset_last, roll_rmse,
+                                              launch_offset_last, position_est_err_max,
+                                              position_est_err_last, roll_rmse,
                                               pitch_rmse, att_rmse, alt_rmse, tilt_max,
                                               alt_band, alt_mean, alt_min, alt_max,
                                               duty_max, duty_spread_max, yaw_band, yaw_turn_deg, flip_roll_deg,

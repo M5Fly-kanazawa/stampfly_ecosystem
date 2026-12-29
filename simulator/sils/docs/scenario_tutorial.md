@@ -66,6 +66,7 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `param` | `<name> <value>` | 実行のこの時点でファームのパラメータを 1 つ、型に正しいセッタで設定する（範囲検証あり。変更コールバックが呼ばれ、制御器のパラメータは再読込される）。ファームが使う値に誤差を、それ以前の飛行を変えずに注入する。`t = 0` で使えば起動時の値の上書き（学習を切る、見積もりをずらす）になる（`tof_silent_est_high.scn`: `hover.thrust_corr` を真のホバーより高く、`hover.thrust.learn 0`）。注意: 飛行中に推力の見積もりを変えると、制御器が 1 周期分その値で推力を出す |
 | `baro` | `<offset\|drift\|wash\|noise\|slow> <値>` / `typical [倍率]` / `off` | 実機の BMP280 が真の高さに足す効果を有効にする: `offset`[m] 絶対高度、`drift`[m/s]、`wash`[m、× 平均 duty の 2 乗] 吹き下ろしの項、`noise`[m] 白色と `slow`[m] 1 次のノイズ。`typical` は全部を実機ログ 17 本で測った大きさ（35 m・0.010 m/s・1.4 m・0.04 m・0.12 m）× 倍率（既定 1）にする。使わないシナリオでは気圧計は真の高さを読む（`baro_height_*.scn`、`plant/baro_model.hpp`） |
 | `surface` | `<x_min> <x_max> <y_min> <y_max> <height>` / `off` | 機体の下に持ち上がった箱（机）を置く。水平の範囲は NED 座標 [m]（x = 北、y = 東。`wind` と同じ座標系）、`height` は床からの上面の高さ [m]。機体の**真の**水平位置が箱の中にある間、下向き ToF の距離（傾きを含む）とオプティカルフローの高さから `height` を引く（センサの測る面が机の上面になる）。気圧計と Plant の床との接触は変えない（机は障害物ではなく、機体は机の中を通れる）。機体の真の高さが上面より低い状態で箱の上にいると、`SILS surface: craft below the table top` の 1 行を出す（`log_absent` で検査できる）。`surface off` で取り除く。箱は同時に 1 つ。ToF の段差は階段状（実機では縁でビームが両方の面にかかる）。この事象を使わないシナリオは変わらない |
+| `flow_bias` | `<前> <右>` | オプティカルフローの速度の誤差 [m/s、機体軸]。真の速度に足した値をフローが読むので、推定位置が真の位置から一定の速さでずれていく。次の `flow_bias` まで続き、`0 0` で無し。各値は −1〜1。この事象を使わないシナリオは変わらない |
 | `uwb` | `on` / `off` / `<キー> <値>` | 模擬の UWB 測位: Plant の真の水平位置から作った測位値を 35 ms ごとに `sensor_uwb` へ発行する。部屋の +X 軸は `on` のときの機首の向き。`off` で止まる（途切れ）。キー: `noise`[m、1σ、0.05]、`delay`[s、0.04]、`heading`[度、部屋の +X から機首まで、上から見て時計回りが正、0]、`outlier_rate`[0〜1、0]、`outlier_size`[m、2]、`shift`[m、部屋の X 方向の一定の誤差、0]（末尾の数は既定値）。推定器が使うのは `param eskf.use_uwb 1` のときだけ。この事象を使わなければタスクは増えず、結果は変わらない |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | 生IMUに決定論的なバイアスを注入（機体 FRD＝前右下座標系）。加速度 [m/s²]・角速度 [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | 人が持ち上げて運ぶ動作の模擬（lift→right→carry→place）。`carry_alt_m>0`、各所要時間 `>0` 必須。タイムライン上は瞬時に作動し、その後の disarmed な `rc` 保持が実時間を占有する |
@@ -100,7 +101,7 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 - `rc`: `hold_ms` ぶん先（0 なら単発フレームで時間を消費しない）
 - `rc_ramp`: 掃引に要するフレーム数 × 周期
 - `wind`: `dur_ms` を指定したときだけその時間ぶん（突風パルス）。省略時（定常ステップ）は瞬時
-- それ以外（`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`uwb`/`param`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
+- それ以外（`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`param`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
 
 ## 3. `.expect` の書き方
 
@@ -144,6 +145,8 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `horizontal_drift_max` | m | 窓の**開始時点**からの水平面内の最大距離（位置保持の逸脱量） |
 | `launch_offset_max` | m | **離陸点**（実行全体の最初の真値の水平位置。離陸まで機体は床に静止している）から、窓の中の水平面内の真の最大距離。`horizontal_drift_max` は窓の開始時点が基準なので、離陸点へ戻るかどうかは見えない。こちらは推定でなく真値（推定器は 0.15 m まで位置を 0 に固定する）。離陸の前に機体を動かすシナリオ（`handle` など）では使わない |
 | `launch_offset_last` | m | 同じ距離の、窓の最後の行の値（着陸の後の離陸点からのずれなど） |
+| `position_est_err_max` | m | **推定位置**と真の位置の水平距離の、窓の中の最大。真の位置は、離陸点と起動時の機首の向きを基準にした推定器の座標に直してから比べる。着陸すると推定器の座標が決め直されるので、窓は着陸の前までにする |
+| `position_est_err_last` | m | 同じ距離の、窓の最後の行の値 |
 | `flip_roll_deg` | deg（**度**、上記の角度系とは異なりラジアンではない） | 窓内で真値の機体角速度 `rate_x`（ロール p、FRD）を時間積分した符号付き回転角。FLIP（宙返り）の実回転量の確認用（`docs/plans/flip-maneuver-plan.md` §5.2） |
 | `flip_pitch_deg` | deg（度） | 同上、`rate_y`（ピッチ q）を積分 |
 | `descent_speed_max` | m/s | 窓内の真値の最大「降下」速度（下向き正の `vel_z` の最大値、上昇のみの窓は 0）。接地速度の確認用（`tof_silent_*.scn` の ToF なしの着陸） |
@@ -359,6 +362,7 @@ One event per line. Blank lines and anything after `#` are ignored.
 | `baro` | `<offset\|drift\|wash\|noise\|slow> <value>` / `typical [scale]` / `off` | Switches on the effects the real BMP280 adds to the true height: `offset` [m] an absolute altitude, `drift` [m/s], `wash` [m, x (mean duty)^2] the propeller-wash term, `noise` [m] white and `slow` [m] first-order noise. `typical` sets all of them to the magnitudes measured on 17 real logs (35 m, 0.010 m/s, 1.4 m, 0.04 m, 0.12 m) times the scale (default 1). A scenario without it reads the true height (`baro_height_*.scn`, `plant/baro_model.hpp`) |
 | `surface` | `<x_min> <x_max> <y_min> <y_max> <height>` / `off` | 機体の下に持ち上がった箱（机）を置く。水平の範囲は NED 座標 [m]（x = 北、y = 東。`wind` と同じ座標系）、`height` は床からの上面の高さ [m]。機体の**真の**水平位置が箱の中にある間、下向き ToF の距離（傾きを含む）とオプティカルフローの高さから `height` を引く（センサの測る面が机の上面になる）。気圧計と Plant の床との接触は変えない（机は障害物ではなく、機体は机の中を通れる）。機体の真の高さが上面より低い状態で箱の上にいると、`SILS surface: craft below the table top` の 1 行を出す（`log_absent` で検査できる）。`surface off` で取り除く。箱は同時に 1 つ。ToF の段差は階段状（実機では縁でビームが両方の面にかかる）。この事象を使わないシナリオは変わらない |
 | `surface` | `<x_min> <x_max> <y_min> <y_max> <height>` / `off` | Puts a raised box (a table) under the craft. The horizontal extent is in NED metres (x = north, y = east, the frame of `wind`); `height` is the top above the floor [m]. While the craft's TRUE horizontal position is inside the box, `height` is subtracted from the downward ToF distance (tilt included) and from the optical-flow height (the sensors measure the table top). The barometer and the plant's floor contact are unchanged (the table is not an obstacle: the craft can pass through it). If the craft's true height is below the top while over the box, one line `SILS surface: craft below the table top` is printed (check it with `log_absent`). `surface off` removes it. One box at a time. The ToF step is a hard step (a real beam straddles both surfaces at an edge). A scenario without this event is unchanged |
+| `flow_bias` | `<forward> <right>` | Velocity error of the optical flow [m/s, body axes]. The flow reads the true velocity plus this value, so the estimated position drifts away from the true one at a steady speed. It lasts until the next `flow_bias`; `0 0` = none. Each value is in −1 to 1. A scenario without this event is unchanged |
 | `uwb` | `on` / `off` / `<key> <value>` | Simulated UWB positioning: publishes fixes made from the plant's true horizontal position on `sensor_uwb` every 35 ms, in a room frame whose +X axis is the nose direction at `on`. `off` stops them (dropout). Keys: `noise` [m, 1σ, 0.05], `delay` [s, 0.04], `heading` [deg, room +X to the nose, + = clockwise from above, 0], `outlier_rate` [0–1, 0], `outlier_size` [m, 2], `shift` [m, a constant error along room X, 0]. The estimator uses the fixes only with `param eskf.use_uwb 1`. Without this event there is no extra task and the run is unchanged |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | Injects a deterministic raw IMU bias (body FRD = Forward-Right-Down). Accel [m/s²], gyro [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | Simulates a human hand-carry maneuver (lift→right→carry→place). `carry_alt_m>0` and each duration `>0` are required. Fires instantaneously on the timeline; a following disarmed `rc` hold occupies the real time it takes |
@@ -393,7 +397,7 @@ One event per line. Blank lines and anything after `#` are ignored.
 - `rc`: `hold_ms` later (0 consumes no time — single frame)
 - `rc_ramp`: frame count needed for the sweep × its period
 - `wind`: only if `dur_ms` was given (gust pulse); a sustained step (no `dur_ms`) is instantaneous
-- everything else (`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`uwb`/`param`/`handle`/`btn`): instantaneous (0 ms) on the timeline
+- everything else (`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`param`/`handle`/`btn`): instantaneous (0 ms) on the timeline
 
 ## 3. Writing a `.expect` file
 
@@ -437,6 +441,8 @@ Computed from the streams inside the run's flight-log bundle (the zip-format log
 | `horizontal_drift_max` | m | max planar distance from the window's **start** point |
 | `launch_offset_max` | m | max true planar distance inside the window from the **launch point** (the true horizontal position of the first row of the whole run; the craft rests on the floor until its takeoff). `horizontal_drift_max` is relative to the window's start, so it cannot show whether the craft returns to the launch point. This one uses the truth, not the estimate (the estimator pins its position at 0 until 0.15 m). Do not use it in a scenario that moves the craft before the takeoff (`handle`, ...) |
 | `launch_offset_last` | m | the same distance at the window's last row (for example the offset from the launch point after a landing) |
+| `position_est_err_max` | m | max horizontal distance inside the window between the **estimated** and the true position. The true position is first turned into the estimator's frame (launch point, nose direction at boot). The estimator starts a new frame after a landing, so the window must end before it |
+| `position_est_err_last` | m | the same distance at the window's last row |
 | `flip_roll_deg` | deg (**degrees**, unlike the radian-valued angular metrics above) | signed rotation angle from integrating the truth body angular rate `rate_x` (roll p, FRD) over the window in time. For checking the actual rotation of a FLIP maneuver (`docs/plans/flip-maneuver-plan.md` §5.2) |
 | `flip_pitch_deg` | deg | same, integrating `rate_y` (pitch q) |
 | `descent_speed_max` | m/s | largest truth **downward** speed in the window (max of the NED-down `vel_z`; 0 for a climb-only window). Touchdown-speed check (blind landing, `tof_silent_*.scn`) |

@@ -1,0 +1,17 @@
+# uwb_dropout_move.expect — The craft moves 1 m while the fixes are gone / 測位値が途切れている間に、機体が 1 m 動く
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+log_contains any "UWB fixes stopped"
+# the craft really moved during the dropout / 途切れている間に、機体が実際に動いた
+metric launch_offset_max > 0.90 in 20.0 25.0
+# the estimate is roughly right (inside the 0.5 m gate), but with an error left to correct
+# 推定はおおむね合っている（0.5 m の判定の内側）が、直すべき誤差がある
+metric position_est_err_max < 0.45 in 15.0 25.0
+metric position_est_err_last > 0.20 in 24.0 25.0
+# the fixes are back: the estimate comes to the true position and stays there
+# 測位値が戻った: 推定が真の位置に合い、合い続ける
+metric position_est_err_max < 0.12 in 27.0 43.0
+metric tilt_max < 0.1745 in 25.0 43.0  # 10 deg

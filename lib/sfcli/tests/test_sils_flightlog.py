@@ -397,6 +397,28 @@ def test_bundle_metric_launch_offset_uses_the_run_start_not_the_window_start(tmp
     assert _bundle_metric(bundle_path, "launch_offset_last", t_away_start, t_end) == pytest.approx(0.0, abs=1e-9)
 
 
+def test_bundle_metric_position_est_err_turns_the_truth_into_the_launch_frame(tmp_path):
+    """A craft launched with its nose east (yaw 90 deg) that flies 1 m east has flown 1 m FORWARD in the
+    estimator's frame: an estimate of (1, 0) has no error, and (0.8, 0) has 0.2 m.
+    機首を東（ヨー 90 度）に向けて離陸し、東へ 1 m 飛んだ機体は、推定器の座標では「前」へ 1 m 飛んだ:
+    推定が (1, 0) なら誤差は 0、(0.8, 0) なら 0.2 m。
+    """
+    bundle_path = _build_metric_bundle(tmp_path)
+    log = sflog.FlightLog.load(bundle_path)
+    truth, posvel = log.streams["truth"].copy(), log.streams["posvel"].copy()
+    truth[["quat_w", "quat_z"]] = np.sqrt(0.5)
+    truth[["quat_x", "quat_y"]] = 0.0
+    truth["pos_y"] = np.where(np.arange(len(truth)) < _HALF, 0.0, 1.0)
+    posvel["pos_x"] = np.where(np.arange(len(posvel)) < _HALF, 0.0, 1.0)
+    posvel.loc[posvel.index[-1], "pos_x"] = 0.8
+    log.streams["truth"], log.streams["posvel"] = truth, posvel
+    from sfcli.commands import sils as sils_module
+    sils_module._BUNDLE_METRIC_CACHE[str(bundle_path)] = log
+    t_before_last = float(truth["timestamp_us"].iloc[-2]) / 1e6
+    assert _bundle_metric(bundle_path, "position_est_err_max", 0.0, t_before_last) == pytest.approx(0.0, abs=1e-6)
+    assert _bundle_metric(bundle_path, "position_est_err_last") == pytest.approx(0.2, abs=1e-6)
+
+
 def test_bundle_metric_unknown_name_returns_none(tmp_path):
     bundle_path = _build_metric_bundle(tmp_path)
     assert _bundle_metric(bundle_path, "not_a_real_metric") is None

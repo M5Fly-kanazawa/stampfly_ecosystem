@@ -1,0 +1,29 @@
+# uwb_dropout_move.scn — The craft moves 1 m while the fixes are gone / 測位値が途切れている間に、機体が 1 m 動く
+#
+# During the dropout the pilot flies 1 m forward and the estimate follows with the other sensors only. The optical flow
+# reads 2.5 cm/s too little, so the estimate is roughly right but falls behind the craft. When the fixes return, the
+# estimate must come to the true position. Unlike uwb_dropout_return, the fixes themselves are not shifted.
+# 途切れている間に、パイロットが 1 m 前へ飛ばし、推定はほかのセンサだけで追う。オプティカルフローは 2.5 cm/s
+# 小さく読むので、推定はおおむね合っているが、機体から遅れていく。測位値が戻ったら、推定は真の位置に
+# 合わなければならない。uwb_dropout_return と違い、測位値そのものはずらさない。
+#
+# See docs/plans/uwb-positioning.md for the design and the keys of `uwb` in devices/scenario.hpp.
+# 設計は docs/plans/uwb-positioning.md、`uwb` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_dropout_move.scn --target vehicle --duration 45000000 --noise n2 --seed 1
+#
+#  <t>  ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz> <alt> <acro> <pos>
+   0    param eskf.use_uwb 1
+   0    flow_bias -0.025 0
+   0    uwb   on
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest, calibration; the UWB origin is learned / 起動して静止、校正。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     6500      50        0     0     1  # climb and hold with UWB / 上昇して UWB ありで保持
+   +    uwb   off
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # hold without UWB / UWB なしで保持
+   +    rc   2048  2048   1096    2048  1     5000      50        0     0     1  # pitch stick: 1 m forward / ピッチスティック: 前へ 1 m
+   +    rc   2048  2048   2048    2048  1     4000      50        0     0     1  # hold there / そこで保持
+   +    uwb   on
+   +    rc   2048  2048   2048    2048  1     18000     50        0     0     1  # the estimate is corrected / 推定が補正される
+   +    rc   2048  2048   2048    2048  0     200       50                       # release the ARM button / ARM ボタンを離す
