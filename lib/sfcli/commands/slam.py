@@ -40,7 +40,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
     run = sub.add_parser("run", help="Fly one mission and show it live")
     _add_flight_options(run)
-    run.add_argument("--seed", type=int, default=1, help="random seed of sensors and filter (default 1)")
+    run.add_argument("--seed", type=int, default=1, help="random seed of the sensors (default 1)")
     run.add_argument("-o", "--output", type=Path, help="recording file (default logs/slam/<room>_<noise>_s<seed>.json)")
     run.add_argument("--no-view", action="store_true", help="only record, no dashboard")
     _add_view_options(run)
@@ -70,7 +70,7 @@ def _add_flight_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--noise", choices=("off", "n0", "n1", "n2"), default="n1", help="SILS sensor noise (default n1)")
     parser.add_argument("--range", choices=("default", "long"), default="default",
                         help="front ToF setting: default = 1.8 m, long = 3 m but 0.2 s old")
-    parser.add_argument("--time-limit", type=float, default=200.0, help="exploration time before returning [s]")
+    parser.add_argument("--time-limit", type=float, default=240.0, help="exploration time before returning [s] (default 240)")
 
 
 def _add_view_options(parser: argparse.ArgumentParser) -> None:
@@ -147,7 +147,8 @@ def run_mission(args: argparse.Namespace) -> int:
 
 def _print_summary(s: dict) -> None:
     console.info(f"Flight {s['flight_seconds']} s, {s['distance_m']} m, returned and landed: {s['completed']}")
-    console.info(f"Position error RMS    firmware only {s['position_rms_estimate_m']:.3f} m, SLAM {s['position_rms_slam_m']:.3f} m")
+    console.info(f"Position error RMS    firmware only {s['position_rms_estimate_m']:.3f} m, SLAM {s['position_rms_slam_m']:.3f} m during the flight, "
+                 f"{s['position_rms_slam_smoothed_m']:.3f} m for the corrected path; loops closed: {s['loops']}")
     console.info(f"Position error at end firmware only {s['position_final_estimate_m']:.3f} m, SLAM {s['position_final_slam_m']:.3f} m")
     m = s["map_slam"]
     console.info(f"Map: {100 * m['coverage']:.0f} % of the floor, {100 * m['wall_within_10cm']:.0f} % of wall cells within 10 cm")
@@ -186,8 +187,8 @@ def run_evaluate(args: argparse.Namespace) -> int:
         return 1
     with ProcessPoolExecutor(args.jobs) as pool:
         results = list(pool.map(_fly, *zip(*((args, seed, emulator) for seed in range(1, args.seeds + 1)))))
-    columns = ("position_rms_estimate_m", "position_rms_slam_m", "position_final_estimate_m", "position_final_slam_m")
-    print("seed  landed   RMS firmware  RMS SLAM   end firmware  end SLAM   floor mapped")
+    columns = ("position_rms_estimate_m", "position_rms_slam_smoothed_m", "position_final_estimate_m", "position_final_slam_m")
+    print("seed  landed   path firmware  path SLAM  end firmware  end SLAM   floor mapped")
     for seed, s in enumerate(results, 1):
         a, b, c, d = (s[k] for k in columns)
         print(f"{seed:4d}  {str(s['completed']):6s}  {a:10.3f} m {b:8.3f} m {c:12.3f} m {d:8.3f} m {100 * s['map_slam']['coverage']:10.0f} %")

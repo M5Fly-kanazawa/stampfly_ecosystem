@@ -12,7 +12,7 @@ StampFly の前方 ToF と下面 ToF だけで SLAM（自己位置推定と地�
 
 ### 目的
 
-ファームの水平位置は、オプティカルフロー（下面カメラの模様の動き）の速度を積分した値なので、飛ぶほどずれる。壁までの距離を地図と照らし合わせて、このずれを減らす。同時に部屋の地図を作り、未知の場所の探索と帰還を自動で行う。
+ファームの水平位置は、オプティカルフロー（下面カメラの模様の動き）の速度を積分した値なので、飛ぶほどずれる。前に来た場所へ戻ったと分かれば、そこまでに溜まったずれの量が分かるので、経路と地図をまとめて直せる（ループクローズ）。同時に部屋の地図を作り、未知の場所の探索と帰還を自動で行う。
 
 ### 段階
 
@@ -34,12 +34,15 @@ StampFly の前方 ToF と下面 ToF だけで SLAM（自己位置推定と地�
 
 | 部分 | 方式 | 理由 |
 |------|------|------|
-| 位置と地図 | 粒子フィルタ（位置の候補を 120 個持ち、読みに合う候補を残す方式）。候補ごとに 5 cm 格子の占有格子地図を持つ | 1 回の読みが曖昧なので、候補を 1 つに絞らずに済む方式が合う |
-| 移動の予測 | ファームの推定位置の変化に雑音を加える | 実機でもテレメトリで得られる |
-| 読みの照合 | 円すいの中で地図の障害物のうち最も近い群の平均距離と比べる | センサ自体の性質に合わせる |
+| 位置 | ポーズグラフ（1 秒ごとの姿勢を節点とし、節点間のファームの移動と、ループの照合結果を辺とする）。ガウス・ニュートン法で、全ての辺に最もよく合う経路を求める | 1 度の照合で、過去の経路と地図まで直せる |
+| 場所の照合 | その場で 1 回転し、1.2 m 以内で 25 秒以上前に 1 回転した時の地図と比べる。位置 ±0.8 m、向き ±10° をずらして最もよく合う所を探す | 1 回の読みは曖昧だが、1 回転分（約 200 回の読み）と近づくときの読みがそろえば場所の形が分かる |
+| 閉じる条件 | 一致の度合いが 0.55 以上で、合う場所の広がり（標準偏差）が 0.10 m 以下のときだけ閉じる | 誤って閉じると地図が壊れるので、疑わしければ閉じない |
+| 地図 | 5 cm 格子の占有格子地図。ループを閉じるたびに全ての読みから描き直す | 直した経路と地図が食い違わない |
 | 下にある物の高さ | 下面 ToF の跳び（7 cm 以上）を段差として足し合わせる | ファームは直下の面からの高さを保つので、読みの値だけでは机が分からない |
-| 探索 | 分かっている空きと未知の境目のうち、近くて大きい所へ順に向かう | 部屋の形を前もって知らなくてよい |
+| 探索 | 分かっている空きと未知の境目のうち、近くて大きい所へ順に向かう。新しい場所では 1 回転する。50 秒以上ループを閉じておらず、寄り道が 1.5 m 以内なら、前に来た場所でも 1 回転する。着陸の前にも離陸地点で 1 回転する | 部屋の形を前もって知らなくてよい。ずれが大きくなる前に照合の機会を作る |
 | 指令 | Tello 風の `rc` コマンド | 実機も同じコマンドを受け付ける |
+
+最初の版は粒子フィルタ（位置の候補を多数持つ方式）だった。粒子フィルタは飛行中のずれを絶えず少しずつ直せるが、溜まったずれをはっきりした 1 回の修正として見つけることも、過去の地図を直すこともしない。同じ 4 回の飛行記録で比べると、飛行中のずれの二乗平均は粒子フィルタ 0.162 m、今の方式 0.220 m、帰着時は 0.083 m と 0.076 m、閉じた後の経路全体は今の方式で 0.164 m だった。経路と地図をまとめて直せることを優先して置き換えた。
 
 SLAM と探索は PC 側で動き、機体ファームは変更していない。
 
@@ -57,29 +60,29 @@ SLAM と探索は PC 側で動き、機体ファームは変更していない�
 
 ### 条件
 
-`sf slam evaluate --seeds 12`。4.6 × 6.0 m の 2 部屋と通路の住居、雑音 `n1`、1 回の飛行は約 2 分半・約 30 m。12 回とも探索して離陸地点へ帰り、着陸した。調整には乱数 1〜6 の飛行だけを使い、7〜12 は調整後に初めて飛ばした。
+`sf slam evaluate --seeds 12`。4.6 × 6.0 m の 2 部屋と通路の住居、雑音 `n1`、1 回の飛行は約 3 分・約 42 m で、電池電圧の低下で探索を終える。12 回とも探索して離陸地点へ帰り、着陸した。方式としきい値の調整には乱数 1〜4 の飛行だけを使った。
 
 ### 結果
 
 位置のずれ（真の位置との差）。
 
-| 飛行 | ファームの推定のみ、二乗平均 | SLAM、二乗平均 | ファームの推定のみ、帰着時 | SLAM、帰着時 |
+| 飛行 | ファームの推定のみ、経路全体 | SLAM、直した経路全体 | ファームの推定のみ、帰着時 | SLAM、帰着時 |
 |------|------|------|------|------|
-| 12 回の平均 | 0.218 m | 0.155 m（29 % 減） | 0.343 m | 0.141 m（59 % 減） |
-| 調整に使った 1〜6 の平均 | 0.220 m | 0.170 m | 0.322 m | 0.167 m |
-| 使っていない 7〜12 の平均 | 0.215 m | 0.141 m | 0.364 m | 0.115 m |
+| 12 回の平均 | 0.275 m | 0.173 m（37 % 減） | 0.494 m | 0.087 m（82 % 減） |
+| 調整に使った 1〜4 の平均 | 0.197 m | 0.126 m | 0.300 m | 0.103 m |
+| 使っていない 5〜12 の平均 | 0.314 m | 0.196 m | 0.591 m | 0.079 m |
+
+経路全体は二乗平均である。SLAM の値は、着陸後の、全てのループで直した経路のもの。飛行中のその時々の位置では 0.246 m で、ループを閉じるまでは直らないため差は小さい。
 
 | 項目 | 値 |
 |------|-----|
-| 二乗平均が SLAM で小さくなった飛行 | 12 回中 11 回 |
-| 帰着時のずれが SLAM で小さくなった飛行 | 12 回中 11 回 |
-| 地図が空きと示した床の割合 | 平均 84 % |
+| ループを閉じた飛行 | 12 回中 12 回 |
+| 経路全体のずれが SLAM で小さくなった飛行 | 12 回中 12 回 |
+| 帰着時のずれが SLAM で小さくなった飛行 | 12 回中 11 回（乱数 9 は 0.120 m から 0.131 m に増えた） |
+| 地図の障害物の格子のうち、実際の面から 10 cm 以内の割合 | 平均 72 %（補正なしは 57 %） |
+| 地図が空きと示した床の割合 | 平均 88 %（83〜91 %） |
 
-SLAM が負けた飛行もある（乱数 3 の二乗平均は 0.093 m から 0.122 m、乱数 2 の帰着時は 0.179 m から 0.301 m に増えた）。フローだけの推定が元々 0.1 m 程度まで合っている飛行では、SLAM で良くなる余地は小さい。
-
-### 前方 ToF の設定の比較
-
-3 m まで測れる設定（`--range long`）では、4 回の平均で帰着時のずれが 0.470 m から 0.249 m になり、床の 93 % を地図にした。広く見える一方、読みの遅れを補正していないので、同じ乱数 1〜4 の既定の設定（SLAM の帰着時の平均 0.146 m）よりずれが大きい。既定の設定のままとする。
+壁の割合は 12 回中 4 回（乱数 3・6・9・11）で補正なしより少し低い。1 回のループが教えるのは出発点と到着点の差だけで、途中のどこでずれたかは分からず、経路へならして割り振るためである。床の残り約 12 % は、主に部屋の隅と家具の脇である。円すいの幅が 25 度あり、隅の奥より手前の壁を先に測るため、隅は丸く写る。
 
 ## 4. 残る課題
 
@@ -87,9 +90,9 @@ SLAM が負けた飛行もある（乱数 3 の二乗平均は 0.093 m から 0.
 |------|------|
 | 実機の前方 ToF との照合 | 雑音・欠測・1.8 m 付近の有効な読みの割合を実測の値に置き換える（段階 2） |
 | 読みの遅れの補正 | 測った時刻の位置に読みを合わせる。`long` の設定を使う前に要る |
-| 向きのずれ | 前方 ToF 1 つでは向きの誤差を直す情報が少なく、今の SLAM は主に位置を直す |
+| 飛行中のずれ | ループを閉じるまでは直らない。粒子フィルタのような絶え間ない修正との組み合わせが考えられる |
 | 部屋の種類 | 評価は 1 つの部屋だけ。広い部屋・細長い通路では手がかりが減る |
-| 実時間性 | SLAM の計算は 1 回 2〜5 ms（周期 33 ms、PC）。無線の遅れを含めた確認は段階 3 |
+| 実時間性 | 普段の計算は 1 回 1 ms 以下（周期 33 ms、PC）。ループを閉じる計算は 1.5〜3.6 秒かかり、模擬ではその間、仮想時計が待つ。実機では別スレッドで計算し、その間はその場で待つ必要がある（段階 3） |
 
 ---
 
@@ -107,7 +110,7 @@ Design, evaluation and next steps of SLAM (simultaneous localization and mapping
 
 ### Purpose
 
-The firmware's horizontal position integrates the velocity from optical flow, so it drifts as the craft flies. Comparing wall distances with a map reduces the drift. At the same time a map of the room is made, and exploration and return are automatic.
+The firmware's horizontal position integrates the velocity from optical flow, so it drifts as the craft flies. When the craft recognises a place it has been to, the accumulated drift becomes known, and path and map can be corrected together (loop closure). At the same time a map of the room is made, and exploration and return are automatic.
 
 ### Stages
 
@@ -129,12 +132,15 @@ The craft therefore turns left and right to look around, and each reading enters
 
 | Part | Method | Reason |
 |------|--------|--------|
-| Position and map | Particle filter (120 candidate positions; those that agree with the readings survive), each with its own occupancy grid of 5 cm cells | One reading is ambiguous, so keeping several candidates fits |
-| Motion prediction | Change of the firmware's estimate plus noise | Available from telemetry on the real craft |
-| Matching a reading | Compared with the mean distance of the nearest group of mapped obstacles in the cone | Follows how the sensor works |
+| Position | Pose graph: one node a second, linked by the firmware's motion between nodes and by the result of each loop comparison. Gauss-Newton finds the path that agrees best with every link | One comparison corrects the past path and the map too |
+| Comparing places | The craft makes a full turn and compares it with the map of an earlier full turn within 1.2 m and at least 25 s ago, trying offsets of ±0.8 m and ±10° | One reading is ambiguous, but a full turn (about 200 readings) and the approach show the shape of a place |
+| When to close | Only when the match score is at least 0.55 and the spread of the matching positions (standard deviation) is at most 0.10 m | A wrong closure ruins the map, so a doubtful one is not made |
+| Map | Occupancy grid of 5 cm cells, redrawn from all readings at every closure | Path and map never disagree |
 | Height of what is below | Jumps of the bottom ToF (7 cm or more) are added up as steps | The firmware holds the height above the surface, so the reading alone does not show a table |
-| Exploration | Goes to near and large edges between known free space and the unknown | The shape of the room need not be known |
+| Exploration | Goes to near and large edges between known free space and the unknown, with a full turn at each new place. If no loop was closed for 50 s and the detour is within 1.5 m, it also turns at a known place; and once more at the take-off point before landing | The shape of the room need not be known, and comparisons happen before the drift grows large |
 | Commands | Tello-style `rc` | The real craft accepts the same commands |
+
+The first version was a particle filter (many candidate positions). It corrects drift a little all the time, but neither finds the accumulated drift as one clear correction nor repairs the past map. On the same four recorded flights the RMS error during flight was 0.162 m with the particle filter and 0.220 m now; at return 0.083 m and 0.076 m; and the whole path after closing is at 0.164 m now. It was replaced because path and map are corrected together.
 
 SLAM and exploration run on the PC; the vehicle firmware is not changed.
 
@@ -152,29 +158,29 @@ Not included: failures on black surfaces, mirrors and glass, moving people or ob
 
 ### Conditions
 
-`sf slam evaluate --seeds 12`: an apartment of 4.6 × 6.0 m with two rooms and a corridor, noise `n1`, about two and a half minutes and 30 m per flight. All 12 flights explored, returned to the take-off point and landed. Only seeds 1 to 6 were used for tuning; 7 to 12 were flown for the first time afterwards.
+`sf slam evaluate --seeds 12`: an apartment of 4.6 × 6.0 m with two rooms and a corridor, noise `n1`, about 3 minutes and 42 m per flight, exploration ended by low battery voltage. All 12 flights explored, returned to the take-off point and landed. Only seeds 1 to 4 were used to tune the method and its thresholds.
 
 ### Results
 
 Position error (distance from the true position).
 
-| Flights | Firmware only, RMS | SLAM, RMS | Firmware only, at return | SLAM, at return |
+| Flights | Firmware only, whole path | SLAM, whole corrected path | Firmware only, at return | SLAM, at return |
 |------|------|------|------|------|
-| Mean of 12 | 0.218 m | 0.155 m (29 % less) | 0.343 m | 0.141 m (59 % less) |
-| Mean of 1 to 6, used for tuning | 0.220 m | 0.170 m | 0.322 m | 0.167 m |
-| Mean of 7 to 12, not used | 0.215 m | 0.141 m | 0.364 m | 0.115 m |
+| Mean of 12 | 0.275 m | 0.173 m (37 % less) | 0.494 m | 0.087 m (82 % less) |
+| Mean of 1 to 4, used for tuning | 0.197 m | 0.126 m | 0.300 m | 0.103 m |
+| Mean of 5 to 12, not used | 0.314 m | 0.196 m | 0.591 m | 0.079 m |
+
+Whole-path values are RMS. For SLAM it is the path after landing, corrected by every loop. The position known at each moment of the flight had 0.246 m: nothing is corrected until a loop closes, so the gain there is small.
 
 | Item | Value |
 |------|-------|
-| Flights with a smaller RMS error with SLAM | 11 of 12 |
-| Flights with a smaller error at return with SLAM | 11 of 12 |
-| Share of the floor mapped as free | 84 % on average |
+| Flights that closed a loop | 12 of 12 |
+| Flights with a smaller whole-path error with SLAM | 12 of 12 |
+| Flights with a smaller error at return with SLAM | 11 of 12 (seed 9 rose from 0.120 m to 0.131 m) |
+| Obstacle cells within 10 cm of a real surface | 72 % on average (57 % without correction) |
+| Share of the floor mapped as free | 88 % on average (83 to 91 %) |
 
-SLAM lost in some flights (seed 3: RMS rose from 0.093 m to 0.122 m; seed 2: error at return rose from 0.179 m to 0.301 m). When the firmware alone is already within about 0.1 m, little is left to gain.
-
-### Front ToF setting
-
-With the 3 m setting (`--range long`) the mean error at return over 4 flights went from 0.470 m to 0.249 m and 93 % of the floor was mapped. It sees farther, but the delay of the readings is not compensated, so the error is larger than with the default setting on the same seeds 1 to 4 (mean 0.146 m at return with SLAM). The default setting stays.
+In 4 of 12 flights (seeds 3, 6, 9, 11) the wall share is slightly lower than without correction. One loop tells only the difference between its two ends, not where on the way the drift arose, so the correction is spread evenly. The remaining 12 % of the floor is mainly corners and the sides of furniture: the 25 degree cone meets the nearer wall before the end of a corner, so corners come out round.
 
 ## 4. Open issues
 
@@ -182,6 +188,6 @@ With the 3 m setting (`--range long`) the mean error at return over 4 flights we
 |------|---------|
 | Comparison with the real front ToF | Replace noise, lost samples and the share of valid readings near 1.8 m with measurements (stage 2) |
 | Compensating the reading delay | Place a reading at the pose of the time it was measured. Needed before using `long` |
-| Heading error | One front ToF gives little information on heading; the present SLAM mainly corrects position |
+| Error during flight | Not corrected until a loop closes. Combining with continuous correction, as in a particle filter, is an option |
 | Kinds of rooms | Evaluated in one room only. Large rooms and long corridors give fewer cues |
-| Real time | One SLAM step takes 2 to 5 ms on a PC (period 33 ms). Radio delay is to be checked in stage 3 |
+| Real time | A normal step takes under 1 ms on a PC (period 33 ms). Closing a loop takes 1.5 to 3.6 s, during which the virtual clock of the simulation waits. The real craft needs this in a separate thread while it hovers (stage 3) |

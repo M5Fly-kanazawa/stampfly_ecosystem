@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from .grid_slam import FREE, OCCUPIED, wrap
+from .grid_map import FREE, OCCUPIED, wrap
 
 SPEED_FULL = 0.4                      # `rc` 100 = 0.4 m/s (position.stick_vel) / 水平の満舵
 YAW_RATE_FULL = 1.0                   # `rc` 100 = 1 rad/s (rotate_guidance) / ヨーの満舵
@@ -34,15 +34,21 @@ def dilate(mask: np.ndarray, radius: float) -> np.ndarray:
 
 
 class Explorer:
-    CRUISE = 0.28            # [m/s]
-    SPIN_RATE = 0.9          # [rad/s]
+    CRUISE = 0.36            # [m/s]
+    SPIN_RATE = 0.98         # [rad/s]
     SCAN_HALF = math.radians(85)  # look this far to each side of the edge / 境目の左右を見る角度
     CLEARANCE = 0.24         # keep the centre this far from obstacles [m] / 障害物との距離
-    BRAKE = 0.34             # stop when the forward reading along the path is shorter [m] / 停止する読み
+    BRAKE = 0.38             # stop when the forward reading along the path is shorter [m] / 停止する読み
     SWEEP = math.radians(48) # look left and right by this angle while moving / 移動中に左右を見る角度
-    MIN_FRONTIER = 6         # cells / 境目とみなす最小の格子数
+    PLACE_SPACING = 1.3      # a full turn is made in places this far apart [m] / 1 回転して見回す場所の間隔 [m]
+    # Return to a known place to close a loop when the last one is this long ago and a place is
+    # this near. / 前のループからこの時間がたち、既知の場所がこの近さにあれば、戻ってループを閉じる。
+    REVISIT_AFTER = 50.0     # [s]
+    REVISIT_DETOUR = 1.5     # [m]
+    HOME_RADIUS = 0.12       # land when this near to the take-off point [m] / 着陸してよい離陸地点からの距離 [m]
+    MIN_FRONTIER = 5         # cells / 境目とみなす最小の格子数
 
-    def __init__(self, slam, time_limit: float = 200.0, low_battery: float = 3.45):
+    def __init__(self, slam, time_limit: float = 200.0, low_battery: float = 3.42):
         self.slam = slam
         self.time_limit = time_limit
         self.low_battery = low_battery
@@ -57,25 +63,44 @@ class Explorer:
         self._look_at = None
         self._visited: list = []
         self._plan_time = -1.0
-        self._home = None
+        self._landing_next = False
         self._blocked = 0
+        self._tried = -1e9             # last visit made to close a loop / 前回、ループを閉じに寄った時刻
+        self._battery = None
+        # Places where a full turn was made, by time: SLAM may move them when it closes a loop.
+        # 1 回転した場所。ループを閉じると SLAM が位置を直すので、座標ではなく時刻で覚える。
+        self.places: list = []         # [time of the first turn, time of the last] / 最初と最後の 1 回転の時刻
+        self.finished_turn = None      # (start, end) of a full turn just completed / 終えたばかりの 1 回転
+        self._turn = None
 
     # -- one control period / 1 制御周期 ---------------------------------------
     def step(self, t: float, reading: float | None, battery: float) -> str:
         """The next command. / 次のコマンド。"""
-        pose = self.slam.best_pose.copy()
+        pose = self.slam.pose.copy()
+        self._battery = battery if self._battery is None else self._battery + 0.02 * (battery - self._battery)
         if self._start_time is None:
             self._start_time = t
-            self._home = pose[:2].copy()
             self._begin_scan(t)
-        if self.mode not in ("return", "land"):
-            if t - self._start_time > self.time_limit or battery < self.low_battery:
-                self._log(t, "時間切れ。離陸地点へ戻る" if battery >= self.low_battery else "電池電圧が低下。離陸地点へ戻る")
+        if self.mode not in ("return", "land") and not self._landing_next:
+            if t - self._start_time > self.time_limit or self._battery < self.low_battery:
+                self._log(t, "時間切れ。離陸地点へ戻る" if self._battery >= self.low_battery else "電池電圧が低下。離陸地点へ戻る")
                 self._go_home(t, pose)
         if self.mode == "scan":
             rate = self._scan_rate(pose[2])
             if rate:
                 return f"rc 0 0 0 {100 * rate / YAW_RATE_FULL:.0f}"
+            if self._turn is not None:
+                # SLAM corrects the map before the next decision / 次の判断の前に SLAM が地図を直す
+                self._finish_turn(t)
+                return "rc 0 0 0 0"
+            if self._landing_next and np.hypot(*(self.slam.pose_at(self._start_time) - pose)[:2]) > self.HOME_RADIUS:
+                self._log(t, "修正後の離陸地点へ寄る")
+                self._go_home(t, pose)
+                return "rc 0 0 0 0"
+            if self._landing_next:
+                self.mode = "land"
+                self._log(t, "離陸地点に戻った。着陸する")
+                return "land"
             self._choose_goal(t, pose)
         if self.mode in ("move", "return"):
             return self._follow(t, pose, reading)
@@ -87,20 +112,43 @@ class Explorer:
     def _begin_scan(self, t: float, look_at=None) -> None:
         """Turn on the spot: a full turn, or only the side where the unknown is.
         その場で見回す: 1 回転、または未知のある側だけ。"""
-        pose = self.slam.best_pose
+        pose = self.slam.pose
         self.mode = "scan"
         self.path = np.zeros((0, 2))
         self._scan_yaw = pose[2]
-        self._visited.append(pose[:2].copy())
-        if look_at is None:
-            self._scan = [2 * math.pi]
-            self._log(t, "その場で 1 回転して見回す")
+        self._visited.append(t)
+        place = self._place_near(pose)
+        if look_at is None or place is None:
+            self._begin_turn(t, place)
             return
         centre = wrap(math.atan2(look_at[1] - pose[1], look_at[0] - pose[0]) - pose[2])
         side = 1.0 if centre < 0 else -1.0       # start from the nearer end / 近い端から始める
         first = wrap(centre + side * self.SCAN_HALF)
         self._scan = [first, -side * 2 * self.SCAN_HALF]
         self._log(t, "未知の側を左右に見回す")
+
+    def _place_near(self, pose):
+        """Number of the known place around here, or None. / この辺りの既知の場所の番号。無ければ None。"""
+        distance = [np.hypot(*(self.slam.pose_at(first) - pose)[:2]) for first, _ in self.places]
+        if not distance or min(distance) > self.PLACE_SPACING:
+            return None
+        return int(np.argmin(distance))
+
+    def _begin_turn(self, t: float, place) -> None:
+        """A full turn. Where one was made before, SLAM can compare then and now (loop closure).
+        1 回転。前にも 1 回転した場所なら、前と今を SLAM が比べられる（ループを閉じる）。"""
+        self._scan = [2 * math.pi]
+        self._turn = t
+        if place is None:
+            self.places.append([t, t])
+            self._log(t, "その場で 1 回転して見回す")
+        else:
+            self.places[place][1] = t
+            self._log(t, "前に来た場所で 1 回転して見比べる")
+
+    def _finish_turn(self, t: float) -> None:
+        if self._turn is not None:
+            self.finished_turn, self._turn = (self._turn, t), None
 
     def _scan_rate(self, yaw: float) -> float:
         """Yaw rate for the scan in progress; 0 when it is complete. / 見回し中のヨーの速さ。終われば 0。"""
@@ -117,17 +165,17 @@ class Explorer:
 
     # -- choosing where to go / 行き先を決める ------------------------------------
     def _cell(self, point) -> tuple[int, int]:
-        c = ((np.asarray(point[:2]) - self.slam.origin) / self.slam.config.cell).astype(int)
+        c = ((np.asarray(point[:2]) - self.slam.origin) / self.slam.cell).astype(int)
         return int(np.clip(c[0], 0, self.slam.shape[0] - 1)), int(np.clip(c[1], 0, self.slam.shape[1] - 1))
 
     def _point(self, cell) -> np.ndarray:
-        return self.slam.origin + (np.asarray(cell) + 0.5) * self.slam.config.cell
+        return self.slam.origin + (np.asarray(cell) + 0.5) * self.slam.cell
 
     def _costs(self, pose, clearance: float):
         """Dijkstra from the craft over free cells; cells near obstacles cost more.
         機体から空き格子を通るダイクストラ法。障害物に近い格子は費用が大きい。"""
         grid = self.slam.best_map
-        cell = self.slam.config.cell
+        cell = self.slam.cell
         wall = grid > OCCUPIED
         blocked = dilate(wall, clearance / cell)
         near = dilate(wall, (clearance + 0.12) / cell)
@@ -180,10 +228,13 @@ class Explorer:
 
     def _choose_goal(self, t: float, pose) -> None:
         cost, parent = self._costs(pose, self.CLEARANCE)
-        cell = self.slam.config.cell
+        cell = self.slam.cell
         reachable = np.argwhere(np.isfinite(cost))
         points = self.slam.origin + (reachable + 0.5) * cell
         reach_cost = cost[reachable[:, 0], reachable[:, 1]] * cell
+        if self._revisit(t, reachable, points, reach_cost, parent):
+            return
+        visited = [self.slam.pose_at(v)[:2] for v in self._visited]
         groups = self._find_frontiers()
         self.frontiers = [self._point(g.mean(axis=0)) for g in groups]
         best, best_score = None, 0.0
@@ -195,7 +246,7 @@ class Explorer:
                 continue
             total = reach_cost[candidate] + 1.5 * np.abs(distance[candidate] - 0.55)
             k = candidate[int(np.argmin(total))]
-            seen_here = sum(np.hypot(*(v - points[k])) < 0.35 for v in self._visited)
+            seen_here = sum(np.hypot(*(v - points[k])) < 0.35 for v in visited)
             score = len(group) / (0.8 + reach_cost[k]) / (1 + 4 * seen_here)
             if seen_here < 2 and score > best_score:
                 best, best_score = tuple(reachable[k]), score
@@ -209,6 +260,26 @@ class Explorer:
         self._plan_time = t
         self._log(t, f"未知との境目 {len(groups)} か所から次の行き先を選ぶ")
 
+    def _revisit(self, t: float, reachable, points, reach_cost, parent) -> bool:
+        """Go to a known place nearby to close a loop, when the drift has had time to grow.
+        ずれがたまる時間がたっていれば、近くの既知の場所へ寄ってループを閉じる。"""
+        since = max([self._start_time] + [loop.t for loop in self.slam.loops] + [self._tried])
+        if t - since < self.REVISIT_AFTER:
+            return False
+        for first, last in self.places:
+            if t - last < self.REVISIT_AFTER:
+                continue
+            distance = np.hypot(*(points - self.slam.pose_at(first)[:2]).T)
+            k = int(np.argmin(distance))
+            if distance[k] < 0.15 and reach_cost[k] < self.REVISIT_DETOUR:
+                self._tried = t
+                self._look_at = None              # None = a full turn there / None は 1 回転の指示
+                self._set_path(tuple(reachable[k]), parent)
+                self.mode, self._plan_time = "move", t
+                self._log(t, "前に来た場所へ寄って位置を確かめる")
+                return True
+        return False
+
     def _set_path(self, goal, parent) -> None:
         cells = [goal]
         while cells[-1] in parent:
@@ -220,8 +291,8 @@ class Explorer:
         for clearance in (self.CLEARANCE, 0.16):
             cost, parent = self._costs(pose, clearance)
             reachable = np.argwhere(np.isfinite(cost))
-            points = self.slam.origin + (reachable + 0.5) * self.slam.config.cell
-            distance = np.hypot(*(points - self._home).T)
+            points = self.slam.origin + (reachable + 0.5) * self.slam.cell
+            distance = np.hypot(*(points - self.slam.pose_at(self._start_time)[:2]).T)
             k = int(np.argmin(distance))
             if distance[k] < 0.2:
                 break
@@ -231,11 +302,15 @@ class Explorer:
 
     # -- following the path / 経路に沿って飛ぶ -------------------------------------
     def _follow(self, t: float, pose, reading: float | None) -> str:
-        if np.hypot(*(self.goal - pose[:2])) < (0.10 if self.mode == "return" else 0.15):
+        if np.hypot(*(self.goal - pose[:2])) < (0.08 if self.mode == "return" else 0.15):
             if self.mode == "return":
-                self.mode = "land"
-                self._log(t, "離陸地点に戻った。着陸する")
-                return "land"
+                if self._landing_next:          # already compared here / 見比べは済んでいる
+                    self.mode = "scan"
+                    self._scan = []
+                    return "rc 0 0 0 0"
+                self._landing_next = True
+                self._begin_scan(t)
+                return "rc 0 0 0 0"
             self._begin_scan(t, self._look_at)
             return "rc 0 0 0 0"
         # New walls may have appeared: plan again every second / 新しい壁が見えることがあるので毎秒計画し直す
@@ -286,4 +361,4 @@ class Explorer:
         """Point 0.3 m further along the path. / 経路上の 0.3 m 先の点。"""
         distance = np.hypot(*(self.path - pose[:2]).T)
         k = int(np.argmin(distance))
-        return self.path[min(k + int(0.3 / self.slam.config.cell), len(self.path) - 1)]
+        return self.path[min(k + int(0.3 / self.slam.cell), len(self.path) - 1)]

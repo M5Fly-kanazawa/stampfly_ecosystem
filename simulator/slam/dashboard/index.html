@@ -24,7 +24,7 @@
       <span>床からの高さ（下面 ToF）</span>
       <span id="surface"></span>
       <span class="lines"><i class="key front"></i>前方ToFの読み</span>
-      <span><i class="key slam"></i>SLAMの軌跡</span>
+      <span><i class="key slam"></i>SLAMの軌跡と節点</span>
       <span><i class="key raw"></i>ファームの推定の軌跡</span>
       <span><i class="key truth"></i>実際の軌跡</span>
     </div>
@@ -48,6 +48,12 @@
       <div><dt>速さ</dt><dd id="speed">-</dd></div>
       <div><dt>離陸地点から</dt><dd id="home">-</dd></div>
     </dl>
+    <div class="closure" id="closure" role="status" hidden>
+      <b id="closure-title">-</b>
+      <dl><div><dt>位置の修正</dt><dd id="closure-shift">-</dd></div><div><dt>向きの修正</dt><dd id="closure-turn">-</dd></div>
+        <div><dt>真の位置からのずれ</dt><dd id="closure-error">-</dd></div></dl>
+      <p id="closure-note"></p>
+    </div>
     <p class="loading" id="loading">飛行の記録を読み込んでいます</p>
   </section>
 
@@ -75,15 +81,15 @@
     <article class="motors"><h2>モータの出力 %</h2><svg id="motors" viewBox="0 0 120 104" role="img" aria-label="4 つのモータの出力"></svg></article>
     <article class="battery"><h2>電池</h2><strong id="battery">-</strong><canvas id="battery-plot"></canvas></article>
     <article class="wide"><h2>位置のずれ</h2>
-      <p class="legend"><span><i class="key slam"></i>SLAM</span><span><i class="key raw"></i>ファームの推定のみ</span></p>
+      <p class="legend"><span><i class="key slam"></i>SLAM</span><span><i class="key raw"></i>補正なし</span><span><i class="key loop"></i>ループを閉じた</span></p>
       <canvas id="error-plot"></canvas></article>
     <article class="wide"><h2>ToFの距離、直近30秒</h2>
       <p class="legend"><span><i class="key front"></i>前方</span><span><i class="key bottom"></i>下面</span></p>
       <canvas id="range-plot"></canvas></article>
     <article class="filter"><h2>SLAMの状態</h2><dl>
-      <div><dt>有効な粒子</dt><dd id="effective">-</dd></div>
-      <div><dt>位置の不確かさ</dt><dd id="spread">-</dd></div>
-      <div><dt>分かった床</dt><dd id="area">-</dd></div>
+      <div><dt>閉じたループ</dt><dd id="loops">-</dd></div>
+      <div><dt>直近の修正</dt><dd id="fix">-</dd></div>
+      <div><dt>探索した床</dt><dd id="area">-</dd></div>
       <div><dt>1回の計算</dt><dd id="slam-ms">-</dd></div></dl></article>
     <article class="log"><h2>機体の判断</h2><ol id="events"></ol></article>
   </section>
@@ -92,7 +98,8 @@
 <footer>
   <button id="play" aria-label="再生">再生</button>
   <button id="restart">最初から</button>
-  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+  <button id="next-loop">次のループへ</button>
+  <div class="seek"><input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="再生位置"><div id="marks" aria-hidden="true"></div></div>
   <output id="clock">0:00</output>
   <label>速さ <select id="rate"><option value="1">1倍</option><option value="2" selected>2倍</option><option value="4">4倍</option><option value="8">8倍</option></select></label>
 </footer>

@@ -1,14 +1,14 @@
 // Dashboard: reads a flight (a recording, or a live run) and drives every view from one clock.
 // ダッシュボード: 飛行（記録、または実行中のもの）を読み、1 つの時計で全ての表示を動かす。
 import { Flight } from './flight.js';
-import { Scene } from './scene.js';
+import { Scene, WIDE } from './scene.js';
 import { Plot, clock, color, drawMap, drawRadar } from './panels.js';
 
 const $ = id => document.getElementById(id);
 const PHASES = { boot: '起動中', takeoff: '離陸中', scan: '見回している', move: '次の場所へ移動中', return: '離陸地点へ戻っている', land: '着陸中', landing: '着陸中' };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flight = new Flight();
-let scene, live = false, playing = false, now = 0, plots = [], drawn = -1;
+let scene, live = false, playing = false, now = 0, plots = [], drawn = -1, drawn_stage = -1;
 
 const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
 const degrees = a => a * 180 / Math.PI;
@@ -21,10 +21,10 @@ function startViews() {
   let errorTop = 0.4, seen = 0;
   plots = [
     new Plot($('error-plot'), {
-      series: [{ color: color.raw, name: 'ファームの推定のみ', value: f => gap(f, 'est') }, { color: color.slam, name: 'SLAM', value: f => gap(f, 'slam') }],
+      series: [{ color: color.raw, name: '補正なし', value: f => gap(f, 'est') }, { color: color.slam, name: 'SLAM', value: f => gap(f, 'slam') }],
       window: f => [f.start, Math.max(f.end, f.start + 60)], unit: ' m', format: v => v.toFixed(2),
       range: () => { if (seen !== flight.frames.length) { seen = flight.frames.length; errorTop = topError(); } return [0, errorTop]; },
-      ticks: (a, b) => [0, b / 2, b], labels: (a, b) => ['0:00', clock(b - a)] }),
+      loops: true, ticks: (a, b) => [0, b / 2, b], labels: (a, b) => ['0:00', clock(b - a)] }),
     new Plot($('range-plot'), {
       series: [{ color: color.front, name: '前方', value: f => f.front }, { color: color.bottom, name: '下面', value: f => f.bottom }],
       window: (f, t) => [Math.max(f.start, t - 30), Math.max(f.start, t - 30) + 30], range: [0, flight.header.tof.max_range > 2 ? 3 : 2], unit: ' m', format: v => v.toFixed(1),
@@ -34,7 +34,7 @@ function startViews() {
       window: f => [f.start, Math.max(f.end, f.start + 60)], range: [3.3, 4.3], ticks: () => [3.4, 3.8, 4.2] })];
   buildMotors();
   const h = flight.header, room = { apartment: '2部屋と通路の住居' }[h.room] ?? h.title;
-  text('run', `${room} ・ 乱数 ${h.seed} ・ 粒子 ${h.particles} 個`);
+  text('run', `${room} ・ 乱数 ${h.seed}`);
 }
 
 function buildMotors() { // seen from above, nose up / 上から見た配置、機首が上
@@ -45,27 +45,65 @@ function buildMotors() { // seen from above, nose up / 上から見た配置、�
     `<text id="duty${i}" x="${x}" y="${y}">0</text>`).join('');
 }
 
-function draw(t, seconds) {
-  const f = flight.frames[flight.frameIndex(t)];
-  scene.render(t, playing || live, seconds);
-  if (Math.abs(t - drawn) < 0.03 && !plots.some(p => p.hover)) return;
-  drawn = t;
+// -- showing a loop closure / ループを閉じるところを見せる ------------------------------------------
+// When playback reaches a closure the flight clock waits while three steps are shown:
+// the place is recognised, path and map are laid out again, the result.
+// 再生がループを閉じた時刻に来たら、飛行の時計を止めて 3 つの段階を見せる:
+// 前に来た場所だと分かる、経路と地図を置き直す、結果。
+const FOUND = 2.6, MOVE = 3.2, RESULT = 3.4, smooth = x => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
+let show = null;      // { index, clock } while a closure is on show / 見せている間だけ入る
+let passed = 0;       // loops the clock has gone past / 時計が通り過ぎたループの数
+
+function stageNow() {
+  if (!show) return { closed: passed, u: 0, ghost: 0, focus: 0, step: 1 };
+  const c = show.clock, end = FOUND + MOVE + RESULT, u = reduced ? +(c > FOUND) : smooth((c - FOUND) / MOVE);
+  return { closed: show.index, closing: show.index, step: +(u > 0), u, ghost: 1 - 0.65 * u - 0.35 * smooth((c - end + 1) / 1),
+    focus: reduced ? 1 : smooth(c / 1.2) * (1 - smooth((c - end + 1) / 1)) };
+}
+
+function describe(stage) {
+  $('closure').hidden = !show; document.querySelector('.view').classList.toggle('closing', !!show); $('closure').classList.toggle('below', scene.camera.aspect <= WIDE); if (!show) return;
+  const loop = flight.loops[show.index], f = flight.frames[flight.frameIndex(loop.t - 1e-3)];
+  const error = k => { const p = flight.relay(f.slam, f.t, k); return Math.hypot(p[0] - f.true[0], p[1] - f.true[1]).toFixed(2); };
+  text('closure-title', stage.u === 0 ? '前に来た場所だと分かった' : stage.u < 1 ? '経路と地図を引き直し中' : 'ループを閉じた');
+  text('closure-shift', `${loop.shift.toFixed(2)} m`); text('closure-turn', `${Math.abs(degrees(loop.turn)).toFixed(1)}°`);
+  text('closure-error', stage.u < 1 ? `${error(show.index)} m` : `${error(show.index)} → ${error(show.index + 1)} m`);
+  text('closure-note', stage.u === 0 ? `${clock(loop.then - flight.start)} の1回転と読みが一致。桃色の輪が思っていた位置、緑の輪が分かった位置`
+    : '桃色は閉じる前の地図と経路、緑は引き直したもの');
+}
+
+function buildMarks() {
+  const span = Math.max(1, flight.end - flight.start);
+  $('marks').replaceChildren(...flight.loops.map(l => { const i = document.createElement('i'); i.style.left = `${100 * (l.t - flight.start) / span}%`; return i; }));
+  $('next-loop').hidden = !flight.loops.length;
+}
+
+function draw(clock_time, seconds) {
+  // While a closure is shown, the flight stands at the last moment before it / 見せている間、飛行は閉じる直前で止まる
+  const t = show ? flight.loops[show.index].t - 1e-3 : clock_time;
+  const f = flight.frames[flight.frameIndex(t)], stage = stageNow(), closed = stage.u >= 1 ? stage.closed + 1 : stage.closed;
+  describe(stage); scene.render(t, (playing || live) && !show, seconds, stage);
+  if (!show && drawn_stage === closed && Math.abs(t - drawn) < 0.03 && !plots.some(p => p.hover)) return;
+  drawn = t; drawn_stage = closed;
+  const here = flight.relay(f.slam, f.t, closed), offset = Math.hypot(here[0] - f.true[0], here[1] - f.true[1]);
   const side = degrees(f.roll), nose = degrees(f.pitch);
   text('height', `${f.h.toFixed(2)} m`);
   text('surface', f.surface > 0 ? `高さ ${f.surface.toFixed(2)} m の台の上` : '');
   text('roll', `${Math.abs(side).toFixed(1)}° ${side >= 0 ? '右' : '左'}`); text('pitch', `${Math.abs(nose).toFixed(1)}° ${nose >= 0 ? '上' : '下'}`);
-  text('yaw', `${((degrees(f.slam[2]) % 360 + 360) % 360).toFixed(0)}°`); text('speed', `${f.speed.toFixed(2)} m/s`);
-  text('home', `${Math.hypot(f.slam[0], f.slam[1]).toFixed(2)} m`);
+  text('yaw', `${((degrees(here[2]) % 360 + 360) % 360).toFixed(0)}°`); text('speed', `${f.speed.toFixed(2)} m/s`);
+  text('home', `${Math.hypot(here[0], here[1]).toFixed(2)} m`);
   text('phase', PHASES[f.phase] ?? f.phase);
   text('front', f.front === null ? '範囲内に面なし' : `${f.front.toFixed(2)} m`); $('front').className = f.front === null ? 'none' : '';
-  const cells = scene.grids[0].cells; scene.grids.forEach(g => g.seek(t));
-  drawRadar($('radar'), flight, t); drawMap($('map-slam'), flight, scene.grids[0], t, 'slam'); drawMap($('map-raw'), flight, scene.grids[1], t, 'raw');
-  text('err-slam', `${gap(f, 'slam').toFixed(2)} m`); text('err-raw', `${gap(f, 'est').toFixed(2)} m`);
+  const cells = scene.grids[0].cells;
+  drawRadar($('radar'), flight, t, closed); drawMap($('map-slam'), flight, scene.grids[0], t, 'slam', closed); drawMap($('map-raw'), flight, scene.grids[1], t, 'raw');
+  text('err-slam', `${offset.toFixed(2)} m`); text('err-raw', `${gap(f, 'est').toFixed(2)} m`);
   f.duty.forEach((d, i) => { $('motor' + i).setAttribute('stroke-dasharray', `${Math.max(0.1, d * 100)} 100`); text('duty' + i, `${Math.round(d * 100)}`); });
   text('battery', `${f.battery.toFixed(2)} V`);
-  text('effective', `${Math.round(f.effective)} / ${flight.header.particles}`); text('spread', `±${(f.spread[0] * 100).toFixed(0)} cm`);
+  const latest = flight.loops[closed - 1];
+  text('loops', live ? `${closed} 回` : `${closed} / ${flight.loops.length} 回`); text('fix', latest ? `${latest.shift.toFixed(2)} m、${Math.abs(degrees(latest.turn)).toFixed(1)}°` : 'まだない');
   let free = 0; for (const c of cells) if (c === 2) free++;
-  text('area', `${(free * flight.header.grid.cell ** 2).toFixed(1)} m²`); text('slam-ms', `${f.slam_ms.toFixed(1)} ms`);
+  const area = free * flight.header.grid.cell ** 2;
+  text('area', `${area.toFixed(0)} / ${flight.header.floor_area.toFixed(0)} m²`); text('slam-ms', `${f.slam_ms.toFixed(1)} ms`);
   plots.forEach(p => p.draw(flight, t));
   const n = Flight.count(flight.events, t), key = String(n);
   if ($('events').dataset.n !== key) {
@@ -79,14 +117,25 @@ function draw(t, seconds) {
 }
 
 function setPlaying(value) { playing = value; text('play', value ? '一時停止' : '再生'); $('play').setAttribute('aria-label', value ? '一時停止' : '再生'); }
-const seek = t => { now = Math.min(flight.end, Math.max(flight.start, t)); };
+// Jump to a time: closures before it are already done / 時刻へ飛ぶ: それ以前のループは閉じた後の姿で見せる
+const seek = t => { now = Math.min(flight.end, Math.max(flight.start, t)); show = null; passed = Flight.count(flight.loops, now); };
+// Let the clock run, but stop at the next closure / 時計を進める。次にループを閉じる時刻で止める
+function advance(to) {
+  const next = flight.loops[passed];
+  if (next && to >= next.t) { now = next.t; show = { index: passed, clock: 0 }; } else now = Math.min(flight.end, to);
+}
+function runShow(seconds) {
+  show.clock += seconds;
+  if (show.clock >= FOUND + MOVE + RESULT) { passed = show.index + 1; show = null; }
+}
 
 let previous = performance.now();
 function loop(time) {
   const seconds = Math.min(0.1, (time - previous) / 1000); previous = time;
   if (scene && flight.frames.length) {
-    if (live) now += (flight.end - now) * Math.min(1, 6 * seconds);
-    else if (playing) { seek(now + seconds * +$('rate').value); if (now >= flight.end) setPlaying(false); }
+    if (show) { if (live || playing) runShow(seconds); }
+    else if (live) advance(now + (flight.end - now) * Math.min(1, 6 * seconds));
+    else if (playing) { advance(now + seconds * +$('rate').value); if (now >= flight.end) setPlaying(false); }
     draw(now, seconds);
   }
   requestAnimationFrame(loop);
@@ -100,6 +149,9 @@ $('layers').addEventListener('click', e => {
 });
 $('play').addEventListener('click', () => { if (now >= flight.end) seek(flight.start); setPlaying(!playing); });
 $('restart').addEventListener('click', () => { seek(flight.start); setPlaying(true); });
+$('next-loop').addEventListener('click', () => { // from a little before it, so the approach is seen / 近づくところから見せる
+  const next = flight.loops.find(l => l.t > now + 5) ?? flight.loops[0]; seek(next.t - 4); setPlaying(true);
+});
 $('seek').addEventListener('input', () => seek(flight.start + $('seek').value / 1000 * (flight.end - flight.start)));
 addEventListener('keydown', e => {
   if (e.target.matches('input, select, button') || live) return;
@@ -114,7 +166,7 @@ function startLive() { // `sf slam run`: records arrive while the simulation run
     for (const record of JSON.parse(event.data)) flight.add(record);
     if (!scene && flight.header && flight.frames.length) { startViews(); $('loading').hidden = true; now = flight.end; }
     scene?.ingest();
-    if (flight.summary) { source.close(); live = false; document.querySelector('footer').hidden = false; text('source', 'シミュレーションの再生'); setPlaying(false); }
+    if (flight.summary) { source.close(); live = false; document.querySelector('footer').hidden = false; text('source', 'シミュレーションの再生'); setPlaying(!!show || now < flight.end - 0.1); buildMarks(); }
   };
 }
 
@@ -125,7 +177,7 @@ async function startReplay() {
   for (let r; !(r = await reader.read()).done;) { parts.push(r.value); size += r.value.length; text('loading', `飛行の記録を読み込んでいます（${(size / 1e6).toFixed(1)} MB）`); }
   for (const record of JSON.parse(await new Blob(parts).text())) flight.add(record);
   startViews(); scene.ingest(); $('loading').hidden = true; text('source', 'シミュレーションの再生');
-  seek(flight.start + 0.42 * (flight.end - flight.start)); setPlaying(!reduced);
+  buildMarks(); seek(flight.loops.length ? flight.loops[0].t - 8 : flight.start); setPlaying(!reduced);
 }
 
 fetch('mode.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => m.live ? startLive() : startReplay())

@@ -17,7 +17,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from simulator.slam.front_tof import LONG_RANGE, FrontTof, FrontTofConfig  # noqa: E402
-from simulator.slam.grid_slam import FREE, OCCUPIED, GridSlam, SlamConfig  # noqa: E402
+from simulator.slam.grid_map import FREE, OCCUPIED, GridMap, wrap  # noqa: E402
+from simulator.slam.loop_slam import LoopSlam  # noqa: E402
 from simulator.slam.mission import MapDelta  # noqa: E402
 from simulator.slam.server import PARTS, LiveFlight, export_site, make_server  # noqa: E402
 from simulator.slam.sils_link import parse_state  # noqa: E402
@@ -61,36 +62,61 @@ def test_front_tof_reads_short_on_a_slanted_wall():
     assert FrontTof(world, QUIET).measure(position, rotation(yaw)) < along_axis - 0.05
 
 
-def test_slam_beats_drifting_odometry():
-    """A craft circles in a room while its odometry drifts; SLAM must pull the error down.
-    部屋を回る機体の推定位置がずれていくとき、SLAM がずれを減らすこと。"""
-    world, errors = square_room(), []
-    for seed in (1, 2, 3):
-        sensor = FrontTof(world, FrontTofConfig(), seed)
-        slam = GridSlam((-2, 2, -2, 2), SlamConfig(particles=60, seed=seed))
-        for step in range(1500):
-            t = step * 0.033
-            x, y = 0.45 * math.sin(0.25 * t), 0.45 * math.cos(0.25 * t) - 0.45
-            yaw = 0.8 * t
-            drifted = (x + 0.012 * t, y - 0.008 * t, (yaw + math.pi) % (2 * math.pi) - math.pi)
-            slam.step(t, drifted, sensor.measure(np.array([x, y, 0.5]), rotation(yaw)))
-        errors.append(np.hypot(slam.estimate[0] - x, slam.estimate[1] - y))
-    drift = math.hypot(0.012 * t, 0.008 * t)
-    assert np.median(errors) < 0.5 * drift, (errors, drift)
+def fly_out_and_back(world_at_return: World, seed: int = 1) -> tuple:
+    """A full turn, a 40 s trip along the room, and a full turn at the start again, while the odometry
+    drifts. Returns the SLAM, its loop (or None) and the true poses.
+    1 回転し、部屋の中を 40 秒動き、出発点でもう 1 回転する。その間オドメトリはずれていく。"""
+    slam, sensor = LoopSlam((-2, 2, -2, 2)), FrontTof(square_room(), FrontTofConfig(), seed)
+    returned, turn, trip = FrontTof(world_at_return, FrontTofConfig(), seed), 200, 1200
+    true, loop = [], None
+    for k in range(2 * turn + trip):
+        t, travelled = k * 0.033, min(max((k - turn) / trip, 0.0), 1.0)
+        out = math.sin(math.pi * travelled)
+        x, y, yaw = -0.4 + 0.5 * out, -0.3 + 0.4 * out, wrap(2 * math.pi * k / turn)
+        true.append((x, y, yaw))
+        c, s, angle = math.cos(0.0015 * t), math.sin(0.0015 * t), 0.0015 * t
+        odometry = (c * x - s * y + 0.005 * t, s * x + c * y - 0.004 * t, wrap(yaw + angle))
+        slam.step(t, odometry, (sensor if k < turn + trip else returned).measure(np.array([x, y, 0.5]), rotation(yaw)))
+        if k + 1 in (turn, 2 * turn + trip):
+            loop = slam.finish_turn(t - (turn - 1) * 0.033, t)
+    return slam, loop, np.array(true), odometry
+
+
+def test_closing_a_loop_corrects_the_whole_path():
+    slam, loop, true, odometry = fly_out_and_back(square_room())
+    assert loop is not None and loop.spread < slam.config.maximum_spread
+    start = slam.trajectory()[0]
+    # The first pose is the origin of the map, so errors are counted from there / 誤差は最初の姿勢を基準に数える
+    error = lambda path: np.hypot(*(np.asarray(path)[:, :2] - true[:, :2] - (start - true[0])[:2]).T)
+    drifted, corrected = error(np.array(slam._odometry)), error(slam.trajectory())
+    assert drifted[-1] > 0.25 and corrected[-1] < 0.4 * drifted[-1]
+    assert corrected[len(true) // 2] < 0.7 * drifted[len(true) // 2]      # the middle of the trip too / 途中の経路も直る
+    times, before, after = slam.last_correction
+    assert len(times) == len(before) == len(after)
+    assert np.allclose(after[0], before[0], atol=1e-3)                     # the start stays / 出発点は動かない
+
+
+def test_a_place_that_looks_different_is_not_taken_for_the_start():
+    boxes = [Box("a", 0.3, -0.3, 0.1, 3.0, 0, 2.4), Box("b", -0.4, 0.2, 3.0, 0.1, 0, 2.4), Box("c", -0.4, -0.7, 3.0, 0.1, 0, 2.4)]
+    slam, loop, _, odometry = fly_out_and_back(World("other", "Other", boxes, 2.4, (-1.5, 1.5, -1.5, 1.5)))
+    assert loop is None and not slam.loops
+    assert slam.pose == pytest.approx(odometry, abs=1e-6)
 
 
 def test_map_marks_wall_and_free_space():
     world = square_room()
-    sensor, slam = FrontTof(world, QUIET), GridSlam((-2, 2, -2, 2), SlamConfig(particles=1))
+    sensor, grid = FrontTof(world, QUIET), GridMap((-2, 2, -2, 2))
     for step in range(400):
-        yaw = 2 * math.pi * step / 200
-        slam.step(step * 0.033, (0.0, 0.0, (yaw + math.pi) % (2 * math.pi) - math.pi),
-                  sensor.measure(np.array([0, 0, 0.5]), rotation(yaw)))
-    cell = lambda x, y: tuple(((np.array([x, y]) - slam.origin) / slam.config.cell).astype(int))
-    assert slam.best_map[cell(0.7, 0.0)] < FREE
+        yaw = wrap(2 * math.pi * step / 200)
+        grid.write((0.0, 0.0, yaw), sensor.measure(np.array([0, 0, 0.5]), rotation(yaw)))
+    cell = lambda x, y: tuple(((np.array([x, y]) - grid.origin) / grid.config.cell).astype(int))
+    assert grid.cells[cell(0.7, 0.0)] < FREE
     i, j = cell(1.5, 0.0)
-    assert slam.best_map[i - 1:i + 3, j].max() > OCCUPIED
-    assert slam.best_map[cell(1.9, 1.9)] == pytest.approx(0.0)
+    assert grid.cells[i - 1:i + 3, j].max() > OCCUPIED
+    assert grid.cells[cell(1.9, 1.9)] == pytest.approx(0.0)
+    before = grid.cells.copy()
+    grid.write((0.0, 0.0, 0.0), math.nan)                                  # NaN = not to be mapped / 地図に使わない
+    assert np.array_equal(before, grid.cells)
 
 
 def test_terrain_steps_up_and_back_down():

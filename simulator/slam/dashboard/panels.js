@@ -3,7 +3,7 @@
 import { wrap } from './flight.js';
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const color = Object.fromEntries(['slam', 'raw', 'front', 'bottom', 'truth', 'ink', 'quiet', 'line', 'panel'].map(n => [n, css('--' + n)]));
+const color = Object.fromEntries(['slam', 'raw', 'front', 'bottom', 'truth', 'loop', 'ink', 'quiet', 'line', 'panel'].map(n => [n, css('--' + n)]));
 const FONT = '13px "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
 
 function begin(canvas) {
@@ -15,7 +15,7 @@ function begin(canvas) {
 }
 
 // -- forward ToF, craft heading up / 前方 ToF、機首が上 ---------------------------------------
-export function drawRadar(canvas, flight, t) {
+export function drawRadar(canvas, flight, t, closed) {
   const [g, w, h] = begin(canvas); if (!w || !h) return;
   const range = flight.header.tof.max_range, half = flight.header.tof.fov_deg / 2 * Math.PI / 180;
   const cx = w / 2, cy = h / 2, scale = (Math.min(w, h) / 2 - 10) / range, f = flight.frames[flight.frameIndex(t)];
@@ -23,12 +23,12 @@ export function drawRadar(canvas, flight, t) {
   for (const r of [0.6, 1.2, 1.8].filter(r => r <= range + 0.01)) {
     g.beginPath(); g.arc(cx, cy, r * scale, 0, 7); g.stroke(); g.fillText(`${r} m`, cx, cy + r * scale - 4);
   }
-  const up = -Math.PI / 2, pose = f.best;
+  const up = -Math.PI / 2, pose = flight.relay(f.slam, f.t, closed);
   // The arc of each reading in the last 6 s, moved to where the craft is now
   // 直近 6 秒の読みの弧を、今の機体の位置から見た場所へ移して描く
   const last = flight.hitCount(t);
   for (let i = last - 1; i >= 0 && t - flight.hits[i][0] < 6; i--) {
-    const [time, r, x, y, yaw] = flight.hits[i], dx = x - pose[0], dy = y - pose[1];
+    const [time, r, ...then] = flight.hits[i], [x, y, yaw] = flight.relay(then.slice(0, 3), time, closed), dx = x - pose[0], dy = y - pose[1];
     const ahead = Math.cos(pose[2]) * dx + Math.sin(pose[2]) * dy, right = -Math.sin(pose[2]) * dx + Math.cos(pose[2]) * dy;
     const angle = wrap(yaw - pose[2]) + up;
     g.globalAlpha = 0.55 * (1 - (t - time) / 6) ** 1.4; g.strokeStyle = color.front; g.lineWidth = 2;
@@ -43,7 +43,7 @@ export function drawRadar(canvas, flight, t) {
 }
 
 // -- occupancy map, start heading up / 占有格子地図、起動時の機首が上 -----------------------------
-export function drawMap(canvas, flight, grid, t, key) {
+export function drawMap(canvas, flight, grid, t, key, closed = 0) {
   const [g, w, h] = begin(canvas); if (!w || !h) return;
   const { shape: [nx, ny], cell, origin } = flight.header.grid;
   const image = grid.image ??= Object.assign(document.createElement('canvas'), { width: ny, height: nx });
@@ -70,9 +70,9 @@ export function drawMap(canvas, flight, grid, t, key) {
   g.globalAlpha = 1;
   const n = flight.frameIndex(t);
   g.strokeStyle = key === 'slam' ? color.slam : color.raw; g.lineWidth = 1.5; g.beginPath();
-  for (let i = 0; i <= n; i += 2) { const p = flight.frames[i][key === 'slam' ? 'slam' : 'est']; g.lineTo(X(p[1]), Y(p[0])); }
+  for (let i = 0; i <= n; i += 2) { const f = flight.frames[i], p = key === 'slam' ? flight.relay(f.slam, f.t, closed) : f.est; g.lineTo(X(p[1]), Y(p[0])); }
   g.stroke();
-  const p = flight.poseAt(t, key === 'slam' ? 'slam' : 'est');
+  const p = flight.poseAt(t, key === 'slam' ? 'slam' : 'est', closed);
   g.save(); g.translate(X(p.y), Y(p.x)); g.rotate(p.yaw); g.fillStyle = color.ink; g.strokeStyle = color.panel; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 5); g.lineTo(-5, 5); g.closePath(); g.stroke(); g.fill(); g.restore();
 }
@@ -109,6 +109,10 @@ export class Plot {
         const y = Y(Math.min(high, Math.max(low, v))); pen ? g.lineTo(X(f.t), y) : g.moveTo(X(f.t), y); pen = true;
       }
       g.stroke();
+    }
+    for (const loop of this.loops ? flight.loops : []) { // when a loop was closed / ループを閉じた時刻
+      if (loop.t > t + 0.01) continue;
+      g.strokeStyle = color.loop; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(loop.t), top); g.lineTo(X(loop.t), bottom); g.stroke(); g.setLineDash([]);
     }
     if (!this.hover) return;
     const time = t0 + (this.hover[0] - left) / (right - left) * (t1 - t0), f = flight.frames[flight.frameIndex(Math.min(time, t))];
