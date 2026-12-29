@@ -25,6 +25,7 @@
  */
 
 #include "virtual_board.hpp"
+#include <atomic>
 #include <string>
 
 #include <cmath>
@@ -73,6 +74,11 @@ float surface_height_under(const sils::Plant::Truth& truth)
     }
     return g_surface.height;
 }
+
+// Velocity error of the optical flow (scenario `flow_bias`), body axes [m/s]. Written by the scenario, read by the SPI path.
+// オプティカルフローの速度の誤差（シナリオ `flow_bias`）、機体軸 [m/s]。シナリオが書き、SPI の経路が読む。
+std::atomic<float> g_flow_bias_forward{0.0f};
+std::atomic<float> g_flow_bias_right{0.0f};
 
 // --- BMI270 register addresses (match sf_hal_bmi270 defines) ------------------
 constexpr uint8_t REG_CHIP_ID         = 0x00;
@@ -494,6 +500,12 @@ void sils_board_set_surface(int enabled, float x_min, float x_max, float y_min, 
     g_surface_below_top_reported = false;
 }
 
+void sils_board_set_flow_bias(float forward_mps, float right_mps)
+{
+    g_flow_bias_forward = forward_mps;
+    g_flow_bias_right   = right_mps;
+}
+
 void sils_board_set_tof_silent(int silent)
 {
     sils_vl53::set_silent(silent != 0);
@@ -561,8 +573,8 @@ int sils_board_spi_transfer(int cs, const uint8_t* tx, uint8_t* rx, size_t nbyte
             // Flow height = true height above the surface under the craft (the table top while over it).
             // フローの高さ = 機体の下の面からの真の高さ（机の上では机の上面から）。
             const float flow_height = -tr.pos_ned.z - surface_height_under(tr);
-            sils_pmw3901::set_motion_from_velocity(v_body.x, v_body.y, flow_height,
-                                                  tr.omega_frd.x, tr.omega_frd.y);
+            sils_pmw3901::set_motion_from_velocity(v_body.x + g_flow_bias_forward, v_body.y + g_flow_bias_right,
+                                                  flow_height, tr.omega_frd.x, tr.omega_frd.y);
         }
         return sils_pmw3901::xfer(tx, rx, (int)nbytes);
     }

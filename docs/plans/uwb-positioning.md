@@ -1,6 +1,6 @@
 # UWB 測位による位置補正の計画
 
-状態: **実装中**（段階 1 = コードと SILS まで。実機では未確認）。作成 2026-12-28、最終更新 2026-12-28。
+状態: **実装中**（段階 1 = コードと SILS まで。実機では未確認）。作成 2026-12-28、最終更新 2026-12-29。
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
@@ -72,6 +72,7 @@ POS_HOLD の水平位置は、オプティカルフローの速度を積分し�
 | `uwb_hold` | 遅れ 100 ms・外れ値 10 % で定点を保つ |
 | `uwb_heading_offset` | 機首が 30 度ずれていても安定 |
 | `uwb_dropout_return` | 10 s 途切れ、1 m 離れて戻っても、棄却し続けず、急に動かない |
+| `uwb_dropout_move` | 10 s 途切れている間に機体が 1 m 動き、フローの誤差で推定が 0.28 m ずれても、測位値が戻れば推定が真の位置に合う（2 s 後から 0.12 m 未満、実測 0.06 m） |
 | `uwb_refly` | 着陸のあとに原点を学習し直す |
 | `uwb_not_used` | `eskf.use_uwb=0` なら、5 m ずれた測位値が届いても何も変わらない |
 
@@ -101,7 +102,7 @@ SILS のオプティカルフローは実機より誤差が小さく、UWB の�
 
 # Plan: position correction with UWB positioning
 
-Status: **in implementation** (stage 1: code and SILS only; not verified on hardware). Created 2026-12-28, last updated 2026-12-28.
+Status: **in implementation** (stage 1: code and SILS only; not verified on hardware). Created 2026-12-28, last updated 2026-12-29.
 
 ## 1. Overview
 
@@ -171,6 +172,7 @@ The scenario event `uwb` makes fixes from the plant's true position and publishe
 | `uwb_hold` | Holds the place with 100 ms delay and 10 % outliers |
 | `uwb_heading_offset` | Stable with the nose 30 deg off |
 | `uwb_dropout_return` | After a 10 s dropout and a return 1 m away the fixes are not rejected for good, and the craft does not jump |
+| `uwb_dropout_move` | The craft moves 1 m during a 10 s dropout and a flow error puts the estimate 0.28 m off; when the fixes return, the estimate comes to the true position (within 0.12 m from 2 s later, measured 0.06 m) |
 | `uwb_refly` | The origin is learned again after a landing |
 | `uwb_not_used` | With `eskf.use_uwb=0`, fixes that are 5 m off change nothing |
 

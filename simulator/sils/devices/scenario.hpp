@@ -52,6 +52,8 @@
  *                                                  y east, as `wind`), top height [m above the floor]; while the
  *                                                  craft's TRUE horizontal position is inside it the downward ToF
  *                                                  and the optical flow see its top. `surface off` removes it
+ *   <t> flow_bias <forward> <right>                velocity error of the optical flow [m/s, body axes], until the next
+ *                                                  `flow_bias` (0 0 = none): the estimated position drifts
  *   <t> uwb     <on|off|key value>                simulated UWB fixes on sensor_uwb (plant truth, 28.6 Hz, anchors'
  *                                                  room frame); `off` = the fixes stop (dropout). Keys: `noise` [m, 1 sigma],
  *                                                  `delay` [s], `heading` [deg, room X axis to the nose at boot, + = clockwise

@@ -20,6 +20,7 @@
 #include "virtual_board.hpp"     // P7: sils_board_set_wind / sils_board_set_motor_health
 #include "params.hpp"            // scenario `param`: set a firmware parameter mid-run / 実行中のパラメータ設定
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -47,7 +48,7 @@ extern "C" void sils_scenario_register_api_inject(void (*fn)(const char*))
     g_api_inject_fn = fn;
 }
 
-enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro, Surface, Uwb };
+enum class Channel { Rc, RcRamp, Key, Btn, Wind, Fault, Bias, Handle, Api, Cli, TofSilent, TofInvalid, TofDeadZone, TofOffline, Param, Battery, Baro, Surface, FlowBias, Uwb };
 
 // Which injector an "rc"-family event uses: the paired transmitter (rc), a
 // different non-paired one exercised AFTER bind (rc_foreign — crosstalk test), or
@@ -120,6 +121,10 @@ struct Event {
     // surface_on = 0 で取り除く。
     int   surface_on = 0;
     float surface_x_min = 0.0f, surface_x_max = 0.0f, surface_y_min = 0.0f, surface_y_max = 0.0f, surface_height = 0.0f;
+
+    // flow_bias: velocity error of the optical flow, body axes [m/s] (x = forward, y = right).
+    // flow_bias: オプティカルフローの速度の誤差。機体軸 [m/s]（x = 前、y = 右）。
+    float flow_bias_forward = 0.0f, flow_bias_right = 0.0f;
 
     // param: firmware parameter name (text) and value, applied mid-run (fault / error injection).
     // param: ファームのパラメータ名（text）と値。実行中に適用する（故障・誤差の注入）。
@@ -450,6 +455,32 @@ int parseSurfaceChannel(const std::string& ch, std::istringstream& iss, Event& e
     return 1;
 }
 
+// Parse the `flow_bias` channel (same return convention as parseTofChannel()).
+// `flow_bias` チャネルを解釈する（戻り値の約束は parseTofChannel() と同じ）。
+int parseFlowBiasChannel(const std::string& ch, std::istringstream& iss, Event& e, const char* path, int lineno)
+{
+    if (ch != "flow_bias") return 0;
+    // flow_bias <forward> <right> — velocity [m/s] added to what the optical flow sees, until the next event (0 0 = none).
+    // flow_bias <前> <右> — オプティカルフローが見る速度に足す量 [m/s]。次の事象まで続く（0 0 で無し）。
+    e.ch = Channel::FlowBias;
+    constexpr float kMaxBias = 1.0f;   // larger is surely a typo / これより大きいのは書き間違い
+    if (!(iss >> e.flow_bias_forward >> e.flow_bias_right) ||
+        !(std::fabs(e.flow_bias_forward) <= kMaxBias) || !(std::fabs(e.flow_bias_right) <= kMaxBias)) {
+        err(path, lineno, "flow_bias needs <forward> <right> in [-1, 1] m/s"); return -1;
+    }
+    return 1;
+}
+
+// Apply a `flow_bias` event.
+// `flow_bias` の事象を適用する。
+void applyFlowBiasEvent(const Event& e)
+{
+    sils_board_set_flow_bias(e.flow_bias_forward, e.flow_bias_right);
+    char note[64];
+    std::snprintf(note, sizeof(note), "forward %.3f right %.3f m/s", e.flow_bias_forward, e.flow_bias_right);
+    sils_emu_record_note("flow_bias", note);
+}
+
 // Parse the `uwb` channel (same return convention as parseTofChannel()).
 // `uwb` チャネルを解釈する（戻り値の約束は parseTofChannel() と同じ）。
 int parseUwbChannel(const std::string& ch, std::istringstream& iss, Event& e, const char* path, int lineno)
@@ -507,6 +538,8 @@ int parseExtraChannel(const std::string& ch, std::istringstream& iss, Event& e, 
     result = parseBaroChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     result = parseSurfaceChannel(ch, iss, e, path, lineno);
+    if (result != 0) return result;
+    result = parseFlowBiasChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
     result = parseUwbChannel(ch, iss, e, path, lineno);
     if (result != 0) return result;
@@ -646,6 +679,7 @@ void applyExtraEvent(const Event& e)
         case Channel::Battery:     applyBatteryEvent(e); break;
         case Channel::Baro:        applyBaroEvent(e);   break;
         case Channel::Surface:     applySurfaceEvent(e); break;
+        case Channel::FlowBias:    applyFlowBiasEvent(e); break;
         case Channel::Uwb:         applyUwbEvent(e);    break;
         default:                   break;
     }
@@ -1057,6 +1091,7 @@ void sils_scenario_driver_task(void* /*arg*/)
             case Channel::Battery:
             case Channel::Baro:
             case Channel::Surface:
+            case Channel::FlowBias:
             case Channel::Uwb:
             case Channel::Handle:
                 applyExtraEvent(e);   // ToF fault injection, param, handle / ToF の故障注入、param、handle
