@@ -150,7 +150,7 @@ class Mission:
                 if step % self.FRAME_EVERY == 0 and state.t > 5.0:
                     self._emit(self._frame(state, reading, phase, float(np.mean(slam_ms or [0])), estimate))
                 elif reading is not None and phase == "explore":
-                    # Readings between frames, so the point cloud misses none / コマの間の読みも点群に残す
+                    # Readings between frames, so that none is missing on screen / コマの間の読みも画面に残す
                     b = self.slam.best_pose
                     self._emit({"type": "hit", "t": round(state.t, 2), "front": round(reading, 3), "best": _round(b),
                                 "est": _round((*state.position[:2], state.yaw)), "h": round(self.terrain.craft_height, 3)})
@@ -175,7 +175,8 @@ class Mission:
             "room_bounds": _round(self.world.bounds), "boxes": [
                 {k: (round(v, 4) if isinstance(v, float) else v) for k, v in b.as_dict().items()} for b in self.world.boxes],
             "grid": {"origin": _round((bounds[0], bounds[2])), "cell": slam_config.cell, "shape": list(self.slam.shape)},
-            "tof": {"fov_deg": self.config.tof.fov_deg, "max_range": self.config.tof.max_range},
+            "tof": {"fov_deg": self.config.tof.fov_deg, "max_range": self.config.tof.max_range,
+                    "mount_forward": self.config.tof.mount_forward},
             "particles": slam_config.particles,
         }
 

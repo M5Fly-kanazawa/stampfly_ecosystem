@@ -44,7 +44,7 @@ sf slam export logs/slam/apartment_n1_s1.json site/   # どの Web サーバで�
 
 | 場所 | 内容 |
 |------|------|
-| 3D 表示 | 点は前方 ToF の読み。1 回の読みは「25 度の円すいの中のこの距離に何かがある」ことしか示さないので、円すいの幅に散らして描く。半透明の柱は地図が障害物とした格子、床の色は空きと分かった範囲、細い線は実際の部屋 |
+| 3D 表示 | 青い弧は前方 ToF の読みで、1 回の読みが弧 1 本。1 回の読みは「25 度の円すいの中のこの距離に何かがある」ことを示す。緑の柱は地図が障害物とした格子（平面の地図なので、柱は飛行した高さまで描く）、床の色は空きと分かった範囲、細い線は実際の部屋 |
 | 青い円すい・円 | 前方 ToF が今見ている範囲と、読みが示す面の位置 |
 | 黄色い円すい・輪 | 下面 ToF と、その直下の面 |
 | 白い点の集まり | 粒子（位置の候補）。広がりが位置の不確かさを表す |
@@ -126,7 +126,7 @@ Recordings go to `logs/slam/` (not in Git). `sf slam run` and `evaluate` work on
 
 | Place | Content |
 |-------|---------|
-| 3D view | Points are front ToF readings. One reading only says "something is at this distance inside the 25 degree cone", so it is scattered over the width of the cone. Translucent columns are cells the map calls obstacles, the floor colour is known free space, thin lines are the real room |
+| 3D view | Blue arcs are front ToF readings, one arc per reading: "something is at this distance inside the 25 degree cone". Green columns are cells the map calls obstacles (the map is flat, so columns are drawn up to the height flown), the floor colour is known free space, thin lines are the real room |
 | Blue cone and circle | What the front ToF sees now, and where the reading places a surface |
 | Yellow cone and ring | The bottom ToF and the surface below |
 | White dots | Particles (candidate positions); their spread is the position uncertainty |

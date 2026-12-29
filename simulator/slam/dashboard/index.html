@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>StampFly SLAM ダッシュボード</title>
-<meta name="claude:search" content="Flight dashboard for a palm-size drone that maps rooms with one forward distance sensor. Replays a simulated flight in 3D: point cloud, walls, sensor view, occupancy maps, position error, motors and battery, on a dark console. Also: SLAM viewer, robot mapping replay, mission control screen.">
+<meta name="claude:search" content="Flight dashboard for a palm-size drone that maps rooms with one forward distance sensor. Replays a simulated flight in 3D: map, sensor readings, sensor view, occupancy maps, position error, motors and battery, on a dark console. Also: SLAM viewer, robot mapping replay, mission control screen.">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
@@ -23,7 +23,8 @@
       <strong id="height">-</strong>
       <span>床からの高さ（下面 ToF）</span>
       <span id="surface"></span>
-      <span class="lines"><i class="key slam"></i>SLAMの軌跡</span>
+      <span class="lines"><i class="key front"></i>前方ToFの読み</span>
+      <span><i class="key slam"></i>SLAMの軌跡</span>
       <span><i class="key raw"></i>ファームの推定の軌跡</span>
       <span><i class="key truth"></i>実際の軌跡</span>
     </div>
@@ -34,8 +35,8 @@
         <button data-camera="top" aria-pressed="false">真上</button>
       </div>
       <div role="group" aria-label="表示する物" id="layers">
-        <button data-layer="points" aria-pressed="true">点群</button>
-        <button data-layer="walls" aria-pressed="true">壁</button>
+        <button data-layer="readings" aria-pressed="true">ToFの読み</button>
+        <button data-layer="walls" aria-pressed="true">地図</button>
         <button data-layer="room" aria-pressed="true">実際の部屋</button>
         <button data-layer="corrected" aria-pressed="true">SLAM補正</button>
       </div>
