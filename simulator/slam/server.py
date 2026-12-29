@@ -12,6 +12,7 @@ and either a recorded flight (`flight.json`) or a running one (`live`, server-se
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import threading
@@ -26,12 +27,19 @@ ASSETS = HERE.parent / "shared" / "assets"
 # URL の先頭とフォルダの対応。これ以外は拒否する
 FOLDERS = {
     "vendor/three/": ASSETS / "vendor" / "three",
-    "meshes/": ASSETS / "meshes" / "parts",
     "": HERE / "dashboard",
 }
 PARTS = ("frame", "pcb", "m5stamps3", "battery", "battery_adapter",
          *(f"motor_{c}" for c in ("fl", "fr", "rl", "rr")),
          *(f"propeller_{c}" for c in ("fl", "fr", "rl", "rr")))
+
+
+def meshes_json() -> bytes:
+    """The airframe parts (binary STL) as one JSON object of base64 texts: some hosts refuse .stl files.
+    機体の部品（バイナリ STL）を base64 にして 1 つの JSON にまとめる。.stl を配らないサーバがあるため。"""
+    folder = ASSETS / "meshes" / "parts"
+    parts = {part: base64.b64encode((folder / f"{part}.stl").read_bytes()).decode() for part in PARTS}
+    return ("{\n" + ",\n".join(f'"{name}": "{data}"' for name, data in parts.items()) + "\n}\n").encode()
 
 
 class LiveFlight:
@@ -69,6 +77,8 @@ class _Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0].lstrip("/")
         if path == "mode.json":
             self._send_json(json.dumps({"live": self.live is not None}).encode())
+        elif path == "meshes.json":
+            self._send_json(meshes_json())
         elif path == "flight.json" and self.recording:
             self._send_json(self.recording.read_bytes())
         elif path == "live" and self.live:
@@ -125,8 +135,6 @@ def export_site(recording: Path, target: Path) -> None:
     for file in (HERE / "dashboard").iterdir():
         shutil.copy(file, target / file.name)
     shutil.copytree(ASSETS / "vendor" / "three", target / "vendor" / "three", dirs_exist_ok=True)
-    (target / "meshes").mkdir(exist_ok=True)
-    for part in PARTS:
-        shutil.copy(ASSETS / "meshes" / "parts" / f"{part}.stl", target / "meshes")
+    (target / "meshes.json").write_bytes(meshes_json())
     shutil.copy(recording, target / "flight.json")
     (target / "mode.json").write_text('{"live": false}\n')

@@ -133,9 +133,8 @@ def test_server_serves_page_live_records_and_nothing_else(tmp_path):
         assert b"<html" in fetch(server, "")
         assert json.loads(fetch(server, "mode.json")) == {"live": True}
         assert fetch(server, "vendor/three/three.module.min.js")
-        for part in PARTS:
-            assert fetch(server, f"meshes/{part}.stl")
-        for outside in ("../server.py", "meshes/../../../../../CLAUDE.md", "%2e%2e/server.py"):
+        assert set(json.loads(fetch(server, "meshes.json"))) == set(PARTS)
+        for outside in ("../server.py", "vendor/three/../../../../../../CLAUDE.md", "%2e%2e/server.py"):
             with pytest.raises(urllib.error.HTTPError):
                 fetch(server, outside)
         live.add({"type": "event", "t": 1.0, "text": "離陸"})
@@ -154,4 +153,4 @@ def test_export_is_complete(tmp_path):
     page = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     assert "app.js" in page and (tmp_path / "site" / "app.js").exists()
     assert (tmp_path / "site" / "vendor" / "three" / "addons").is_dir()
-    assert len(list((tmp_path / "site" / "meshes").glob("*.stl"))) == len(PARTS)
+    assert set(json.loads((tmp_path / "site" / "meshes.json").read_text())) == set(PARTS)

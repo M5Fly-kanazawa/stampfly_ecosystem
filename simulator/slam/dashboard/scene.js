@@ -146,7 +146,9 @@ export class Scene {
     this.craft = new THREE.Group(); this.model = new THREE.Group(); this.craft.add(this.model);
     this.propellers = []; this.craft.rotation.order = 'YXZ'; this.scene.add(this.craft);
     const loader = new STLLoader();
-    for (const [name, color] of PARTS) loader.load(`meshes/${name}.stl`, geometry => { // mm, X left, Y up, Z forward
+    fetch('meshes.json').then(r => r.json()).then(files => { for (const [name, color] of PARTS) {
+      const bytes = Uint8Array.from(atob(files[name]), c => c.charCodeAt(0));
+      const geometry = loader.parse(bytes.buffer);                          // mm, X left, Y up, Z forward
       geometry.scale(0.001, 0.001, 0.001); geometry.rotateY(Math.PI); geometry.computeVertexNormals();
       const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1 }));
       if (name.startsWith('propeller')) { // spin about its own centre / 自分の中心で回す
@@ -155,7 +157,7 @@ export class Scene {
         this.propellers.push([mesh, /fl|rr/.test(name) ? -1 : 1]);
       }
       this.model.add(mesh);
-    });
+    } }).catch(error => console.warn('airframe not loaded', error));
     const cone = (color, opacity) => {
       const g = new THREE.ConeGeometry(Math.tan(this.flight.header.tof.fov_deg / 2 * Math.PI / 180), 1, 40, 1, true);
       g.translate(0, -0.5, 0);                       // apex at the origin, opening along -Y / 頂点が原点、-Y へ開く
