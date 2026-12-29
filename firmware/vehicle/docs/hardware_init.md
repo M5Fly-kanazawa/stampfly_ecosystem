@@ -71,6 +71,7 @@ vehicle における **共有ハードウェア資源の所有権・初期化フ
 | I2C master bus | `i2c_master_bus_handle_t` | sf_hal_bmp280, sf_hal_bmm150, sf_hal_vl53l3cx, sf_hal_power |
 | SPI host (IMU) | `spi_host_device_t` | sf_hal_bmi270 |
 | SPI host (Flow) | `spi_host_device_t` | sf_hal_pmw3901 |
+| SPI host (UWB) | `UwbSpiBus`（ホストとピン） | sf_hal_uwb（`CONFIG_SF_ENABLE_UWB` のビルドだけ。Optional: 失敗しても起動を続ける） |
 | LEDC timer | `ledc_timer_t` | sf_hal_motor, sf_hal_led, sf_hal_buzzer |
 | esp_netif (STA) | `esp_netif_t*` | sf_comm（WiFi/ESP-NOW）, sf_telemetry（UDP socket） |
 | Default event loop | （esp_event_loop） | sf_comm（WiFi/IP イベント） |
@@ -87,6 +88,7 @@ namespace sf::internal::board {
   i2c_master_bus_handle_t i2c_bus();
   spi_host_device_t       imu_spi();
   spi_host_device_t       flow_spi();
+  UwbSpiBus               uwb_spi();      // CONFIG_SF_ENABLE_UWB のビルドだけ
   ledc_timer_t            motor_timer();
 
   // === Sensor presence query (Optional 分類用) ===

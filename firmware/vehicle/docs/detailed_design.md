@@ -50,6 +50,7 @@ extern Topic<FlowData,        Queue, 2>       sensor_flow;
 extern Topic<MagData,         Queue, 2>       sensor_mag;
 extern Topic<BaroData,        Queue, 2>       sensor_baro;
 extern Topic<UwbFix,          Queue, 2>       sensor_uwb;   // CONFIG_SF_ENABLE_UWB のビルドだけ / only with CONFIG_SF_ENABLE_UWB
+extern Topic<UwbMeasurement,  Latest, 1>      uwb_measurement;  // 同上、記録専用 / same, record only
 extern Topic<PowerData,       Latest, 1>      sensor_power;
 extern Topic<StateEstimate,   Latest, 1>      estimate_state;
 extern Topic<CommandSetpoint, Latest, 1>      command_setpoint;
@@ -746,7 +747,9 @@ sensor.tof → 推定コンポーネントに常に届く
 
 ### UWB 測位の水平位置（任意、既定は無効。2026-12-28）
 
-`CONFIG_SF_ENABLE_UWB=y` のビルドで `eskf.use_uwb=1` にすると、`sensor_uwb` の測位値で水平位置（POS_X・POS_Y）**だけ**を直す。部屋座標から推定器の座標系への変換は `UwbRoomAlignment`（ImuTask が所有）、補正は `EskfCore::updateUwbPosition()`。機首を部屋の +X 軸に向けて置くことが前提で、推定器のヨー 0 は IDLE_GROUND に戻るたびに決まるので、離陸のたびに要る。INV との関係: 推定器の入力が 1 つ増えるだけで、制御則・設定点の出所・状態機械は変えない（INV-1・2・4・5 に変更なし。INV-3: 変換と補正は事実だけを扱い、飛行の判断をしない）。設計・既定値・残る課題は `docs/plans/uwb-positioning.md`。ホスト試験 `test_uwb_position`、SILS `uwb_*`。
+`CONFIG_SF_ENABLE_UWB=y` のビルドで `eskf.use_uwb=1` にすると、`sensor_uwb` の測位値で水平位置（POS_X・POS_Y）**だけ**を直す。部屋座標から推定器の座標系への変換は `UwbRoomAlignment`（ImuTask が所有）、補正は `EskfCore::updateUwbPosition()`。機首を部屋の +X 軸に向けて置くことが前提で、推定器のヨー 0 は IDLE_GROUND に戻るたびに決まるので、離陸のたびに要る。INV との関係: 推定器の入力が 1 つ増えるだけで、制御則・設定点の出所・状態機械は変えない（INV-1・2・4・5 に変更なし。INV-3: 変換と補正は事実だけを扱い、飛行の判断をしない）。設計・既定値・残る課題は `docs/plans/uwb-positioning.md`。ホスト試験 `test_uwb_position`・`test_uwb_solver`、SILS `uwb_*`。
+
+実機の UwbTask（段階 2）は**記録専用**で、測った内容を `uwb_measurement` に発行し、`sensor_uwb` には発行しない。推定器・制御則・状態機械への入力は増えないので、INV-1〜5 に変更はない。
 
 ### 下向き・前方 ToF のヒストグラム併合（なし、2026-11-23 利用者の決定）
 
@@ -954,7 +957,8 @@ firmware/vehicle/
 │   ├── sf_hal_led/                # LEDドライバ（コピー）
 │   ├── sf_hal_buzzer/             # ブザードライバ（コピー）
 │   ├── sf_hal_button/             # ボタンドライバ（コピー）
-│   └── sf_hal_power/              # 電源モニタドライバ（コピー）
+│   ├── sf_hal_power/              # 電源モニタドライバ（コピー）
+│   └── sf_hal_uwb/                # UWB 測距・測位ドライバ（任意。CONFIG_SF_ENABLE_UWB のときだけビルド）
 ├── tasks/
 │   ├── tasks.hpp                  # タスク関数宣言
 │   ├── imu_task.cpp               # IMU + 状態推定
@@ -1035,6 +1039,8 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | CLITask | 8KB |
 | LogTask | 6KB |
 | **合計** | **104KB** |
+
+`CONFIG_SF_ENABLE_UWB` のビルドでは UwbTask の 8KB が加わる。
 
 残り約408KBでPub-Subバッファ、ESKF行列、ヒープ等を賄う。
 
@@ -1573,7 +1579,9 @@ Sensor observation ON/OFF is controlled via parameters and decided internally by
 
 ### Horizontal position from UWB positioning (optional, off by default, 2026-12-28)
 
-In a build with `CONFIG_SF_ENABLE_UWB=y` and with `eskf.use_uwb=1`, the fixes of `sensor_uwb` correct **only** the horizontal position (POS_X, POS_Y). `UwbRoomAlignment` (owned by ImuTask) converts the room frame to the estimator's frame, `EskfCore::updateUwbPosition()` corrects. It assumes the craft was put down with its nose along the room's +X axis, before every takeoff, because yaw 0 of the estimator is set at every return to IDLE_GROUND. Invariants: one more input of the estimator; control laws, setpoint sources and the state machine are unchanged (INV-1, 2, 4, 5 unaffected; INV-3: conversion and correction handle facts and take no flight decision). Design, defaults and open points: `docs/plans/uwb-positioning.md`. Host test `test_uwb_position`, SILS `uwb_*`.
+In a build with `CONFIG_SF_ENABLE_UWB=y` and with `eskf.use_uwb=1`, the fixes of `sensor_uwb` correct **only** the horizontal position (POS_X, POS_Y). `UwbRoomAlignment` (owned by ImuTask) converts the room frame to the estimator's frame, `EskfCore::updateUwbPosition()` corrects. It assumes the craft was put down with its nose along the room's +X axis, before every takeoff, because yaw 0 of the estimator is set at every return to IDLE_GROUND. Invariants: one more input of the estimator; control laws, setpoint sources and the state machine are unchanged (INV-1, 2, 4, 5 unaffected; INV-3: conversion and correction handle facts and take no flight decision). Design, defaults and open points: `docs/plans/uwb-positioning.md`. Host tests `test_uwb_position` and `test_uwb_solver`, SILS `uwb_*`.
+
+UwbTask on the craft (stage 2) is **record only**: it publishes `uwb_measurement`, not `sensor_uwb`. The estimator, the control laws and the state machine get no new input, so INV-1 to 5 are unaffected.
 
 ### Histogram merge of the downward and front ToF (off, user's decision 2026-11-23)
 

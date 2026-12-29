@@ -1,6 +1,6 @@
 # UWB 測位による位置補正の計画
 
-状態: **実装中**（段階 1 = コードと SILS まで。実機では未確認）。作成 2026-12-28、最終更新 2026-12-28。
+状態: **実装中**（段階 1 = コードと SILS まで。実機では未確認）。作成 2026-12-28、最終更新 2026-12-29。
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
@@ -28,12 +28,38 @@ POS_HOLD の水平位置は、オプティカルフローの速度を積分し�
 | 段階 | 内容 | 合格の条件 | 状態 |
 |------|------|-----------|------|
 | 1 | 取り込みの経路・位置合わせ・位置の補正・SILS の模擬 | 無効のとき既存の試験の結果が変わらない。遅れ・途切れ・外れ値・方位ずれの試験に合格 | 実装済み |
-| 2 | 機体に UWB モジュールのドライバとタスクを載せ、位置を記録する（制御には使わない） | 400 Hz のループの周期と空き RAM に問題がない | 未着手 |
+| 2 | 機体に UWB モジュールのドライバとタスクを載せ、位置を記録する（制御には使わない） | 400 Hz のループの周期と空き RAM に問題がない | コードは実装済み、実機では未確認 |
 | 3 | 飛行中に記録し、オフラインで精度を調べる | 測位値の誤差と遅れがわかり、既定値を選べる | 未着手 |
 | 4 | 飛行中に補正する | 定点保持の誤差が小さくなり、途切れても安定 | 未着手 |
 | 5 | 距離ごとの取り込み・部屋座標での経路の飛行 | 別に決める | 未着手 |
 
-段階 1 にはドライバがない。実機で `CONFIG_SF_ENABLE_UWB=y` にしても、`sensor_uwb` を発行するものがないので、飛行は変わらない。
+### 段階 2 の作り（記録専用）
+
+UwbTask がアンカーと 1 台ずつ測距し、位置を計算して、トピック `uwb_measurement` に発行する。推定器が読む `sensor_uwb` には発行しない。だから `CONFIG_SF_ENABLE_UWB=y` のビルドで `eskf.use_uwb=1` にしても、実機で測った位置が推定や制御に届くことはない。両者をつなぐのは段階 4 である。
+
+| 項目 | 内容 |
+|------|------|
+| ドライバ | `sf_hal_uwb`。測位ライブラリ m5stamp_uwb_localizer の、タグに要る部分だけを同梱（`vendor/m5stamp_uwb_localizer/VERSION.md` に版とライセンス）。無線チップのドライバは Qorvo 製の IC と共に使う場合に限り利用できる |
+| 接続 | StampS3A の背面 12 ピン FPC コネクタ。IMU とは別の SPI バス（SPI3）なので、IMU の読み出しは待たされない |
+| タスク | コア 0、優先度 11（飛行に関わる全タスクより下）、スタック 8 KB。400 Hz の 2 タスクはコア 1 で動く |
+| 測距 | DS-TWR（2 往復の測距）。応答がなければ 2 ms 待って 2 回まで再試行する。1 周はアンカー 1 台あたり約 9 ms |
+| 位置 | 1 周の距離の最小二乗（ライブラリの Lv2）。3 台のとき、または全アンカーが同じ平面にあるときは、z を `uwb.fixed_height` に固定して x・y だけを解く。2 台以下なら距離だけを記録する |
+| 記録 | Data Stream のエントリ 0x53 → フライトログのストリーム `uwb`（アンカーごとの距離も残すので、後から解き直せる） |
+| 表示 | CLI の `uwb`（アンカーごとの応答の割合・距離・位置・測距の時間・ソルバの時間・スタックの残り） |
+| モジュールが無いとき | 警告を 1 行ログに出してタスクを終える。飛行は変わらない |
+
+RAM の増加の見積もりは合計約 15 KB である。内訳は、タスクのスタック 8 KB、ドライバのオブジェクト約 3 KB、転送バッファ 1 KB、固定の領域など約 3 KB（ESP32 用ビルドの結果とソースからの計算で、実機では未測定）。起動ログの `free RAM ... before, ... after the start` で実測できる。
+
+### 段階 2 の実機での手順
+
+パラメータは起動時に 1 回だけ読む。設定したら `param save` のあと再起動する。
+
+1. 初めて電源を入れる前に、変換基板のコネクタ J1 の 3V3 と GND が、モジュール側の 2 番ピンと 1 番ピンに正しくつながっていることをテスタで確かめる（測位ライブラリのリポジトリの `hardware/stampfly_uwb_adapter/README.md`）
+2. `firmware/vehicle` で `idf.py -B build/uwb -DSDKCONFIG=build/uwb/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.uwb" build flash monitor` を実行し、UWB 入りのファームをビルドして書き込む。通常のビルドとは別のフォルダに作られ、通常のビルドには UWB は入らない
+3. アンカーを設定しないまま起動し、CLI の `uwb` が `radio 0xdeca0314 answers` を出すことを確かめる
+4. アンカーの数と位置を設定する。例: `param set uwb.anchor.count 4`、`param set uwb.anchor1.addr 2`、`param set uwb.anchor1.x 0`（`y`・`z` も同様）。アンカーから引く長さ（アンテナ遅延）は `uwb.anchor1.delay`
+5. 再起動し、`uwb` で距離と位置を、`status` でループの周期と空き RAM を、`stack` でスタックの残りを見る。UWB なしのビルドの値と比べる
+6. `sf log wifi` で記録し、ストリーム `uwb` を調べる
 
 ## 3. 部屋座標・方位・原点
 
@@ -91,9 +117,10 @@ SILS のオプティカルフローは実機より誤差が小さく、UWB の�
 ## 6. 残っている課題
 
 - **方位の誤りの検出（段階 4 の前に要る）:** 機首を 90 度違う向きに置くと発散する。今は運用の決まりだけで防いでいる。補正と逆に動き続けることを見つけて補正を止める仕組みを検討する
-- 400 Hz のループでの処理時間は未測定。段階 2 で測る（工程別の計測では、今は `rest` に入る）
-- 測位値のログ（Data Stream）と CLI での表示は段階 2 で加える。段階 1 の手がかりはシリアルのログ（`UWB fixes arriving`・`UWB fixes stopped`・`UWB origin learned`・`UWB re-acquisition`）
-- アンテナ遅延の校正、実機の空き RAM（UWB モジュールのタスクのスタックなど）
+- 400 Hz のループの周期と空き RAM への影響は、実機で未測定（2 章の手順 5）。推定器の補正の処理時間は段階 4 で測る（工程別の計測では、今は `rest` に入る）
+- アンカーの高さがそろっていると z が決まらず、`uwb.fixed_height` と実際の高さの差が x・y の誤差になる。飛行中の記録では、高さの違うアンカーを置くか、記録した距離から ToF の高さを使って解き直す
+- 推定器への取り込み（段階 1 の経路）の手がかりはシリアルのログ（`UWB fixes arriving`・`UWB fixes stopped`・`UWB origin learned`・`UWB re-acquisition`）
+- アンテナ遅延の校正
 
 ---
 
@@ -101,7 +128,7 @@ SILS のオプティカルフローは実機より誤差が小さく、UWB の�
 
 # Plan: position correction with UWB positioning
 
-Status: **in implementation** (stage 1: code and SILS only; not verified on hardware). Created 2026-12-28, last updated 2026-12-28.
+Status: **in implementation** (stage 1: code and SILS only; not verified on hardware). Created 2026-12-28, last updated 2026-12-29.
 
 ## 1. Overview
 
@@ -127,12 +154,38 @@ The horizontal position of POS_HOLD is the integral of the optical-flow velocity
 | Stage | Content | Pass criteria | Status |
 |-------|---------|---------------|--------|
 | 1 | Consumption path, frame alignment, position correction, simulation in SILS | Existing test results unchanged when off; tests with delay, dropout, outliers and heading offset pass | Implemented |
-| 2 | Driver and task of the UWB module on the craft; positions recorded, not used | No problem with the 400 Hz loop period and the free RAM | Not started |
+| 2 | Driver and task of the UWB module on the craft; positions recorded, not used | No problem with the 400 Hz loop period and the free RAM | Code implemented, not verified on hardware |
 | 3 | Record in flight, study the accuracy offline | Error and delay of the fixes known, defaults can be chosen | Not started |
 | 4 | Correct in flight | Smaller hold error, stable through dropouts | Not started |
 | 5 | Range-by-range fusion, paths in room coordinates | To be decided | Not started |
 
-Stage 1 has no driver. On the real craft nothing publishes `sensor_uwb`, so `CONFIG_SF_ENABLE_UWB=y` does not change the flight.
+### How Stage 2 Is Built (Record Only)
+
+UwbTask ranges with the anchors one by one, computes a position and publishes it on the topic `uwb_measurement`. It does not publish `sensor_uwb`, the topic the estimator reads. So even in a build with `CONFIG_SF_ENABLE_UWB=y` and with `eskf.use_uwb=1`, a position measured on the craft cannot reach the estimator or the control. Connecting the two is stage 4.
+
+| Item | Content |
+|------|---------|
+| Driver | `sf_hal_uwb`, with the tag part of the library m5stamp_uwb_localizer (version and licenses in `vendor/m5stamp_uwb_localizer/VERSION.md`). The radio chip driver may be used only with an IC made by Qorvo |
+| Connection | The 12-pin FPC connector at the back of the StampS3A. It is a separate SPI bus (SPI3), so the IMU read never waits for it |
+| Task | Core 0, priority 11 (below every flight task), stack 8 KB. The two 400 Hz tasks run on core 1 |
+| Ranging | DS-TWR (double-sided two-way ranging). Without an answer it waits 2 ms and retries up to twice. One cycle takes about 9 ms per anchor |
+| Position | Least squares on the distances of one cycle (the library's Lv2). With 3 anchors, or with all anchors in one plane, z is fixed to `uwb.fixed_height` and only x and y are solved. With 2 anchors or fewer only the distances are recorded |
+| Record | Data Stream entry 0x53, flight-log stream `uwb` (with the distance to each anchor, so a position can be solved again later) |
+| Display | CLI `uwb` (answer rate and distance per anchor, position, ranging time, solver time, free stack) |
+| Without the module | One warning in the log and the task ends; the flight does not change |
+
+The RAM increase is estimated at about 15 KB in total: 8 KB task stack, about 3 KB driver objects, 1 KB transfer buffers and about 3 KB of static data and the like (from the ESP32 build and the source, not measured on the craft). The boot log line `free RAM ... before, ... after the start` shows the measured value.
+
+### Stage 2 Procedure on the Craft
+
+The parameters are read once at boot: `param save` and reboot after setting them.
+
+1. Before the first power-on, check with a tester that 3V3 and GND of connector J1 on the adapter board reach pins 2 and 1 of the module (`hardware/stampfly_uwb_adapter/README.md` in the library's repository)
+2. In `firmware/vehicle`, run `idf.py -B build/uwb -DSDKCONFIG=build/uwb/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.uwb" build flash monitor` to build and flash the firmware with UWB. It is built in its own folder; the normal build does not contain UWB
+3. Boot without configured anchors and check that the CLI command `uwb` prints `radio 0xdeca0314 answers`
+4. Set the number and places of the anchors, e.g. `param set uwb.anchor.count 4`, `param set uwb.anchor1.addr 2`, `param set uwb.anchor1.x 0` (and `y`, `z`). The length to subtract for an anchor (antenna delay) is `uwb.anchor1.delay`
+5. Reboot. Read distances and position with `uwb`, loop period and free RAM with `status`, free stack with `stack`, and compare with a build without UWB
+6. Record with `sf log wifi` and study the stream `uwb`
 
 ## 3. Room Frame, Heading and Origin
 
@@ -190,6 +243,7 @@ The simulated optical flow has smaller errors than the real one, so the differen
 ## 6. Open Points
 
 - **Detecting a wrong heading (needed before stage 4):** the hold diverges when the nose is put down 90 deg off. Today only the operating rule prevents it. A check that stops the correction when the craft keeps moving against it is to be studied
-- The time used in the 400 Hz loop has not been measured; stage 2 will (in the per-step timing it is counted in `rest` for now)
-- Logging of the fixes (Data Stream) and a CLI display come with stage 2. In stage 1 the serial log shows `UWB fixes arriving`, `UWB fixes stopped`, `UWB origin learned` and `UWB re-acquisition`
-- Antenna delay calibration, and free RAM on the craft (e.g. the stack of the UWB module's task)
+- The effect on the 400 Hz loop period and the free RAM has not been measured on the craft (step 5 of the procedure in section 2). The time of the correction in the estimator is measured in stage 4 (in the per-step timing it is counted in `rest` for now)
+- With all anchors at one height z is not determined, and the difference between `uwb.fixed_height` and the real height becomes an error in x and y. For records in flight, place the anchors at different heights, or solve again from the recorded distances with the ToF height
+- For the path into the estimator (stage 1) the serial log shows `UWB fixes arriving`, `UWB fixes stopped`, `UWB origin learned` and `UWB re-acquisition`
+- Antenna delay calibration

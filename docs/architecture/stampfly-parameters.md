@@ -491,6 +491,8 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 | `eskf.gate.flow_squal` | 10 | オプティカルフロー品質（SQUAL）最小閾値 |
 | `eskf.gate.uwb_innov` | 0.5 m | UWB 測位値の距離の判定（`CONFIG_SF_ENABLE_UWB` のビルドだけ。暫定値） |
 | `eskf.gate.uwb_step` | 0.02 m | UWB 測位値 1 つで位置を動かす量の上限（同上） |
+| `uwb.anchor.count` | 0 | 機体で測る UWB アンカーの数（0〜8。0 は測らない）。記録専用。起動時だけ読む。アンカー N（1〜8）ごとに `uwb.anchorN.addr`（無線のアドレス、既定 N+1）・`.x`・`.y`・`.z`（部屋座標 [m]）・`.delay`（距離から引く長さ [m]） |
+| `uwb.fixed_height` | 0 m | アンカーから z が決まらないときに使う高さ（部屋座標。同上） |
 | `eskf.att.chi2_gate` | 7.81 | 加速度ベース姿勢更新専用のχ²閾値（自由度3、旧ACCEL_ATT閾値を継承） |
 | `eskf.att.k_adaptive` | 10.0 | 加速度ベース姿勢の適応ゲイン |
 | `eskf.att.corr_clamp` | 0.05 rad | 加速度ベース姿勢補正クランプ |
@@ -1000,6 +1002,8 @@ Redesigned from the earlier scheme of one chi-squared threshold per observation 
 | `eskf.gate.flow_squal` | 10 | Optical-flow quality (SQUAL) minimum threshold |
 | `eskf.gate.uwb_innov` | 0.5 m | Distance gate of the UWB fixes (only in a build with `CONFIG_SF_ENABLE_UWB`; provisional) |
 | `eskf.gate.uwb_step` | 0.02 m | Largest move of the position by one UWB fix (same) |
+| `uwb.anchor.count` | 0 | Number of UWB anchors the craft ranges with (0 to 8; 0 = no ranging). Record only, read at boot. For each anchor N (1 to 8): `uwb.anchorN.addr` (radio address, default N+1), `.x`, `.y`, `.z` (room frame [m]) and `.delay` (length subtracted from the distance [m]) |
+| `uwb.fixed_height` | 0 m | Height used when the anchors do not determine z (room frame; same) |
 | `eskf.att.chi2_gate` | 7.81 | Chi-squared threshold specific to the accel-based attitude update (3 DoF; carried over from the old ACCEL_ATT threshold) |
 | `eskf.att.k_adaptive` | 10.0 | Adaptive gain for accel-based attitude |
 | `eskf.att.corr_clamp` | 0.05 rad | Accel-based attitude correction clamp |

@@ -375,6 +375,7 @@ TAB で補完。
 | `emergency` | — | どの armed の状態でも即モータ停止（自動着陸にしない）。`ok: motors stopped (state FLYING -> IDLE_GROUND)` |
 | `mode` | `[stabilize\|acro]` | 飛行モードを選ぶ。引数なしは現在のモードを表示。**選べるのは `stabilize` と `acro` だけ**（ALT_HOLD・POS_HOLD は CLI から選べない）。送信機のモード調停と同じ `requestModeChange` を通る: 地上・ARMED_GROUND・FLYING で受理、TAKEOFF・LANDING・FLIP などでは拒否。**ARM 前の地上（IDLE_GROUND）では、送信機の電文が 1 度でも届いていれば、送信機のスイッチ位置に合わせ直されるので指定が戻ることがある**（`changed, then put back to ... by the transmitter's switch position`）。電文が 1 度も届いていなければ指定は残る。ARM 後は次のスイッチ操作まで残る。DISARM で地上に戻ると STABILIZE に戻る |
 | `magcal` | `[start\|stop\|status\|save\|clear]` | 地磁気のハード/ソフトアイアン校正（下記手順）|
+| `uwb` | — | UWB モジュールが測った距離・位置・測距とソルバの時間を表示（記録専用。`CONFIG_SF_ENABLE_UWB` のビルドにだけある。`docs/plans/uwb-positioning.md`） |
 | `stack` | — | 全タスクのスタック使用量の表（単位はバイト）。**disarmed 限定**: ARM 中は `refused: stack scan briefly holds the scheduler — land/disarm first` で拒否する（名前でタスクを引くときスケジューラを短く止め、400 Hz のループを遅らせうるため）。読み方は下の「スタック使用量の見方」 |
 | `reboot` | — | 再起動。**disarmed 限定**: ARM 中は `refused: reboot stops the motors — land/disarm first` で拒否する（再起動はモータを即座に止めるため。`param save` の ARM 中の拒否と同じ形）|
 
@@ -756,6 +757,7 @@ completes.
 | `emergency` | — | Stop the motors at once in every armed state (no auto-landing): `ok: motors stopped (state FLYING -> IDLE_GROUND)` |
 | `mode` | `[stabilize\|acro]` | Select the flight mode; no argument shows the current one. **Only `stabilize` and `acro` can be selected** (ALT_HOLD / POS_HOLD cannot from the CLI). It goes through the `requestModeChange` the transmitter's mode arbitration uses: accepted in IDLE_GROUND, ARMED_GROUND and FLYING, refused in TAKEOFF, LANDING, FLIP ... **On the ground before ARM (IDLE_GROUND), once a transmitter packet has arrived, the transmitter's switch position is re-applied, so the choice may be put back** (`changed, then put back to ... by the transmitter's switch position`); when no packet has ever arrived the choice stays. After ARM it stays until the next switch edge. Returning to the ground by DISARM resets the mode to STABILIZE |
 | `magcal` | `[start\|stop\|status\|save\|clear]` | Magnetometer hard/soft-iron calibration: `start` → rotate the craft in all orientations (figure-8, ~100+ samples) → `stop` (sphere fit) → `save` (NVS). Yaw aiding engages at the next boot; enable fusion with `param set eskf.use_mag 1`. Uncalibrated mag is automatically kept OUT of the fusion |
+| `uwb` | — | Show the distances and the position measured by the UWB module, and the ranging and solver times (record only; exists only in a build with `CONFIG_SF_ENABLE_UWB`; `docs/plans/uwb-positioning.md`) |
 | `stack` | — | Table of the stack usage of every task (units: bytes). **DISARMED only**: while armed it is refused with `refused: stack scan briefly holds the scheduler — land/disarm first` (looking a task up by name holds the scheduler briefly, which could delay the 400 Hz loop). See "Reading the stack usage" below |
 | `reboot` | — | Restart the flight controller. **DISARMED only**: while armed it is refused with `refused: reboot stops the motors — land/disarm first` (the restart stops the motors at once; the same form as the refusal of `param save` while armed) |
 

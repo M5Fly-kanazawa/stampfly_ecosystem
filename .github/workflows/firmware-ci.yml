@@ -75,13 +75,24 @@ jobs:
           if-no-files-found: warn
 
   esp32-build:
-    name: ESP32 build (${{ matrix.target }})
+    name: ESP32 build (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        target: [vehicle, controller]
+        include:
+          - name: vehicle
+            target: vehicle
+            options: ""
+          - name: controller
+            target: controller
+            options: ""
+          # The optional UWB driver is off by default, so only this build compiles it for the ESP32.
+          # 任意の UWB ドライバは既定で無効なので、ESP32 用にコンパイルするのはこのビルドだけ。
+          - name: vehicle with UWB
+            target: vehicle
+            options: -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.uwb"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -90,9 +101,9 @@ jobs:
       # means the release build would compile too.
       # release.yml と同じ ESP-IDF の版と仕組みを使う。ここが通れば、リリースの
       # ビルドもコンパイルは通る。
-      - name: Build firmware/${{ matrix.target }}
+      - name: Build firmware/${{ matrix.target }} (${{ matrix.name }})
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.5.2
           target: esp32s3
-          command: cd firmware/${{ matrix.target }} && idf.py build
+          command: cd firmware/${{ matrix.target }} && idf.py ${{ matrix.options }} build
