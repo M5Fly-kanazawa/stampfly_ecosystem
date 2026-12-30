@@ -9,6 +9,10 @@ and the map is drawn again from the corrected path: every wall moves at once.
 もう 1 回転したとき、2 回の見え方を比べる。その差が、間にたまったずれである。ずれを、その間に飛んだ
 経路全体へ割り振り、直した経路で地図を描き直す。全ての壁が一度に動く。
 
+Between loops, the last few seconds are compared with the walls seen just before them, which slows
+the drift down (tracking).
+ループの間は、直近の数秒を、その直前に見た壁と比べて、ずれの増え方を抑える（追跡）。
+
 @design docs/plans/tof-slam.md  [--]
 """
 
@@ -42,16 +46,31 @@ class LoopConfig:
     # Growth of the firmware's drift, per square root of a second. / ファームのずれの増え方、√秒あたり。
     drift_position: float = 0.02   # [m]
     drift_yaw: float = 0.004       # [rad]
-    # A turn is compared with earlier turns this near and at least this long ago.
-    # 比べる相手: この距離より近く、この時間より前の 1 回転。
-    search_radius: float = 1.2     # [m]
+    # A turn is compared when an earlier one was made this near and at least this long ago.
+    # この距離より近く、この時間より前に 1 回転していれば、比べる。
+    search_radius: float = 1.6     # [m]
     minimum_age: float = 25.0      # [s]
-    window: float = 0.8            # offsets tried in x and y, each way [m] / 試す位置のずれの幅
-    window_yaw: float = 0.18       # [rad]
+    window: float = 1.0            # offsets tried in x and y, each way [m] / 試す位置のずれの幅
+    window_yaw: float = 0.36       # [rad]; a gyro bias of 0.1 deg/s turns the map this far in 3 minutes / ジャイロの偏り 0.1 deg/s の 3 分ぶん
+    # Between loops the last few seconds are compared with a small map of the last half minute or so, and
+    # the present pose is moved as far as they agree on. Older places are left to loop closure, where a
+    # full turn shows more: comparing with a map that has drifted would pull the pose the wrong way.
+    # ループの間も、直近の数秒を、直前の数十秒で描いた小さな地図と比べ、分かる分だけ今の位置を直す。もっと
+    # 古い場所は、1 回転で多くを見るループクローズに任せる: ずれた地図と比べると誤った側へ引かれるため。
+    track_every: int = 3           # nodes between comparisons (3 s) / 比べる間隔（節点の数）
+    track_samples: int = 180       # sensor periods compared (6 s) / 比べる周期数
+    submap_every: int = 600        # sensor periods; a small map covers one to two of these / 小さな地図を始める間隔
+    track_window: float = 0.3      # [m]
+    track_yaw: float = 0.08        # [rad]
+    minimum_track_score: float = 0.55
+    track_shrink: float = 0.3      # a direction is corrected when its variance falls below this share / 分散がこの割合未満に減る向きだけ直す
+    track_drift: tuple = (0.03, 0.03, 0.006)   # expected growth of the error per sqrt(s) / √秒あたりの誤差の増え方
     # A loop is closed only when the match is good AND points to one place.
     # 一致が良く、かつ場所が 1 つに決まるときだけループを閉じる。
-    minimum_score: float = 0.55
-    maximum_spread: float = 0.10   # [m]
+    minimum_score: float = 0.6
+    minimum_certainty: float = 0.93
+    loop_drift: tuple = (0.04, 0.04, 0.014)    # expected drift per sqrt(s) / √秒あたりに見込むずれ
+    reference_gap: int = 900       # sensor periods left out of the earlier map (30 s) / 前の地図に入れない直近の周期数
 
 
 @dataclass
@@ -64,7 +83,7 @@ class Loop:
     measured: np.ndarray           # pose of `now` seen from `then` / then から見た now の姿勢
     information: np.ndarray
     score: float
-    spread: float
+    certainty: float
     shift: float = 0.0             # correction of the present position [m] / 今の位置の修正量
     turn: float = 0.0              # correction of the present heading [rad] / 今の向きの修正量
 
@@ -75,6 +94,8 @@ class LoopSlam:
     def __init__(self, bounds: tuple, map_config: MapConfig = MapConfig(), config: LoopConfig = LoopConfig()):
         self.config, self.map_config, self.bounds = config, map_config, bounds
         self.map = GridMap(bounds, map_config)
+        self._submaps: list = []             # [first sample, GridMap], the older first / 小さな地図。古い方が先
+        self._uncertain = np.zeros((3, 3))           # of the pose since the last comparison / 前に比べてからの位置の不確かさ
         self.loops: list[Loop] = []
         self.last_correction = None          # (node times, poses before, poses after)
         self._times: list[float] = []
@@ -102,9 +123,58 @@ class LoopSlam:
         self._readings.append(reading if mapping else math.nan)
         if k % self.config.node_every == 0:
             self._nodes.append(np.array(odometry, float) if k == 0 else compose(self.pose, self._moved(k - 1, k)))
+            if mapping and len(self._nodes) % self.config.track_every == 0:
+                self._track(k)
         self.pose = self._corrected(k)
+        old = k - self.config.track_samples              # the last few seconds stay out / 直近の数秒は入れない
+        if old >= 0:
+            if old % self.config.submap_every == 0:
+                self._submaps = self._submaps[-1:] + [(old, GridMap(self.bounds, self.map_config))]
+            for _, submap in self._submaps:
+                submap.write(self._corrected(old), self._readings[old])
         if mapping:
             self.map.write(self.pose, reading)
+
+    def _track(self, k: int) -> None:
+        """Compare the last seconds with the small map before them. In a plain corridor the walls fix the sideways
+        position and the heading but not the distance along it: the covariance keeps them apart.
+        直近の数秒を、その前の小さな地図と比べる。まっすぐな廊下では、壁から横位置と向きは決まるが、進んだ距離は
+        決まらない。どの向きが決まるかは共分散が表す。"""
+        cfg = self.config
+        seconds = cfg.track_every * cfg.node_every * 0.033
+        self._uncertain = self._uncertain + np.diag(np.square(cfg.track_drift)) * seconds
+        first = max(0, k - cfg.track_samples)
+        samples = self._usable(np.arange(first, k, 2))
+        if len(samples) < 40 or not self._submaps:
+            return
+        poses = self._corrected(samples)
+        offset, covariance, score, _ = match(self._submaps[0][1], poses, self._distances(samples), cfg.track_window, cfg.track_yaw,
+                                          prior=self._uncertain)
+        if score < cfg.minimum_track_score:
+            return
+        offset, covariance = self._determined(offset, covariance)
+        centre = np.array([*poses[:, :2].mean(axis=0), 0.0])
+        for n in range(first // cfg.node_every + 1, len(self._nodes)):
+            self._nodes[n] = compose(centre + offset, compose(inverse(centre), self._nodes[n]))
+        self._uncertain = covariance
+
+    def _determined(self, offset: np.ndarray, covariance: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Keep only the directions in which the comparison made the position much more certain. Along a
+        corridor the readings fit almost anywhere, and following their slight preference would add error.
+        比較で確かさが大きく増した向きだけを残す。廊下に沿った向きではどこでもほぼ同じように合うので、
+        わずかな差に従うと、かえってずれが増える。"""
+        root = np.linalg.cholesky(self._uncertain)
+        shrink, axes = np.linalg.eigh(np.linalg.inv(root) @ covariance @ np.linalg.inv(root).T)
+        kept = shrink < self.config.track_shrink
+        offset = root @ axes @ (kept * (axes.T @ np.linalg.inv(root) @ offset))
+        return offset, root @ axes @ np.diag(np.where(kept, shrink, 1.0)) @ axes.T @ root.T
+
+    def _usable(self, samples: np.ndarray) -> np.ndarray:
+        """Without the samples that were not mapped (NaN). / 地図に使わなかった標本（NaN）を除く。"""
+        return np.array([k for k in samples if self._readings[k] is None or not math.isnan(self._readings[k])], dtype=int)
+
+    def _distances(self, samples: np.ndarray) -> np.ndarray:
+        return np.array([math.nan if self._readings[k] is None else self._readings[k] for k in samples])
 
     def pose_at(self, t: float) -> np.ndarray:
         """Where the craft was at time t, as corrected so far. / 時刻 t の位置。これまでの補正を含む。"""
@@ -118,13 +188,11 @@ class LoopSlam:
         1 回転を終えたことを伝える。前に来た場所と分かればループを閉じる。"""
         first, last = np.searchsorted(self._times, [start, end])
         middle = (first + last) // 2
-        found = [m for turn in self._turns if (m := self._compare(turn, (first, last, middle))) is not None]
+        loop = self._compare((first, last, middle))
         self._turns.append((first, last, middle))
-        if not found:
-            return None
-        loop = max(found, key=lambda m: m.score)
-        self.loops.extend(found)
-        self._correct(loop)
+        if loop is not None:
+            self.loops.append(loop)
+            self._correct(loop)
         return loop
 
     # -- the path / 経路 ---------------------------------------------------------
@@ -141,35 +209,37 @@ class LoopSlam:
         return compose(inverse(self._odometry[i]), self._odometry[j])
 
     # -- recognising a place / 場所を見分ける ----------------------------------------
-    def _compare(self, earlier: tuple, now: tuple) -> Loop | None:
+    def _compare(self, now: tuple) -> Loop | None:
+        """Compare a turn with the map of everything seen up to half a minute before it.
+        1 回転を、その 30 秒前までに見た全てで描いた地図と比べる。"""
         cfg, every = self.config, self.config.node_every
-        node_then, node_now = earlier[2] // every, now[2] // every
-        then, here = self._nodes[node_then], self._nodes[node_now]
-        age = self._times[now[2]] - self._times[earlier[2]]
-        if age < cfg.minimum_age or math.hypot(*(then - here)[:2]) > cfg.search_radius:
+        node_now = now[2] // every
+        here = self._nodes[node_now]
+        away = lambda turn: math.hypot(*(self._nodes[turn[2] // every] - here)[:2])
+        old = [turn for turn in self._turns if self._times[now[2]] - self._times[turn[2]] >= cfg.minimum_age]
+        if not old or away(min(old, key=away)) > cfg.search_radius:
             return None
-        # The place as seen then: the turn and a few seconds around it / 前に見た様子: 1 回転とその前後の数秒
-        lead = self.LEAD
-        samples = np.arange(max(0, earlier[0] - 180), min(earlier[1] + 240, now[0] - lead))
+        earlier = min(old, key=away)
+        node_then = earlier[2] // every
+        then, age = self._nodes[node_then], self._times[now[2]] - self._times[earlier[2]]
         reference = GridMap(self.bounds, self.map_config)
+        samples = np.arange(0, max(earlier[1], now[0] - cfg.reference_gap))
         for pose, k in zip(self._corrected(samples), samples):
             reference.write(pose, self._readings[k])
         # As seen now, with the approach: other viewpoints make the match less ambiguous
         # 今の様子。着く直前の数秒も使う: 違う位置からの読みがあると、一致する場所が 1 つに決まりやすい
-        samples = np.arange(now[0] - lead, now[1], 2)
-        samples = np.array([k for k in samples if self._readings[k] is None or not math.isnan(self._readings[k])])
-        readings = np.array([math.nan if self._readings[k] is None else self._readings[k] for k in samples])
+        samples = self._usable(np.arange(max(0, now[0] - self.LEAD), now[1], 2))
         poses = self._corrected(samples)
-        offset, covariance, score = match(reference, poses, readings, cfg.window, cfg.window_yaw)
-        spread = math.sqrt(np.linalg.eigvalsh(covariance[:2, :2])[-1])
-        if score < cfg.minimum_score or spread > cfg.maximum_spread:
+        prior = np.diag(np.square(cfg.loop_drift) * age + np.square([0.05, 0.05, 0.02]))
+        offset, covariance, score, certainty = match(reference, poses, self._distances(samples), cfg.window, cfg.window_yaw, prior)
+        if score < cfg.minimum_score or certainty < cfg.minimum_certainty:
             return None
         centre = np.array([*poses[:, :2].mean(axis=0), 0.0])
         moved = compose(centre + offset, compose(inverse(centre), here))
         c, s = math.cos(then[2]), math.sin(then[2])
         rotate = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
         return Loop(self._times[-1], self._times[earlier[2]], node_now, node_then, compose(inverse(then), moved),
-                    np.linalg.inv(rotate @ covariance @ rotate.T), score, spread)
+                    np.linalg.inv(rotate @ covariance @ rotate.T), score, certainty)
 
     # -- spreading the correction / 補正を割り振る -----------------------------------
     def _correct(self, loop: Loop) -> None:
@@ -181,17 +251,23 @@ class LoopSlam:
         loop.shift = float(np.hypot(*(self.pose - old_pose)[:2]))
         loop.turn = float(wrap(self.pose[2] - old_pose[2]))
         self.last_correction = (np.array(self._times)[::self.config.node_every], before, after)
+        self._uncertain = np.diag([0.05 ** 2, 0.05 ** 2, 0.02 ** 2])
         self.map = GridMap(self.bounds, self.map_config)
-        for pose, reading in zip(self.trajectory(), self._readings):
+        self._submaps = [(start, GridMap(self.bounds, self.map_config)) for start, _ in self._submaps]
+        recent = len(self._times) - self.config.track_samples
+        for k, (pose, reading) in enumerate(zip(self.trajectory(), self._readings)):
             self.map.write(pose, reading)
+            for start, submap in self._submaps:
+                if start <= k < recent:
+                    submap.write(pose, reading)
 
     def _optimize(self, nodes: np.ndarray, iterations: int = 6) -> np.ndarray:
-        """Gauss-Newton: the path that best agrees with the firmware's motion between nodes and
-        with every loop. / ガウス・ニュートン法: 節点間のファームの移動と、全てのループに最もよく合う経路。"""
+        """Gauss-Newton: the path that best agrees with the motion between nodes as tracked
+        so far and with every loop. / ガウス・ニュートン法: これまでに求めた節点間の移動と、全てのループに最もよく合う経路。"""
         cfg, every, n = self.config, self.config.node_every, len(nodes)
         seconds = every * 0.033
         motion = np.diag([1 / cfg.drift_position ** 2, 1 / cfg.drift_position ** 2, 1 / cfg.drift_yaw ** 2]) / seconds
-        edges = [(i, i + 1, self._moved(i * every, (i + 1) * every), motion) for i in range(n - 1)]
+        edges = [(i, i + 1, compose(inverse(nodes[i]), nodes[i + 1]), motion) for i in range(n - 1)]
         edges += [(loop.then, loop.now, loop.measured, loop.information) for loop in self.loops]
         x = nodes.copy()
         for _ in range(iterations):
@@ -216,12 +292,11 @@ class LoopSlam:
         return x
 
 
-def match(reference: GridMap, poses: np.ndarray, readings: np.ndarray, window: float, window_yaw: float,
-          weight: float = 0.12) -> tuple[np.ndarray, np.ndarray, float]:
+def likelihoods(reference: GridMap, poses: np.ndarray, readings: np.ndarray, window: float, window_yaw: float) -> tuple[np.ndarray, np.ndarray]:
     """Try every offset of `poses` (turned about their centre) and see how well the reference map
-    explains the readings; NaN = nothing in range. Returns mean offset, covariance, score 0..1.
+    explains the readings; NaN = nothing in range. Returns the offsets tried and their log-likelihoods.
     poses のずらし方を全て試し（中心まわりに回す）、参照の地図が読みをどれだけ説明するかを調べる。
-    NaN は範囲内に面なし。平均のずれ、共分散、0〜1 の点数を返す。"""
+    NaN は範囲内に面なし。試したずれと、その対数尤度を返す。"""
     cell, cells, cfg = reference.config.cell, reference.cells, reference.config
     centre = poses[:, :2].mean(axis=0)
     reach = int((np.hypot(*(poses[:, :2] - centre).T).max() + window + 0.15) / cell)
@@ -259,9 +334,25 @@ def match(reference: GridMap, poses: np.ndarray, readings: np.ndarray, window: f
         likelihood = np.where(missing, np.where(k & (e < cfg.max_range - 0.35), 0.3, 0.8),
                               np.where(k, hit, np.where(distance < unknown[i, j, h] - 0.12, 0.2, 0.45)))
         total[..., n] = np.log(likelihood).sum(axis=-1)
-    p = np.exp(weight * (total - total.max())).ravel()
-    p /= p.sum()
     tried = np.stack(np.meshgrid(offsets * cell, offsets * cell, yaws, indexing="ij"), axis=-1).reshape(-1, 3)
+    return tried, total.ravel()
+
+
+def match(reference: GridMap, poses: np.ndarray, readings: np.ndarray, window: float, window_yaw: float,
+          prior: np.ndarray, weight: float = 0.12) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """Best offset of `poses`: mean, covariance, score 0..1 and certainty 0..1. `prior` is the covariance
+    of the offset expected beforehand; `weight` allows for readings that are not independent. The
+    certainty is the share of the probability near the best offset: low when another place fits as well.
+    poses の最もよいずれ: 平均、共分散、点数 0〜1、確かさ 0〜1。prior は前もって見込むずれの共分散、
+    weight は読みどうしが独立でない分の割引。確かさは、最良のずれの近くにある確率の割合で、ほかの場所も
+    同じくらい合うときに低くなる。"""
+    tried, total = likelihoods(reference, poses, readings, window, window_yaw)
+    log_p = weight * total - 0.5 * np.einsum("ij,jk,ik->i", tried, np.linalg.inv(prior), tried)
+    p = np.exp(log_p - log_p.max())
+    p /= p.sum()
+    best = tried[log_p.argmax()]
+    near = np.hypot(*(tried - best)[:, :2].T) < 0.25
+    certainty = float(p[near].sum())
     mean = p @ tried
     covariance = (tried - mean).T @ ((tried - mean) * p[:, None]) + np.diag([0.02 ** 2, 0.02 ** 2, 0.01 ** 2])
-    return mean, covariance, math.exp(total.max() / len(readings))
+    return mean, covariance, math.exp(total[log_p.argmax()] / len(readings)), certainty

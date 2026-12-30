@@ -42,6 +42,25 @@ export function drawRadar(canvas, flight, t, closed) {
   g.fillStyle = color.ink; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx - 5, cy + 5); g.closePath(); g.fill();
 }
 
+// -- the real room, k pixels per metre / 実際の部屋。1 m あたり k 画素 -----------------------------------
+function drawRoom(g, { boxes, outline }, X, Y, k) {
+  g.beginPath(); for (const [xa, ya, xb, yb] of outline) { g.moveTo(X(ya), Y(xa)); g.lineTo(X(yb), Y(xb)); } g.stroke();
+  for (const b of boxes) {
+    if (b.kind === 'rock') continue;
+    if (b.kind === 'low') g.setLineDash([3, 3]);
+    g.save(); g.translate(X(b.y), Y(b.x)); g.rotate(b.yaw);
+    g.strokeRect(-b.size_y / 2 * k, -b.size_x / 2 * k, b.size_y * k, b.size_x * k); g.restore(); g.setLineDash([]);
+  }
+}
+
+// A small picture of a recorded flight: the room, the floor flown over / 記録 1 つの小さな図: 部屋と経路
+export function drawPlan(canvas, item) {
+  const [g, w, h] = begin(canvas), [x0, x1, y0, y1] = item.room_bounds, k = Math.min((w - 12) / (y1 - y0), (h - 12) / (x1 - x0));
+  const X = y => w / 2 + (y - (y0 + y1) / 2) * k, Y = x => h / 2 - (x - (x0 + x1) / 2) * k;
+  g.strokeStyle = color.truth; g.globalAlpha = 0.7; g.lineWidth = 1; drawRoom(g, item, X, Y, k); g.globalAlpha = 1;
+  g.strokeStyle = color.slam; g.lineWidth = 1.5; g.beginPath(); for (const [x, y] of item.path) g.lineTo(X(y), Y(x)); g.stroke();
+}
+
 // -- occupancy map, start heading up / 占有格子地図、起動時の機首が上 -----------------------------
 export function drawMap(canvas, flight, grid, t, key, closed = 0) {
   const [g, w, h] = begin(canvas); if (!w || !h) return;
@@ -62,11 +81,7 @@ export function drawMap(canvas, flight, grid, t, key, closed = 0) {
   const X = y => ox + (y - origin[1]) / cell * k, Y = x => oy + (nx - (x - origin[0]) / cell) * k;
   g.imageSmoothingEnabled = false; g.drawImage(image, ox, oy, ny * k, nx * k);
   g.strokeStyle = color.truth; g.globalAlpha = 0.55; g.lineWidth = 1;
-  for (const b of flight.header.boxes) {
-    if (b.kind === 'low') g.setLineDash([3, 3]);
-    g.save(); g.translate(X(b.y), Y(b.x)); g.rotate(b.yaw);
-    g.strokeRect(-b.size_y / 2 / cell * k, -b.size_x / 2 / cell * k, b.size_y / cell * k, b.size_x / cell * k); g.restore(); g.setLineDash([]);
-  }
+  drawRoom(g, flight.header, X, Y, k / cell);
   g.globalAlpha = 1;
   const n = flight.frameIndex(t);
   g.strokeStyle = key === 'slam' ? color.slam : color.raw; g.lineWidth = 1.5; g.beginPath();

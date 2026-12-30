@@ -16,6 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from simulator.slam.explorer import dilate  # noqa: E402
 from simulator.slam.front_tof import LONG_RANGE, FrontTof, FrontTofConfig  # noqa: E402
 from simulator.slam.grid_map import FREE, OCCUPIED, GridMap, wrap  # noqa: E402
 from simulator.slam.loop_slam import LoopSlam  # noqa: E402
@@ -23,7 +24,7 @@ from simulator.slam.mission import MapDelta  # noqa: E402
 from simulator.slam.server import PARTS, LiveFlight, export_site, make_server  # noqa: E402
 from simulator.slam.sils_link import parse_state  # noqa: E402
 from simulator.slam.terrain import TerrainMap  # noqa: E402
-from simulator.slam.world import Box, World  # noqa: E402
+from simulator.slam.world import Box, World, read_plan, room_names  # noqa: E402
 
 QUIET = FrontTofConfig(noise_base=0.0, noise_slope=0.0, dropout=0.0)
 
@@ -84,7 +85,7 @@ def fly_out_and_back(world_at_return: World, seed: int = 1) -> tuple:
 
 def test_closing_a_loop_corrects_the_whole_path():
     slam, loop, true, odometry = fly_out_and_back(square_room())
-    assert loop is not None and loop.spread < slam.config.maximum_spread
+    assert loop is not None and loop.certainty > slam.config.minimum_certainty
     start = slam.trajectory()[0]
     # The first pose is the origin of the map, so errors are counted from there / 誤差は最初の姿勢を基準に数える
     error = lambda path: np.hypot(*(np.asarray(path)[:, :2] - true[:, :2] - (start - true[0])[:2]).T)
@@ -98,9 +99,8 @@ def test_closing_a_loop_corrects_the_whole_path():
 
 def test_a_place_that_looks_different_is_not_taken_for_the_start():
     boxes = [Box("a", 0.3, -0.3, 0.1, 3.0, 0, 2.4), Box("b", -0.4, 0.2, 3.0, 0.1, 0, 2.4), Box("c", -0.4, -0.7, 3.0, 0.1, 0, 2.4)]
-    slam, loop, _, odometry = fly_out_and_back(World("other", "Other", boxes, 2.4, (-1.5, 1.5, -1.5, 1.5)))
+    slam, loop, _, _ = fly_out_and_back(World("other", "Other", boxes, 2.4, (-1.5, 1.5, -1.5, 1.5)))
     assert loop is None and not slam.loops
-    assert slam.pose == pytest.approx(odometry, abs=1e-6)
 
 
 def test_map_marks_wall_and_free_space():
@@ -172,11 +172,84 @@ def test_server_serves_page_live_records_and_nothing_else(tmp_path):
         server.server_close()
 
 
+def recording_in(folder: Path, name: str) -> Path:
+    path = folder / f"{name}.json"
+    path.write_text(json.dumps([
+        {"type": "header", "room": name, "title": name, "seed": 1, "about": "", "group": "standard",
+         "room_bounds": [0, 1, 0, 1], "boxes": [], "outline": []},
+        {"type": "frame", "slam": [0.1, 0.2, 0.3]},
+        {"type": "summary", "completed": True, "map_slam": {"coverage": 0.9}, "position_final_slam_m": 0.1, "loops": 1}]))
+    return path
+
+
+def test_recordings_are_listed_and_served(tmp_path):
+    first, second = recording_in(tmp_path, "one"), recording_in(tmp_path, "two")
+    server = make_server(0, recordings=[first, second])
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        index = json.loads(fetch(server, "flights.json"))
+        assert [entry["room"] for entry in index] == ["one", "two"]
+        assert fetch(server, index[1]["file"]) == second.read_bytes()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_export_is_complete(tmp_path):
-    recording = tmp_path / "flight.json"
-    recording.write_text("[]")
-    export_site(recording, tmp_path / "site")
+    export_site([recording_in(tmp_path, "one"), recording_in(tmp_path, "two")], tmp_path / "site")
     page = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     assert "app.js" in page and (tmp_path / "site" / "app.js").exists()
     assert (tmp_path / "site" / "vendor" / "three" / "addons").is_dir()
     assert set(json.loads((tmp_path / "site" / "meshes.json").read_text())) == set(PARTS)
+    for entry in json.loads((tmp_path / "site" / "flights.json").read_text(encoding="utf-8")):
+        assert (tmp_path / "site" / entry["file"]).exists()
+
+
+def test_plan_is_read_as_seen_from_above():
+    size, start, solids, edges = read_plan("""
+        ####
+        #..#
+        #S.#
+        ####""", 0.5)
+    assert size == (2.0, 2.0) and start == (0.75, 0.75)
+    assert sum(sx * sy for _, _, sx, sy in solids) == pytest.approx(12 * 0.25)
+    assert sum(abs(x2 - x1) + abs(y2 - y1) for x1, y1, x2, y2 in edges) == pytest.approx(4.0)
+
+
+@pytest.mark.parametrize("name", room_names())
+def test_every_room_can_be_flown(name):
+    """The take-off point is clear, and the craft can reach nearly all of the floor.
+    離陸地点が空いていて、床のほぼ全てに機体が行けること。"""
+    world, cell = World.load(name), 0.05
+    x0, x1, y0, y1 = world.bounds
+    xs, ys = np.arange(x0 + cell / 2, x1, cell), np.arange(y0 + cell / 2, y1, cell)
+    gx, gy = np.meshgrid(xs, ys, indexing="ij")
+    blocked = np.pad(~world.inside(gx, gy) | world.occupancy(xs, ys, 0.5), 1, constant_values=True)
+    room = ~dilate(blocked, 0.24 / cell)
+    todo, seen = [(int(-x0 / cell) + 1, int(-y0 / cell) + 1)], np.zeros_like(room)
+    assert room[todo[0]]
+    seen[todo[0]] = True
+    while todo:
+        i, j = todo.pop()
+        for k, m in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if room[k, m] and not seen[k, m]:
+                seen[k, m] = True
+                todo.append((k, m))
+    assert seen.sum() > 0.95 * room.sum()
+    assert world.about and world.title_ja and world.group in ("standard", "complex", "hard")
+
+
+def test_tracking_fixes_what_the_walls_show_and_no_more():
+    """In a plain corridor the sideways error is reduced; the distance along it cannot be known and is left alone.
+    まっすぐな廊下では横のずれは減る。進んだ距離のずれは分からないので、手を付けない。"""
+    corridor = World("corridor", "Corridor", [Box("a", 0, 0.75, 40, 0.1, 0, 2.4), Box("b", 0, -0.75, 40, 0.1, 0, 2.4)],
+                     2.4, (-20, 20, -0.7, 0.7))
+    slam, sensor = LoopSlam((-2, 8, -2, 2)), FrontTof(corridor, FrontTofConfig(), 1)
+    for k in range(1200):
+        t = k * 0.033
+        x, yaw = 0.12 * t, wrap(math.radians(80) * math.sin(1.2 * t))
+        reading = sensor.measure(np.array([x, 0.0, 0.5]), rotation(yaw))
+        slam.step(t, (x, 0.008 * t, yaw), reading)
+    assert abs(slam.pose[1]) < 0.75 * 0.008 * t
+    assert slam.pose[0] == pytest.approx(0.12 * t, abs=0.1)
+    assert not slam.loops

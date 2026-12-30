@@ -1,0 +1,17 @@
+# Office: desks in islands and low partitions. / オフィス: 島になった机と低い仕切り。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Office
+title_ja: 机の並ぶオフィス
+about: 同じ形の机の島が並ぶ。似た場所を取り違えないかを見る
+group: standard
+size: [5.6, 6.4]
+start: [0.7, 0.7]
+ceiling: 2.6
+boxes:
+  - {name: desks A, at: [2.20, 1.95], size: [1.40, 0.70], z: [0.0, 1.1], kind: furniture}
+  - {name: desks B, at: [2.20, 4.35], size: [1.40, 0.70], z: [0.0, 1.1], kind: furniture}
+  - {name: desks C, at: [4.40, 1.95], size: [0.90, 0.70], z: [0.0, 1.1], kind: furniture}
+  - {name: desks D, at: [4.40, 4.35], size: [0.90, 0.70], z: [0.0, 1.1], kind: furniture}
+  - {name: copier, at: [0.35, 3.20], size: [0.70, 0.70], z: [0.0, 1.0], kind: furniture}
+  - {name: cabinet, at: [2.60, 6.20], size: [1.60, 0.40], z: [0.0, 1.8], kind: furniture}

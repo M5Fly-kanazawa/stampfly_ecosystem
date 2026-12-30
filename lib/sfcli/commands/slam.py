@@ -9,9 +9,10 @@ running on a PC) through a furnished room, builds a map and returns to where it 
 
 Subcommands:
     run        - Fly one mission; the dashboard shows it as it happens
-    view       - Replay a recorded flight in the dashboard
-    evaluate   - Fly several random seeds and tabulate the errors
-    export     - Write the dashboard and one flight as a folder for any web server
+    rooms      - List the rooms and buildings
+    view       - Replay recorded flights in the dashboard, one room or several
+    evaluate   - Fly several random seeds, in one room or in all, and tabulate the errors
+    export     - Write the dashboard and recorded flights as a folder for any web server
 """
 
 import argparse
@@ -46,19 +47,23 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     _add_view_options(run)
     run.set_defaults(func=run_mission)
 
-    view = sub.add_parser("view", help="Replay a recorded flight")
-    view.add_argument("recording", type=Path, nargs="?", help="recording file (default: the newest in logs/slam)")
+    rooms = sub.add_parser("rooms", help="List the rooms and buildings")
+    rooms.set_defaults(func=run_rooms)
+
+    view = sub.add_parser("view", help="Replay recorded flights")
+    view.add_argument("recordings", type=Path, nargs="*", help="recording files (default: the newest of each room in logs/slam)")
     _add_view_options(view)
     view.set_defaults(func=run_view)
 
     evaluate = sub.add_parser("evaluate", help="Fly several seeds and tabulate the errors")
     _add_flight_options(evaluate)
+    evaluate.add_argument("--all-rooms", action="store_true", help="fly in every room instead of --room")
     evaluate.add_argument("--seeds", type=int, default=4, help="number of seeds, starting at 1 (default 4)")
     evaluate.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1), help="flights at a time")
     evaluate.set_defaults(func=run_evaluate)
 
-    export = sub.add_parser("export", help="Write dashboard + flight as a static folder")
-    export.add_argument("recording", type=Path)
+    export = sub.add_parser("export", help="Write dashboard + flights as a static folder")
+    export.add_argument("recordings", type=Path, nargs="+", help="recording files; the first is shown first")
     export.add_argument("folder", type=Path)
     export.set_defaults(func=run_export)
 
@@ -66,7 +71,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
 
 def _add_flight_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--room", default="apartment", help="room in simulator/slam/rooms (default apartment)")
+    parser.add_argument("--room", default="apartment", help="room, see `sf slam rooms` (default apartment)")
     parser.add_argument("--noise", choices=("off", "n0", "n1", "n2"), default="n1", help="SILS sensor noise (default n1)")
     parser.add_argument("--range", choices=("default", "long"), default="default",
                         help="front ToF setting: default = 1.8 m, long = 3 m but 0.2 s old")
@@ -154,17 +159,37 @@ def _print_summary(s: dict) -> None:
     console.info(f"Map: {100 * m['coverage']:.0f} % of the floor, {100 * m['wall_within_10cm']:.0f} % of wall cells within 10 cm")
 
 
+def run_rooms(args: argparse.Namespace) -> int:
+    _import_backend()
+    from simulator.slam.world import World, room_names
+    for name in room_names():
+        world = World.load(name)
+        x0, x1, y0, y1 = world.bounds
+        print(f"{name:16s} {x1 - x0:4.1f} x {y1 - y0:4.1f} m  {world.group:9s} {world.title} / {world.title_ja}")
+    return 0
+
+
+def _newest_of_each_room() -> list[Path]:
+    """The newest first. / 新しい順。"""
+    found = {}
+    for path in sorted((paths.logs() / "slam").glob("*.json"), key=lambda p: p.stat().st_mtime):
+        with open(path, encoding="utf-8") as f:
+            f.readline()
+            header = json.loads(f.readline().rstrip().rstrip(","))
+        if header.get("version") == _import_backend()[1].FORMAT_VERSION:   # older ones cannot be drawn / 古い版は描けない
+            found[header["room"]] = path
+    return sorted(found.values(), key=lambda p: -p.stat().st_mtime)
+
+
 def run_view(args: argparse.Namespace) -> int:
-    recording = args.recording
-    if recording is None:
-        found = sorted((paths.logs() / "slam").glob("*.json"), key=lambda p: p.stat().st_mtime)
-        recording = found[-1] if found else None
-    if recording is None or not recording.exists():
-        console.error("No recording found. Record one with: sf slam run")
+    recordings = args.recordings or _newest_of_each_room()
+    missing = [str(path) for path in recordings if not path.exists()]
+    if missing or not recordings:
+        console.error(f"Not found: {', '.join(missing)}" if missing else "No recording found. Record one with: sf slam run")
         return 1
     _, _, server_module = _import_backend()
-    server = server_module.make_server(args.port, recording=recording)
-    console.info(f"Replaying {recording}")
+    server = server_module.make_server(args.port, recordings=recordings)
+    console.info(f"Replaying {', '.join(path.name for path in recordings)}")
     _open(server, args)
     try:
         server.serve_forever()
@@ -173,8 +198,9 @@ def run_view(args: argparse.Namespace) -> int:
     return 0
 
 
-def _fly(args, seed: int, emulator: Path) -> dict:
+def _fly(args, room: str, seed: int, emulator: Path) -> dict:
     """One flight of an evaluation, in its own process. / 評価の飛行 1 回。別プロセスで動く。"""
+    args = argparse.Namespace(**{**vars(args), "room": room, "func": None})
     mission = _make_mission(args, seed, emulator)
     summary = mission.run()
     mission.save(_recording_path(args, seed))
@@ -185,26 +211,36 @@ def run_evaluate(args: argparse.Namespace) -> int:
     emulator = _emulator()
     if emulator is None:
         return 1
+    _import_backend()
+    from simulator.slam.world import room_names
+    flights = [(room, seed) for room in (room_names() if args.all_rooms else [args.room]) for seed in range(1, args.seeds + 1)]
     with ProcessPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(_fly, *zip(*((args, seed, emulator) for seed in range(1, args.seeds + 1)))))
+        results = list(pool.map(_fly, *zip(*((args, room, seed, emulator) for room, seed in flights))))
     columns = ("position_rms_estimate_m", "position_rms_slam_smoothed_m", "position_final_estimate_m", "position_final_slam_m")
-    print("seed  landed   path firmware  path SLAM  end firmware  end SLAM   floor mapped")
-    for seed, s in enumerate(results, 1):
-        a, b, c, d = (s[k] for k in columns)
-        print(f"{seed:4d}  {str(s['completed']):6s}  {a:10.3f} m {b:8.3f} m {c:12.3f} m {d:8.3f} m {100 * s['map_slam']['coverage']:10.0f} %")
-    a, b, c, d = (mean(s[k] for s in results) for k in columns)
-    print(f"mean          {a:10.3f} m {b:8.3f} m {c:12.3f} m {d:8.3f} m {100 * mean(s['map_slam']['coverage'] for s in results):10.0f} %")
-    report = paths.logs() / "slam" / f"evaluation_{args.room}_{args.noise}_{args.range}.txt"
-    report.write_text("".join(json.dumps({"seed": i, **s}) + "\n" for i, s in enumerate(results, 1)))
+
+    def row(label: str, group: list) -> None:
+        a, b, c, d = (mean(s[k] for s in group) for k in columns)
+        landed = f"{sum(s['completed'] for s in group)}/{len(group)}"
+        print(f"{label:20s} {landed:>6s} {a:11.3f} m {b:8.3f} m {c:11.3f} m {d:7.3f} m "
+              f"{100 * mean(s['map_slam']['coverage'] for s in group):9.0f} % {mean(s['loops'] for s in group):6.1f}")
+
+    print("room / seed          landed  path firmware  path SLAM  end firmware  end SLAM  floor mapped  loops")
+    for (room, seed), s in zip(flights, results):
+        row(f"{room} {seed}", [s])
+    for room in dict.fromkeys(room for room, _ in flights):
+        row(f"{room} mean", [s for (r, _), s in zip(flights, results) if r == room])
+    report = paths.logs() / "slam" / f"evaluation_{'all' if args.all_rooms else args.room}_{args.noise}_{args.range}.txt"
+    report.write_text("".join(json.dumps({"room": r, "seed": i, **s}) + "\n" for (r, i), s in zip(flights, results)))
     console.info(f"Details: {report}")
     return 0 if all(s["completed"] for s in results) else 1
 
 
 def run_export(args: argparse.Namespace) -> int:
-    if not args.recording.exists():
-        console.error(f"Not found: {args.recording}")
+    missing = [str(path) for path in args.recordings if not path.exists()]
+    if missing:
+        console.error(f"Not found: {', '.join(missing)}")
         return 1
     _, _, server_module = _import_backend()
-    server_module.export_site(args.recording, args.folder)
+    server_module.export_site(args.recordings, args.folder)
     console.success(f"Written: {args.folder}")
     return 0

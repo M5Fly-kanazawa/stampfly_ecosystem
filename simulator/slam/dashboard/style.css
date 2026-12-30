@@ -25,6 +25,16 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .pill { padding: 3px 12px; border-radius: 99px; background: #10303a; color: #bfeee4; font-weight: 700; }
 .pill.source { background: #3a2a10; color: #ffd79a; }
 
+#room-picker { color: var(--ink); border-color: var(--slam); background: #0b2a27; padding: 4px 12px; }
+#room-picker.many::after { content: " ▾"; }
+#picker { width: min(1080px, 94vw); max-height: 88vh; padding: 14px 18px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); overflow: auto; }
+#picker::backdrop { background: #000a; }
+#picker header { justify-content: space-between; font-size: 17px; }
+#picker h2 { margin: 12px 0 6px; color: var(--quiet); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cards button { display: grid; align-content: start; gap: 3px; padding: 8px 10px 10px; text-align: left; }
+.cards canvas { height: 104px; } .cards strong { font-size: 15px; color: var(--ink); } .cards span { color: var(--ink); } .cards small { font-size: 13px; }
+
 main { display: grid; gap: 8px; grid-template: minmax(0, 1fr) 176px / minmax(0, 1fr) clamp(300px, 27vw, 420px); min-height: 0; }
 article, .view { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 article { padding: 9px 11px; overflow: hidden; }

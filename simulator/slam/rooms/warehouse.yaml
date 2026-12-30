@@ -1,0 +1,14 @@
+# Warehouse: three equal racks and four equal aisles. / 倉庫: 同じ棚が 3 列、同じ通路が 4 本。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Warehouse
+title_ja: 棚の並ぶ倉庫
+about: 同じ通路が4本ある。どの通路にいるかを距離だけでは見分けにくい
+group: standard
+size: [4.8, 6.6]
+start: [0.65, 0.6]
+ceiling: 3.0
+boxes:
+  - {name: rack 1, at: [2.45, 1.50], size: [2.20, 0.60], z: [0.0, 2.2], kind: furniture}
+  - {name: rack 2, at: [2.45, 3.30], size: [2.20, 0.60], z: [0.0, 2.2], kind: furniture}
+  - {name: rack 3, at: [2.45, 5.10], size: [2.20, 0.60], z: [0.0, 2.2], kind: furniture}

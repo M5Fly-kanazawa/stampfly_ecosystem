@@ -22,7 +22,7 @@ from .terrain import TerrainMap
 from .world import World
 
 FLYING, LANDING = FLIGHT_STATES.index("FLYING"), FLIGHT_STATES.index("LANDING")
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -147,6 +147,7 @@ class Mission:
                         commands = ["rc 0 0 0 0", "land"]
                     elif state.t - last_command > 0.09:
                         commands, last_command = [command], state.t
+                fallen = phase == "explore" and self._has_fallen(state, tilt)
                 link.send(state, commands)
 
                 # -- records for the dashboard / ダッシュボード用の記録
@@ -171,12 +172,20 @@ class Mission:
                 if phase == "landing" and FLIGHT_STATES[state.flight_state] in ("IDLE_GROUND", "ARMED_GROUND"):
                     self._emit({"type": "event", "t": round(state.t, 2), "text": "着陸した"})
                     break
+                if fallen:
+                    self._emit({"type": "event", "t": round(state.t, 2), "text": "壁などに触れて落ちた。飛行を終える"})
+                    break
         self.emulator_log = link.log_text
         summary = self.summarize()
         summary["wall_seconds"] = round(time.time() - wall_start, 1)
         summary["completed"] = phase == "landing"
         self._emit({"type": "summary", **summary})
         return summary
+
+    @staticmethod
+    def _has_fallen(state: State, tilt: float) -> bool:
+        """Upside down, or on the ground without having been told to land. / 裏返った、または指示なしに地上にいる。"""
+        return tilt < 0.3 or FLIGHT_STATES[state.flight_state] in ("IDLE_GROUND", "IDLE_HELD", "ARMED_GROUND", "ERROR")
 
     def _emit_maps(self, t: float) -> None:
         self._emit({"type": "map", "t": round(t, 2), "slam": self._maps[0].update(self.slam.best_map),
@@ -194,7 +203,8 @@ class Mission:
 
     def _header(self, bounds, map_config) -> dict:
         return {
-            "type": "header", "version": FORMAT_VERSION, "room": self.world.name, "title": self.world.title,
+            "type": "header", "version": FORMAT_VERSION, "room": self.world.name, "title": self.world.title_ja,
+            "about": self.world.about, "group": self.world.group, "outline": [_round(e) for e in self.world.outline],
             "seed": self.config.seed, "noise": self.config.noise, "ceiling": self.world.ceiling,
             "room_bounds": _round(self.world.bounds), "boxes": [
                 {k: (round(v, 4) if isinstance(v, float) else v) for k, v in b.as_dict().items()} for b in self.world.boxes],
@@ -247,10 +257,8 @@ class Mission:
         (nx, ny), cell = self.slam.shape, self.slam.cell
         xs = self.slam.origin[0] + (np.arange(nx) + 0.5) * cell
         ys = self.slam.origin[1] + (np.arange(ny) + 0.5) * cell
-        x0, x1, y0, y1 = self.world.bounds
         gx, gy = np.meshgrid(xs, ys, indexing="ij")
-        inside = (gx > x0) & (gx < x1) & (gy > y0) & (gy < y1)
-        return inside & ~self.world.occupancy(xs, ys, height)
+        return self.world.inside(gx, gy) & ~self.world.occupancy(xs, ys, height)
 
     def score_map(self, grid: np.ndarray, height: float = 0.5) -> dict:
         """Wall error: distance from each occupied cell to the nearest real surface at flight height.

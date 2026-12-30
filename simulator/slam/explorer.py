@@ -47,8 +47,14 @@ class Explorer:
     REVISIT_DETOUR = 1.5     # [m]
     HOME_RADIUS = 0.12       # land when this near to the take-off point [m] / 着陸してよい離陸地点からの距離 [m]
     MIN_FRONTIER = 5         # cells / 境目とみなす最小の格子数
+    FRONTIER_SIZE = 0.6      # a long edge is split into pieces of this radius [m] / 長い境目を分ける大きさ [m]
+    # Voltage falls by about SAG_RATE while flying, so the way home decides when to turn back.
+    # 飛行中の電圧の下がり方。帰り道の長さから、引き返す電圧を決める。
+    SAG_RATE = 0.0027        # [V/s]
+    HOME_SPEED = 0.22        # average speed on the way home [m/s] / 帰りの平均の速さ
+    HOME_TIME = 15.0         # turning and landing at home [s] / 帰着後の 1 回転と着陸の時間
 
-    def __init__(self, slam, time_limit: float = 200.0, low_battery: float = 3.42):
+    def __init__(self, slam, time_limit: float = 200.0, low_battery: float = 3.36):
         self.slam = slam
         self.time_limit = time_limit
         self.low_battery = low_battery
@@ -67,6 +73,7 @@ class Explorer:
         self._blocked = 0
         self._tried = -1e9             # last visit made to close a loop / 前回、ループを閉じに寄った時刻
         self._battery = None
+        self._home_distance = 0.0      # along the path, from the last plan [m] / 帰り道の長さ。最後の計画の時点
         # Places where a full turn was made, by time: SLAM may move them when it closes a loop.
         # 1 回転した場所。ループを閉じると SLAM が位置を直すので、座標ではなく時刻で覚える。
         self.places: list = []         # [time of the first turn, time of the last] / 最初と最後の 1 回転の時刻
@@ -82,8 +89,8 @@ class Explorer:
             self._start_time = t
             self._begin_scan(t)
         if self.mode not in ("return", "land") and not self._landing_next:
-            if t - self._start_time > self.time_limit or self._battery < self.low_battery:
-                self._log(t, "時間切れ。離陸地点へ戻る" if self._battery >= self.low_battery else "電池電圧が低下。離陸地点へ戻る")
+            if t - self._start_time > self.time_limit or self._battery < self._turn_back_voltage():
+                self._log(t, "時間切れ。離陸地点へ戻る" if self._battery >= self._turn_back_voltage() else "電池電圧が低下。離陸地点へ戻る")
                 self._go_home(t, pose)
         if self.mode == "scan":
             rate = self._scan_rate(pose[2])
@@ -105,6 +112,9 @@ class Explorer:
         if self.mode in ("move", "return"):
             return self._follow(t, pose, reading)
         return "land" if self.mode == "land" else "rc 0 0 0 0"
+
+    def _turn_back_voltage(self) -> float:
+        return self.low_battery + self.SAG_RATE * (self._home_distance / self.HOME_SPEED + self.HOME_TIME)
 
     def _log(self, t: float, text: str) -> None:
         self.events.append((round(t, 2), text))
@@ -223,8 +233,19 @@ class Explorer:
                             left.remove((i + a, j + b))
                             stack.append((i + a, j + b))
             if len(group) >= self.MIN_FRONTIER:
-                groups.append(np.array(group))
+                groups += self._split(np.array(group))
         return groups
+
+    def _split(self, group: np.ndarray) -> list[np.ndarray]:
+        """In an open space the edge is one long ring around the craft, and its centre says nothing.
+        Cut it into pieces. / 広い所では境目が機体を囲む 1 つの輪になり、その中心は行き先にならない。小さく分ける。"""
+        pieces = []
+        while len(group) >= self.MIN_FRONTIER:
+            near = np.hypot(*(group - group[0]).T) < self.FRONTIER_SIZE / self.slam.cell
+            if near.sum() >= self.MIN_FRONTIER:
+                pieces.append(group[near])
+            group = group[~near]
+        return pieces
 
     def _choose_goal(self, t: float, pose) -> None:
         cost, parent = self._costs(pose, self.CLEARANCE)
@@ -232,13 +253,15 @@ class Explorer:
         reachable = np.argwhere(np.isfinite(cost))
         points = self.slam.origin + (reachable + 0.5) * cell
         reach_cost = cost[reachable[:, 0], reachable[:, 1]] * cell
+        home = np.hypot(*(points - self.slam.pose_at(self._start_time)[:2]).T)
+        self._home_distance = float(reach_cost[int(np.argmin(home))])
         if self._revisit(t, reachable, points, reach_cost, parent):
             return
         visited = [self.slam.pose_at(v)[:2] for v in self._visited]
         groups = self._find_frontiers()
-        self.frontiers = [self._point(g.mean(axis=0)) for g in groups]
+        self.frontiers = [self._point(piece.mean(axis=0)) for piece in groups]
         best, best_score = None, 0.0
-        for group, centre in zip(groups, self.frontiers):
+        for piece, centre in zip(groups, self.frontiers):
             # Look at the edge from about 0.55 m away / 境目を約 0.55 m 手前から見る
             distance = np.hypot(*(points - centre).T)
             candidate = np.flatnonzero(distance < 0.9)
@@ -247,7 +270,7 @@ class Explorer:
             total = reach_cost[candidate] + 1.5 * np.abs(distance[candidate] - 0.55)
             k = candidate[int(np.argmin(total))]
             seen_here = sum(np.hypot(*(v - points[k])) < 0.35 for v in visited)
-            score = len(group) / (0.8 + reach_cost[k]) / (1 + 4 * seen_here)
+            score = len(piece) / (0.8 + reach_cost[k]) / (1 + 4 * seen_here)
             if seen_here < 2 and score > best_score:
                 best, best_score = tuple(reachable[k]), score
                 self._look_at = centre

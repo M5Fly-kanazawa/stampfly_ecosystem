@@ -1,0 +1,10 @@
+# A long corridor with plain walls. / 凹凸の無い壁が続く長い廊下。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Long corridor
+title_ja: 長い廊下
+about: 苦手な形。途中の壁がどこも同じに見え、進んだ距離のずれに気づけない
+group: hard
+size: [1.6, 12.0]
+start: [0.8, 0.9]
+ceiling: 2.4

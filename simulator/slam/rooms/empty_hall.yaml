@@ -1,0 +1,11 @@
+# A large empty hall; from the middle no wall is within the reach of the front ToF.
+# 広い何も無い部屋。中央では、前方 ToF の届く範囲に壁が無い。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Large empty hall
+title_ja: 広い何もない部屋
+about: 苦手な形。前方ToFは約1.8 mまでなので、中央では何も測れない
+group: hard
+size: [8.0, 8.0]
+start: [1.2, 1.2]
+ceiling: 3.0

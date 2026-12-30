@@ -13,6 +13,7 @@
   <h1>StampFly SLAM</h1>
   <span class="pill source" id="source">読み込み中</span>
   <span class="pill" id="phase">-</span>
+  <button id="room-picker" hidden>部屋: <b id="room-title"></b></button>
   <span class="note" id="run"></span>
 </header>
 
@@ -104,6 +105,7 @@
   <label>速さ <select id="rate"><option value="1">1倍</option><option value="2" selected>2倍</option><option value="4">4倍</option><option value="8">8倍</option></select></label>
 </footer>
 <p class="caption" id="caption">飛行は実機と同じファームウェアをPC上の物理シミュレーションで動かしたもの。前方ToFの読みは模擬した値</p>
+<dialog id="picker" aria-label="部屋を選ぶ"><header><b>部屋を選ぶ</b><button id="picker-close">閉じる</button></header><div id="rooms"></div></dialog>
 <div id="tip" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body>

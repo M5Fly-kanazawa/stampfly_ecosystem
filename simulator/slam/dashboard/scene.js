@@ -50,6 +50,8 @@ class Trail {
   upload() { this.geometry.attributes.position.needsUpdate = true; }
 }
 
+let meshes = null;    // the airframe, loaded once / 機体の形。1 度だけ読む
+
 export class Scene {
   constructor(canvas, flight, reduced) {
     this.canvas = canvas; this.flight = flight; this.reduced = reduced;
@@ -57,20 +59,25 @@ export class Scene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x060a0e); s.fog = new THREE.Fog(0x060a0e, 9, 20);
+    s.background = new THREE.Color(0x060a0e); const [x0, x1, y0, y1] = flight.header.room_bounds, size = this.size = Math.hypot(x1 - x0, y1 - y0);
+    s.fog = new THREE.Fog(0x060a0e, 1.2 * size, 2.7 * size);
     s.add(new THREE.HemisphereLight(0xe8f6ff, 0x26323a, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-2, 5, 3); s.add(sun);
-    this.camera = new THREE.PerspectiveCamera(46, 1, 0.02, 60);
+    this.camera = new THREE.PerspectiveCamera(46, 1, 0.02, 200);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, maxPolarAngle: 1.52, minDistance: 0.3, maxDistance: 16 });
+    Object.assign(this.controls, { enableDamping: true, maxPolarAngle: 1.52, minDistance: 0.3, maxDistance: 2.2 * size });
     this.controls.addEventListener('start', () => { this.touched = true; });
     this.arcs = [new Arcs(s), new Arcs(s)]; this.height_sum = 0;     // corrected, uncorrected / 補正あり、なし
     this.trails = { slam: new Trail(s, COLORS.slam, 1), est: new Trail(s, COLORS.raw, 0.85), true: new Trail(s, COLORS.truth, 0.45) };
     this.old_path = new Trail(s, COLORS.loop, 0.9);                   // before a closure / ループを閉じる前
     this.used = { hits: 0, frames: 0 };
     this._room(); this._walls(); this._craft(); this._loops();
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(canvas.parentElement);
     this.resize(); this.setCamera('over');
+  }
+
+  dispose() { // before another flight is shown / 別の飛行を表示する前に片付ける
+    this.observer.disconnect(); this.controls.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
   resize() {
@@ -83,16 +90,19 @@ export class Scene {
 
   _room() { // what the sensors were simulated from; the SLAM side never sees it / センサの模擬に使った実際の部屋
     const h = this.flight.header, [x0, x1, y0, y1] = h.room_bounds;
-    this.center = at((x0 + x1) / 2, (y0 + y1) / 2, 0); this.size = Math.hypot(x1 - x0, y1 - y0);
+    this.center = at((x0 + x1) / 2, (y0 + y1) / 2, 0);
     this.room = new THREE.Group();
     const material = new THREE.LineBasicMaterial({ color: COLORS.truth, transparent: true, opacity: 0.22 });
-    for (const b of h.boxes) {
+    // Rock of a plan: only its edges, not the rectangles it is made of / 平面図の岩: 縁だけを描く
+    const edge = h.outline.flatMap(([xa, ya, xb, yb]) => [at(xa, ya, 0), at(xb, yb, 0), at(xa, ya, 1), at(xb, yb, 1), at(xa, ya, 0), at(xa, ya, 1), at(xb, yb, 0), at(xb, yb, 1)]);
+    this.room.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edge), material));
+    for (const b of h.boxes.filter(b => b.kind !== 'rock')) {
       const z1 = Math.min(b.z_max, 1.0);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.size_y, z1 - b.z_min, b.size_x)), material);
       edges.position.copy(at(b.x, b.y, (b.z_min + z1) / 2)); edges.rotation.y = -b.yaw; this.room.add(edges);
     }
     this.scene.add(this.room);
-    const grid = new THREE.GridHelper(20, 40, 0x15222a, 0x0f1920);
+    const wide = 2 * Math.ceil(1.35 * this.size), grid = new THREE.GridHelper(wide, 2 * wide, 0x15222a, 0x0f1920);
     grid.position.set(this.center.x, -0.004, this.center.z); this.scene.add(grid);
   }
 
@@ -148,7 +158,8 @@ export class Scene {
     this.craft = new THREE.Group(); this.model = new THREE.Group(); this.craft.add(this.model);
     this.propellers = []; this.craft.rotation.order = 'YXZ'; this.scene.add(this.craft);
     const loader = new STLLoader();
-    fetch('meshes.json').then(r => r.json()).then(files => { for (const [name, color] of PARTS) {
+    meshes ??= fetch('meshes.json').then(r => r.json());
+    meshes.then(files => { for (const [name, color] of PARTS) {
       const bytes = Uint8Array.from(atob(files[name]), c => c.charCodeAt(0));
       const geometry = loader.parse(bytes.buffer);                          // mm, X left, Y up, Z forward
       geometry.scale(0.001, 0.001, 0.001); geometry.rotateY(Math.PI); geometry.computeVertexNormals();

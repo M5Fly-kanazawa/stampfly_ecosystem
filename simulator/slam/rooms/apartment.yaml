@@ -2,6 +2,9 @@
 # 小さな住居: 出入口でつながる 2 部屋と通路、いくつかの家具。
 # Lengths in metres from one corner of the room: x = heading at boot, y = to its right. / 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。
 title: Apartment
+title_ja: 2部屋と通路の住居
+about: 家具のある標準の部屋。壁や家具の凹凸が手がかりになる
+group: standard
 size: [4.6, 6.0]
 start: [1.0, 1.0]
 ceiling: 2.4

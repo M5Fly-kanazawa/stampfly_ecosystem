@@ -2,12 +2,12 @@
 // ダッシュボード: 飛行（記録、または実行中のもの）を読み、1 つの時計で全ての表示を動かす。
 import { Flight } from './flight.js';
 import { Scene, WIDE } from './scene.js';
-import { Plot, clock, color, drawMap, drawRadar } from './panels.js';
+import { Plot, clock, color, drawMap, drawPlan, drawRadar } from './panels.js';
 
 const $ = id => document.getElementById(id);
 const PHASES = { boot: '起動中', takeoff: '離陸中', scan: '見回している', move: '次の場所へ移動中', return: '離陸地点へ戻っている', land: '着陸中', landing: '着陸中' };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const flight = new Flight();
+let flight = new Flight(), flights = [], shown = null;      // all recordings, and the one on screen / 全ての記録と、表示中のもの
 let scene, live = false, playing = false, now = 0, plots = [], drawn = -1, drawn_stage = -1;
 
 const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
@@ -15,6 +15,11 @@ const degrees = a => a * 180 / Math.PI;
 const gap = (f, key) => Math.hypot(f[key][0] - f.true[0], f[key][1] - f.true[1]);
 
 function startViews() {
+  if (scene) { // canvases are replaced, so nothing of the last flight stays attached / 前の飛行の処理を残さないよう描画面を取り替える
+    scene.dispose();
+    for (const id of ['scene', 'error-plot', 'range-plot', 'battery-plot']) $(id).replaceWith($(id).cloneNode());
+    delete $('events').dataset.n; drawn = drawn_stage = -1;
+  }
   scene = new Scene($('scene'), flight, reduced);
   const half = [0, 0.5, 1, 1.5, 2, 2.5, 3];
   const topError = () => Math.max(0.4, Math.ceil(Math.max(...flight.frames.map(f => Math.max(gap(f, 'slam'), gap(f, 'est')))) * 5) / 5);
@@ -33,8 +38,9 @@ function startViews() {
       series: [{ color: color.quiet, name: '電圧', value: f => f.battery || null }], bare: true, unit: ' V', format: v => v.toFixed(1),
       window: f => [f.start, Math.max(f.end, f.start + 60)], range: [3.3, 4.3], ticks: () => [3.4, 3.8, 4.2] })];
   buildMotors();
-  const h = flight.header, room = { apartment: '2部屋と通路の住居' }[h.room] ?? h.title;
-  text('run', `${room} ・ 乱数 ${h.seed}`);
+  const h = flight.header; text('room-title', h.title); text('run', h.about); $('room-picker').hidden = false;
+  scene.layers = Object.fromEntries([...$('layers').children].map(b => [b.dataset.layer, b.getAttribute('aria-pressed') === 'true']));
+  scene.setCamera($('cameras').querySelector('[aria-pressed=true]').dataset.camera);
 }
 
 function buildMotors() { // seen from above, nose up / 上から見た配置、機首が上
@@ -170,14 +176,44 @@ function startLive() { // `sf slam run`: records arrive while the simulation run
   };
 }
 
-async function startReplay() {
-  const response = await fetch('flight.json');
-  if (!response.ok) throw new Error(`flight.json: ${response.status}`);
+// -- choosing a recording / 記録を選ぶ -----------------------------------------------------------
+const GROUPS = { standard: '標準の建物', complex: '入り組んだ建物', hard: 'StampFlyが苦手な部屋' };
+
+function buildPicker() {
+  $('rooms').replaceChildren(...Object.entries(GROUPS).flatMap(([group, title]) => {
+    const items = flights.filter(f => f.group === group); if (!items.length) return [];
+    const heading = Object.assign(document.createElement('h2'), { textContent: title }), grid = Object.assign(document.createElement('div'), { className: 'cards' });
+    grid.append(...items.map(item => {
+      const card = document.createElement('button'), plan = document.createElement('canvas'), name = document.createElement('strong'), facts = document.createElement('span'), about = document.createElement('small');
+      name.textContent = item.title; about.textContent = item.about;
+      facts.textContent = item.completed ? `床の${Math.round(100 * item.coverage)}%を探索、帰着時のずれ ${item.final.toFixed(2)} m、ループ ${item.loops} 回` : '途中で壁などに触れて落ちた';
+      card.append(plan, name, facts, about); card.dataset.file = item.file; card.setAttribute('aria-pressed', item === shown);
+      card.addEventListener('click', () => { $('picker').close(); openFlight(item); }); return card;
+    }));
+    return [heading, grid];
+  }));
+}
+$('room-picker').addEventListener('click', () => { if (!flights.length) return; buildPicker(); $('picker').showModal(); $('rooms').querySelectorAll('.cards button').forEach(b => drawPlan(b.querySelector('canvas'), flights.find(f => f.file === b.dataset.file))); });
+$('picker').addEventListener('click', e => { if (e.target === $('picker')) $('picker').close(); });   // outside the box / 枠の外
+$('picker-close').addEventListener('click', () => $('picker').close());
+
+async function openFlight(item) {
+  shown = item; setPlaying(false); $('loading').hidden = false; text('loading', `「${item.title}」の飛行を読み込んでいます`);
+  const response = await fetch(item.file);
+  if (!response.ok) throw new Error(`${item.file}: ${response.status}`);
   const reader = response.body.getReader(), parts = []; let size = 0;
-  for (let r; !(r = await reader.read()).done;) { parts.push(r.value); size += r.value.length; text('loading', `飛行の記録を読み込んでいます（${(size / 1e6).toFixed(1)} MB）`); }
-  for (const record of JSON.parse(await new Blob(parts).text())) flight.add(record);
-  startViews(); scene.ingest(); $('loading').hidden = true; text('source', 'シミュレーションの再生');
-  buildMarks(); seek(flight.loops.length ? flight.loops[0].t - 8 : flight.start); setPlaying(!reduced);
+  for (let r; !(r = await reader.read()).done;) { parts.push(r.value); size += r.value.length; text('loading', `「${item.title}」の飛行を読み込んでいます（${(size / 1e6).toFixed(1)} MB）`); }
+  const records = JSON.parse(await new Blob(parts).text());
+  if (shown !== item) return;                 // another one was chosen meanwhile / 読む間に別のものが選ばれた
+  flight = new Flight(); records.forEach(r => flight.add(r));
+  startViews(); scene.ingest(); buildMarks(); $('loading').hidden = true; text('source', 'シミュレーションの再生');
+  seek(flight.start); setPlaying(!reduced);
+}
+
+async function startReplay() {
+  flights = await (await fetch('flights.json')).json();
+  $('room-picker').classList.toggle('many', flights.length > 1);
+  await openFlight(flights[0]);
 }
 
 fetch('mode.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => m.live ? startLive() : startReplay())

@@ -3,9 +3,9 @@ Local web server for the SLAM dashboard (standard library only).
 SLAM ダッシュボードのローカル Web サーバ（標準ライブラリのみ）。
 
 Serves the page, three.js and the airframe meshes where they already live in the repository,
-and either a recorded flight (`flight.json`) or a running one (`live`, server-sent events).
+and either recorded flights (`flights.json` lists them) or a running one (`live`, server-sent events).
 ページ、three.js、機体の形状データをリポジトリ内の置き場所からそのまま配り、
-記録した飛行（`flight.json`）か、実行中の飛行（`live`、server-sent events）を渡す。
+記録した飛行（一覧は `flights.json`）か、実行中の飛行（`live`、server-sent events）を渡す。
 
 @design docs/plans/tof-slam.md  [--]
 """
@@ -42,6 +42,20 @@ def meshes_json() -> bytes:
     return ("{\n" + ",\n".join(f'"{name}": "{data}"' for name, data in parts.items()) + "\n}\n").encode()
 
 
+def index_entry(recording: Path) -> dict:
+    """What the room picker shows about one recording. / 部屋を選ぶ画面に出す、記録 1 つの要約。"""
+    records = json.loads(recording.read_text(encoding="utf-8"))
+    header = next(r for r in records if r["type"] == "header")
+    summary = next((r for r in records if r["type"] == "summary"), None)
+    if summary is None:
+        raise ValueError(f"{recording}: the flight was not finished")
+    path = [r["slam"][:2] for r in records if r["type"] == "frame"][::5]
+    return {"file": f"flights/{recording.stem}.json", "room": header["room"], "title": header["title"], "seed": header["seed"],
+            **{key: header[key] for key in ("about", "group", "room_bounds", "boxes", "outline")},
+            "completed": summary["completed"], "coverage": summary["map_slam"]["coverage"],
+            "final": summary["position_final_slam_m"], "loops": summary["loops"], "path": path}
+
+
 class LiveFlight:
     """Records of a running flight, shared between its thread and the browsers.
     実行中の飛行の記録。飛行のスレッドとブラウザの間で共有する。"""
@@ -69,8 +83,8 @@ class LiveFlight:
 
 
 class _Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, recording: Path | None, live: LiveFlight | None, **kwargs) -> None:
-        self.recording, self.live = recording, live
+    def __init__(self, *args, recordings: dict, index: list, live: LiveFlight | None, **kwargs) -> None:
+        self.recordings, self.index, self.live = recordings, index, live
         super().__init__(*args, **kwargs)
 
     def do_GET(self) -> None:  # noqa: N802 (name fixed by the base class)
@@ -79,8 +93,10 @@ class _Handler(SimpleHTTPRequestHandler):
             self._send_json(json.dumps({"live": self.live is not None}).encode())
         elif path == "meshes.json":
             self._send_json(meshes_json())
-        elif path == "flight.json" and self.recording:
-            self._send_json(self.recording.read_bytes())
+        elif path == "flights.json":
+            self._send_json(json.dumps(self.index, ensure_ascii=False).encode())
+        elif path in self.recordings:
+            self._send_json(self.recordings[path].read_bytes())
         elif path == "live" and self.live:
             self._stream()
         else:
@@ -121,20 +137,26 @@ class _Handler(SimpleHTTPRequestHandler):
         pass
 
 
-def make_server(port: int, recording: Path | None = None, live: LiveFlight | None = None) -> ThreadingHTTPServer:
+def make_server(port: int, recordings: list[Path] = (), live: LiveFlight | None = None) -> ThreadingHTTPServer:
     """Server on localhost only; port 0 picks a free one. / localhost だけで待ち受ける。0 は空き番号。"""
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, recording=recording, live=live))
+    index = [index_entry(path) for path in recordings]
+    files = {entry["file"]: path for entry, path in zip(index, recordings)}
+    server = ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, recordings=files, index=index, live=live))
     server.daemon_threads = True
     return server
 
 
-def export_site(recording: Path, target: Path) -> None:
-    """Copy page, libraries, meshes and one flight into a folder any web server can serve.
-    ページ・ライブラリ・形状データ・飛行 1 回分を、どの Web サーバでも配れるフォルダへ写す。"""
+def export_site(recordings: list[Path], target: Path) -> None:
+    """Copy page, libraries, meshes and flights into a folder any web server can serve.
+    ページ・ライブラリ・形状データ・飛行の記録を、どの Web サーバでも配れるフォルダへ写す。"""
     target.mkdir(parents=True, exist_ok=True)
     for file in (HERE / "dashboard").iterdir():
         shutil.copy(file, target / file.name)
     shutil.copytree(ASSETS / "vendor" / "three", target / "vendor" / "three", dirs_exist_ok=True)
     (target / "meshes.json").write_bytes(meshes_json())
-    shutil.copy(recording, target / "flight.json")
+    index = [index_entry(path) for path in recordings]
+    (target / "flights").mkdir(exist_ok=True)
+    for entry, path in zip(index, recordings):
+        shutil.copy(path, target / entry["file"])
+    (target / "flights.json").write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
     (target / "mode.json").write_text('{"live": false}\n')

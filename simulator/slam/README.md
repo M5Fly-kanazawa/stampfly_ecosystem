@@ -24,23 +24,43 @@ sf sils build --target vehicle    # 機体ファームのエミュレータを�
 ### 実行と表示
 
 ```bash
-sf slam run                       # 1 回飛ばし、実行中の様子をブラウザに表示する
+sf slam rooms                     # 部屋の一覧
+sf slam run --room dungeon        # 1 回飛ばし、実行中の様子をブラウザに表示する
 sf slam run --seed 3 --no-view    # 表示せずに記録だけ残す
-sf slam view                      # 最新の記録を再生する
-sf slam evaluate --seeds 12       # 乱数を変えて飛ばし、誤差を表にする
-sf slam export logs/slam/apartment_n1_s1.json site/   # どの Web サーバでも配れるフォルダにする
+sf slam view                      # 部屋ごとに最新の記録を再生する。画面の上のボタンで部屋を選ぶ
+sf slam evaluate --all-rooms --seeds 3   # 全ての部屋を乱数を変えて飛ばし、誤差を表にする
+sf slam export logs/slam/*_s1.json site/ # どの Web サーバでも配れるフォルダにする
 ```
 
 | 選択肢 | 意味 |
 |--------|------|
-| `--room` | `rooms/` の部屋（既定 `apartment`）。YAML を足せば部屋を増やせる |
+| `--room` | `rooms/` の部屋（既定 `apartment`）。下の「部屋と建物」を参照 |
 | `--noise` | SILS のセンサ雑音の段階 `off` / `n0` / `n1` / `n2`（既定 `n1`） |
 | `--range` | 前方 ToF の設定。`default` = 約 1.8 m、`long` = 3 m だが読みが約 0.2 秒古い |
 | `--time-limit` | 探索を打ち切って帰る時間 [s]（既定 240。普通は先に電池電圧の低下で帰る） |
 
 記録は `logs/slam/` に残る（Git には入らない）。`sf slam run` と `evaluate` は macOS と Linux で動く（名前付きパイプを使うため）。`view` はどの OS でも動く。
 
+### 部屋と建物
+
+| 区分 | `--room` | 内容 |
+|------|----------|------|
+| 標準の建物 | `apartment` | 2 部屋と通路の住居。家具あり |
+| | `corridor_rooms` | 廊下でつながる 5 部屋 |
+| | `office` | 同じ形の机の島が並ぶオフィス |
+| | `warehouse` | 棚の並ぶ倉庫 |
+| 入り組んだ建物 | `ring_corridor` | 一周できる回廊 |
+| | `dungeon` | 小部屋と曲がった通路のダンジョン |
+| | `maze` | 迷路 |
+| StampFly が苦手な部屋 | `long_corridor` | まっすぐな長い廊下。進んだ距離の手がかりがない |
+| | `round_room` | 円形の部屋。向きの手がかりがない |
+| | `empty_hall` | 8 × 8 m の何もない部屋。中央では前方 ToF が何も測れない |
+
+部屋を足すには `rooms/` に YAML を置く。壁は線分（`walls: [[x1, y1, x2, y2], ...]`）、家具は箱（`boxes`）、ダンジョンのような形は文字の地図（`plan: |`、`#` が壁、`S` が離陸地点、上の行が奥）で書ける。今ある 10 個が例になる。
+
 ## 3. ダッシュボードの見方
+
+画面の上の「部屋」ボタンを押すと、記録のある部屋が間取りと経路の図で並び、選ぶとその飛行に切り替わる。
 
 | 場所 | 内容 |
 |------|------|
@@ -74,7 +94,7 @@ sf slam export logs/slam/apartment_n1_s1.json site/   # どの Web サーバで�
 | `world.py`・`rooms/` | 部屋の形。光線との交差計算と、MuJoCo のモデルへの書き出し |
 | `front_tof.py` | 前方 ToF の模擬（SILS に前方 ToF が無いため） |
 | `grid_map.py` | 前方 ToF の読みから描く占有格子地図 |
-| `loop_slam.py` | SLAM。前に来た場所を見分けてループを閉じ、経路と地図を引き直す |
+| `loop_slam.py` | SLAM。飛行中は直近の地図と比べて小さなずれを直し、前に来た場所を見分けるとループを閉じて経路と地図を引き直す |
 | `terrain.py` | 下面 ToF の段差から、直下の物の高さを求める |
 | `explorer.py` | 未知の場所へ向かう自動探索、前に来た場所での見比べ、帰還 |
 | `mission.py` | 飛行 1 回の進行・記録・採点 |
@@ -119,23 +139,43 @@ sf sils build --target vehicle    # build the firmware emulator (once)
 ### Run and view
 
 ```bash
-sf slam run                       # fly once and watch it live in the browser
+sf slam rooms                     # list the rooms
+sf slam run --room dungeon        # fly once and watch it live in the browser
 sf slam run --seed 3 --no-view    # record only
-sf slam view                      # replay the newest recording
-sf slam evaluate --seeds 12       # fly several seeds and tabulate the errors
-sf slam export logs/slam/apartment_n1_s1.json site/   # a folder any web server can serve
+sf slam view                      # replay the newest recording of each room; pick one at the top of the page
+sf slam evaluate --all-rooms --seeds 3   # fly every room with several seeds and tabulate the errors
+sf slam export logs/slam/*_s1.json site/ # a folder any web server can serve
 ```
 
 | Option | Meaning |
 |--------|---------|
-| `--room` | room in `rooms/` (default `apartment`); add a YAML file to add a room |
+| `--room` | room in `rooms/` (default `apartment`), see "Rooms and buildings" below |
 | `--noise` | SILS sensor noise level `off` / `n0` / `n1` / `n2` (default `n1`) |
 | `--range` | front ToF setting: `default` = about 1.8 m, `long` = 3 m but readings about 0.2 s old |
 | `--time-limit` | exploration time before returning [s] (default 240; low battery voltage usually comes first) |
 
 Recordings go to `logs/slam/` (not in Git). `sf slam run` and `evaluate` work on macOS and Linux (they use named pipes); `view` works on every OS.
 
+### Rooms and buildings
+
+| Group | `--room` | Content |
+|-------|----------|---------|
+| Standard | `apartment` | Two rooms and a passage, with furniture |
+| | `corridor_rooms` | Five rooms along a corridor |
+| | `office` | Office with desks of the same shape |
+| | `warehouse` | Warehouse with rows of shelves |
+| Complex | `ring_corridor` | A corridor that goes round |
+| | `dungeon` | Small chambers and bent passages |
+| | `maze` | Maze |
+| Hard for StampFly | `long_corridor` | Long straight corridor: nothing shows the distance along it |
+| | `round_room` | Round room: nothing shows the heading |
+| | `empty_hall` | Empty room of 8 × 8 m: in the middle the front ToF measures nothing |
+
+To add a room, put a YAML file in `rooms/`. Walls are segments (`walls: [[x1, y1, x2, y2], ...]`), furniture is boxes (`boxes`), and shapes such as a dungeon can be drawn with letters (`plan: |`, `#` = wall, `S` = take-off point, top line = far end). The ten rooms are examples.
+
 ## 3. Reading the dashboard
+
+The "部屋" (room) button at the top shows the recorded rooms as floor plans with the path flown; choosing one switches to that flight.
 
 | Place | Content |
 |-------|---------|
@@ -169,7 +209,7 @@ Space plays and pauses, left and right arrows move 5 seconds, dragging turns the
 | `world.py`, `rooms/` | Shape of the room: ray intersections and export to the MuJoCo model |
 | `front_tof.py` | Simulated front ToF (the SILS has none) |
 | `grid_map.py` | Occupancy grid map drawn from front ToF readings |
-| `loop_slam.py` | SLAM: recognises earlier places, closes loops, lays path and map out again |
+| `loop_slam.py` | SLAM: corrects small errors against the latest map during flight, recognises earlier places, closes loops and lays path and map out again |
 | `terrain.py` | Height of whatever is below, from steps in the bottom ToF |
 | `explorer.py` | Autonomous exploration towards the unknown, comparing turns at known places, and return |
 | `mission.py` | Runs, records and scores one flight |

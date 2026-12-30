@@ -1,0 +1,10 @@
+# A round room with nothing in it. / 何も無い円形の部屋。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Round room
+title_ja: 円形の部屋
+about: 苦手な形。どちらを向いても同じに見え、機首の向きのずれに気づけない
+group: hard
+radius: 2.6
+start: [2.6, 1.6]
+ceiling: 2.6
