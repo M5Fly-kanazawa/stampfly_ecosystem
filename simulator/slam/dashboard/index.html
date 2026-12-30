@@ -17,7 +17,7 @@
   <span class="note" id="run"></span>
 </header>
 
-<main>
+<main data-tab="maps">
   <section class="view" aria-label="3D の地図">
     <canvas id="scene"></canvas>
     <div class="readout">
@@ -34,6 +34,7 @@
         <button data-camera="over" aria-pressed="true">俯瞰</button>
         <button data-camera="chase" aria-pressed="false">追従</button>
         <button data-camera="top" aria-pressed="false">真上</button>
+        <button id="more" class="phone" aria-expanded="false" aria-controls="layers">表示</button>
       </div>
       <div role="group" aria-label="表示する物" id="layers">
         <button data-layer="readings" aria-pressed="true">ToFの読み</button>
@@ -58,6 +59,14 @@
     <p class="loading" id="loading">飛行の記録を読み込んでいます</p>
   </section>
 
+  <nav id="tabs" class="phone" role="group" aria-label="下に出す計器">
+    <button data-tab="maps" aria-pressed="true">地図</button>
+    <button data-tab="sensor" aria-pressed="false">ToF</button>
+    <button data-tab="error" aria-pressed="false">ずれ</button>
+    <button data-tab="craft" aria-pressed="false">機体</button>
+    <button data-tab="log" aria-pressed="false">判断</button>
+  </nav>
+
   <aside>
     <article class="sensor">
       <canvas id="radar" role="img" aria-label="前方 ToF の読みを機体の向きを上にして描いた図"></canvas>
@@ -81,10 +90,10 @@
   <section class="gauges">
     <article class="motors"><h2>モータの出力 %</h2><svg id="motors" viewBox="0 0 120 104" role="img" aria-label="4 つのモータの出力"></svg></article>
     <article class="battery"><h2>電池</h2><strong id="battery">-</strong><canvas id="battery-plot"></canvas></article>
-    <article class="wide"><h2>位置のずれ</h2>
+    <article class="wide error"><h2>位置のずれ</h2>
       <p class="legend"><span><i class="key slam"></i>SLAM</span><span><i class="key raw"></i>補正なし</span><span><i class="key loop"></i>ループを閉じた</span></p>
       <canvas id="error-plot"></canvas></article>
-    <article class="wide"><h2>ToFの距離、直近30秒</h2>
+    <article class="wide range"><h2>ToFの距離、直近30秒</h2>
       <p class="legend"><span><i class="key front"></i>前方</span><span><i class="key bottom"></i>下面</span></p>
       <canvas id="range-plot"></canvas></article>
     <article class="filter"><h2>SLAMの状態</h2><dl>

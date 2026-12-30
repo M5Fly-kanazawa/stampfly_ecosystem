@@ -256,8 +256,8 @@ export class Scene {
 
   setCamera(mode) {
     this.camera_mode = mode; this.touched = false; this.controls.enabled = mode !== 'chase';
-    const c = this.center, tall = this.camera.aspect < 1, d = this.size * Math.max(0.93, 1.05 / Math.min(1.4, this.camera.aspect));
-    const low = tall ? 1.3 : 0.45; // leaves room for the figures below / 下の数値のために空ける
+    const c = this.center, tall = this.camera.aspect < 1, d = this.size * (this.clear ? 1.1 : 1) * Math.max(0.93, 1.05 / Math.min(1.4, this.camera.aspect));
+    const low = this.clear ? 0 : tall ? 1.3 : 0.45; // leaves room for the figures below / 下の数値のために空ける
     if (mode === 'top') { this.camera.position.set(c.x, d * 1.12, c.z + 0.01); this.controls.target.set(c.x, 0, c.z); }
     if (mode === 'over') { this.camera.position.set(c.x - d * 0.42, d * 0.74, c.z + low + d * 0.62); this.controls.target.set(c.x, 0, c.z + low); }
     this.controls.update();
@@ -319,10 +319,11 @@ export class Scene {
     // A closure is clearest from above: lean the camera there and back / ループは真上からが最も見やすいので、視点を寄せて戻す
     // with a narrow lens from far away, so that walls do not lean / 壁が傾いて見えないよう、遠くから狭い画角で見る
     const { camera } = this, position = camera.position.clone(), turn = camera.quaternion.clone(), fov = camera.fov, w = stage.focus;
-    const [x0, x1, y0, y1] = this.flight.header.room_bounds, wide = camera.aspect > WIDE, lens = 14, k = Math.tan(lens * Math.PI / 360);
+    const [x0, x1, y0, y1] = this.flight.header.room_bounds, clear = this.clear, wide = camera.aspect > WIDE, lens = 14, k = Math.tan(lens * Math.PI / 360);
     // Room is left for the caption: at the left on a wide view, below on a narrow one / 説明の分を、横長なら左、縦長なら下に空ける
-    const high = Math.max((x1 - x0) * (wide ? 1.2 : 1.75), (y1 - y0) * (wide ? 1.72 : 1.12) / camera.aspect);
-    const x = this.center.x - (wide ? 0.15 * high * camera.aspect : 0), z = this.center.z + (wide ? 0.04 : 0.17) * high, far = high / 2 / k;
+    // Nothing covers the view on a phone / スマートフォンでは何も重ならない
+    const high = Math.max((x1 - x0) * (clear || wide ? 1.2 : 1.75), (y1 - y0) * (wide && !clear ? 1.72 : 1.12) / camera.aspect);
+    const x = this.center.x - (wide && !clear ? 0.15 * high * camera.aspect : 0), z = this.center.z + (clear ? 0 : wide ? 0.04 : 0.17) * high, far = high / 2 / k;
     const above = new THREE.Object3D(); above.rotation.set(-Math.PI / 2, 0, 0);
     camera.fov = fov + (lens - fov) * w; const zoom = Math.tan(fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360);
     const start = this.controls.target.clone(), reach = position.clone().sub(start).multiplyScalar(zoom);

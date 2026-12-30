@@ -20,7 +20,7 @@ function startViews() {
     for (const id of ['scene', 'error-plot', 'range-plot', 'battery-plot']) $(id).replaceWith($(id).cloneNode());
     delete $('events').dataset.n; drawn = drawn_stage = -1;
   }
-  scene = new Scene($('scene'), flight, reduced);
+  scene = new Scene($('scene'), flight, reduced); scene.clear = PHONE.matches;
   const half = [0, 0.5, 1, 1.5, 2, 2.5, 3];
   const topError = () => Math.max(0.4, Math.ceil(Math.max(...flight.frames.map(f => Math.max(gap(f, 'slam'), gap(f, 'est')))) * 5) / 5);
   let errorTop = 0.4, seen = 0;
@@ -68,7 +68,7 @@ function stageNow() {
 }
 
 function describe(stage) {
-  $('closure').hidden = !show; document.querySelector('.view').classList.toggle('closing', !!show); $('closure').classList.toggle('below', scene.camera.aspect <= WIDE); if (!show) return;
+  $('closure').hidden = !show; document.querySelector('.view').classList.toggle('closing', !!show); $('closure').classList.toggle('below', !PHONE.matches && scene.camera.aspect <= WIDE); if (!show) return;
   const loop = flight.loops[show.index], f = flight.frames[flight.frameIndex(loop.t - 1e-3)];
   const error = k => { const p = flight.relay(f.slam, f.t, k); return Math.hypot(p[0] - f.true[0], p[1] - f.true[1]).toFixed(2); };
   text('closure-title', stage.u === 0 ? '前に来た場所だと分かった' : stage.u < 1 ? '経路と地図を引き直し中' : 'ループを閉じた');
@@ -147,8 +147,8 @@ function loop(time) {
   requestAnimationFrame(loop);
 }
 
-function press(group, button) { group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button)); }
-$('cameras').addEventListener('click', e => { const b = e.target.closest('button'); if (b && scene) { press($('cameras'), b); scene.setCamera(b.dataset.camera); } });
+function press(group, button) { group.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b === button)); }
+$('cameras').addEventListener('click', e => { const b = e.target.closest('[data-camera]'); if (b && scene) { press($('cameras'), b); scene.setCamera(b.dataset.camera); } });
 $('layers').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !scene) return;
   const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); scene.layers[b.dataset.layer] = on;
@@ -164,6 +164,23 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
   if (e.key === 'ArrowRight') seek(now + 5); if (e.key === 'ArrowLeft') seek(now - 5);
 });
+
+// -- phones / スマートフォン -----------------------------------------------------------------------
+// The whole console fits one screen: the 3D view stays, one set of instruments at a time is below it (beside
+// it when the phone is held sideways). Nothing may cover the small view, so what lies over it on a large
+// screen moves elsewhere. Same condition as in style.css.
+// 全体を 1 画面に収める。3D 表示は出したまま、計器は 1 組ずつ下に（横向きなら右に）出す。小さな 3D 表示を
+// 隠さないよう、大きな画面で上に重ねている物は別の場所へ移す。条件は style.css と同じ。
+const PHONE = matchMedia('(max-width: 640px), (max-height: 500px) and (max-width: 1080px) and (pointer: coarse)');
+const MOVED = [['.figures', 'main'], ['#closure', 'main'], ['#source', '.view'], ['#caption', '#picker']]
+  .map(([what, to]) => { const e = document.querySelector(what), home = document.createComment(what); e.before(home); return { e, home, to: document.querySelector(to) }; });
+function arrange() {
+  for (const { e, home, to } of MOVED) if (PHONE.matches) to.append(e); else home.after(e);
+  if (scene) { scene.clear = PHONE.matches; scene.setCamera(scene.camera_mode); }
+}
+PHONE.addEventListener('change', arrange); arrange();
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { press($('tabs'), b); document.querySelector('main').dataset.tab = b.dataset.tab; drawn = -1; } });
+$('more').addEventListener('click', () => $('more').setAttribute('aria-expanded', document.querySelector('.view').classList.toggle('more')));
 
 function startLive() { // `sf slam run`: records arrive while the simulation runs / 実行中の記録を受け取る
   live = true; text('source', 'シミュレーション実行中'); document.querySelector('footer').hidden = true;

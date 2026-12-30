@@ -84,6 +84,10 @@ sf slam export logs/slam/*_s1.json site/ # どの Web サーバでも配れる�
 
 再生位置の棒の桃色の印がループを閉じた時刻である。「次のループへ」を押すと、その少し前から再生する。
 
+### スマートフォンでの表示
+
+画面の幅・高さと、指で操作する画面かどうかを見て、配置を自動で切り替える（`dashboard/style.css` のメディアクエリ）。スマートフォンでは全体が 1 画面に収まり、3D 表示は出したまま、下の計器を「地図・ToF・ずれ・機体・判断」のボタンで切り替える。横向きでは計器が右に並ぶ。3D 表示の「表示」ボタンで、凡例と重ねる物の切り替えが出る。1 本指で回し、2 本指で拡大する。
+
 操作: 空白キーで再生・一時停止、左右の矢印キーで 5 秒ずつ移動。3D 表示はドラッグで回せる。機体は俯瞰と真上では見やすいよう 3.2 倍に拡大している。
 
 ## 4. 構成
@@ -198,6 +202,10 @@ When the craft recognises a place it has been to, the whole path and map are lai
 | ループを閉じた (loop closed) | New map in green, old one in faint pink, with the correction in position and heading and the error from the truth before and after |
 
 Pink marks on the seek bar are the closures; the button "次のループへ" plays from just before the next one.
+
+### On a phone
+
+The layout follows the width, the height and whether the screen is used with a finger (media queries in `dashboard/style.css`). On a phone everything fits one screen: the 3D view stays, and buttons choose the instruments below it (map, ToF, error, craft, decisions). Held sideways, the instruments are at the right. The "表示" button in the 3D view shows the legend and the layers. One finger turns the view, two fingers zoom.
 
 Space plays and pauses, left and right arrows move 5 seconds, dragging turns the 3D view. The craft is drawn 3.2 times larger in the overview and top views.
 
