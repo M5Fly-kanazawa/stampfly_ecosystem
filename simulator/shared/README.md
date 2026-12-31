@@ -6,7 +6,7 @@
 
 ### このディレクトリについて
 
-`simulator/shared/` は、SILS（ソフトウェアだけで機体を動かす検証環境）・Genesis・Web の 3 次元表示が共有する機体の 3 次元形状・設定・シナリオを置く。**プロペラ以外の機体の形**は、実機をノギスで採寸した CAD から作った（次の節）。**プロペラの形状**は、実測データから作った 4 枚羽根の形状ファイルである。この文書はそれらの出どころ・作り方・座標・回転方向・未確定の点を書く。
+`simulator/shared/` は、SILS（ソフトウェアだけで機体を動かす検証環境）・Genesis・Web の 3 次元表示が共有する機体の 3 次元形状・設定・シナリオと、送信機の 3 次元形状を置く。**プロペラ以外の機体の形**は、実機をノギスで採寸した CAD から作った（次の節）。**プロペラの形状**は、実測データから作った 4 枚羽根の形状ファイルである。この文書はそれらの出どころ・作り方・座標・回転方向・未確定の点を書く。
 
 | 場所 | 内容 |
 |------|------|
@@ -20,6 +20,10 @@
 | `assets/meshes/propeller_derived.json` | スクリプトが出す導出値（三角形数・質量・慣性・先端の高さ）。手で直さない。 |
 | `assets/meshes/parts/propeller_{fl,fr,rl,rr}.stl` | 機体の位置に置いた 4 個（表示用）。SILS の `stampfly.xml`・Genesis の URDF が読む。 |
 | `assets/meshes/parts/propeller_rotor_{ccw,cw}.stl` | 原点がハブの中心・軸が Y の回転用の形 2 個。Web の 3 次元表示（4 か所）が読んで回す。 |
+| `assets/meshes/controller/` | 送信機（M5Stack Atom JoyStick）の形。色つきで棒を動かせる `atom_joystick.glb` と、形だけの STL 4 個、記録の `controller_model.json`（下の「送信機の形」の節）。 |
+| `assets/meshes/tools/joystick_model.py` | 送信機の Blender のモデル。**送信機の形の基準**。写実的に描くときは直接これを使う。 |
+| `assets/meshes/tools/export_joystick.py` | そのモデルから `controller/` のファイルを作り、描いて確かめる開発用の補助スクリプト。 |
+| `assets/meshes/tools/joystick_lcd.py` | 飛行中の送信機の画面の絵を、ファームウェアと同じ文字と書体で作る補助スクリプト。 |
 
 ### 機体の形（プロペラ以外）の出どころ
 
@@ -40,6 +44,29 @@
 
 ```bash
 python3 simulator/shared/assets/meshes/tools/import_vehicle_cad.py --step stampfly.step --cad-revision <版>
+```
+
+### 送信機の形
+
+開発者が Blender で作った M5Stack Atom JoyStick v1.1（AtomS3R 付き）のモデル（2026-12-24 の版）を、2026-12-31 にこのリポジトリへ移した。寸法は、公式の寸法図の線の座標（`joystick_model.py` の中の [D]）と、公式の製品写真からの読み取り（同じく [P]、±0.5 mm 程度、電池は ±0.7 mm 程度）による。ノギスの実測ではない。寸法図と写真はリポジトリに置かず、[製品のページ](https://docs.m5stack.com/en/app/Atom_JoyStick_v1.1) を参照する。
+
+| ファイル（`assets/meshes/controller/`） | 内容 |
+|------|------|
+| `atom_joystick.glb` | 色つき。単位 m（glTF の決まり）。`atom_joystick` の下に `body`（本体）、`print`（印刷の文字と線）、`battery`（電池 2 本）、`stick_left`・`stick_right`（棒）がある。 |
+| `body.stl`、`battery.stl`、`stick_left.stl`、`stick_right.stl` | 形だけ。単位 mm。4 個を同じ原点で重ねると組み上がる。印刷の文字と線は入れていない。 |
+| `controller_model.json` | 元のモデルのハッシュ、三角形数、外形、棒の回転中心。スクリプトの出力で、手で直さない。 |
+
+- 座標の向きは機体の STL と同じ（X = 左・Y = 上・Z = 前。前は操作者から見て奥）。原点は幅の中央、基板の奥の縁から 28 mm 手前、主基板の上面。
+- 棒を倒すには、GLB では `stick_left`・`stick_right` をそのまま回す（原点が回転中心）。STL では `controller_model.json` の `stick_pivot_mm`（X = ±29、Y = 5、Z = −14.4 mm）を中心に回す。回転中心の高さは仮定で、寸法図には無い。
+- 画面は消灯の状態。飛行中の画面を描くときは、`joystick_lcd.py` で作った絵を `build(S, lcd="<絵のパス>")` に渡す。
+- 印刷の文字の書体は、macOS で `joystick_model.py` を直接使うと Arial Rounded Bold、それ以外と `controller/` のファイルでは Blender の内蔵の書体になる。
+- 製品名・ロゴ・認証の表示は、実物の見た目を写したもので、それぞれの権利者のものである。このモデルは M5Stack の公式の 3 次元データではない。
+
+```bash
+# bpy は Blender の Python モジュール。Blender の中で実行してもよい
+cd simulator/shared/assets/meshes/tools
+python3 export_joystick.py                        # controller/ のファイルを作り直す
+python3 export_joystick.py --render joystick.png  # 作った GLB を描いて目で確かめる
 ```
 
 ### データの出どころ
@@ -122,7 +149,7 @@ python3 -m pytest -q simulator/shared/assets/meshes/tools/tests
 
 ### About this directory
 
-`simulator/shared/` holds the vehicle 3D shapes, settings and scenarios shared by SILS (the software-only vehicle test environment), Genesis and the Web 3D views. The **vehicle body** was built from a CAD model measured on the real vehicle with calipers (next section). The **propeller shape** is a 4-blade shape built from measured data. This document gives their origin, how it is built, the frame, the spin directions and the unconfirmed points. The file table above applies (Japanese section).
+`simulator/shared/` holds the vehicle 3D shapes, settings and scenarios shared by SILS (the software-only vehicle test environment), Genesis and the Web 3D views, and the 3D shape of the transmitter. The **vehicle body** was built from a CAD model measured on the real vehicle with calipers (next section). The **propeller shape** is a 4-blade shape built from measured data. This document gives their origin, how it is built, the frame, the spin directions and the unconfirmed points. The file table above applies (Japanese section).
 
 ### Origin of the vehicle body (all parts except the propellers)
 
@@ -142,6 +169,24 @@ Rebuilt on 2026-12-28 from the SolidCraft assembly (revision `6f9b947`) that the
 - **Only the appearance changed.** The SILS mass, inertia, collision box and rotor positions (+-0.023 m) are unchanged. The previous STL files used to compute the adopted inertia are kept in `analysis/scripts/inertia_from_parts_20261123/parts_20261123/`.
 
 The command is in the Japanese section.
+
+### Transmitter shape
+
+The developer built this Blender model of the M5Stack Atom JoyStick v1.1 (with the AtomS3R; version of 2026-12-24); it was moved into this repository on 2026-12-31. The dimensions come from the line coordinates of the official dimension drawing ([D] in `joystick_model.py`) and from readings of the official product photographs ([P], about +-0.5 mm, batteries about +-0.7 mm), not from caliper measurements. The drawing and the photographs are not kept here; see the [product page](https://docs.m5stack.com/en/app/Atom_JoyStick_v1.1).
+
+| File (`assets/meshes/controller/`) | Content |
+|------|---------|
+| `atom_joystick.glb` | With colours, in metres (the glTF rule). Under `atom_joystick`: `body`, `print` (printed letters and lines), `battery` (two cells), `stick_left` and `stick_right`. |
+| `body.stl`, `battery.stl`, `stick_left.stl`, `stick_right.stl` | Shape only, in mm. The four share one origin and assemble as they are. The printed letters and lines are left out. |
+| `controller_model.json` | Hash of the source model, triangle counts, extents and stick pivots. Written by the script; do not edit. |
+
+- The axes are those of the vehicle STL files (X = left, Y = up, Z = front, front being away from the operator). The origin is the middle of the width, 28 mm from the far edge of the boards toward the operator, at the top face of the main board.
+- To tilt a stick, rotate `stick_left` or `stick_right` of the GLB as it is (its origin is the pivot). For the STL files, rotate about `stick_pivot_mm` of `controller_model.json` (X = +-29, Y = 5, Z = -14.4 mm). The pivot height is an assumption; it is not in the drawing.
+- The screen is dark. To draw the screen in flight, pass a picture made by `joystick_lcd.py` to `build(S, lcd="<picture>")`.
+- The printed letters use Arial Rounded Bold when `joystick_model.py` is used directly on macOS, and Blender's built-in font elsewhere and in the files of `controller/`.
+- Product names, logos and certification marks reproduce the look of the real product and belong to their owners. This is not official M5Stack 3D data.
+
+The commands are in the Japanese section. The scripts are development helpers (`joystick_model.py` is the reference for the transmitter shape, `export_joystick.py` writes and draws the files, `joystick_lcd.py` makes the screen picture) and need `bpy`, Blender's Python module; the tests need only numpy.
 
 ### Origin of the data
 
