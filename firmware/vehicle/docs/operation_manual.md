@@ -55,6 +55,8 @@ LED は**2 チャネル**に分かれる:
 
 基板の表裏は機体姿勢でどちらかが見えなくなるため同一表示とし、StampS3 LED を独立した状態表示に使う。
 
+StampS3A を載せた機体では、内蔵 LED の電源を GPIO38 で入れる（High で入る）。ファームは LED の初期化のときに GPIO38 を High にする。StampS3（A の付かない版）では LED の電源は常に入っている。
+
 ### モード色（本体 LED, GPIO39×2）
 
 | モード | 色 | 地上（DISARM/ARM とも） | 飛行中 |
@@ -536,6 +538,9 @@ The LEDs form **two channels**:
 
 The board's top/bottom LEDs show the same content (one of them is hidden depending on the
 craft's pose); the StampS3 LED serves as the independent status display.
+
+On a craft with the StampS3A the supply of the built-in LED is switched by GPIO38 (high = on); the firmware drives
+GPIO38 high when it initialises the LED. On the StampS3 (without the A) the LED is always powered.
 
 ### Mode colour (body LEDs, GPIO39×2)
 

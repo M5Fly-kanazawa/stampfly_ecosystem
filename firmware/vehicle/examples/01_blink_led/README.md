@@ -13,7 +13,7 @@ ESP-IDFの基本的なプロジェクト構造と、WS2812 RGB LEDの制御方�
 
 | 部品 | 説明 |
 |------|------|
-| M5Stamp S3 | MCU内蔵WS2812 LED (GPIO 21) |
+| M5Stamp S3 / S3A | MCU内蔵WS2812 LED (GPIO 21)。S3A は GPIO 38 を High にして LED の電源を入れる |
 
 ## 実行手順
 

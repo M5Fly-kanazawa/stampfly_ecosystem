@@ -93,6 +93,8 @@ constexpr int kBodyGpio    = 39;
 constexpr int kBodyCount   = 2;
 constexpr int kMcuGpio     = 21;
 constexpr int kMcuCount    = 1;
+constexpr int kMcuPowerGpio  = 38;   // StampS3A: enables the MCU LED supply / StampS3A: MCU LED の電源を入れる
+constexpr int kNoPowerGpio   = -1;   // the body LEDs are always powered / 本体 LED の電源は常に入っている
 constexpr int kBuzzerGpio  = 40;
 constexpr int kBuzzerChannel = 4;
 constexpr int kBuzzerTimer   = 1;
@@ -200,6 +202,7 @@ protected:
         config.led_count            = kBodyCount;
         config.mcu_led_gpio         = kMcuGpio;
         config.mcu_led_count        = kMcuCount;
+        config.mcu_led_power_gpio   = kMcuPowerGpio;
         config.buzzer_gpio          = kBuzzerGpio;
         config.buzzer_ledc_channel  = kBuzzerChannel;
         config.buzzer_ledc_timer    = kBuzzerTimer;
@@ -404,11 +407,15 @@ protected:
 /// (flight mode / system state) really drive different pins.
 /// init() は NotifyConfig から本体のストリップと MCU のストリップを別々に設定する。2 つの LED チャネル
 /// （飛行モード・システム状態）が確実に別のピンを駆動するため。
+/// The MCU LED also gets the pin that switches its supply on: without it the LED of a StampS3A stays dark.
+/// MCU LED には電源を入れるピンも渡す。渡さないと StampS3A の LED はつかない。
 TEST_F(NotifyFixture, InitConfiguresTheBodyAndMcuLedsFromTheConfig)
 {
-    EXPECT_CALL(led_, init(AllOf(Field(&LED::Config::gpio, kBodyGpio), Field(&LED::Config::num_leds, kBodyCount))))
+    EXPECT_CALL(led_, init(AllOf(Field(&LED::Config::gpio, kBodyGpio), Field(&LED::Config::num_leds, kBodyCount),
+                                 Field(&LED::Config::power_gpio, kNoPowerGpio))))
         .Times(1);
-    EXPECT_CALL(led_, init(AllOf(Field(&LED::Config::gpio, kMcuGpio), Field(&LED::Config::num_leds, kMcuCount))))
+    EXPECT_CALL(led_, init(AllOf(Field(&LED::Config::gpio, kMcuGpio), Field(&LED::Config::num_leds, kMcuCount),
+                                 Field(&LED::Config::power_gpio, kMcuPowerGpio))))
         .Times(1);
     EXPECT_CALL(buzzer_, init(_));
     EXPECT_CALL(buzzer_, loadFromNVS());

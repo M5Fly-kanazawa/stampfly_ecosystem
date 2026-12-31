@@ -18,8 +18,8 @@
  * ボタン（GPIO0、アクティブLOW）をポーリングし、ソフトウェア
  * デバウンスを行います。押すとMCU LEDが緑に、離すと消灯します。
  *
- * Hardware: M5Stamp S3 — Button on GPIO 0, LED on GPIO 21
- * ハードウェア: M5Stamp S3 — GPIO0にボタン、GPIO21にLED
+ * Hardware: M5Stamp S3 / S3A — Button on GPIO 0, LED on GPIO 21 (S3A: LED supply enable on GPIO 38)
+ * ハードウェア: M5Stamp S3 / S3A — GPIO0にボタン、GPIO21にLED（S3AはGPIO38でLEDの電源を入れる）
  */
 
 #include "freertos/FreeRTOS.h"
@@ -32,6 +32,7 @@
 // ピン定義
 static constexpr gpio_num_t GPIO_BUTTON  = GPIO_NUM_0;
 static constexpr int        GPIO_LED_MCU = 21;
+static constexpr gpio_num_t GPIO_LED_MCU_POWER = GPIO_NUM_38;  // StampS3A only, high = on / StampS3Aだけ。Highで入る
 
 // Debounce time in milliseconds
 // デバウンス時間（ミリ秒）
@@ -50,6 +51,14 @@ extern "C" void app_main(void)
     btn_config.pull_down_en = GPIO_PULLDOWN_DISABLE;
     btn_config.intr_type    = GPIO_INTR_DISABLE;
     ESP_ERROR_CHECK(gpio_config(&btn_config));
+
+    // StampS3A: switch the LED supply on first (GPIO 38 high), or the LED stays dark.
+    // On the StampS3 the LED is always powered, and this does no harm.
+    // StampS3A: 先に LED の電源を入れる（GPIO38 を High）。入れないと LED はつかない。
+    // StampS3 では LED の電源は常に入っていて、この処理をしても害はない。
+    ESP_ERROR_CHECK(gpio_set_level(GPIO_LED_MCU_POWER, 1));
+    ESP_ERROR_CHECK(gpio_set_direction(GPIO_LED_MCU_POWER, GPIO_MODE_OUTPUT));
+    vTaskDelay(pdMS_TO_TICKS(20));  // let the supply rise / 電源が立ち上がるのを待つ
 
     // Configure LED strip (1 WS2812 on GPIO 21)
     // LEDストリップを設定（GPIO21に1個のWS2812）

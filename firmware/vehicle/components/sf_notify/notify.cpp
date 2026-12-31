@@ -122,8 +122,9 @@ void Notify::init(const NotifyConfig& config)
     body_led_.init(led_cfg);
 
     stampfly::LED::Config mcu_cfg{};
-    mcu_cfg.gpio     = config.mcu_led_gpio;
-    mcu_cfg.num_leds = config.mcu_led_count;
+    mcu_cfg.gpio       = config.mcu_led_gpio;
+    mcu_cfg.num_leds   = config.mcu_led_count;
+    mcu_cfg.power_gpio = config.mcu_led_power_gpio;
     mcu_led_.init(mcu_cfg);
 
     // LEDC buzzer (timer separate from the motor's timer 0).
