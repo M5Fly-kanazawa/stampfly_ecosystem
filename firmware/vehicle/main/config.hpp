@@ -68,10 +68,12 @@ inline constexpr int GPIO_MOTOR_M4 = 5;   // FL, CW
 // Peripherals
 // 周辺機器
 inline constexpr int GPIO_LED_MCU  = 21;  // M5Stamp S3 built-in LED
-// Supply enable of the built-in LED on the StampS3A (high = on). On the StampS3 the LED is always
-// powered and this pin only enables the unused FPC backlight supply, so driving it high is harmless.
-// StampS3A の内蔵 LED の電源を入れるピン（High で入る）。StampS3 では LED の電源は常に入っていて、
-// このピンは使っていない FPC のバックライト電源を入れるだけなので、High にしても害はない。
+// Supply enable of the built-in LED on the StampS3A (high = on). The same supply (BL_3V3) also reaches the
+// 12-pin FPC connector, so that contact carries 3.3 V while the LED is on. The UWB module does not use it: it
+// is powered from VDD_3V3, and GPIO38 itself is not on the connector. On the StampS3 the LED is always powered.
+// StampS3A の内蔵 LED の電源を入れるピン（High で入る）。同じ電源（BL_3V3）は 12 ピン FPC コネクタにも
+// 出るので、LED の電源を入れている間、その端子は 3.3 V になる。UWB モジュールはこの端子を使わず
+// VDD_3V3 から給電し、GPIO38 そのものはコネクタに出ていない。StampS3 では LED の電源は常に入っている。
 inline constexpr int GPIO_LED_MCU_POWER = 38;
 inline constexpr int GPIO_LED_BODY = 39;  // StampFly board LED (2x daisy-chain)
 inline constexpr int GPIO_BUZZER   = 40;
