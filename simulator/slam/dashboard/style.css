@@ -1,0 +1,221 @@
+/* One dark theme in every viewer setting: the screen is a flight console. */
+/* 表示設定によらず暗い配色 1 つ: 飛行を見る操作卓の画面。 */
+:root {
+  color-scheme: dark;
+  --ground: #05080b; --panel: #0b1116; --line: #1b262e;
+  --ink: #e9f1f3; --quiet: #94a5ad;
+  --slam: #00a888; --raw: #e76624; --front: #338ced; --bottom: #d28e05; --truth: #cfd8dc; --loop: #e05c9a;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 13px/1.45 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 8px; padding: 10px 16px;
+}
+h1, h2, p, dl, dd, ol, figure { margin: 0; padding: 0; }
+h1 { font-size: 19px; line-height: 1.2; }
+h2 { font-size: 13px; font-weight: 700; }
+strong { font-weight: 700; }
+.small, .note, .caption, dt { color: var(--quiet); }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pill { padding: 3px 12px; border-radius: 99px; background: #10303a; color: #bfeee4; font-weight: 700; }
+.pill.source { background: #3a2a10; color: #ffd79a; }
+
+#room-picker { color: var(--ink); border-color: var(--slam); background: #0b2a27; padding: 4px 12px; }
+#room-picker.many::after { content: " ▾"; }
+#picker { width: min(1080px, 94vw); max-height: 88vh; padding: 14px 18px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); overflow: auto; }
+#picker::backdrop { background: #000a; }
+#picker header { justify-content: space-between; font-size: 17px; }
+#picker h2 { margin: 12px 0 6px; color: var(--quiet); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cards button { display: grid; align-content: start; gap: 3px; padding: 8px 10px 10px; text-align: left; }
+.cards canvas { height: 104px; } .cards strong { font-size: 15px; color: var(--ink); } .cards span { color: var(--ink); } .cards small { font-size: 13px; }
+
+main { display: grid; gap: 8px; grid-template: minmax(0, 1fr) 176px / minmax(0, 1fr) clamp(300px, 27vw, 420px); min-height: 0; }
+article, .view { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+article { padding: 9px 11px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+
+.view { position: relative; overflow: hidden; touch-action: none; }
+.readout { position: absolute; left: 8px; top: 8px; padding: 6px 12px 9px 8px; border-radius: 8px; background: #060a0eb8; display: grid; pointer-events: none; color: var(--quiet); }
+.readout strong { font-size: 34px; line-height: 1.1; color: var(--ink); }
+.switches { position: absolute; right: 10px; top: 10px; display: grid; justify-items: end; gap: 6px; }
+.switches div { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px; }
+button, select {
+  font: inherit; color: var(--quiet); background: #0d161cd9; border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 11px; cursor: pointer;
+}
+button[aria-pressed=true] { color: var(--ink); border-color: var(--slam); background: #0b2a27; }
+button:hover, select:hover { color: var(--ink); }
+:focus-visible { outline: 2px solid var(--front); outline-offset: 2px; }
+.figures { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 16px 12px; background: linear-gradient(transparent, #060a0ee6 55%); display: flex; flex-wrap: wrap; gap: 4px 24px; pointer-events: none; }
+.figures div { display: flex; flex-direction: column-reverse; }
+.figures dd { font-size: 18px; font-weight: 700; line-height: 1.2; }
+.closure { position: absolute; left: 12px; top: 12px; width: 272px; padding: 10px 16px 11px; border-radius: 8px; border: 1px solid var(--loop); background: #0b0f14e8; pointer-events: none; }
+.closing .readout, .closing .switches, .closing .figures { visibility: hidden; }
+.closure > b { font-size: 18px; }
+.closure dl { display: grid; gap: 6px; margin: 8px 0; }
+.closure dd { font-size: 21px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.closure p { color: var(--quiet); }
+.closure.below { top: auto; bottom: 10px; left: 10px; width: calc(100% - 20px); }
+.closure.below dl { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0; } .closure.below dd { font-size: 17px; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--quiet); background: var(--panel); }
+
+aside { display: grid; gap: 8px; grid-template-rows: minmax(0, 1fr) minmax(0, 0.9fr); }
+.sensor { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; padding: 0 11px 0 0; }
+.sensor > div { padding-top: 10px; display: grid; align-content: start; gap: 4px; }
+.sensor strong { font-size: 28px; line-height: 1.15; }
+.sensor strong.none { font-size: 18px; color: var(--quiet); }
+.maps { display: grid; grid-template: auto minmax(0, 1fr) auto / 1fr 1fr; gap: 6px 10px; }
+.maps h2, .maps > p { grid-column: 1 / -1; }
+.maps figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+figcaption { white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+figcaption b { margin-left: auto; font-size: 15px; }
+.key { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.key.slam { background: var(--slam); } .key.raw { background: var(--raw); }
+.key.loop { background: var(--loop); } .key.truth { background: var(--truth); }
+.readout .key { vertical-align: middle; margin-right: 6px; } .readout .lines { margin-top: 8px; }
+.key.front { background: var(--front); } .key.bottom { background: var(--bottom); }
+
+.gauges { grid-column: 1 / -1; display: grid; gap: 8px; grid-template-columns: 128px 132px minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(186px, .8fr) minmax(190px, 1fr); }
+.gauges article { display: flex; flex-direction: column; gap: 3px; }
+.gauges canvas { flex: 1; min-height: 0; height: 0; }
+.motors svg { flex: 1; min-height: 0; }
+.motors text { fill: var(--ink); font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.battery strong { font-size: 24px; line-height: 1.15; }
+.legend { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--quiet); white-space: nowrap; }
+.legend i { vertical-align: middle; margin-right: 5px; }
+.filter dl { display: grid; gap: 5px; padding-top: 4px; }
+.filter dl div { display: flex; justify-content: space-between; gap: 8px; }
+.filter dd { white-space: nowrap; font-weight: 700; text-align: right; }
+.log ol { list-style: none; display: grid; gap: 3px; overflow: hidden; align-content: start; flex: 1; mask-image: linear-gradient(#000 78%, transparent); }
+.log li { display: grid; grid-template-columns: 36px 1fr; color: var(--quiet); }
+.log li:first-child { color: var(--ink); }
+
+footer { display: flex; align-items: center; gap: 10px; }
+.seek { flex: 1; position: relative; }
+.seek input { display: block; width: 100%; margin: 0; accent-color: var(--slam); height: 24px; }
+#marks { position: absolute; inset: 0 8px; pointer-events: none; }
+#marks i { position: absolute; top: 1px; width: 3px; height: 22px; margin-left: -1px; border-radius: 2px; background: var(--loop); }
+footer button { min-width: 84px; }
+footer label { color: var(--quiet); white-space: nowrap; }
+.caption { text-align: center; }
+#tip { position: fixed; z-index: 5; pointer-events: none; padding: 5px 9px; border-radius: 6px; background: #17222af2; border: 1px solid #2c3b45; white-space: pre; }
+
+/* A low window: the page scrolls a little instead of squeezing the maps, playback stays in reach. */
+/* 縦の短い画面: 地図を潰さずに少し縦へ送る。再生の操作は下端に残す。 */
+@media (min-width: 1081px) and (max-height: 780px) {
+  body { height: auto; }
+  main { height: 640px; }
+  footer { position: sticky; bottom: 0; padding-block: 6px; background: var(--ground); }
+}
+
+/* Beside a chat, and on a phone: the page scrolls, the 3D view keeps the first screen. */
+/* 会話の横やスマートフォン: ページを縦に送り、最初の画面は 3D 表示に使う。 */
+@media (max-width: 1080px) {
+  html, body { height: auto; }
+  body { display: block; padding: 10px 16px 24px; }
+  body > * + * { margin-top: 8px; }
+  main { display: flex; flex-direction: column; }
+  .view { height: min(62vh, 560px); }
+  aside { grid-template: none / 1fr 1fr; }
+  .sensor, .maps { height: 250px; }
+  .gauges { grid-template-columns: 128px 132px 1fr 1fr; }
+  .gauges article { height: 176px; }
+  .gauges .wide, .gauges .filter { grid-column: span 2; } .gauges .log { grid-column: 1 / -1; }
+  footer { position: sticky; bottom: 0; padding-block: 8px; background: var(--ground); }
+}
+.phone { display: none; }
+
+/* A finger needs a larger target than a mouse. / 指で押す画面では、押す所を大きくする。 */
+@media (pointer: coarse) {
+  button, select { min-height: 40px; }
+  .seek input { height: 36px; } #marks i { top: 7px; }
+}
+
+/* Phones, upright or sideways: one screen, nothing over the 3D view. Same condition as PHONE in app.js. */
+/* スマートフォンの縦と横: 1 画面に収め、3D 表示には重ねない。条件は app.js の PHONE と同じ。 */
+@media (max-width: 640px), (max-height: 500px) and (max-width: 1080px) and (pointer: coarse) {
+  .phone { display: block; }
+  body { display: grid; height: 100dvh; min-height: 520px; padding: 8px 10px; }
+  body > * + * { margin-top: 0; }
+  button, select { min-height: 40px; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  header { flex-wrap: nowrap; gap: 8px; }
+  #room-picker { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #phase { white-space: nowrap; } #run { display: none; }
+
+  main { display: grid; gap: 8px; grid-template: minmax(0, 1fr) auto 124px 48px / minmax(0, 1fr) minmax(0, 1fr); }
+  .view { grid-area: 1 / 1 / 2 / 3; height: auto; }
+  aside, .gauges { display: contents; }
+  main[data-tab] article, main > .figures { display: none; min-height: 0; }
+
+  .readout { left: 6px; top: 6px; padding: 4px 6px; } .readout > span:nth-child(2) { max-width: 88px; line-height: 1.25; } .readout strong { font-size: 24px; }
+  .view:not(.more) .readout > :nth-child(n + 4) { display: none; }
+  .view:not(.more) #layers { display: none; }
+  .switches { right: 6px; top: 6px; } .switches div { gap: 4px; } .switches button { padding: 6px 9px; }
+  #layers { flex-direction: column; } #cameras #more { display: inline-block; }
+  #more[aria-expanded=true] { color: var(--ink); background: #17222a; }
+  .view .source { position: absolute; left: 6px; bottom: 6px; padding: 1px 10px; font-weight: 400; pointer-events: none; }
+  .closing .source { visibility: hidden; }
+
+  #tabs { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  #tabs button { padding: 6px 0; }
+  main[data-tab] article { padding: 7px 10px; height: auto; }
+  main[data-tab] :is(.maps, .wide, .filter, .log) { grid-area: 3 / 1 / 5 / 3; }
+  main[data-tab=maps] .maps { display: grid; }
+  main[data-tab=sensor] .sensor { grid-area: 3 / 1 / 5 / 2; display: flex; flex-direction: column-reverse; gap: 2px; }
+  .sensor canvas { flex: 1; min-height: 0; height: 0; } .sensor p { display: none; }
+  .sensor > div { padding: 0; display: flex; justify-content: space-between; align-items: baseline; }
+  .sensor strong, .sensor strong.none { font-size: 15px; }
+  main[data-tab=sensor] .range { display: flex; grid-column: 2; }
+  main[data-tab=error] .error { display: grid; grid-template: auto minmax(0, 1fr) / auto 1fr; gap: 3px 14px; grid-row: 3; } .error canvas { grid-column: 1 / 3; height: 100%; } .error .legend { flex-wrap: nowrap; justify-content: end; gap: 8px; letter-spacing: -.03em; } .error .legend i { width: 10px; margin-right: 3px; }
+  main[data-tab=error] .filter { display: block; grid-row: 4; padding: 3px 4px; } .filter h2 { display: none; }
+  main[data-tab=craft] .motors { display: flex; grid-area: 3 / 1; } main[data-tab=craft] .battery { display: flex; grid-area: 3 / 2; }
+  main[data-tab=craft] > .figures { display: flex; position: static; grid-area: 4 / 1 / 5 / 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px; }
+  .figures, .filter dl { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 3px; padding: 0; }
+  .figures div, .filter dl div { display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0; white-space: nowrap; }
+  .figures dt, .filter dt { letter-spacing: -.04em; }
+  .figures dd, .filter dd { font-size: 14px; line-height: 1.3; }
+  main[data-tab=log] .log { display: flex; }
+
+  .closure { position: static; z-index: 1; grid-area: 2 / 1 / 5 / 3; width: auto; background: #0b0f14; padding: 10px 14px; }
+  .closure dl { display: flex; flex-wrap: wrap; gap: 6px 20px; } .closure dd { font-size: 19px; }
+
+  footer { position: static; padding: 0; display: grid; grid-template-columns: 1.2fr 1fr 1.3fr auto; gap: 4px 6px; }
+  footer button { min-width: 0; padding: 6px 4px; } #play { color: var(--ink); border-color: var(--slam); background: #0b2a27; }
+  .seek { grid-area: 1 / 1 / 2 / 4; } #clock { grid-area: 1 / 4; align-self: center; text-align: right; }
+  footer label { font-size: 0; } footer select { font-size: 13px; width: 100%; }
+
+  #picker { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 0 12px 16px; }
+  #picker header { position: sticky; top: 0; padding: 8px 0; background: var(--panel); }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .cards button { grid-template: auto auto 1fr / 112px 1fr; column-gap: 12px; } .cards canvas { grid-row: 1 / 4; height: 92px; }
+  .caption { padding-top: 14px; }
+}
+/* The narrowest phones / 特に幅の狭い機種 */
+@media (max-width: 350px) {
+  footer button { letter-spacing: -.06em; padding: 6px 0; } footer { grid-template-columns: 1fr 1fr 1.4fr auto; }
+  .figures dt, .filter dt { font-size: 11px; } figcaption { letter-spacing: -.05em; gap: 3px; } figcaption b { font-size: 13px; }
+  .error .legend span:last-child { display: none; }
+}
+/* Held sideways: view at the left, instruments at the right / 横向き: 左に 3D 表示、右に計器 */
+@media (min-width: 641px) and (max-height: 500px) and (max-width: 1080px) and (pointer: coarse) {
+  body { min-height: 300px; gap: 6px; padding: 6px 10px; }
+  header { gap: 10px; } #run { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; } #room-picker { flex: none; }
+  main { gap: 6px; grid-template: auto minmax(0, 1fr) 46px / minmax(0, 1fr) 168px 168px; }
+  .view { grid-area: 1 / 1 / 4 / 2; }
+  #tabs { grid-area: 1 / 2 / 2 / 4; }
+  main[data-tab] :is(.maps, .sensor, .wide, .filter, .log) { grid-area: 2 / 2 / 4 / 4; }
+  main[data-tab=sensor] .sensor { grid-column: 2; } main[data-tab=sensor] .range { grid-column: 3; }
+  main[data-tab=error] .error { grid-row: 2; } main[data-tab=error] .filter { grid-row: 3; }
+  main[data-tab=craft] .motors { grid-area: 2 / 2; } main[data-tab=craft] .battery { grid-area: 2 / 3; }
+  main[data-tab=craft] > .figures { grid-area: 3 / 2 / 4 / 4; }
+  .closure { grid-area: 1 / 2 / 4 / 4; }
+  footer { grid-template-columns: 84px 84px 104px minmax(0, 1fr) auto auto; align-items: center; }
+  .seek, #clock { grid-area: auto; }
+}

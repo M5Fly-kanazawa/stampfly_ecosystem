@@ -40,6 +40,7 @@ sf <command> [subcommand] [options]
 | `sf log` | ログ取得・解析 | [sf-log.md](sf-log.md) |
 | `sf sim` | フライトシミュレータ実行 | [sf-sim.md](sf-sim.md) |
 | `sf sils`（`sf sil`） | SILS 試験環境（閉ループホバー・レビュー動画・合否判定）。`sf sils regression` の既定は最重要の 30 本、全本数は `--all`（main に取り込む前・CI）、`--list` で一覧、`--match <接頭辞>` で絞り込み | `sf sils --help` |
+| `sf slam` | 前方・下面 ToF による SLAM のシミュレーションと 3D ダッシュボード（`run`・`view`・`evaluate`・`export`） | [README](../../simulator/slam/README.md) |
 | `sf test` | PC 上の単体テスト（GoogleTest + CTest）。`sf test` で vehicle の全テスト、`--list` で一覧、`--filter <正規表現>` で絞り込み、`-j N` で並列数 | `sf test --help` |
 | `sf cal` | センサキャリブレーション | [sf-cal.md](sf-cal.md) |
 | `sf sysid` | フライトログからのシステム同定 | [sf-sysid.md](sf-sysid.md) |
@@ -186,6 +187,7 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf log` | Log capture and analysis | [sf-log.md](sf-log.md) |
 | `sf sim` | Run flight simulator | [sf-sim.md](sf-sim.md) |
 | `sf sils` (`sf sil`) | Software-in-the-Loop bench (closed-loop hover, review video, gate). `sf sils regression` defaults to the 30 core scenarios; `--all` runs everything (before merging into main, and CI), `--list` shows the set, `--match <prefix>` narrows by name | `sf sils --help` |
+| `sf slam` | SLAM with the front and bottom ToF in simulation, with a 3D dashboard (`run`, `view`, `evaluate`, `export`) | [README](../../simulator/slam/README.md) |
 | `sf test` | Host-PC unit tests (GoogleTest + CTest). `sf test` runs every vehicle test, `--list` lists them, `--filter <regex>` narrows by name, `-j N` sets the parallel jobs | `sf test --help` |
 | `sf cal` | Sensor calibration | [sf-cal.md](sf-cal.md) |
 | `sf sysid` | System identification from flight logs | [sf-sysid.md](sf-sysid.md) |

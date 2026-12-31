@@ -1,0 +1,14 @@
+# A corridor around a closed core. / 中央の区画を一周する回廊。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Ring corridor
+title_ja: 一周できる回廊
+about: 一周して出発点に戻る大きなループ。閉じると回廊全体の形が直る
+group: complex
+size: [4.8, 5.6]
+start: [0.65, 0.65]
+ceiling: 2.4
+boxes:
+  - {name: core, at: [2.40, 2.80], size: [2.20, 3.00]}
+  - {name: locker, at: [4.62, 2.20], size: [0.36, 0.80], z: [0.0, 1.8], kind: furniture}
+  - {name: bench, at: [2.30, 5.44], size: [1.00, 0.32], z: [0.0, 0.7], kind: furniture}

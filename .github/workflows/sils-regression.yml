@@ -48,6 +48,7 @@ on:
       - 'tools/**'
       - 'scripts/**'
       - 'simulator/vpython/**'
+      - 'simulator/slam/**'
       - 'analysis/datasets/**'
       - 'protocol/**'
       - '.github/workflows/sils-regression.yml'
@@ -199,7 +200,8 @@ jobs:
         # helpers and the sim_io bundle writer, (4) every other Python test
         # folder, so a new test file dropped into any of them runs without
         # editing this list: lib/sfcli/tests, scripts/tests (installer),
-        # tools/*/tests, simulator/vpython/tests, the meshes tests.
+        # tools/*/tests, simulator/vpython/tests, simulator/slam/tests,
+        # the meshes tests.
         # Convention: Python tests live in the tests/ folder of the package
         # they test (PROJECT_PLAN section 15). No emulator binary is needed
         # (the determinism test simulator/tests/test_realtime_fly.py runs
@@ -213,7 +215,8 @@ jobs:
         # 一式組み立て/メトリクスと sim_io の一式書き出し、(4) その他の Python
         # 試験フォルダ全部（この一覧を編集せずに、フォルダへ置いた新しい試験
         # ファイルが回る）: lib/sfcli/tests・scripts/tests（インストーラ）・
-        # tools/*/tests・simulator/vpython/tests・メッシュの tests。規約:
+        # tools/*/tests・simulator/vpython/tests・simulator/slam/tests・
+        # メッシュの tests。規約:
         # Python の試験は、試験対象のパッケージの tests/ に置く（PROJECT_PLAN
         # 15 章）。エミュレータの
         # バイナリは不要（決定論テスト simulator/tests/test_realtime_fly.py は
@@ -226,7 +229,7 @@ jobs:
             lib/sflog/tests lib/sfcli/tests \
             scripts/tests \
             tools/log_analyzer/tests tools/sysid/tests tools/calibration/tests \
-            simulator/sils/tests simulator/vpython/tests \
+            simulator/sils/tests simulator/vpython/tests simulator/slam/tests \
             simulator/tools/compare_simulators/tests \
             simulator/shared/assets/meshes/tools/tests
 

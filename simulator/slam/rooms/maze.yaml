@@ -1,0 +1,18 @@
+# Maze with thin walls; passages are 1.25 m wide. / 薄い壁の迷路。通路の幅は約 1.25 m。
+# Lengths in metres from one corner: x = heading at boot, y = to its right. walls: [x1, y1, x2, y2].
+# 長さは部屋の 1 つの角からの m。x = 起動時の機首の向き、y = その右。walls は [x1, y1, x2, y2]。
+title: Maze
+title_ja: 迷路
+about: 曲がり角と行き止まりばかりで、一度に見える範囲がとても狭い
+group: complex
+size: [5.4, 5.4]
+start: [0.675, 0.675]
+ceiling: 2.4
+walls:
+  - [0.0, 1.35, 2.7, 1.35]
+  - [4.05, 0.0, 4.05, 1.35]
+  - [1.35, 2.7, 4.05, 2.7]
+  - [4.05, 1.35, 4.05, 2.7]
+  - [1.35, 2.7, 1.35, 4.05]
+  - [2.7, 4.05, 2.7, 5.4]
+  - [4.05, 4.05, 5.4, 4.05]

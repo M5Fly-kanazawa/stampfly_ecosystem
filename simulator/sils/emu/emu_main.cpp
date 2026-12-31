@@ -45,6 +45,7 @@
 #include "emu_record.hpp"        // P8: virtual-time-stamped input/event log
 #include "emu_flightlog.hpp"     // StampFly flight-log v1 bundle recorder (SILS_EMU_FLIGHTLOG)
 #include "emu_realtime.hpp"      // P6 stage 1: wall-clock pacing (SILS_EMU_REALTIME)
+#include "lockstep_bridge.hpp"   // external loop in step with the virtual clock (SILS_EMU_BRIDGE_OUT/IN)
 #include "rc_stdin.hpp"          // P6 stage 1: live RC-over-stdin (SILS_EMU_RC_STDIN)
 #include "nonfinite_guard.hpp"   // sf::nonFiniteStageName (final nonfinite line)
 #include "flight_state.hpp"      // sf::flightStateName / sf::flightModeName (STATE HUD line)
@@ -160,6 +161,16 @@ void on_advance(int64_t now_us)
         std::_Exit(0);
     }
     print_state_line_if_due(now_us);
+
+    // External loop in step with the virtual clock; no-op unless SILS_EMU_BRIDGE_OUT/IN are set.
+    // 仮想時計に同期した外部ループ。SILS_EMU_BRIDGE_OUT/IN が未設定なら何もしない。
+    if (sils_lockstep_bridge_tick(now_us, g_plant)) {
+        std::printf("[emu] lockstep bridge closed — shutting down\n");
+        sf::tasks::flush_log_sink();
+        std::fflush(stdout);
+        std::fflush(stderr);
+        std::_Exit(0);   // same reason as the 'quit' path above / 上の 'quit' の経路と同じ理由
+    }
 }
 
 // Build the Plant config from the environment. Sensor noise stays OFF unless
@@ -452,6 +463,7 @@ int main(int argc, char** argv)
     g_plant.setStartHeight(g_plant.restHeightM() + kStartClearanceM);
     sils_board_attach_plant(&g_plant);
 
+    sils_lockstep_bridge_init();
     sils::rtos::Scheduler::instance().set_on_advance(on_advance);
 
     // Seed the pairing NVS BEFORE app_main() so comm::init() boots the vehicle PAIRED

@@ -10,6 +10,7 @@ StampFly用のPythonベースフライトシミュレータ。物理エンジン
 |-------------|------|------|
 | **VPython版**（[vpython/](vpython/)） | 軽量、ブラウザ3D表示、センサモデル充実 | 制御学習、SILS/HILS |
 | **Genesis版**（[genesis/](genesis/)） | 高精度物理エンジン、2000Hz物理演算、物理量ベース制御 | 高精度シミュレーション |
+| **ToF SLAM**（[slam/](slam/README.md)） | SILS の中を実機と同じファームが飛び、部屋の地図を作る。3D ダッシュボード付き（`sf slam run`） | 自律飛行・SLAM の学習と研究 |
 
 ```bash
 # VPythonシミュレータを起動
@@ -511,6 +512,7 @@ for device in hid.enumerate():
 |-----------|----------|-----------|
 | **VPython version** (this directory) | Lightweight, browser 3D, rich sensor models | Control learning, SILS/HILS |
 | **Genesis version** ([sandbox/genesis_sim/](sandbox/genesis_sim/)) | High-precision physics, 2000Hz, physical units | High-fidelity simulation |
+| **ToF SLAM** ([slam/](slam/README.md)) | The real vehicle firmware flies in the SILS and maps a room, with a 3D dashboard (`sf slam run`) | Learning and research on autonomous flight and SLAM |
 
 ## 1. Overview
 
