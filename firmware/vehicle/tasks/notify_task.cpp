@@ -48,6 +48,7 @@ void NotifyTask(void* pvParameters)
     cfg.led_count           = config::LED_NUM_BODY;
     cfg.mcu_led_gpio        = config::GPIO_LED_MCU;
     cfg.mcu_led_count       = config::LED_NUM_MCU;
+    cfg.mcu_led_power_gpio  = config::GPIO_LED_MCU_POWER;
     cfg.buzzer_gpio         = config::GPIO_BUZZER;
     cfg.buzzer_ledc_channel = config::BUZZER_LEDC_CHANNEL;
     cfg.buzzer_ledc_timer   = config::BUZZER_LEDC_TIMER;

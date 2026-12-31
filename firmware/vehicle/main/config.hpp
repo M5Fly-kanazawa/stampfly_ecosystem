@@ -68,6 +68,11 @@ inline constexpr int GPIO_MOTOR_M4 = 5;   // FL, CW
 // Peripherals
 // 周辺機器
 inline constexpr int GPIO_LED_MCU  = 21;  // M5Stamp S3 built-in LED
+// Supply enable of the built-in LED on the StampS3A (high = on). On the StampS3 the LED is always
+// powered and this pin only enables the unused FPC backlight supply, so driving it high is harmless.
+// StampS3A の内蔵 LED の電源を入れるピン（High で入る）。StampS3 では LED の電源は常に入っていて、
+// このピンは使っていない FPC のバックライト電源を入れるだけなので、High にしても害はない。
+inline constexpr int GPIO_LED_MCU_POWER = 38;
 inline constexpr int GPIO_LED_BODY = 39;  // StampFly board LED (2x daisy-chain)
 inline constexpr int GPIO_BUZZER   = 40;
 inline constexpr int GPIO_BUTTON   = 0;

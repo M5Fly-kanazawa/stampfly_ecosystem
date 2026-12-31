@@ -139,8 +139,12 @@ static_assert(kMotorPwmResolution == LEDC_TIMER_8_BIT,
 // NotifyTask が飛行状態に使う本体 LED (GPIO39) とは別なので、notify と競合せずエラー
 // パターンを点灯でき、かつ NotifyTask 起動前の Phase 1 (バス起動) でも点灯できる。
 // ピンは M5Stamp S3 モジュールで固定。
-constexpr int kStatusLedGpio  = 21;
-constexpr int kStatusLedCount = 1;
+//
+// On the StampS3A the LED supply is switched by GPIO38 (high = on); see config.hpp GPIO_LED_MCU_POWER.
+// StampS3A では LED の電源を GPIO38 で入れる（High で入る）。config.hpp の GPIO_LED_MCU_POWER を参照。
+constexpr int kStatusLedGpio      = 21;
+constexpr int kStatusLedCount     = 1;
+constexpr int kStatusLedPowerGpio = 38;
 
 // ---------------------------------------------------------------------------
 // Singleton state
@@ -445,8 +449,9 @@ const char* fatalReasonText(FatalReason r)
     // ループは戻らない。
     stampfly::LED status_led;
     stampfly::LED::Config led_cfg{};
-    led_cfg.gpio     = kStatusLedGpio;
-    led_cfg.num_leds = kStatusLedCount;
+    led_cfg.gpio       = kStatusLedGpio;
+    led_cfg.num_leds   = kStatusLedCount;
+    led_cfg.power_gpio = kStatusLedPowerGpio;
     const bool led_ok = (status_led.init(led_cfg) == ESP_OK);
     if (led_ok) {
         status_led.showError();  // fast red blink / 高速赤点滅

@@ -62,6 +62,7 @@ struct NotifyConfig {
     int led_count;            // Number of body LEDs         / ボディ LED 数
     int mcu_led_gpio;         // M5Stamp S3 built-in LED GPIO / StampS3 内蔵 LED GPIO
     int mcu_led_count;        // Number of MCU LEDs (1)       / MCU LED 数（1）
+    int mcu_led_power_gpio;   // MCU LED supply enable GPIO (StampS3A) / MCU LED の電源を入れる GPIO（StampS3A）
     int buzzer_gpio;          // Buzzer GPIO                 / ブザー GPIO
     int buzzer_ledc_channel;  // Buzzer LEDC channel         / ブザー LEDC チャンネル
     int buzzer_ledc_timer;    // Buzzer LEDC timer           / ブザー LEDC タイマー

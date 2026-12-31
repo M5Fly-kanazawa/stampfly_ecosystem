@@ -16,12 +16,13 @@
  * これはStampFlyの最もシンプルなサンプルです。MCU LED（GPIO21）を
  * 赤→緑→青の順に1秒間隔で切り替えます。
  *
- * Hardware: M5Stamp S3 — WS2812 on GPIO 21
- * ハードウェア: M5Stamp S3 — GPIO21にWS2812
+ * Hardware: M5Stamp S3 / S3A — WS2812 on GPIO 21 (S3A: supply enable on GPIO 38)
+ * ハードウェア: M5Stamp S3 / S3A — GPIO21にWS2812（S3AはGPIO38で電源を入れる）
  */
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "driver/gpio.h"
 #include "led_strip.h"
 #include "esp_log.h"
 
@@ -29,10 +30,22 @@
 // MCU内蔵LED（WS2812）のGPIOピン
 static constexpr int GPIO_LED_MCU = 21;
 
+// GPIO pin that switches the LED supply on (StampS3A only, high = on)
+// LEDの電源を入れるGPIOピン（StampS3Aだけ。Highで入る）
+static constexpr gpio_num_t GPIO_LED_MCU_POWER = GPIO_NUM_38;
+
 static const char* TAG = "blink_led";
 
 extern "C" void app_main(void)
 {
+    // StampS3A: switch the LED supply on first (GPIO 38 high), or the LED stays dark.
+    // On the StampS3 the LED is always powered, and this does no harm.
+    // StampS3A: 先に LED の電源を入れる（GPIO38 を High）。入れないと LED はつかない。
+    // StampS3 では LED の電源は常に入っていて、この処理をしても害はない。
+    ESP_ERROR_CHECK(gpio_set_level(GPIO_LED_MCU_POWER, 1));
+    ESP_ERROR_CHECK(gpio_set_direction(GPIO_LED_MCU_POWER, GPIO_MODE_OUTPUT));
+    vTaskDelay(pdMS_TO_TICKS(20));  // let the supply rise / 電源が立ち上がるのを待つ
+
     // Configure the WS2812 LED strip (1 LED on GPIO 21)
     // WS2812 LEDストリップを設定（GPIO21に1個）
     led_strip_config_t strip_config = {};

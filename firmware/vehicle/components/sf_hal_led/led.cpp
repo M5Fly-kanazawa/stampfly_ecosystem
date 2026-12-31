@@ -12,6 +12,7 @@
  */
 
 #include "led.hpp"
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "led_strip.h"
@@ -32,6 +33,18 @@ static constexpr uint32_t BLINK_FAST_PERIOD_MS = 200;
 static constexpr uint32_t BREATHE_PERIOD_MS = 2000;
 static constexpr uint32_t RAINBOW_PERIOD_MS = 5000;
 
+/// Drive the LED supply enable pin high. The level is set before the pin becomes an output, so it never pulses low.
+/// LED の電源を入れるピンを High にする。出力に切り替える前にレベルを決めるので、Low の瞬間ができない。
+static esp_err_t enableLedPower(int power_gpio)
+{
+    const gpio_num_t pin = static_cast<gpio_num_t>(power_gpio);
+    esp_err_t ret = gpio_set_level(pin, 1);
+    if (ret == ESP_OK) {
+        ret = gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+    }
+    return ret;
+}
+
 esp_err_t LED::init(const Config& config)
 {
     if (initialized_) {
@@ -41,6 +54,17 @@ esp_err_t LED::init(const Config& config)
     config_ = config;
 
     ESP_LOGI(TAG, "Initializing LED on GPIO%d, %d LEDs", config.gpio, config.num_leds);
+
+    // Power the LED before sending it any data (StampS3A, see Config::power_gpio).
+    // データを送る前に LED の電源を入れる（StampS3A。Config::power_gpio を参照）。
+    if (config.power_gpio >= 0) {
+        const esp_err_t power_ret = enableLedPower(config.power_gpio);
+        if (power_ret != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to enable LED power on GPIO%d: %s",
+                     config.power_gpio, esp_err_to_name(power_ret));
+            return power_ret;
+        }
+    }
 
     // Configure LED strip using RMT
     led_strip_config_t strip_config = {

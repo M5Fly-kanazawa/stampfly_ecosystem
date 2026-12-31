@@ -14,7 +14,7 @@ GPIO入力の読み取りとソフトウェアデバウンスの仕組みを学�
 | 部品 | 説明 |
 |------|------|
 | M5Stamp S3 | ボタン (GPIO 0, アクティブLOW) |
-| M5Stamp S3 | MCU LED (GPIO 21, WS2812) |
+| M5Stamp S3 / S3A | MCU LED (GPIO 21, WS2812)。S3A は GPIO 38 を High にして LED の電源を入れる |
 
 ## 実行手順
 

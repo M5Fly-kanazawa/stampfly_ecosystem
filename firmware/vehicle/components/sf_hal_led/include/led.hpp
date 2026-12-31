@@ -35,6 +35,11 @@ public:
     struct Config {
         int gpio;
         int num_leds;
+        /// GPIO that switches the LED supply on (driven high in init()), or -1 when the LED is always powered.
+        /// The StampS3A powers its built-in LED through a load switch enabled by GPIO38.
+        /// LED の電源を入れる GPIO（init() で High にする）。電源が常に入っている LED は -1。
+        /// StampS3A の内蔵 LED は、GPIO38 で入り切りするロードスイッチから電源を取る。
+        int power_gpio = -1;
     };
 
     LED() = default;

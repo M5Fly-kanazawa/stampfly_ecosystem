@@ -55,7 +55,7 @@ SCL (Serial Clock):          GPIO 4
 ```
 
 ### その他のGPIO
-- **WS2812 RGB LED**: GPIO 38
+- **WS2812 RGB LED**: 本体 LED は GPIO 39（2 個）、M5StampS3 / S3A の内蔵 LED は GPIO 21（S3A は GPIO 38 を High にして LED の電源を入れる）
 - **ブザー**: (ピン番号は要確認)
 - **リセットボタン**: ハードウェアリセット
 
