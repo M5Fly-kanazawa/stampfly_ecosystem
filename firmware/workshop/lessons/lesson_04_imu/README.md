@@ -8,7 +8,6 @@ Read IMU (gyroscope + accelerometer) data and visualize via telemetry.
 |----------|-------------|------|
 | `ws::gyro_x/y/z()` | Angular velocity | rad/s |
 | `ws::accel_x/y/z()` | Linear acceleration | m/s^2 |
-| `ws::telemetry_send(name, val)` | Send via WiFi | - |
 
 ## Coordinate System / 座標系
 ```
@@ -24,8 +23,8 @@ Read IMU (gyroscope + accelerometer) data and visualize via telemetry.
 1. `sf lesson switch 4`
 2. Read and print gyro/accel values
 3. Tilt the drone by hand and observe changes
-4. Send values via telemetry: `sf log wifi`
-5. Expected: accel_z ≈ 9.81 m/s^2 when flat
+4. Record the values over WiFi: `sf log wifi`
+5. Expected: accel_z ≈ -9.81 m/s^2 when flat (the z axis points down)
 
 ## Key Concepts / キーコンセプト
 - BMI270 6-axis IMU (400Hz)

@@ -1,6 +1,8 @@
 # 実機確認手順 / Hardware Checkout Procedure
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 実機の vehicle ファームウェアが、飛行安全に関わる機能（400 Hz ループの周期、有限でない数の監視、離着陸の判定、電池・通信途絶の処置、回頭、気圧高度の観測）を設計どおりに実行するかを、人が手で確かめる手順書である。プロペラを付けたまま機体を固定して行う机上の確認から低空の飛行へ、危険の小さい順に進み、最後に 1 回の総合飛行で締める。
 
@@ -750,6 +752,8 @@ This is a manual procedure for verifying, on the real vehicle, that the vehicle 
 The **owner** is the repository's owner (the control and hardware engineer), who makes the final decision on the pass or fail of this procedure and on whether to go on with an item that failed. Stage N is **chapter N + 4** (stage 0 = chapter 4 ... stage 4 = chapter 8).
 
 ## 1. Sequence at a Glance
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 **One page that shows the whole procedure.** The times are estimates (not measured). Two or more batteries are assumed (stage 2 alone includes several battery changes). **Stage 1 and stage 2 will each take most of a day, so they may be split over different days** (when splitting, fill in the results sheet at the end of stage 1).
 

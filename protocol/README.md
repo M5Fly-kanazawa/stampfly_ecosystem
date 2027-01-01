@@ -22,7 +22,7 @@ Vehicle と Controller は2つの通信モードをサポート：
 | ESP-NOW | 低遅延、TDMA同期、最大10台同時接続 | 複数機編隊飛行、レース |
 | UDP | WiFi AP経由、シンプル、単機運用 | 開発・デバッグ、単機飛行 |
 
-通信モードは CLI の `comm` コマンドで切り替え可能（NVSに保存）。
+> **注意:** UDP での操縦は、今の機体ファームウェアでは使えません（受ける処理も `comm` コマンドもありません。2027-01-01 に確認）。UDP の節は以前の機体ファームウェア向けの記録です。今の WiFi の使い道とポートは [Tello 互換 API リファレンス](../docs/architecture/tello-api-reference.md)にあります。
 
 ## 2. ディレクトリ構成
 
@@ -339,7 +339,7 @@ Vehicle and Controller support two communication modes:
 | ESP-NOW | Low latency, TDMA sync, up to 10 simultaneous controllers | Multi-vehicle formation, racing |
 | UDP | Simple, via Vehicle's WiFi AP, single-vehicle operation | Development/debugging, solo flight |
 
-Mode switching is done via CLI `comm` command (saved to NVS).
+> **Note:** Piloting over UDP does not work with the current vehicle firmware (there is no receiver and no `comm` command; checked 2027-01-01). The UDP sections are a record for an earlier vehicle firmware. Current WiFi uses and ports are in the [Tello-compatible API reference](../docs/architecture/tello-api-reference.md#english).
 
 See `spec/*.yaml` for detailed machine-readable specifications.
 

@@ -26,7 +26,7 @@
 ```bash
 # 1. 開発環境のセットアップ
 source setup_env.sh
-idf.py --version    # v5.4 以上
+idf.py --version    # v5.5.2
 
 # 2. sf CLI 動作確認
 sf doctor
@@ -244,7 +244,7 @@ sf sils scenario simulator/sils/scenarios/workshop_acro.scn --target workshop
 | ポート未検出 | USB ケーブル | データ対応ケーブルに交換 |
 | フラッシュ失敗 | Boot モード | BOOT ボタン押しながらリセット |
 | モータ不安定 | PID ゲイン過大 | P ゲインを 50% に下げる |
-| ドリフト | IMU バイアス | `sf cal gyro` でキャリブレーション |
+| ドリフト | IMU バイアス | 水平な床に置いて、電源を入れ直す（ジャイロは起動時に自動で校正される） |
 | WiFi テレメトリ切断 | 距離/干渉 | WiFi チャンネル変更、距離を近づける |
 
 ---

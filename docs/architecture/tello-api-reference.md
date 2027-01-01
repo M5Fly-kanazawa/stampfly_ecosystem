@@ -10,7 +10,7 @@ StampFly の主力ファーム `firmware/vehicle` は DJI Tello SDK 互換のテ
 
 ### 接続
 
-機体は既定で **SoftAP** を張り、IP は Tello 実機と同じ **`192.168.10.1`**（`djitellopy` の既定ホストと一致するため `Tello()` を引数なしで呼べる）。この振り直しは `firmware/vehicle/components/sf_comm/comm.cpp` が SoftAP 起動時に行う。`wifi.mode` パラメータ（既定値 `0` = STA クライアントモード）を `1` にすると SoftAP になる。STA モードで共有ルータに接続する場合は、機体の LAN IP を明示的に渡す（例: `Tello(host="192.168.1.42")`）。
+機体の WiFi は既定では切れている（[入れ方](../next_step.md#wifi)）。`wifi.mode` パラメータを `1` にして再起動すると **SoftAP** を張り、IP は Tello 実機と同じ **`192.168.10.1`**（`djitellopy` の既定ホストと一致するため `Tello()` を引数なしで呼べる）。この振り直しは `firmware/vehicle/components/sf_comm/comm.cpp` が SoftAP 起動時に行う。`wifi.mode` の既定値は `0`（STA クライアントモード）で、接続先の SSID を設定していなければ WiFi は動かない。STA モードで共有ルータに接続する場合は、機体の LAN IP を明示的に渡す（例: `Tello(host="192.168.1.42")`）。
 
 ### ポート一覧
 
@@ -194,7 +194,7 @@ The main `firmware/vehicle` firmware receives DJI Tello SDK-compatible text comm
 
 ### Connection
 
-By default the vehicle runs a **SoftAP** addressed at **`192.168.10.1`**, the same IP as the real Tello (matching `djitellopy`'s default host, so `Tello()` connects with no arguments). This re-addressing is done by `firmware/vehicle/components/sf_comm/comm.cpp` when the SoftAP starts. Setting the `wifi.mode` parameter (default `0` = STA client mode) to `1` enables the SoftAP. When using STA mode to join a shared router, pass the vehicle's LAN IP explicitly (e.g. `Tello(host="192.168.1.42")`).
+The vehicle's WiFi is off by default ([how to switch it on](../next_step.md#wifi-en)). With the `wifi.mode` parameter set to `1`, the vehicle runs a **SoftAP** after a restart, addressed at **`192.168.10.1`**, the same IP as the real Tello (matching `djitellopy`'s default host, so `Tello()` connects with no arguments). This re-addressing is done by `firmware/vehicle/components/sf_comm/comm.cpp` when the SoftAP starts. The default of `wifi.mode` is `0` (STA client mode), and the WiFi stays off while no SSID is set. When using STA mode to join a shared router, pass the vehicle's LAN IP explicitly (e.g. `Tello(host="192.168.1.42")`).
 
 ### Port List
 

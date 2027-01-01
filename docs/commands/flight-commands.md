@@ -1,6 +1,8 @@
 # 飛行コマンド（Flight Commands）
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
@@ -14,7 +16,7 @@
 
 ### 接続
 
-機体の WiFi（既定のアドレス `192.168.10.1`）に PC をつなぐ。別のアドレスは `--ip` で指定する。
+機体の WiFi（既定のアドレス `192.168.10.1`）に PC をつなぐ（機体の WiFi は既定では切れている。入れ方は[次のステップ](../next_step.md#wifi)）。別のアドレスは `--ip` で指定する。
 機体は飛行コマンドを UDP 8889 だけで受け付ける（TCP 23 の CLI は台上・デバッグ用で、飛行コマンドは無い）。
 
 ## 2. コマンド
@@ -91,6 +93,8 @@ sf emergency
 
 # Flight Commands
 
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
+
 ## 1. Overview
 
 ### About This Document
@@ -104,7 +108,7 @@ is the reference document. The implementation is `lib/sfcli/commands/flight.py` 
 
 ### Connection
 
-Connect the PC to the vehicle's WiFi (default address `192.168.10.1`); give another address with `--ip`.
+Connect the PC to the vehicle's WiFi, default address `192.168.10.1` (the vehicle's WiFi is off by default; see [Next Steps](../next_step.md#wifi-en) for switching it on); give another address with `--ip`.
 The vehicle accepts flight commands on UDP 8889 only (the TCP 23 CLI is a bench / debug console with no
 flight commands).
 

@@ -1,6 +1,8 @@
 # sf CLI コマンドリファレンス
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
@@ -32,7 +34,7 @@ sf <command> [subcommand] [options]
 | `sf setup` | 追加の依存パッケージをインストール | [sf-setup.md](sf-setup.md) |
 | `sf build` | ファームウェアビルド | [sf-build.md](sf-build.md) |
 | `sf flash` | ファームウェア書き込み | [sf-flash.md](sf-flash.md) |
-| `sf flasher` | ネイティブ GUI フラッシャアプリの管理 | [sf-flasher.md](sf-flasher.md) |
+| `sf flasher` | ネイティブ GUI フラッシャアプリの管理（試験中。書き込みは `sf flash`） | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | シリアルモニタを開く | [sf-monitor.md](sf-monitor.md) |
 | `sf hub` | USB ハブのポート電源制御（uhubctl） | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | 50Hz テレメトリのライブ表示（既定=ターミナル、`--web` でブラウザ） | `sf telemetry --help` |
@@ -101,7 +103,6 @@ sf test --filter Failsafe  # 名前が合うものだけ実行（正規表現）
 ```bash
 # キャプチャ
 sf log wifi -d 30          # WiFiで30秒キャプチャ
-sf log capture -d 60       # USBシリアルで60秒キャプチャ
 
 # 解析
 sf log list                # ログファイル一覧
@@ -123,7 +124,6 @@ sf sim headless -d 30      # 30秒ヘッドレス実行
 
 ```bash
 sf cal list                # キャリブレーション一覧
-sf cal gyro                # ジャイロキャリブレーション
 sf cal mag start           # 磁気キャリブレーション開始
 sf cal mag save            # 磁気キャリブレーション保存
 sf cal plot                # 磁気XYプロット
@@ -150,6 +150,8 @@ sf upgrade                 # 最新版に更新
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 `sf` is the integrated command-line tool for StampFly Ecosystem. It manages firmware development, log capture, simulation, and calibration in one place.
 
@@ -179,7 +181,7 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf setup` | Install optional dependencies | [sf-setup.md](sf-setup.md) |
 | `sf build` | Build firmware | [sf-build.md](sf-build.md) |
 | `sf flash` | Flash firmware to device | [sf-flash.md](sf-flash.md) |
-| `sf flasher` | Manage the native StampFly Flasher GUI app | [sf-flasher.md](sf-flasher.md) |
+| `sf flasher` | Manage the native StampFly Flasher GUI app (under test; flash with `sf flash`) | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | Open serial monitor | [sf-monitor.md](sf-monitor.md) |
 | `sf hub` | Control USB hub port power (uhubctl) | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | Live 50Hz telemetry — terminal dashboard, or browser with `--web` | `sf telemetry --help` |
@@ -248,7 +250,6 @@ sf test --filter Failsafe  # Run only the tests whose name matches (regular expr
 ```bash
 # Capture
 sf log wifi -d 30          # Capture 30s via WiFi
-sf log capture -d 60       # Capture 60s via USB serial
 
 # Analysis
 sf log list                # List log files
@@ -270,7 +271,6 @@ sf sim headless -d 30      # 30s headless run
 
 ```bash
 sf cal list                # List calibration types
-sf cal gyro                # Gyro calibration
 sf cal mag start           # Start mag calibration
 sf cal mag save            # Save mag calibration
 sf cal plot                # Plot mag XY

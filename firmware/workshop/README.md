@@ -1,6 +1,8 @@
 # StampFly Workshop Skeleton
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
@@ -101,7 +103,6 @@ void loop_400Hz(float dt)
 | **LED** | `ws::led_color(r, g, b)` | LED 色設定 (0-255) |
 | **IMU** | `ws::gyro_x/y/z()` | 角速度 (rad/s) |
 | | `ws::accel_x/y/z()` | 加速度 (m/s^2) |
-| **Telemetry** | `ws::telemetry_send(name, value)` | テレメトリ送信 |
 | **Estimation** | `ws::estimated_roll/pitch/yaw()` | 推定姿勢角 (rad) |
 | | `ws::estimated_altitude()` | 推定高度 (m) |
 | **Utility** | `ws::millis()` | 起動後ミリ秒 |
@@ -136,7 +137,7 @@ M1(FR): CCW  M2(RR): CW  M3(RL): CCW  M4(FL): CW
 | | 01 | モータ制御 | `ws::motor_set_duty()` |
 | | 02 | コントローラ入力 | `ws::rc_*()` |
 | | 03 | LED 表示 | `ws::led_color()` |
-| | 04 | IMU センサ | `ws::gyro_*()`, `ws::telemetry_send()` |
+| | 04 | IMU センサ | `ws::gyro_*()` |
 | Day 2 | 05 | 角速度 P 制御 | `ws::motor_mixer()` |
 | | 06 | PID 制御 | I 項/D 項追加 |
 | | 07 | テレメトリ活用 | `sf log wifi`, `sf log viz` |
@@ -201,6 +202,8 @@ SILS（模擬飛行）で、ToF の出力停止を注入して挙動を再現で
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 ### About This Firmware
 

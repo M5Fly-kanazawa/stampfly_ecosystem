@@ -2,79 +2,62 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-## 概要
+手のひらサイズのドローン StampFly を飛ばし、その飛び方を決めるプログラムを自分で書き換えるための、ファームウェアと道具と教材の一式です。
 
-StampFly Ecosystem は、ドローン制御工学のための教育・研究プラットフォームです。
-設計 → 実装 → 実験 → 解析 → 教育の完全なワークフローをカバーします。
+![机に並べた StampFly と送信機のCG](assets/readme/cg_stampfly_and_transmitter.jpg)
 
-## クイックスタート
+絵は、機体の 3D モデルから描いた CG です。
 
-```bash
-# 環境セットアップ
-source setup_env.sh
+**最初の一歩:** 絵つきの手順書 **[はじめて飛ばす](guides/first-flight.md)** を、上から順に進めてください。
 
-# ファームウェアのビルドと書き込み
-sf build vehicle
-sf flash vehicle -m
-```
+1. 開発環境を入れる: [Windows](setup/README.md#windows)、[macOS](setup/README.md#macos)、[Ubuntu](setup/README.md#ubuntu)
+2. [機体と送信機に書き込む](guides/first-flight.md#flash)
+3. [機体と送信機を組み合わせる](guides/first-flight.md#pairing)
+4. [飛ばす](guides/first-flight.md#fly)
 
-詳しくは [次のステップ](next_step.md) を参照してください。
+## 1. やりたいこと別の案内
 
-## 主なコンテンツ
-
-| セクション | 説明 |
+| やりたいこと | 読むもの |
 |-----------|------|
-| [次のステップ](next_step.md) | 操縦と開発の詳細（シミュレータの使い方・飛行方法・開発者向け機能） |
-| [アーキテクチャ](architecture/control-system.md) | 制御系設計・座標系・パラメータ |
-| [sf CLI](commands/README.md) | コマンドラインツール |
-| [ガイド](guides/safety.md) | 安全・トラブルシューティング |
-| [教育](events/stampfly_workshop/workshop_guide.md) | ワークショップ・大学講義 |
-| [スライド資料](slides.md) | ワークショップ PDF スライド |
-| [ドキュメント目録](DOCUMENT_INDEX.md) | 全ドキュメントの一覧 |
-
-## リポジトリ構成
-
-```
-stampfly-ecosystem/
-├── docs/          ドキュメント（このサイト）
-├── firmware/      ファームウェア（vehicle / controller / workshop）
-├── protocol/      通信プロトコル仕様
-├── control/       制御設計（モデル・PID・MPC）
-├── analysis/      データ解析（ノートブック・スクリプト）
-├── tools/         開発ツール
-└── simulator/     SILS/HILS テスト
-```
+| シミュレータで練習する、ほかの飛び方を覚える | [次のステップ](next_step.md) |
+| 送信機のボタンとメニューを知る | [送信機の使い方](guides/controller.md) |
+| 自分の制御を書く | [独自プログラム開発入門](guides/custom_program.md) |
+| 飛行を記録して調べる | [フライトログ可視化](guides/flight-log-viz.md) |
+| 講習や授業で使う | [講習の資料](events/README.md)、[スライドの一覧](slides.md) |
+| `sf` コマンドを引く | [コマンド一覧](commands/README.md) |
+| 寸法、センサ、回路図を知る | [仕様](hardware/specifications.md) |
+| 制御の設計を読む | [制御系設計](architecture/control-system.md) |
+| 全体の構成を知る | [全体図](overview.md) |
+| 困った | [よくある問題](guides/troubleshooting.md) |
+| すべての文書から探す | [ドキュメント目録](DOCUMENT_INDEX.md) |
 
 ---
 
 <a id="english"></a>
 
-## Overview
+# StampFly Ecosystem (English)
 
-StampFly Ecosystem is an educational/research platform for drone control engineering.
-It covers the complete workflow: design → implementation → experimentation → analysis → education.
+Firmware, tools and lessons for flying the palm-sized StampFly drone, and for rewriting the program that decides how it flies. The picture at the top is computer graphics made from the 3D model.
 
-## Quick Start
+**First step:** follow the illustrated guide **[First Flight](guides/first-flight.md#english)** from top to bottom.
 
-```bash
-# Environment setup
-source setup_env.sh
+1. Install the development environment: [Windows](setup/README.md#windows-en), [macOS](setup/README.md#macos-en), [Ubuntu](setup/README.md#ubuntu-en)
+2. [Flash the drone and the transmitter](guides/first-flight.md#flash-en)
+3. [Pair them](guides/first-flight.md#pairing-en)
+4. [Fly](guides/first-flight.md#fly-en)
 
-# Build and flash firmware
-sf build vehicle
-sf flash vehicle -m
-```
+## 1. Find what you need
 
-See the [Next Steps guide](next_step.md) for details.
-
-## Main Contents
-
-| Section | Description |
+| I want to | Read |
 |---------|-------------|
-| [Next Steps](next_step.md) | Piloting and development details (simulator usage, how to fly, developer features) |
-| [Architecture](architecture/control-system.md) | Control system, coordinates, parameters |
-| [sf CLI](commands/README.md) | Command-line tools |
-| [Guides](guides/safety.md) | Safety & troubleshooting |
-| [Education](events/stampfly_workshop/workshop_guide.md) | Workshop & university courses |
-| [Slides](slides.md) | Workshop PDF slides |
-| [Document Index](DOCUMENT_INDEX.md) | Complete document listing |
+| Practise in the simulator, learn the other flight modes | [Next Steps](next_step.md#english) |
+| Learn the transmitter's buttons and menu | [Controller Guide](guides/controller.md#english) |
+| Write my own control | [Custom Program Guide](guides/custom_program.md#english) |
+| Record and study a flight | [Flight Log Visualization](guides/flight-log-viz.md#english) |
+| Use it in a class or workshop | [Course material](events/README.md#english), [list of slides](slides.md) |
+| Look up an `sf` command | [Command reference](commands/README.md#english) |
+| See size, sensors and schematics | [Specifications](hardware/specifications.md#english) |
+| Read the control design | [Control System](architecture/control-system.md) |
+| See how the parts fit together | [Overview](overview.md#english) |
+| Get help | [Troubleshooting](guides/troubleshooting.md#english) |
+| Search every document | [Document Index](DOCUMENT_INDEX.md#english) |

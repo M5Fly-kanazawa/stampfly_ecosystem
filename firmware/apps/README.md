@@ -1,6 +1,8 @@
 # firmware/apps — 自分のプロジェクト
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. これは何のディレクトリか
 
@@ -148,6 +150,8 @@ SF_APP_DIR=<abs path>` を `firmware/vehicle` で実行する専用の経路を�
 <a id="english"></a>
 
 ## 1. What This Directory Is
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 This is where your own drone-firmware projects created with `sf app new`
 live. Each one is a copy of an example under `firmware/vehicle/examples/`,

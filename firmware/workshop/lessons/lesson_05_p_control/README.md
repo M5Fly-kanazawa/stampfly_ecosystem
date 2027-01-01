@@ -70,7 +70,6 @@ output = Kp * error
 | `ws::rc_throttle()` | Throttle stick | 0.0 to 1.0 |
 | `ws::motor_mixer(T,R,P,Y)` | Apply thrust + control | |
 | `ws::is_armed()` | Check ARM state | true/false |
-| `ws::telemetry_send(name, val)` | Send telemetry data | |
 
 ## Steps / 手順
 1. `sf lesson switch 5`
@@ -100,5 +99,5 @@ output = Kp * error
 
 ## Challenge / チャレンジ
 - Try different Kp values (0.2, 0.5, 1.0, 2.0) and observe the response
-- Add `ws::telemetry_send()` to log error and output values
+- Record a flight with `sf log wifi` and compare the target and the measured rate
 - Can you hover for 5 seconds?

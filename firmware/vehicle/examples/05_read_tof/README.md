@@ -1,5 +1,7 @@
 # 05_read_tof — ToFセンサで距離を測る
 
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+
 ## 目的
 
 I2C通信でVL53L3CX Time-of-Flightセンサからレーザー距離計測を行う方法を学びます。

@@ -1,5 +1,7 @@
 # 01_blink_led — MCU内蔵LEDを光らせる
 
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+
 ## 目的
 
 ESP-IDFの基本的なプロジェクト構造と、WS2812 RGB LEDの制御方法を学びます。

@@ -21,7 +21,8 @@
 | [setup/README.md](setup/README.md) | セットアップガイド（概要） |
 | [setup/macos.md](setup/macos.md) | macOS セットアップ手順 |
 | [setup/linux.md](setup/linux.md) | Linux (Ubuntu/Debian) セットアップ手順 |
-| [setup/windows.md](setup/windows.md) | Windows (WSL2) セットアップ手順 |
+| [setup/windows.md](setup/windows.md) | Windows セットアップ手順（コマンドプロンプト。WSL は不要） |
+| [guides/first-flight.md](guides/first-flight.md) | はじめて飛ばす（ビルドして書き込み、位置保持で飛ぶまで） |
 
 ### sf CLI コマンドリファレンス
 
@@ -39,6 +40,16 @@
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - シミュレータ |
 | [commands/sf-cal.md](commands/sf-cal.md) | `sf cal` - センサキャリブレーション |
 | [commands/sf-blocks.md](commands/sf-blocks.md) | `sf blocks` - ブロックプログラミング（Blockly、外側「ブロック」の入口） |
+| [commands/sf-app.md](commands/sf-app.md) | `sf app` - 自分のプログラムを作る、PC で飛ばす、書き込む |
+| [commands/sf-lesson.md](commands/sf-lesson.md) | `sf lesson` - 講習のレッスンの切り替え |
+| [commands/sf-competition.md](commands/sf-competition.md) | `sf competition` - 競技会の計測 |
+| [commands/sf-rc.md](commands/sf-rc.md) | `sf rc` - PC からの連続操縦 |
+| [commands/flight-commands.md](commands/flight-commands.md) | `sf takeoff`・`sf land` などの飛行コマンド |
+| [commands/query-commands.md](commands/query-commands.md) | `sf battery` などの照会コマンド |
+| [commands/sf-sysid.md](commands/sf-sysid.md) | `sf sysid` - システム同定とゲイン計算 |
+| [commands/sf-flasher.md](commands/sf-flasher.md) | `sf flasher` - デスクトップの書き込みアプリの導入 |
+| [commands/sf-upgrade.md](commands/sf-upgrade.md) | `sf upgrade` - 最新版への更新 |
+| [commands/sf-docs.md](commands/sf-docs.md) | `sf docs` - 文書サイトを手元で表示 |
 
 ### アーキテクチャ・設計
 
@@ -48,6 +59,7 @@
 | [architecture/control-allocation-migration.md](architecture/control-allocation-migration.md) | 制御配分マイグレーション |
 | [architecture/coordinate-systems.md](architecture/coordinate-systems.md) | 座標系の定義 |
 | [architecture/stampfly-parameters.md](architecture/stampfly-parameters.md) | 物理パラメータリファレンス |
+| [hardware/specifications.md](hardware/specifications.md) | 仕様の一覧（機体・センサ・機体ソフトウェア・送信機・開発ツール） |
 | [hardware/schematics/README.md](hardware/schematics/README.md) | 回路図（主基板・P3 に付く小基板・オプティカルフロー基板）の一覧と取り込みの記録 |
 | [hardware/mcu-memory.md](hardware/mcu-memory.md) | マイコンモジュール（M5StampS3）のメモリの仕様と、今のファームウェアでの使われ方 |
 | [hardware/tof-vl53l3cx.md](hardware/tof-vl53l3cx.md) | ToF センサ VL53L3CX の実機の測定記録（1 回の読み出し時間の内訳、測距の上限） |
@@ -59,6 +71,8 @@
 | ファイル | 説明 |
 |---------|------|
 | [guides/safety.md](guides/safety.md) | 安全ガイド |
+| [guides/upgrading.md](guides/upgrading.md) | アップグレードガイド（`sf upgrade`） |
+| [guides/gui-installer.md](guides/gui-installer.md) | GUI インストーラガイド（StampFly Setup。試験中） |
 | [guides/controller.md](guides/controller.md) | 送信機（コントローラ）操作ガイド |
 | [guides/troubleshooting.md](guides/troubleshooting.md) | トラブルシューティング |
 | [guides/glossary.md](guides/glossary.md) | 用語集 |
@@ -69,6 +83,8 @@
 | [guides/usb-hub-power-cycle.md](guides/usb-hub-power-cycle.md) | USB ハブの電源切り入れで StampS3 を抜き差しなしで書き込み・起動（StarTech HB31C3A1CPD3 + uhubctl、macOS で検証） |
 | [setup/wifi-sta.md](setup/wifi-sta.md) | WiFi STA モードセットアップ |
 | [architecture/tello-api-reference.md](architecture/tello-api-reference.md) | Tello 互換 API リファレンス |
+| [architecture/udp-telemetry-design.md](architecture/udp-telemetry-design.md) | UDP テレメトリの設計記録 |
+| [reference/flight-log-format.md](reference/flight-log-format.md) | フライトログの形式（仕様から自動生成） |
 
 ### 開発ガイドライン
 
@@ -82,11 +98,15 @@
 | [contributing/adding-firmware-commands.md](contributing/adding-firmware-commands.md) | CLI コマンド追加ガイド |
 | [contributing/scaffolding-tool.md](contributing/scaffolding-tool.md) | スキャフォールディングツール |
 | [contributing/claude-code-practices.md](contributing/claude-code-practices.md) | Claude Code 活用ノウハウ |
+| [contributing/versioning.md](contributing/versioning.md) | バージョニング規約 |
+| [contributing/release-workflow.md](contributing/release-workflow.md) | 更新からリリースまでの手順 |
 
 ### 教育資料
 
 | ファイル | 説明 |
 |---------|------|
+| [events/README.md](events/README.md) | 講習・イベントの資料の入口 |
+| [slides.md](slides.md) | スライド PDF の一覧 |
 | [events/stampfly_workshop/workshop_guide.md](events/stampfly_workshop/workshop_guide.md) | ワークショップガイド |
 | [events/stampfly_workshop/workshop_schedule.md](events/stampfly_workshop/workshop_schedule.md) | ワークショップスケジュール |
 | [events/stampfly_workshop/competition_rules.md](events/stampfly_workshop/competition_rules.md) | 競技ルール |
@@ -100,6 +120,9 @@
 | ファイル | 説明 |
 |---------|------|
 | [plans/education-outreach-strategy.md](plans/education-outreach-strategy.md) | 教育普及戦略（階層別展開・3 Horizons） |
+| [plans/flip-maneuver-plan.md](plans/flip-maneuver-plan.md) | 宙返り（フリップ）の実装計画 |
+| [plans/tof-slam.md](plans/tof-slam.md) | 前方・下面 ToF による SLAM の計画 |
+| [plans/propulsion-model-v2.md](plans/propulsion-model-v2.md) | 推進系モデル刷新の計画 |
 | [plans/sf-app-sils-plan.md](plans/sf-app-sils-plan.md) | `sf app` 自作プロジェクトの SILS 対応計画（現状のギャップと Phase 0〜4） |
 | [plans/user-programming-entry-review.md](plans/user-programming-entry-review.md) | 「独自コードの入口」見直しの起点 — 過去の検討の復元・現状の棚卸し・矛盾・問い（提案なし） |
 | [plans/university-course-plan.md](plans/university-course-plan.md) | 大学講義用教材の作る予定（教材本体は 2026-09-13 に削除） |
@@ -176,7 +199,7 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 
 | ファイル | 説明 |
 |---------|------|
-| [firmware/common/README.md](../firmware/common/README.md) | 共有コード（`protocol/` は ESP-NOW 通信プロトコル実装済み・vehicle/controller が使用、`math/`・`utils/` は未実装のプレースホルダ） |
+| [firmware/common/README.md](../firmware/common/README.md) | 共有コード（ESP-NOW の通信プロトコル。機体と送信機が使う） |
 
 ### Workshop（ワークショップ教材）
 
@@ -201,13 +224,13 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 
 | ファイル | 説明 |
 |---------|------|
-| [protocol/README.md](../protocol/README.md) | 通信プロトコル仕様（構築中） |
-| [control/README.md](../control/README.md) | 制御設計資産（構築中） |
+| [protocol/README.md](../protocol/README.md) | 通信プロトコル仕様 |
+| [control/README.md](../control/README.md) | 制御設計資産 |
 | [control/design/loop_shaping_tool/README.md](../control/design/loop_shaping_tool/README.md) | ループシェイピングツール |
-| [analysis/README.md](../analysis/README.md) | 実験データ解析（構築中） |
+| [analysis/README.md](../analysis/README.md) | 実験データ解析 |
 | [analysis/datasets/README.md](../analysis/datasets/README.md) | データセット |
 | [analysis/scripts/README.md](../analysis/scripts/README.md) | 解析スクリプト |
-| [tools/README.md](../tools/README.md) | 補助ツール（構築中） |
+| [tools/README.md](../tools/README.md) | 補助ツール |
 | [tools/calibration/README.md](../tools/calibration/README.md) | キャリブレーションツール |
 | [tools/log_analyzer/README.md](../tools/log_analyzer/README.md) | ログ解析ツール |
 | [simulator/README.md](../simulator/README.md) | シミュレータ概要 |
@@ -240,7 +263,8 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [setup/README.md](setup/README.md) | Setup guide (overview) |
 | [setup/macos.md](setup/macos.md) | macOS setup instructions |
 | [setup/linux.md](setup/linux.md) | Linux (Ubuntu/Debian) setup instructions |
-| [setup/windows.md](setup/windows.md) | Windows (WSL2) setup instructions |
+| [setup/windows.md](setup/windows.md) | Windows setup (Command Prompt; WSL is not required) |
+| [guides/first-flight.md](guides/first-flight.md#english) | First Flight (build, flash and fly in position hold) |
 
 ### sf CLI Command Reference
 
@@ -258,6 +282,16 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - Simulator |
 | [commands/sf-cal.md](commands/sf-cal.md) | `sf cal` - Sensor calibration |
 | [commands/sf-blocks.md](commands/sf-blocks.md) | `sf blocks` - Block programming (Blockly, the outermost "blocks" entry) |
+| [commands/sf-app.md](commands/sf-app.md) | `sf app` - create, fly in the PC and flash your own program |
+| [commands/sf-lesson.md](commands/sf-lesson.md) | `sf lesson` - switch workshop lessons |
+| [commands/sf-competition.md](commands/sf-competition.md) | `sf competition` - competition measurement |
+| [commands/sf-rc.md](commands/sf-rc.md) | `sf rc` - continuous control from the PC |
+| [commands/flight-commands.md](commands/flight-commands.md) | Flight commands such as `sf takeoff` and `sf land` |
+| [commands/query-commands.md](commands/query-commands.md) | Query commands such as `sf battery` |
+| [commands/sf-sysid.md](commands/sf-sysid.md) | `sf sysid` - system identification and gain calculation |
+| [commands/sf-flasher.md](commands/sf-flasher.md) | `sf flasher` - install the desktop flashing app |
+| [commands/sf-upgrade.md](commands/sf-upgrade.md) | `sf upgrade` - update to the latest version |
+| [commands/sf-docs.md](commands/sf-docs.md) | `sf docs` - view the documentation site locally |
 
 ### Architecture & Design
 
@@ -267,6 +301,7 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [architecture/control-allocation-migration.md](architecture/control-allocation-migration.md) | Control allocation migration |
 | [architecture/coordinate-systems.md](architecture/coordinate-systems.md) | Coordinate system definitions |
 | [architecture/stampfly-parameters.md](architecture/stampfly-parameters.md) | Physical parameters reference |
+| [hardware/specifications.md](hardware/specifications.md#english) | Specifications (vehicle, sensors, vehicle software, transmitter, development tools) |
 | [hardware/schematics/README.md](hardware/schematics/README.md) | Schematics (main board, the small board on P3, optical-flow board): list and import record |
 | [hardware/mcu-memory.md](hardware/mcu-memory.md) | Memory specification of the microcontroller module (M5StampS3) and how the current firmware uses it |
 | [hardware/tof-vl53l3cx.md](hardware/tof-vl53l3cx.md) | Measurement record of the ToF sensor VL53L3CX on the vehicle (time split of one read, ranging limit) |
@@ -278,6 +313,8 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | File | Description |
 |------|-------------|
 | [guides/safety.md](guides/safety.md) | Safety guide |
+| [guides/upgrading.md](guides/upgrading.md) | Upgrading guide (`sf upgrade`) |
+| [guides/gui-installer.md](guides/gui-installer.md) | GUI installer guide (StampFly Setup; under test) |
 | [guides/controller.md](guides/controller.md) | Controller (transmitter) operation guide |
 | [guides/troubleshooting.md](guides/troubleshooting.md) | Troubleshooting |
 | [guides/glossary.md](guides/glossary.md) | Glossary |
@@ -288,6 +325,8 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [guides/usb-hub-power-cycle.md](guides/usb-hub-power-cycle.md) | Flashing and booting a StampS3 without unplugging, by power-cycling a USB hub port (StarTech HB31C3A1CPD3 + uhubctl, verified on macOS) |
 | [setup/wifi-sta.md](setup/wifi-sta.md) | WiFi STA mode setup |
 | [architecture/tello-api-reference.md](architecture/tello-api-reference.md) | Tello-compatible API reference |
+| [architecture/udp-telemetry-design.md](architecture/udp-telemetry-design.md) | Design record of the UDP telemetry |
+| [reference/flight-log-format.md](reference/flight-log-format.md) | Flight log format (generated from the specification) |
 
 ### Development Guidelines
 
@@ -301,11 +340,15 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [contributing/adding-firmware-commands.md](contributing/adding-firmware-commands.md) | Adding CLI commands guide |
 | [contributing/scaffolding-tool.md](contributing/scaffolding-tool.md) | Scaffolding tool |
 | [contributing/claude-code-practices.md](contributing/claude-code-practices.md) | Claude Code Best Practices |
+| [contributing/versioning.md](contributing/versioning.md) | Versioning policy |
+| [contributing/release-workflow.md](contributing/release-workflow.md) | From an update to a release |
 
 ### Educational Materials
 
 | File | Description |
 |------|-------------|
+| [events/README.md](events/README.md) | Entry to course and event material |
+| [slides.md](slides.md) | List of slide PDFs |
 | [events/stampfly_workshop/workshop_guide.md](events/stampfly_workshop/workshop_guide.md) | Workshop guide |
 | [events/stampfly_workshop/workshop_schedule.md](events/stampfly_workshop/workshop_schedule.md) | Workshop schedule |
 | [events/stampfly_workshop/competition_rules.md](events/stampfly_workshop/competition_rules.md) | Competition rules |
@@ -316,6 +359,9 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | File | Description |
 |------|-------------|
 | [plans/education-outreach-strategy.md](plans/education-outreach-strategy.md) | Education outreach strategy (per-tier rollout, 3 horizons) |
+| [plans/flip-maneuver-plan.md](plans/flip-maneuver-plan.md) | Flip manoeuvre plan |
+| [plans/tof-slam.md](plans/tof-slam.md) | Plan: SLAM with the front and bottom ToF |
+| [plans/propulsion-model-v2.md](plans/propulsion-model-v2.md) | Propulsion model renewal plan |
 | [plans/sf-app-sils-plan.md](plans/sf-app-sils-plan.md) | Plan to run `sf app` projects in SILS (current gaps, Phases 0–4) |
 | [plans/user-programming-entry-review.md](plans/user-programming-entry-review.md) | Starting point for rethinking the "write your own code" entry — history, current state, contradictions, open questions (no proposals) |
 | [plans/university-course-plan.md](plans/university-course-plan.md) | University course plan (materials removed 2026-09-13; plan kept) |
@@ -384,7 +430,7 @@ After POS_HOLD position control was validated on real hardware, `firmware/vehicl
 
 | File | Description |
 |------|-------------|
-| [firmware/common/README.md](../firmware/common/README.md) | Shared code (`protocol/` has a working ESP-NOW protocol implementation used by vehicle/controller; `math/` and `utils/` remain empty placeholders) |
+| [firmware/common/README.md](../firmware/common/README.md) | Shared code (the ESP-NOW protocol used by the vehicle and the transmitter) |
 
 ### Workshop (Educational Firmware)
 

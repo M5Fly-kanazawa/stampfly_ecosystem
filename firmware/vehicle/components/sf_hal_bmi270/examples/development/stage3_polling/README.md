@@ -271,10 +271,10 @@ Stage 4では以下を実装します：
 
 ## 参考ドキュメント
 
-- [docs/bmi270_doc_ja.md](../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
+- [docs/bmi270_doc_ja.md](../../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
   - 4.2節: センサーの有効化と設定
   - 4.3節: ダイレクトレジスタ読み取り
   - 4.4節: レンジ設定とスケール係数
   - 4.5節: データ読み取りの実装パターン
-- [include/bmi270_data.h](../../include/bmi270_data.h) - データ読み取りAPI仕様
-- [src/bmi270_data.c](../../src/bmi270_data.c) - データ読み取り実装
+- [include/bmi270_data.h](../../../include/bmi270_data.h) - データ読み取りAPI仕様
+- [src/bmi270_data.c](../../../src/bmi270_data.c) - データ読み取り実装

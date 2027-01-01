@@ -70,7 +70,7 @@ stampfly-ecosystem/
 
 ### README.md
 - リポジトリ全体の要約と入口。初学者・外部者が最初に読む
-- 「何のためのエコシステムか」「どこから触るか」を示し、詳細は `docs/next_step.md` へ送る
+- 「何のためのエコシステムか」「どこから触るか」を示し、最初の飛行の手順は `docs/guides/first-flight.md`、導入は `docs/setup/README.md`、その先は `docs/next_step.md` へ送る
 
 ### LICENSE
 - 本リポジトリの利用条件。教育・研究用途での再利用を前提とする
@@ -86,14 +86,14 @@ stampfly-ecosystem/
 ```
 docs/
 ├── overview.md        # エコシステム全体の俯瞰図・各ディレクトリの役割・推奨ワークフロー
-├── next_step.md       # README（導入・初飛行）の次に読む詳細
+├── next_step.md       # はじめて飛ばした後に読む詳細（シミュレータ、飛び方、開発の入口）
 ├── index.md           # 公開サイト（mkdocs）のトップ
 ├── slides.md          # イベントスライド PDF の一覧
 ├── README.md          # docs/ の案内（本節の要約に留める）
 ├── DOCUMENT_INDEX.md  # 全文書の目録（日英）
 ├── architecture/      # システム構成・設計判断・シミュレーション方針・Tello 互換 API 参照
 ├── reference/         # 仕様から生成される参照文書（flight-log-format.md）
-├── hardware/          # ハードウェアの資料（schematics/ = M5Stack の回路図 PDF を受け取ったまま置く）
+├── hardware/          # ハードウェアの仕様の一覧と資料（schematics/ = M5Stack の回路図 PDF を受け取ったまま置く）
 ├── guides/            # 利用者向けガイド（安全・送信機・独自プログラム・ログ可視化・環境更新 等）
 ├── commands/          # sf CLI コマンドリファレンス
 ├── setup/             # OS 別セットアップ
@@ -108,7 +108,7 @@ docs/
 - `architecture/`: タスク分割・周期・優先度、vehicle / controller / protocol 間の責務境界、設計判断の背景。
   シミュレーション方針は `architecture/simulation-policy.md` を正とする
 - `reference/`: 手で書かない。`protocol/tools/` が仕様から生成する（§5）
-- `hardware/`: 機体のハードウェアの資料。`schematics/` に回路図の PDF（主基板・P3 に付く小基板・オプティカルフロー基板）を
+- `hardware/`: 機体のハードウェアの仕様と資料。仕様の一覧は `specifications.md` に置き、README には書かない。`schematics/` に回路図の PDF（主基板・P3 に付く小基板・オプティカルフロー基板）を
   変更せずに置き、`README.md` に一覧と取り込みの記録を書く。ピン割り当て・電源系統を確かめるときの基準とする。
   `mcu-memory.md` にマイコンモジュールのメモリの仕様と今のファームでの使われ方を書く
 - `plans/`: 機能ごとの計画・見直し文書。状態（計画中／実装中／実装済み／見直し中）を冒頭に書く
@@ -318,8 +318,8 @@ tools/
 ├── log_analyzer/      # sf log（wifi / convert / analyze / viz / video / list / info / stats。stats の実体は lib/sflog/stats.py）。UDP 取得 udp_capture.py を含む。replay_video/ = sf log video（出力は logs/videos/）
 ├── params_audit/      # sf params check / generate
 ├── sysid/             # sf sysid（同定・自動調整）
-├── flasher_gui/       # sf flasher（GUI 書き込み）。書き込み処理の本体は lib/sfcli/commands/flash.py
-├── installer_gui/     # StampFly Setup（GUI インストーラ）
+├── flasher_gui/       # sf flasher（GUI 書き込み、試験中）。書き込み処理の本体は lib/sfcli/commands/flash.py
+├── installer_gui/     # StampFly Setup（GUI インストーラ、試験中）
 ├── stampfly_py/       # 配布用 Python SDK サンプル（Tello 互換）
 ├── ci/                # CI 補助スクリプト
 ├── slides/            # docs/events のスライド HTML 化（sf 非経由、docs/events/Makefile から）

@@ -1601,11 +1601,11 @@ Kd = Kp × Td
 
 | 軸 | Kp [Nm/(rad/s)] | Ti [s] | Td [s] | η |
 |----|-----------------|--------|--------|---|
-| Roll | 9.76×10⁻⁴ | 0.7 | 0.01 | 0.125 |
+| Roll | 1.00×10⁻³ | 0.7 | 0.002 | 0.125 |
 | Pitch | 1.43×10⁻³ | 0.7 | 0.025 | 0.125 |
-| Yaw | 1.90×10⁻³ | 0.8 | 0.01 | 0.125 |
+| Yaw | 8.03×10⁻⁴ | 0.8 | 0 | 0.125 |
 
-> **注記:** 上記は2026-06-27に実機検証の上で採用された値（実機の揺れ対策のゲイン再設計）。旧値（roll 9.1×10⁻⁴ 等）より約1.05〜1.09倍大きい。η=0.125は`sf_controller_pid/include/pid.hpp`の固定値（パラメータ化されていない）。
+> **注記:** 上記は `params.cpp` の既定値（2027-01-01 に確認）。ロールは飛行中の手動調整、ピッチは 2026-06-27 の実機検証、ヨーは D 項を 0 にした 2026-11-22 の見直しによる。η=0.125は`sf_controller_pid/include/pid.hpp`の固定値（パラメータ化されていない）。
 
 ### モーターパラメータ（ファームウェア実装値）
 
@@ -2962,11 +2962,11 @@ Output is torque [Nm] (physical units — this is the only mode; there is no com
 
 | Axis | Kp [Nm/(rad/s)] | Ti [s] | Td [s] | η |
 |------|-----------------|--------|--------|---|
-| Roll | 9.76×10⁻⁴ | 0.7 | 0.01 | 0.125 |
+| Roll | 1.00×10⁻³ | 0.7 | 0.002 | 0.125 |
 | Pitch | 1.43×10⁻³ | 0.7 | 0.025 | 0.125 |
-| Yaw | 1.90×10⁻³ | 0.8 | 0.01 | 0.125 |
+| Yaw | 8.03×10⁻⁴ | 0.8 | 0 | 0.125 |
 
-> **Note:** These values were adopted after real-flight verification on 2026-06-27 (a gain redesign to address hardware oscillation), roughly 1.05-1.09x the earlier values (e.g. roll was 9.1×10⁻⁴). η=0.125 is a fixed constant in `sf_controller_pid/include/pid.hpp` (not a tunable parameter).
+> **Note:** These are the defaults in `params.cpp` (checked 2027-01-01). Roll comes from manual tuning in flight, pitch from the real-flight verification of 2026-06-27, and yaw from the revision of 2026-11-22 that set its D term to 0. η=0.125 is a fixed constant in `sf_controller_pid/include/pid.hpp` (not a tunable parameter).
 
 ### Motor Parameters (Firmware Implementation)
 

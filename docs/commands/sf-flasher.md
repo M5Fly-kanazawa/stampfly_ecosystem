@@ -2,6 +2,8 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
+> **状態: 試験中。OS ごとの確認はまだです。** 機体と送信機への書き込みには、開発環境を入れて [`sf flash`](sf-flash.md) を使ってください（[セットアップガイド](../setup/README.md)）。
+
 ## 1. 概要
 
 GUI 書き込みアプリ「StampFly Flasher」を、OS ネイティブのデスクトップアプリとして
@@ -106,11 +108,13 @@ sf flasher uninstall --yes
 |------|------|
 | `sf flash --gui` | インストール済みのネイティブアプリを優先して起動（未インストール時はスクリプトにフォールバック） | 
 | [tools/flasher_gui/README.md](../../tools/flasher_gui/README.md) | StampFly Flasher 本体（GUI アプリ）のドキュメント |
-| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ブラウザから書き込む版（Chrome/Edge） |
+| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ブラウザから書き込む版（Chrome/Edge）。試験中 |
 
 ---
 
 <a id="english"></a>
+
+> **Status: under test; not yet checked on each OS.** To flash the drone and the transmitter, install the development environment and use [`sf flash`](sf-flash.md#english) ([Setup Guide](../setup/README.md#english)).
 
 ## 1. Overview
 
@@ -216,4 +220,4 @@ sf flasher uninstall --yes
 |-----------------|-------------|
 | `sf flash --gui` | Prefers the installed native app (falls back to the script when nothing is installed) |
 | [tools/flasher_gui/README.md](../../tools/flasher_gui/README.md) | Documentation for the StampFly Flasher GUI app itself |
-| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Browser-based flashing (Chrome/Edge) |
+| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Browser-based flashing (Chrome/Edge). Under test |

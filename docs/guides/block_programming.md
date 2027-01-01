@@ -1,6 +1,8 @@
 # StampFly ブロックプログラミングガイド
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
@@ -51,8 +53,8 @@ param save
 | パスワード（既定） | `stampfly` |
 | 機体アドレス | `192.168.10.1`（既定） |
 
-**API 経由の飛行は POS_HOLD モード（位置保持モード）で動作します。** 送信機側のフライトモードは
-POS_HOLD を選んでおいてください。
+**離陸のブロックを使うと、機体は位置保持（POS_HOLD）で飛びます。** 送信機でモードを選ぶ必要は
+ありませんが、いつでも止められるように、送信機の電源を入れて手元に置いてください。
 
 ## 4. 使い方
 
@@ -108,7 +110,7 @@ sf blocks --demo
 | 症状 | 確認すること |
 |------|-------------|
 | 「接続」を押しても接続できない | PC が機体の WiFi（`StampFly-XXYY`）に接続されているか。`wifi.mode` が 1（SoftAP）になっているか。機体の電源が入っているか |
-| コマンドを送るとエラーになる | 機体が POS_HOLD モードになっているか（送信機側のモード切替を確認）。バッテリー残量が十分か |
+| コマンドを送るとエラーになる | 先に離陸のブロックを実行したか。USB ケーブルを抜いたか。電池は十分か |
 | 途中で応答が止まる／タイムアウトする | WiFi の電波状況（機体との距離・障害物）を確認。他のアプリ（`sf log wifi`、djitellopy スクリプト等）が同時に UDP:8890 を使っていないか確認 |
 
 ---
@@ -116,6 +118,8 @@ sf blocks --demo
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 ### About This Guide
 
@@ -165,8 +169,8 @@ After this, powering on the vehicle brings up a WiFi access point with SSID
 | Password (default) | `stampfly` |
 | Vehicle address | `192.168.10.1` (default) |
 
-**Flight via the API runs in POS_HOLD mode.** Set the transmitter's flight mode
-switch to POS_HOLD before flying.
+**The take-off block makes the vehicle fly in position hold (POS_HOLD).** You do not need to choose
+the mode on the transmitter, but keep it on and at hand so that you can stop the vehicle at any time.
 
 ## 4. Usage
 
@@ -223,5 +227,5 @@ If it does not open, browse to `http://127.0.0.1:5007` manually.
 | Symptom | What to check |
 |---------|---------------|
 | "Connect" fails | Is the PC joined to the vehicle's WiFi (`StampFly-XXYY`)? Is `wifi.mode` set to 1 (SoftAP)? Is the vehicle powered on? |
-| Commands return an error | Is the vehicle in POS_HOLD mode (check the transmitter's mode switch)? Is battery level sufficient? |
+| Commands return an error | Did you run the take-off block first? Is the USB cable unplugged? Is the battery charged? |
 | Responses stall or time out | Check WiFi signal (distance/obstacles). Confirm no other tool (e.g. `sf log wifi`, a djitellopy script) is also using UDP:8890 at the same time |

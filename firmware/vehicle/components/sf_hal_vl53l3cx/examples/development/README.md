@@ -26,7 +26,7 @@ idf.py build flash monitor
 
 ### Stage 1: I2Cバススキャン
 
-**ファイル**: [stage1_i2c_scan/main.c](stage1_i2c_scan/main.c)
+**ファイル**: [stage1_i2c_scan/main.c](stage1_i2c_scan/main/main.c)
 
 **目的**: I2C通信の基本動作確認
 
@@ -51,7 +51,7 @@ Device found at address 0x29
 
 ### Stage 2: レジスタ読み書きテスト
 
-**ファイル**: [stage2_register_test/main.c](stage2_register_test/main.c)
+**ファイル**: [stage2_register_test/main.c](stage2_register_test/main/main.c)
 
 **目的**: VL53L3CXレジスタへの直接アクセス
 
@@ -188,4 +188,4 @@ Module Type (0x0110): 0xAA [OK]
 5. Stage 5実装 → 割り込み動作確認
 6. Stage 6実装 → 2センサー統合確認
 
-各ステージの詳細な実装計画は、プロジェクトルートの [README.md](../README.md) を参照してください。
+各ステージの詳細な実装計画は、コンポーネントの [README.md](../../README.md) を参照してください。

@@ -1,6 +1,8 @@
 # 09_topic_api_hello — L1 Topic API 入門
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 > **命名についての注記:** `docs/coding_and_education.md` §3「Examples 計画」の表では
 > 09/10 番は `09_espnow_pair`（L2）/`10_udp_telemetry`（L1）に予約されている。本サンプル
@@ -123,6 +125,8 @@ roll= +14.37 deg  pitch=  -1.66 deg  yaw=  +0.01 deg   ← 機体を傾けると
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 Learn how to read a state estimate from the running firmware using only
 `sf::api::*` (the L1 Topic API) — no HAL (sensor driver), no task, the

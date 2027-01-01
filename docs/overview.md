@@ -6,49 +6,36 @@
 
 ### このプロジェクトについて
 
-StampFly Ecosystem は、StampFly 機体を中心に、ドローン制御を **設計・実装・実験・解析・教育** の
-すべての段階で一貫して扱うための **教育・研究用エコシステム** です。
+StampFly Ecosystem は、手のひらサイズのドローン StampFly で制御を学び、教え、研究するための、
+ファームウェア、道具、教材の一式です。設計、実装、実験、解析、教育の各段階で使うものがそろっています。
 
 機体ファームウェア（`firmware/vehicle/`）は ACRO（角速度制御）・STABILIZE（姿勢制御）・ALT_HOLD（高度維持）・
 POS_HOLD（位置保持）の4つの飛行モードに対応しており、POS_HOLD は実機飛行での位置保持動作まで確認済みです。
-コントローラからの通常のスティック操作に加えて、Tello SDK 互換の Python API（`tools/stampfly_py/`）を使い、
+送信機からの通常のスティック操作に加えて、Tello SDK 互換の Python API（`tools/stampfly_py/`）を使い、
 WiFi経由でPCから離陸・着陸・移動・回転などをプログラムで指示することもできます。
-なお、旧アーキテクチャのファームウェア（`firmware/vehicle_old/`）は 2026-09-13 に削除しました（実機87フライトの実績を持つ凍結版として運用していましたが、新規開発の対象ではなかったため）。
 
-### 主要コンポーネント
+### 主な部品のつながり
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    StampFly Ecosystem                           │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  ┌──────────────┐     通信      ┌──────────────┐              │
-│  │  Controller  │ ←──────────→ │   Vehicle    │              │
-│  │  (AtomS3)    │  ESP-NOW/UDP │  (StampFly)  │              │
-│  └──────────────┘              └──────────────┘              │
-│        │                              │                        │
-│        │ USB HID                      │ UDP                    │
-│        ↓                              ↓                        │
-│  ┌──────────────┐              ┌──────────────┐              │
-│  │  Simulator   │              │     GCS      │              │
-│  │  (VPython)   │              │  (テレメトリ) │              │
-│  └──────────────┘              └──────────────┘              │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+```text
+送信機（AtomS3 + Atom JoyStick）
+  ├─ 無線（ESP-NOW） ─→ 機体（StampFly）
+  └─ USB（USB HID） ──→ PC のシミュレータ
+
+機体（StampFly）
+  └─ WiFi（UDP、既定では切） ←→ PC（状態の表示、400 Hz の記録、Tello 互換の操縦）
 ```
 
 ## 2. 通信アーキテクチャ
 
-### 通信モード
+| 相手 | 方式 | 使い道 |
+|-------|-----------|------|
+| 送信機と機体 | ESP-NOW（Espressif 社の無線直接通信方式） | 操縦 |
+| 送信機と PC | USB HID（USB のゲームパッド等の標準規格） | シミュレータの操縦 |
+| PC と機体 | WiFi の UDP | 記録、状態の表示、プログラムからの操縦 |
 
-Controller と Vehicle は2つの通信モードをサポート：
+送信機のメニューには UDP モードもありますが、今の機体ファームウェアには受ける側がなく、操縦には使えません。
 
-| モード | プロトコル | 特徴 | 用途 |
-|-------|-----------|------|------|
-| ESP-NOW | ESP-NOW + TDMA | 低遅延、最大10台同時接続 | 複数機編隊飛行 |
-| UDP | UDP over WiFi AP | シンプル、単機運用 | 開発・デバッグ |
-
-### ESP-NOWモード
+### ESP-NOW（送信機と機体）
 
 ```
 Controller ─── ESP-NOW (TDMA) ───→ Vehicle
@@ -56,70 +43,72 @@ Controller ─── ESP-NOW (TDMA) ───→ Vehicle
   ビーコン同期              テレメトリ (ESP-NOW)
 ```
 
-- **TDMA同期**: 最大10台のコントローラが衝突なく同時送信
-- **ペアリング必要**: MACアドレスベースのペアリング
-- **50Hz 制御周期**: 20msフレーム
+- **TDMA（時分割多元接続）で同期**: 設計上は最大 10 台の送信機が、順番に時間を分けて送る
+- **最初に 1 回ペアリングする**: 機体と送信機の組み合わせを MAC アドレスで覚える
+- **50 Hz**: 20 ms ごとに操縦の値を送る
 
-### UDPモード
+### WiFi（PC と機体）
 
-```
-Controller ─── WiFi STA ───→ Vehicle (WiFi AP)
-     │                            │
-     │      192.168.4.1           │
-     │                            │
-  UDP 8888 ←── Control ──→ UDP Server
-  UDP 8889 ←── Telemetry ──
-```
+機体の WiFi は既定では切れています。入れ方は[次のステップ](next_step.md#wifi)にあります。機体のアドレスは `192.168.10.1` です。
 
-- **WiFi経由**: Vehicle がAP、Controller がSTA
-- **ペアリング不要**: SSIDで自動接続
-- **50Hz 制御周期**: ESP-NOWと同等
+| 用途 | ポート |
+|---|---|
+| 飛行の命令と問い合わせ | UDP 8889 |
+| 400 Hz の記録 | UDP 8890 |
+| 状態の表示（50 Hz） | UDP 5005 |
 
 ### プログラムからの制御（Tello SDK 互換 API）
 
-上記のRCスティック操作用の通信に加えて、Vehicle は **Tello SDK 互換の UDP テキストコマンド**（`UDP:8889`）
+送信機での操縦に加えて、機体は **Tello SDK 互換の UDP テキストコマンド**（`UDP:8889`）
 を受け付けます。既存の Tello 用 Python プログラム（`djitellopy` 等）がほぼ無改変で動作し、離陸・着陸・
 移動・回転・連続操作・各種テレメトリ取得をプログラムから行えます。詳細は
 [`tools/stampfly_py/README.md`](../tools/stampfly_py/README.md) を参照してください。
 
-## 3. ディレクトリ構成
+## 3. リポジトリ構成
 
 ```
 stampfly_ecosystem/
-├── docs/                # ドキュメント
-├── firmware/
-│   ├── vehicle/         # 機体ファームウェア（主力）
-│   ├── controller/      # コントローラファームウェア
-│   └── common/          # 共通コード（プロトコル等）
-├── protocol/            # 通信プロトコル仕様 (SSOT)
-├── control/             # 制御設計資産
-├── analysis/            # データ解析
-├── tools/               # ユーティリティ
-└── simulator/           # シミュレータ
+├── docs/           # ドキュメントと公開サイト
+├── firmware/       # 組込みファームウェア
+│   ├── vehicle/     # 機体ファームウェア（主力）
+│   ├── controller/  # 送信機ファームウェア
+│   ├── common/      # 共有コード（ESP-NOW プロトコル構造体）
+│   ├── apps/        # sf app new で作る自分のプロジェクト
+│   ├── workshop/    # 講習会用の学習環境（ws:: API とレッスン）
+│   └── legacy/      # 出荷時バイナリ（sf flash --legacy）
+├── protocol/       # 通信・ログ形式の仕様と整合検査
+├── control/        # 制御設計資産（物理パラメータの基準の値、ループ整形ツール）
+├── analysis/       # 実験データ解析
+├── tools/          # sf CLI のバックエンドと補助ツール
+├── lib/            # PC 側 Python（sf CLI 本体・ログ・SDK）
+├── simulator/      # SILS と 3D フライトシミュレータ
+└── scripts/        # インストーラの実装
 ```
 
-## 4. 推奨ワークフロー
+構成の意図と各ディレクトリの責務は [PROJECT_PLAN.md](../PROJECT_PLAN.md) にあります。
+
+## 4. 進め方
 
 ### 初めての飛行
 
-1. **環境構築**: `./install.sh` で ESP-IDF をセットアップ
-2. **ファームウェア書き込み**: `sf build vehicle && sf flash vehicle`
-3. **通信モード選択**:
-   - 単機: UDPモード (`comm udp`)
-   - 複数機: ESP-NOWモード（ペアリング）
-4. **飛行**: シミュレータで練習 → 実機で飛行
+1. [開発環境を入れる](setup/README.md)
+2. ビルドして書き込み、[はじめて飛ばす](guides/first-flight.md)
 
-### 開発ワークフロー
+### 自分の制御を作るとき
 
-1. **設計**: control/ で制御系を設計
-2. **実装**: firmware/vehicle/ でファームウェアを実装
-3. **検証**: simulator/ でSILS検証
-4. **実験**: 実機でフライトテスト
-5. **解析**: analysis/ でログ解析
+| 段階 | すること | 使うもの |
+|---|---|---|
+| 設計 | 制御則とゲインを決める | `control/`、`sf sysid` |
+| 実装 | ひな形に書く | `sf app new` |
+| 検証 | 機体と同じコードを PC の中で飛ばす（SILS） | `sf app sils` |
+| 実験 | 実機に書き込み、飛ばして記録する | `sf app flash`、`sf log wifi` |
+| 解析 | 記録をグラフや動画にする | `sf log analyze`、`sf log video` |
+
+手順は[独自プログラム開発入門](guides/custom_program.md)にあります。
 
 ## 5. 次のステップ
 
-- [次のステップ](next_step.md) - 操縦と開発の詳細（シミュレータの使い方・飛行方法・開発者向け機能）
+- [次のステップ](next_step.md) - シミュレータ、ほかの飛び方、開発者向け機能
 - [プロトコル仕様](../protocol/README.md) - 通信プロトコル詳細
 - [コントローラ](../firmware/controller/README.md) - コントローラファームウェア
 - [TDMA使用ガイド](architecture/tdma-usage.md) - 複数機運用
@@ -135,108 +124,106 @@ stampfly_ecosystem/
 
 ### About This Project
 
-StampFly Ecosystem is an **educational/research platform** for drone control engineering,
-covering the complete workflow: **design → implementation → experimentation → analysis → education**.
+StampFly Ecosystem is a set of firmware, tools and lessons for learning, teaching and researching
+control with the palm-sized StampFly drone. It covers design, implementation, experiment, analysis
+and teaching.
 
 The vehicle firmware (`firmware/vehicle/`) supports four flight modes — ACRO (rate control),
 STABILIZE (attitude control), ALT_HOLD (altitude hold), and POS_HOLD (position hold) — with
 POS_HOLD validated on real hardware. In addition to normal stick control from the controller,
 a Tello-SDK-compatible Python API (`tools/stampfly_py/`) lets you command takeoff, landing,
 moves, and rotation programmatically from a PC over WiFi.
-A legacy firmware (`firmware/vehicle_old/`) was removed on 2026-09-13 (it had been kept frozen
-with 87 real flights, but was not a target for new development).
 
-### Main Components
+### How the parts connect
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    StampFly Ecosystem                           │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  ┌──────────────┐  Communication  ┌──────────────┐             │
-│  │  Controller  │ ←─────────────→ │   Vehicle    │             │
-│  │  (AtomS3)    │   ESP-NOW/UDP   │  (StampFly)  │             │
-│  └──────────────┘                 └──────────────┘             │
-│        │                                 │                      │
-│        │ USB HID                         │ UDP                  │
-│        ↓                                 ↓                      │
-│  ┌──────────────┐                 ┌──────────────┐             │
-│  │  Simulator   │                 │     GCS      │             │
-│  │  (VPython)   │                 │  (Telemetry) │             │
-│  └──────────────┘                 └──────────────┘             │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+```text
+Transmitter (AtomS3 + Atom JoyStick)
+  ├─ radio (ESP-NOW) ──→ Vehicle (StampFly)
+  └─ USB (USB HID) ────→ Simulator on the PC
+
+Vehicle (StampFly)
+  └─ WiFi (UDP, off by default) ←→ PC (live state, 400 Hz recording, Tello-compatible control)
 ```
 
 ## 2. Communication Architecture
 
-### Communication Modes
+| Between | Method | Use |
+|------|----------|----------|
+| Transmitter and vehicle | ESP-NOW (Espressif's direct wireless protocol) | Piloting |
+| Transmitter and PC | USB HID (a standard USB gamepad protocol) | Piloting the simulator |
+| PC and vehicle | UDP over WiFi | Recording, live state, control from a program |
 
-Controller and Vehicle support two communication modes:
+The transmitter's menu also has a UDP mode, but the current vehicle firmware has no receiver for it, so it cannot be used for piloting.
 
-| Mode | Protocol | Features | Use Case |
-|------|----------|----------|----------|
-| ESP-NOW | ESP-NOW + TDMA | Low latency, up to 10 devices | Multi-vehicle formation |
-| UDP | UDP over WiFi AP | Simple, single-vehicle | Development/debugging |
+### ESP-NOW (transmitter and vehicle)
 
-### ESP-NOW Mode
+- **Synchronised by TDMA** (time-division multiple access): designed for up to 10 transmitters taking turns
+- **Paired once**: the vehicle and the transmitter remember each other by MAC address
+- **50 Hz**: stick values are sent every 20 ms
 
-- **TDMA sync**: Up to 10 controllers transmit simultaneously without collision
-- **Pairing required**: MAC address-based pairing
-- **50Hz control rate**: 20ms frame
+### WiFi (PC and vehicle)
 
-### UDP Mode
+The vehicle's WiFi is off by default; [Next Steps](next_step.md#wifi-en) shows how to switch it on. The vehicle's address is `192.168.10.1`.
 
-- **WiFi-based**: Vehicle as AP, Controller as STA
-- **No pairing needed**: Auto-connect via SSID
-- **50Hz control rate**: Same as ESP-NOW
+| Purpose | Port |
+|---|---|
+| Flight commands and queries | UDP 8889 |
+| 400 Hz recording | UDP 8890 |
+| Live state (50 Hz) | UDP 5005 |
 
 ### Programmatic Control (Tello SDK-Compatible API)
 
-In addition to the RC-stick communication above, the Vehicle accepts **Tello SDK-compatible
+In addition to piloting with the transmitter, the vehicle accepts **Tello SDK-compatible
 UDP text commands** (`UDP:8889`). Existing Tello Python programs (e.g. `djitellopy`) run
 nearly unmodified, letting you command takeoff, landing, moves, rotation, continuous
 control, and telemetry queries programmatically. See
 [`tools/stampfly_py/README.md`](../tools/stampfly_py/README.md) for details.
 
-## 3. Directory Structure
+## 3. Repository Layout
 
 ```
 stampfly_ecosystem/
-├── docs/                # Documentation
-├── firmware/
-│   ├── vehicle/         # Vehicle firmware (primary)
-│   ├── controller/      # Controller firmware
-│   └── common/          # Shared code (protocol, etc.)
-├── protocol/            # Protocol specification (SSOT)
-├── control/             # Control design assets
-├── analysis/            # Data analysis
-├── tools/               # Utilities
-└── simulator/           # Simulator
+├── docs/           # Documentation and the public site
+├── firmware/       # Embedded firmware
+│   ├── vehicle/     # Vehicle firmware (primary)
+│   ├── controller/  # Transmitter firmware
+│   ├── common/      # Shared code (ESP-NOW protocol structs)
+│   ├── apps/        # Your own projects created with sf app new
+│   ├── workshop/    # Workshop environment (ws:: API and lessons)
+│   └── legacy/      # Factory binaries (sf flash --legacy)
+├── protocol/       # Communication/log-format specs and conformance checks
+├── control/        # Control design assets (reference physical parameters, loop-shaping tool)
+├── analysis/       # Experiment data analysis
+├── tools/          # sf CLI backends and helper tools
+├── lib/            # PC-side Python (the sf CLI itself, logs, SDK)
+├── simulator/      # SILS and 3D flight simulators
+└── scripts/        # Installer implementation
 ```
 
-## 4. Recommended Workflow
+The intent and responsibility of each directory are in [PROJECT_PLAN.md](../PROJECT_PLAN.md).
 
-### First Flight
+## 4. How to proceed
 
-1. **Setup**: Run `./install.sh` to set up ESP-IDF
-2. **Flash firmware**: `sf build vehicle && sf flash vehicle`
-3. **Select mode**:
-   - Single vehicle: UDP mode (`comm udp`)
-   - Multiple vehicles: ESP-NOW mode (pairing)
-4. **Fly**: Practice in simulator → Fly real drone
+### First flight
 
-### Development Workflow
+1. [Install the development environment](setup/README.md#english)
+2. Build, flash and [fly for the first time](guides/first-flight.md#english)
 
-1. **Design**: Design control systems in control/
-2. **Implement**: Implement firmware in firmware/vehicle/
-3. **Verify**: SILS verification in simulator/
-4. **Experiment**: Flight test with real drone
-5. **Analyze**: Log analysis in analysis/
+### Making your own control
+
+| Stage | What you do | What you use |
+|---|---|---|
+| Design | Choose the control law and gains | `control/`, `sf sysid` |
+| Implement | Fill in the template | `sf app new` |
+| Verify | Fly the same code as the vehicle inside the PC (SILS) | `sf app sils` |
+| Experiment | Flash the real drone, fly and record | `sf app flash`, `sf log wifi` |
+| Analyse | Turn the record into graphs and videos | `sf log analyze`, `sf log video` |
+
+The steps are in the [Custom Program Guide](guides/custom_program.md#english).
 
 ## 5. Next Steps
 
-- [Next Steps](next_step.md) - Piloting and development details (simulator usage, how to fly, developer features)
+- [Next Steps](next_step.md) - Simulator, other flight modes, developer features
 - [Protocol Specification](../protocol/README.md) - Communication protocol details
 - [Controller](../firmware/controller/README.md) - Controller firmware
 - [TDMA Guide](architecture/tdma-usage.md) - Multi-vehicle operation

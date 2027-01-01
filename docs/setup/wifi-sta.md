@@ -4,6 +4,18 @@
 
 ## 1. 概要
 
+> **注意:** この文書は、以前のファームウェアの機能（複数の接続先の保存、AP との同時動作、`192.168.4.1`）を説明しています。今の機体ファームウェアでは、次の手順で接続先を 1 つだけ設定します（`sf monitor` で入力する）。
+>
+> ```text
+> wifi ssid <ルータの名前>
+> wifi pass <パスワード>
+> wifi mode sta
+> param save
+> reboot
+> ```
+>
+> 今の設定は `wifi show` で見られます。ルータにつながったときの機体のアドレスを、`sf` コマンドの `--ip` で指定します。以下は、書き直すまでの参考です。
+
 ### このドキュメントについて
 
 StampFly VehicleのWiFi STAモード機能のセットアップと使用方法を説明します。
@@ -493,12 +505,11 @@ WiFi STA機能のセットアップが完了したら、以下に進んでくだ
 ### ROS2統合
 
 STA IP経由でROS2ブリッジと通信：
-- [ROS2_INTEGRATION_PLAN.md](plans/ROS2_INTEGRATION_PLAN.md) を参照
+- [ROS2 統合計画](../plans/ros2-integration.md) を参照
 
 ### 群制御準備
 
-複数ドローンを同じルーターに接続：
-- [WIFI_COMM_PLAN.md](plans/WIFI_COMM_PLAN.md) の将来構想を参照
+複数ドローンを同じルーターに接続する使い方（計画の文書はまだない）。
 
 ### セキュリティ強化
 
@@ -510,6 +521,18 @@ NVS Flash Encryptionを有効化してパスワードを保護：
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Note:** This document describes features of an earlier firmware (several saved networks, AP and STA together, `192.168.4.1`). The current vehicle firmware keeps one network, set as follows in `sf monitor`:
+>
+> ```text
+> wifi ssid <name of the router>
+> wifi pass <password>
+> wifi mode sta
+> param save
+> reboot
+> ```
+>
+> `wifi show` displays the current setting. Give the address the router assigned to the vehicle to `sf` commands with `--ip`. The rest is kept for reference until it is rewritten.
 
 ### About This Document
 
@@ -748,12 +771,11 @@ After completing WiFi STA setup:
 ### ROS2 Integration
 
 Communicate with ROS2 bridge via STA IP:
-- See [ROS2_INTEGRATION_PLAN.md](plans/ROS2_INTEGRATION_PLAN.md)
+- See [ROS2 integration plan](../plans/ros2-integration.md)
 
 ### Swarm Control Preparation
 
 Connect multiple drones to same router:
-- See [WIFI_COMM_PLAN.md](plans/WIFI_COMM_PLAN.md) future plans
 
 ### Security Enhancement
 

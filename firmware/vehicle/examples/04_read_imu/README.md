@@ -1,5 +1,7 @@
 # 04_read_imu — IMUのデータを読む
 
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+
 ## 目的
 
 SPI通信でBMI270 IMU（慣性計測装置）からデータを取得する方法を学びます。

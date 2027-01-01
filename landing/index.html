@@ -312,9 +312,10 @@ section{position:relative}
 .copy-btn{flex:none;background:var(--grad);color:#06080f;border:none;border-radius:10px;
   padding:9px 14px;font-weight:700;cursor:pointer;font-size:.82rem}
 .cta .btns{justify-content:center;margin-top:26px}
-.setup-os-links{margin-top:10px;font-size:.82rem;color:var(--muted)}
-.setup-os-links a{color:var(--muted);text-decoration:underline}
-.setup-os-links a:hover{color:var(--text)}
+.cta .cta-cmd-label{margin:30px auto 12px;font-size:.9rem}
+.cta .trial-links{margin:22px auto 0;font-size:.82rem}
+.trial-links a{color:var(--muted);text-decoration:underline}
+.trial-links a:hover{color:var(--text)}
 
 /* Footer */
 footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:30px}
@@ -347,7 +348,7 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
     <a href="#features" data-i18n="navFeatures">特徴</a>
     <a href="#specs" data-i18n="navSpecs">仕様</a>
     <a href="#workshop" data-i18n="navWorkshop">ワークショップ</a>
-    <a href="./flash/" data-i18n="navFlash">Web書き込み</a>
+    <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="navSetup">はじめる</a>
     <a class="nav-cta" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener">GitHub</a>
   </div>
   <div class="lang-switch" id="langSwitch" aria-label="language">
@@ -376,7 +377,8 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <span class="chip">MIT License</span>
     </div>
     <div class="btns reveal in d3">
-      <a class="btn btn-primary" href="#demo" data-i18n="btnDemo">▶ デモを見る</a>
+      <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="btnFirstFlight">はじめて飛ばす</a>
+      <a class="btn btn-ghost" href="#demo" data-i18n="btnDemo">▶ デモを見る</a>
       <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener" data-i18n="btnGithub">GitHub で見る</a>
       <a class="btn btn-ghost" href="#install" data-i18n="btnInstall">インストール</a>
     </div>
@@ -594,18 +596,12 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
     <div class="cta reveal">
       <div class="cta-inner">
         <h2 data-i18n="ctaTitle">さあ、<span class="grad-text">飛ばしてみよう</span></h2>
-        <p data-i18n="ctaP">GUI インストーラ「StampFly Setup」をダウンロードして実行するだけ。sf CLI・ESP-IDF・書き込みアプリを一括で導入します（ターミナル不要）。</p>
+        <p data-i18n="ctaP">まず開発環境を PC に入れます。次に、機体と送信機に <code>sf flash</code> で書き込めば、自分の機体を飛ばせます。</p>
         <div class="btns">
-          <a class="btn btn-primary" id="setupDownloadBtn" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" rel="noopener" data-i18n="ctaBtnSetup">StampFly Setup をダウンロード</a>
-          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/gui-installer.md" target="_blank" rel="noopener" data-i18n="ctaBtnSetupGuide">使い方ガイド</a>
+          <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="ctaBtnFirstFlight">はじめて飛ばす</a>
+          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener" data-i18n="ctaBtnSetup">開発環境だけを入れる</a>
         </div>
-        <p class="setup-os-links"><span data-i18n="ctaOtherOs">他のOS:</span>
-          <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" data-setup-asset="StampFlySetup_windows-x64.exe" rel="noopener">Windows</a> ·
-          <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" data-setup-asset="StampFlySetup_macos-arm64.zip" rel="noopener">macOS (Apple&nbsp;Silicon)</a> ·
-          <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" data-setup-asset="StampFlySetup_macos-x64.zip" rel="noopener">macOS (Intel)</a> ·
-          <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest" data-setup-asset="StampFlySetup_linux-x64" rel="noopener">Linux</a>
-        </p>
-        <p data-i18n="ctaCliLabel">コマンドラインで導入する場合:</p>
+        <p class="cta-cmd-label" data-i18n="ctaCliLabel">macOS と Linux のコマンド（必要な道具と Windows の手順は、上のボタンの先にあります）:</p>
         <div class="code">
           <pre id="installCmd">git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
 cd stampfly_ecosystem
@@ -613,11 +609,12 @@ cd stampfly_ecosystem
           <button class="copy-btn" id="copyBtn">コピー</button>
         </div>
         <div class="btns">
-          <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener" data-i18n="ctaBtnRepo">GitHub リポジトリ</a>
-          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem#readme" target="_blank" rel="noopener">Getting Started</a>
-          <a class="btn btn-ghost" href="./flash/" data-i18n="ctaBtnFlash">Web書き込み</a>
-          <a class="btn btn-ghost" href="./flash/#desktop" data-i18n="ctaBtnDesktop">デスクトップ書き込みアプリ</a>
+          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener" data-i18n="ctaBtnRepo">GitHub リポジトリ</a>
         </div>
+        <p class="trial-links"><span data-i18n="ctaTrialLabel">試験中（OS ごとの確認はまだです）:</span>
+          <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/gui-installer.md" target="_blank" rel="noopener" data-i18n="ctaTrialInstaller">画面で操作するインストーラ</a> ·
+          <a href="./flash/" data-i18n="ctaTrialFlash">ブラウザからの書き込み</a>
+        </p>
       </div>
     </div>
   </div>
@@ -658,12 +655,12 @@ document.getElementById('navToggle').addEventListener('click', () => {
 /* ---------- i18n (JA default in DOM; EN/ZH in dictionary) / 多言語切替 ---------- */
 const I18N = {
   en: {
-    navWorkflow:'Workflow', navDemo:'Demo', navFeatures:'Features', navSpecs:'Specs', navWorkshop:'Workshop', navFlash:'Web Flasher',
+    navWorkflow:'Workflow', navDemo:'Demo', navFeatures:'Features', navSpecs:'Specs', navWorkshop:'Workshop', navSetup:'Get started',
     heroH1:'Build your own<br /><span class="grad-text">drone flight control</span>',
     heroSub:'An education &amp; research platform to <strong>learn</strong>, <strong>build</strong>, and <strong>experiment</strong> with control.',
     heroLead:'Turn textbook PID and attitude estimation into something that actually flies — from design to analysis to teaching, end to end.',
     badgePrice:'≈ $50 / unit', badgeWeight:'37 g', badgeFleet:'30 drones at once',
-    btnDemo:'▶ Watch demo', btnGithub:'View on GitHub', btnInstall:'Install',
+    btnFirstFlight:'Fly for the first time', btnDemo:'▶ Watch demo', btnGithub:'View on GitHub', btnInstall:'Install',
     statPrice:'Price per unit', statWeight:'Weight (light &amp; safe)', statFleet:'Flown at once per class', statRate:'Real-time control loop',
     clsTitle:'In class, <span class="grad-text">30 drones fly at once</span>',
     clsLead:'Cheap, light, and safe — so a class where every student flies their own drone becomes reality.',
@@ -717,24 +714,24 @@ const I18N = {
     l8h:'PID control', l8p:'PID attitude control and flight',
     wsBtn:'Open all 156 workshop slides',
     ctaTitle:'Ready to <span class="grad-text">take off</span>?',
-    ctaP:'Download and run the "StampFly Setup" wizard — it installs the sf CLI, ESP-IDF, and the flashing app in one go. No terminal needed.',
-    ctaBtnSetup:'Download StampFly Setup',
-    ctaBtnSetupGuide:'Setup guide',
-    ctaOtherOs:'Other OS:',
-    ctaCliLabel:'Prefer the command line?',
+    ctaP:'First install the development environment on your PC. Then flash the drone and the transmitter with <code>sf flash</code>, and fly your own drone.',
+    ctaBtnSetup:'Install the development environment only',
+    ctaBtnFirstFlight:'Fly for the first time',
+    ctaCliLabel:'Commands for macOS and Linux (the required tools and the Windows steps are behind the button above):',
     ctaBtnRepo:'GitHub repository',
-    ctaBtnFlash:'Web Flasher',
-    ctaBtnDesktop:'Desktop Flasher',
+    ctaTrialLabel:'Under test (not yet checked on each OS):',
+    ctaTrialInstaller:'graphical installer',
+    ctaTrialFlash:'flashing from the browser',
     footNote:'An education &amp; research platform to learn, build, and experiment with drone control.<br />Made for students &amp; researchers · M5Fly / Ito Lab',
     footDocs:'Docs',
   },
   zh: {
-    navWorkflow:'工作流程', navDemo:'演示', navFeatures:'功能', navSpecs:'规格', navWorkshop:'工作坊', navFlash:'网页烧录',
+    navWorkflow:'工作流程', navDemo:'演示', navFeatures:'功能', navSpecs:'规格', navWorkshop:'工作坊', navSetup:'开始使用',
     heroH1:'亲手打造<br /><span class="grad-text">无人机飞行控制</span>',
     heroSub:'用于<strong>学习</strong>、<strong>实现</strong>与<strong>实验</strong>控制的教育与研究平台。',
     heroLead:'把课本上的 PID 与姿态估计变成真正会飞的东西——从设计到分析再到教学，一以贯之。',
     badgePrice:'单台约 $50', badgeWeight:'重量 37 g', badgeFleet:'30 台同时飞行',
-    btnDemo:'▶ 观看演示', btnGithub:'在 GitHub 查看', btnInstall:'安装',
+    btnFirstFlight:'首次飞行', btnDemo:'▶ 观看演示', btnGithub:'在 GitHub 查看', btnInstall:'安装',
     statPrice:'单台价格', statWeight:'整机重量（轻巧安全）', statFleet:'一间教室同时飞行（台）', statRate:'实时控制循环',
     clsTitle:'课堂上，<span class="grad-text">30 台无人机同时起飞</span>',
     clsLead:'便宜、轻巧、安全——让“每位学生都能操控自己的无人机”的课堂成为现实。',
@@ -788,14 +785,14 @@ const I18N = {
     l8h:'PID 控制', l8p:'姿态角 PID 控制与飞行',
     wsBtn:'打开全部 156 页工作坊幻灯片',
     ctaTitle:'现在就<span class="grad-text">起飞吧</span>',
-    ctaP:'下载并运行图形安装向导「StampFly Setup」，即可一键安装 sf CLI、ESP-IDF 与烧录应用，无需终端。',
-    ctaBtnSetup:'下载 StampFly Setup',
-    ctaBtnSetupGuide:'安装指南',
-    ctaOtherOs:'其他操作系统：',
-    ctaCliLabel:'使用命令行安装：',
+    ctaP:'先在电脑上安装开发环境，再用 <code>sf flash</code> 为机体和遥控器烧录固件，就能让自己的无人机飞起来。',
+    ctaBtnSetup:'仅安装开发环境',
+    ctaBtnFirstFlight:'首次飞行',
+    ctaCliLabel:'macOS 与 Linux 的命令（所需工具和 Windows 的步骤见上方按钮）：',
     ctaBtnRepo:'GitHub 仓库',
-    ctaBtnFlash:'网页烧录',
-    ctaBtnDesktop:'桌面烧录应用',
+    ctaTrialLabel:'测试中（尚未在各操作系统上逐一确认）：',
+    ctaTrialInstaller:'图形界面安装程序',
+    ctaTrialFlash:'通过浏览器烧录',
     footNote:'用于学习、实现与实验无人机控制的教育与研究平台。<br />Made for students &amp; researchers · M5Fly / 伊藤研究室',
     footDocs:'文档',
   }
@@ -837,49 +834,6 @@ function applyLang(lang){
   applyLang(pick);
   document.querySelectorAll('#langSwitch button').forEach(b =>
     b.addEventListener('click', () => applyLang(b.dataset.lang)));
-})();
-
-/* OS-detected direct download for StampFly Setup. Design: every setup link
-   DEFAULTS to the Releases page (always safe), and is upgraded to a
-   stable-name direct-download URL (releases/latest/download/<asset> — valid
-   because Setup asset filenames carry no tag) only after one GitHub API call
-   confirms the asset actually exists in the latest release. This avoids two
-   failure modes: (a) before the first release that ships Setup assets, a
-   hard-coded direct link would land on a bare 404; (b) if the API is
-   unreachable or rate-limited, everything simply stays on the Releases page.
-   On macOS the browser cannot reliably tell Apple Silicon from Intel, so the
-   primary button defaults to arm64 (all current Macs) and the "other OS"
-   links cover Intel.
-   StampFly Setup の OS 自動判定ダウンロード。設計: 全ての Setup リンクは
-   既定で Releases ページ(常に安全)を指し、GitHub API への1回の問い合わせで
-   最新リリースにアセットの実在を確認できたときだけ、固定名の直接ダウンロード
-   URL(releases/latest/download/<asset> — Setup のアセット名はタグを含まない
-   ため成立)へ昇格させる。これにより2つの故障モードを避ける: (a) Setup
-   アセットを含む最初のリリースが出る前に、直リンク直書きだと素の404に着地
-   する。(b) API が不達・レート制限のときは、単に Releases ページのままに
-   なる。macOS はブラウザから Apple Silicon / Intel を確実に判別できない
-   ため、主ボタンは arm64(現行の全 Mac)を既定とし、Intel は「他のOS」
-   リンクで補う。 */
-(function initSetupDownload(){
-  const btn = document.getElementById('setupDownloadBtn');
-  if (!btn) return;
-  const dlBase = 'https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest/download/';
-  const ua = navigator.userAgent;
-  let btnAsset = null;
-  if (/Windows/i.test(ua))    btnAsset = 'StampFlySetup_windows-x64.exe';
-  else if (/Mac/i.test(ua))   btnAsset = 'StampFlySetup_macos-arm64.zip';
-  else if (/Linux/i.test(ua)) btnAsset = 'StampFlySetup_linux-x64';
-  fetch('https://api.github.com/repos/M5Fly-kanazawa/stampfly_ecosystem/releases/latest')
-    .then(r => r.ok ? r.json() : null)
-    .then(rel => {
-      if (!rel || !Array.isArray(rel.assets)) return;
-      const names = new Set(rel.assets.map(a => a.name));
-      if (btnAsset && names.has(btnAsset)) btn.href = dlBase + btnAsset;
-      document.querySelectorAll('.setup-os-links a[data-setup-asset]').forEach(a => {
-        if (names.has(a.dataset.setupAsset)) a.href = dlBase + a.dataset.setupAsset;
-      });
-    })
-    .catch(() => {});   // API unreachable: keep the safe Releases-page links / API不達時は安全な既定のまま
 })();
 
 /* Scroll reveal via IntersectionObserver / スクロール出現アニメ（?reveal=all で即時表示） */

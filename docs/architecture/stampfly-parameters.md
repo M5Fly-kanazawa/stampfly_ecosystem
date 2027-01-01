@@ -22,7 +22,7 @@
 
 本ドキュメントは、StampFly のシミュレータおよびファームウェアで使用される物理定数・パラメータの一覧である。
 シミュレータのパラメータは実機の測定・同定結果に基づいており、各モジュールに散在している値を一箇所にまとめたものである。
-ファームウェア（`firmware/vehicle`。旧 `vehicle_new`、実機POS_HOLD検証を機に2026年promotionで現行機に昇格。レイヤード構成の旧ファームは `firmware/vehicle_old` として凍結）のチューニング可能なパラメータ（PIDゲイン・ESKF設定等）は、`firmware/vehicle/components/sf_core/params.cpp` 内の `table[]`（名前・変数・既定値/最小/最大/変更コールバックを結ぶ明示テーブル）を Single Source of Truth（SSOT）として記載している。GPIOピン割当やタスク優先度等の**変更しない**固定定数は別途 `firmware/vehicle/main/config.hpp` にある（本ドキュメントでは扱わない）。
+ファームウェア（`firmware/vehicle`。旧 `vehicle_new`、実機POS_HOLD検証を機に2026年promotionで現行機に昇格。レイヤード構成の旧ファーム `firmware/vehicle_old` は 2026-09-13 に削除）のチューニング可能なパラメータ（PIDゲイン・ESKF設定等）は、`firmware/vehicle/components/sf_core/params.cpp` 内の `table[]`（名前・変数・既定値/最小/最大/変更コールバックを結ぶ明示テーブル）を Single Source of Truth（SSOT）として記載している。GPIOピン割当やタスク優先度等の**変更しない**固定定数は別途 `firmware/vehicle/main/config.hpp` にある（本ドキュメントでは扱わない）。
 
 ### 対象読者
 
@@ -351,13 +351,13 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 
 | 軸 | Kp [Nm/(rad/s)] | Ti [s] | Td [s] |
 |----|-----------------|--------|--------|
-| Roll | 9.76×10⁻⁴ | 0.7 | 0.01 |
+| Roll | 1.00×10⁻³ | 0.7 | 0.002 |
 | Pitch | 1.43×10⁻³ | 0.7 | 0.025 |
-| Yaw | 1.90×10⁻³ | 0.8 | 0.01 |
+| Yaw | 8.03×10⁻⁴ | 0.8 | 0 |
 
 不完全微分フィルタ係数: η = 0.125（`sf_controller_pid/include/pid.hpp` の固定値、パラメータ化されていない）
 
-> **注記:** 上表は2026-06-27に実機検証の上で採用された値（実機の揺れ対策のゲイン再設計、Kpのみ変更・Ti/Tdは据置き）。
+> **注記:** 上表は `params.cpp` の既定値（2027-01-01 に確認）。ロールは飛行中の手動調整、ピッチは 2026-06-27 の実機検証、ヨーは D 項を 0 にした 2026-11-22 の見直しによる。
 
 ### 姿勢制御
 
@@ -535,7 +535,7 @@ PID は時定数形式（Kp/Ti/Td）を使用する（「PID 表記の違い」�
 
 This document provides a comprehensive list of physical constants and parameters used in both the StampFly simulator and firmware.
 Simulator parameters are based on measurements and system identification from the actual aircraft, consolidated from various simulator modules.
-Firmware (`firmware/vehicle`, formerly `vehicle_new`; promoted to the primary firmware in 2026 after real-hardware POS_HOLD validation, with the earlier layered firmware frozen as `firmware/vehicle_old`) tunable parameters (PID gains, ESKF settings, etc.) are documented with the `table[]` in `firmware/vehicle/components/sf_core/params.cpp` (an explicit table binding name -> variable -> default/min/max/callback) as the Single Source of Truth (SSOT). Fixed constants that never change at runtime (GPIO assignments, task priorities, etc.) live separately in `firmware/vehicle/main/config.hpp` and are out of scope here.
+Firmware (`firmware/vehicle`, formerly `vehicle_new`; promoted to the primary firmware in 2026 after real-hardware POS_HOLD validation, with the earlier layered firmware `firmware/vehicle_old` removed on 2026-09-13) tunable parameters (PID gains, ESKF settings, etc.) are documented with the `table[]` in `firmware/vehicle/components/sf_core/params.cpp` (an explicit table binding name -> variable -> default/min/max/callback) as the Single Source of Truth (SSOT). Fixed constants that never change at runtime (GPIO assignments, task priorities, etc.) live separately in `firmware/vehicle/main/config.hpp` and are out of scope here.
 
 ### Target Audience
 
@@ -862,13 +862,13 @@ Parameter namespace: `rate.*` (the `sf_controller_pid` cascade PID; output is th
 
 | Axis | Kp [Nm/(rad/s)] | Ti [s] | Td [s] |
 |------|-----------------|--------|--------|
-| Roll | 9.76×10⁻⁴ | 0.7 | 0.01 |
+| Roll | 1.00×10⁻³ | 0.7 | 0.002 |
 | Pitch | 1.43×10⁻³ | 0.7 | 0.025 |
-| Yaw | 1.90×10⁻³ | 0.8 | 0.01 |
+| Yaw | 8.03×10⁻⁴ | 0.8 | 0 |
 
 Incomplete derivative filter coefficient: η = 0.125 (a fixed constant in `sf_controller_pid/include/pid.hpp`, not a tunable parameter)
 
-> **Note:** The table above reflects values adopted after real-flight verification on 2026-06-27 (a gain redesign addressing hardware oscillation; only Kp changed, Ti/Td unchanged).
+> **Note:** These are the defaults in `params.cpp` (checked 2027-01-01). Roll comes from manual tuning in flight, pitch from the real-flight verification of 2026-06-27, and yaw from the revision of 2026-11-22 that set its D term to 0.
 
 ### Attitude Control
 

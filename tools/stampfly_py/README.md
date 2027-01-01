@@ -1,6 +1,8 @@
 # StampFly × Tello SDK Compatibility
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** 機体に[このリポジトリのファームウェアを書き込んで](../../docs/guides/first-flight.md)おきます。書き込みと WiFi の設定には[開発環境](../../docs/setup/README.md)を使います。
 
 ## 1. 概要
 
@@ -32,6 +34,7 @@ StampFly の `vehicle` ファームは **DJI Tello SDK プロトコル**のコ�
 ```bash
 pip install djitellopy
 # 機体を起動・静置 → Ready 音（静止校正）→ 送信機を中立で ON のまま（安全パイロット）
+# 機体の WiFi は既定では切れている。一度だけ入れる（docs/next_step.md の「WiFi を使う準備」）
 # 機体の WiFi AP（SSID: StampFly-XXXX）に PC を接続（PC は 192.168.10.x を取得）
 python3 example_djitellopy.py
 ```
@@ -85,6 +88,8 @@ tello = Tello(host="192.168.1.42")   # 機体の LAN IP を渡す
 
 ## 1. Overview
 
+> **Before you start:** Flash [this repository's firmware](../../docs/guides/first-flight.md#english) to the drone. Flashing and the WiFi setting use the [development environment](../../docs/setup/README.md#english).
+
 ### About This Directory
 
 StampFly's `vehicle` firmware implements the **DJI Tello SDK protocol**, so existing
@@ -112,7 +117,8 @@ as-is**. There is no camera, so video is the one unsupported feature; everything
 ```bash
 pip install djitellopy
 # Power on, place still, wait for the ready chime. Keep the paired RC ON, sticks
-# neutral (it is the safety pilot). Join the vehicle's WiFi AP (StampFly-XXXX).
+# neutral (it is the safety pilot). The vehicle's WiFi is off by default: switch it
+# on once ("Getting ready to use WiFi" in docs/next_step.md). Join the vehicle's WiFi AP (StampFly-XXXX).
 python3 example_djitellopy.py
 ```
 

@@ -3,6 +3,8 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 >
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+>
 > 文法の基準（Single Source of Truth）はコードである。`.scn` は
 > `simulator/sils/devices/scenario.cpp` のパーサ、`.expect` は
 > `lib/sfcli/commands/sils.py` の `_eval_expect`/`_traj_metric` を基準とする。
@@ -304,6 +306,8 @@ GUI 上で「保存せずに編集中のイベント列のまま実行」した�
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 ### About this document
 

@@ -386,8 +386,8 @@ R = Rz(ψ) × Ry(θ) × Rx(φ)
 |----------|------|
 | `simulator/sandbox/coord_transformer/` | 座標変換ツール |
 | `simulator/sandbox/webgl_viewer/` | STLビュワー |
-| `simulator/sandbox/genesis_sim/` | Genesis物理シミュレータ |
-| `simulator/assets/meshes/parts/` | STLファイル（WebGL座標） |
+| `simulator/genesis/` | Genesis物理シミュレータ |
+| `simulator/shared/assets/meshes/parts/` | STLファイル（WebGL座標） |
 
 ## 8. 座標系比較サマリー
 
@@ -411,7 +411,7 @@ BMI270 は StampFly 基板上で以下のように実装されている：
 
 ### センサー座標系 → NED 機体座標系の変換
 
-軸変換自体は、`firmware/vehicle`（旧 `vehicle_new`。2026年のpromotionで現行機に昇格、レイヤードの旧ファームは `firmware/vehicle_old` として凍結）では、タスク層ではなくHALドライバ本体（`firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp`）で吸収する（方針: ドライバは呼び出し側に機体軸[FRD]の量を返し、チップ軸を呼び出し側に公開しない）。加速度はここでは単位[g]のまま軸のみ変換され、[m/s²]への換算は呼び出し側（`firmware/vehicle/tasks/imu_task.cpp`）で行う：
+軸変換自体は、`firmware/vehicle`（旧 `vehicle_new`。2026年のpromotionで現行機に昇格、レイヤードの旧ファーム `firmware/vehicle_old` は 2026-09-13 に削除）では、タスク層ではなくHALドライバ本体（`firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp`）で吸収する（方針: ドライバは呼び出し側に機体軸[FRD]の量を返し、チップ軸を呼び出し側に公開しない）。加速度はここでは単位[g]のまま軸のみ変換され、[m/s²]への換算は呼び出し側（`firmware/vehicle/tasks/imu_task.cpp`）で行う：
 
 | NED機体軸 | = | BMI270軸 | 説明 |
 |-----------|---|----------|------|
@@ -823,8 +823,8 @@ R = Rz(ψ) × Ry(θ) × Rx(φ)
 |------|-------------|
 | `simulator/sandbox/coord_transformer/` | Coordinate transformation tool |
 | `simulator/sandbox/webgl_viewer/` | STL viewer |
-| `simulator/sandbox/genesis_sim/` | Genesis physics simulator |
-| `simulator/assets/meshes/parts/` | STL files (WebGL coordinates) |
+| `simulator/genesis/` | Genesis physics simulator |
+| `simulator/shared/assets/meshes/parts/` | STL files (WebGL coordinates) |
 
 ## 8. Coordinate System Comparison Summary
 
@@ -848,7 +848,7 @@ The BMI270 is mounted on the StampFly PCB with the following orientation:
 
 ### Sensor Frame → NED Body Frame Transformation
 
-In `firmware/vehicle` (formerly `vehicle_new`; promoted to the primary firmware in 2026, with the earlier layered firmware frozen at `firmware/vehicle_old`), the axis swap itself is absorbed inside the HAL driver rather than the task layer: `firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp` (policy: drivers return body-frame [FRD] quantities to callers, never chip axes). Acceleration stays in [g] here; conversion to [m/s²] happens separately in the caller (`firmware/vehicle/tasks/imu_task.cpp`):
+In `firmware/vehicle` (formerly `vehicle_new`; promoted to the primary firmware in 2026, with the earlier layered firmware `firmware/vehicle_old` removed on 2026-09-13), the axis swap itself is absorbed inside the HAL driver rather than the task layer: `firmware/vehicle/components/sf_hal_bmi270/src/bmi270_wrapper.cpp` (policy: drivers return body-frame [FRD] quantities to callers, never chip axes). Acceleration stays in [g] here; conversion to [m/s²] happens separately in the caller (`firmware/vehicle/tasks/imu_task.cpp`):
 
 | NED Body Axis | = | BMI270 Axis | Description |
 |---------------|---|-------------|-------------|

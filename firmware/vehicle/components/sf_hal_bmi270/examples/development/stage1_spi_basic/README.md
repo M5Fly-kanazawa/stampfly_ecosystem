@@ -286,6 +286,6 @@ Stage 2では以下を実装します：
 
 ## 参考ドキュメント
 
-- [docs/esp_idf_bmi270_spi_guide.md](../../docs/esp_idf_bmi270_spi_guide.md) - ESP-IDF SPI実装ガイド
-- [docs/bmi270_doc_ja.md](../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
-- [docs/M5StamFly_spec_ja.md](../../docs/M5StamFly_spec_ja.md) - ハードウェア仕様
+- [docs/esp_idf_bmi270_spi_guide.md](../../../docs/esp_idf_bmi270_spi_guide.md) - ESP-IDF SPI実装ガイド
+- [docs/bmi270_doc_ja.md](../../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
+- [docs/M5StamFly_spec_ja.md](../../../docs/M5StamFly_spec_ja.md) - ハードウェア仕様

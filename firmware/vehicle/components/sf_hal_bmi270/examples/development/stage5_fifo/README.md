@@ -157,6 +157,6 @@ idf.py build flash monitor
 
 ## 参考ドキュメント
 
-- [docs/bmi270_doc_ja.md](../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
+- [docs/bmi270_doc_ja.md](../../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
   - 4.8節: FIFO機能
 - BMI270公式データシート（Bosch Sensortec）

@@ -1,12 +1,16 @@
 # 送信機の使い方
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
 本書は、StampFly の送信機（コントローラとも呼ぶ）の操作方法をまとめたものです。読者が機体（StampFly）を操縦できるようになることを目的としています。
 
-送信機は ESP-NOW（Espressif社の無線直接通信方式）・UDP・USB HID（USBのゲームパッド等の標準規格）の3つの通信モードを切り替えて使えます。既定（電源を入れた直後の設定）は ESP-NOW で、機体を直接無線操縦するモードです。UDP は機体が開く WiFi アクセスポイント経由で単機運用するモード、USB HID は送信機を PC に接続しシミュレータを操縦するモードです。切り替え方法の詳細は6章、シミュレータでの使い方は11章で扱います。
+はじめて飛ばす手順は[はじめて飛ばす](first-flight.md)にあります。
+
+送信機は、ESP-NOW（Espressif社の無線直接通信方式）と USB HID（USBのゲームパッド等の標準規格）の通信モードを切り替えて使います。既定は ESP-NOW で、機体を直接無線操縦するモードです。メニューには UDP モードもありますが、今の機体ファームウェアには受ける側がなく、**操縦には使えません**。USB HID は送信機を PC に接続しシミュレータを操縦するモードです。切り替え方法の詳細は6章、シミュレータでの使い方は11章で扱います。
 
 ## 2. 各部の名称
 
@@ -103,17 +107,15 @@ Device ID は送信機を識別する番号で、TDMA（時分割による通信
 | モード | 用途 | 切替時の再起動 |
 |---|---|---|
 | ESP-NOW | 実機（StampFly）を直接無線操縦する既定モード | — |
-| UDP | 機体が開く WiFi アクセスポイントに接続して単機運用する | なし |
-| USB HID | PC にゲームパッドとして認識させ、シミュレータを操縦する | あり（自動再起動） |
+| UDP | 今の機体ファームウェアでは使えない | なし |
+| USB HID | PC にゲームパッドとして認識させ、シミュレータを操縦する | 入るときは自動で再起動。出るときは電源を入れ直す |
 
 手順:
 
 1. 画面を押してメニューを開く
 2. 右スティック上下で「Comm: ...」の行に合わせる
 3. 右ボタン（決定）を押すたびに ESP-NOW→UDP→USB HID→ESP-NOW の順に1段階ずつ切り替わる
-4. USB HID へ入る・USB HID から出る操作の時だけ自動的に再起動する
-
-（未確認: ESP-NOW と UDP の間の切替では自動再起動しません。切替後に UDP 通信がうまく始まらない場合は、電源を入れ直してみてください）
+4. USB HID に入るときは自動で再起動する。USB HID から ESP-NOW に戻すときは、表示が変わった後に**送信機の電源を入れ直す**（設定は保存されるが、今のファームウェアでは自動の再起動が働かない。コードを読んで確かめたもので、実機では未確認）
 
 ## 7. ペアリング（機体との無線接続）
 
@@ -126,13 +128,12 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 2. 機体側: 本体のボタンを3秒長押ししてペアリングモードに入る（機体のLEDが青色で速く点滅し、ビープ音が鳴る）
 3. 送信機の LCD に `=== PAIRING ===` 画面が表示され、受信した機体を受信強度の強い順に
    「MAC下4桁 + チャンネル」（例 `A1B2 CH06`）の一覧として最大6件表示する。まだ何も
-   まだ何も受信していなければ「Searching...」と表示される。**一覧の下4桁を機体に貼ったラベルと
+   受信していなければ「Searching...」と表示される。**一覧の下4桁を機体に貼ったラベルと
    照合すること**（次節参照）。この並び替えはカーソルを動かし始めるまでで、動かし始めた
    時点で順序は固定され、以後新しく見つかった機体は一覧の末尾に追加される
-4. 右スティックの上下（または黄ボタン2つ）で選びたい行に合わせ、画面の決定ボタン（M5ボタン）
-   （スティックは 1 回倒すごとに 1 行動き、中央に戻すまで次へ進まない。倒し続けると約 0.7 秒後に
-   0.4 秒ごとのゆっくりした自動送りになる。端では止まり周回しない）
-   を押して確定する。**候補が1件でもこの確定操作は省略できない**（隣の機体しか見えていない
+4. 右スティックの上下（または黄ボタン2つ）で選びたい行に合わせ、画面（M5ボタン）を押して確定する。
+   スティックは 1 回倒すごとに 1 行動き、中央に戻すまで次へ進まない。倒し続けると約 0.7 秒後に
+   0.4 秒ごとのゆっくりした自動送りになる。端では止まる。**候補が1件でもこの確定操作は省略できない**（隣の機体しか見えていない
    状況での誤確定を防ぐため）
 5. 確定すると画面が「Pairing... waiting for vehicle reply...」に切り替わり、選んだ機体からの
    応答を待つ。応答があればペアリング完了してフライト画面に切り替わる。5秒応答が無ければ
@@ -173,10 +174,12 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 
 | 操作 | 動作 |
 |---|---|
-| スロットル側スティックの押し込み（Mode 2は左、Mode 3は右） | アーム/ディスアーム（モーター始動/停止） |
-| もう一方のスティックの押し込み | フリップ動作の指示 |
+| スロットル側スティックの押し込み（Mode 2は左、Mode 3は右） | POS HOLD、ALT HOLD では、地上で押すと自動で離陸し、飛行中に押すと自動で着陸する（着陸の途中でもう一度押すと、モータが止まる）。STABILIZE、ACRO では、モータの始動と停止（飛行中に押すと落ちる） |
+| もう一方のスティックの押し込み | 宙返り（フリップ）の指示。機体側の既定では無効 |
 | 右ボタン | 制御モードを STABILIZE ⇔ ACRO で切り替える（画面表示が変わる） |
 | 左ボタン | 高度モードを OFF（手動高度）→ ALT HOLD（高度自動保持）→ POS HOLD（位置自動保持）→ OFF の順で切り替える（画面表示が変わる） |
+
+モードの切り替えは、着陸してモータが止まっているときに行います。
 
 フリップの方向は、押した瞬間のロール/ピッチスティックの倒し方向（大きく倒している方）で決まり、両方とも中立に近ければ機体側の既定方向になる。押しっぱなしでも1回しか起動しない（離してもう一度押すと次の1回）。
 
@@ -192,9 +195,9 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 
 スティックの割り当ては8章の Mode 2/Mode 3 設定がそのまま使われます。
 
-シミュレータでの具体的な使い方は、リポジトリ直下の [README.md](../../README.md) にある「まずはシミュレータで飛ばしてみよう！」章を参照してください。
+シミュレータでの具体的な使い方は、[シミュレータの使い方](../next_step.md#simulator)を参照してください。
 
-実機操縦に戻すときは、6章の手順で「Comm: USB HID」の行から決定ボタンをもう一度押して ESP-NOW へ戻します（自動再起動）。
+実機操縦に戻すときは、6章の手順で「Comm: USB HID」の行から決定ボタンをもう一度押して ESP-NOW へ戻し、送信機の電源を入れ直します。
 
 ## 12. 困ったとき
 
@@ -203,10 +206,8 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 | 起動時に画面が「ESP-NOW: FAIL」で止まる | 無線機能の初期化に失敗しています。起動はそこで完全に停止するので、電源を入れ直してください |
 | 起動時に画面が「JOY: FAIL」と表示される | スティック・ボタン基板との内部通信に失敗しています。電源を入れ直してください |
 | 起動時に画面が「USB HID: FAIL」と表示される | USB HID 機能の初期化に失敗しています。電源を入れ直してください |
-| UDPモードで「AP Not Found」「Check Vehicle」と表示される | 機体の WiFi アクセスポイントが見つかりません。機体の電源と WiFi 機能を確認してください |
-| UDPモードで「WiFi: Timeout」と表示される | 機体の WiFi への接続が時間内に完了しませんでした |
+| 画面に「AP Not Found」「Check Vehicle」「WiFi: Timeout」と表示される | UDP モードになっています。今の機体では使えないので、6章の手順で ESP-NOW に戻し、電源を入れ直してください |
 | 飛行中に約500ms間隔でビープ音が鳴り続ける | 機体との通信が一定時間途絶えている可能性があります（未確認: 画面表示への反映は実機で確認できていません） |
-| 通信モードをESP-NOWからUDPへ切り替えた後、UDPがうまく繋がらない | 切替時は自動再起動しません。繋がらない場合は電源を入れ直してください（未確認: 再起動なしでの動作） |
 | Device IDを変更しても複数機体運用時にうまく通信できない | Device IDの変更はその場で保存されますが、通信への反映には再起動が必要です |
 | ペアリング画面の一覧に機体が出てこない（「Searching...」のまま） | 機体側もペアリングモードになっているか確認してください（機体のボタン3秒長押し、LEDが青で速く点滅） |
 | 確定後「No reply」と表示されて一覧に戻る | 機体側がまだペアリングモード（LEDが青で速く点滅）か確認してください。5秒以内に応答が無いとこの表示になります |
@@ -219,11 +220,15 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 
 # Controller Guide
 
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
+
 ## 1. Overview
 
 This document describes how to operate the StampFly controller (transmitter). Its goal is to let readers fly the vehicle (StampFly).
 
-The controller supports three communication modes that can be switched at any time: ESP-NOW (Espressif's proprietary direct-radio protocol), UDP, and USB HID (the standard USB protocol used by gamepads, etc.). The default mode, active right after power-on, is ESP-NOW, used to fly the real vehicle directly over radio. UDP connects to the WiFi access point the vehicle opens, for single-vehicle operation. USB HID connects the controller to a PC to fly the simulator. Switching between modes is covered in Chapter 6, and simulator use is covered in Chapter 11.
+For your first flight, follow [First Flight](first-flight.md#english).
+
+The controller switches between two communication modes: ESP-NOW (Espressif's proprietary direct-radio protocol) and USB HID (the standard USB protocol used by gamepads, etc.). The default is ESP-NOW, used to fly the real vehicle directly over radio. The menu also has a UDP mode, but the current vehicle firmware has no receiver for it, so **it cannot be used for flying**. USB HID connects the controller to a PC to fly the simulator. Switching between modes is covered in Chapter 6, and simulator use is covered in Chapter 11.
 
 ## 2. Parts and Controls
 
@@ -320,17 +325,15 @@ Device ID identifies a controller for TDMA (Time Division Multiple Access: a sch
 | Mode | Use case | Restart on switch |
 |---|---|---|
 | ESP-NOW | Default mode for flying the real vehicle (StampFly) directly over radio | — |
-| UDP | Connects to the WiFi access point the vehicle opens, for single-vehicle operation | None |
-| USB HID | Makes the controller appear as a PC gamepad, for flying the simulator | Yes (automatic) |
+| UDP | Does not work with the current vehicle firmware | None |
+| USB HID | Makes the controller appear as a PC gamepad, for flying the simulator | Automatic when entering; switch the power off and on when leaving |
 
 Steps:
 
 1. Press the screen to open the menu
 2. Use the right stick up/down to move to the "Comm: ..." row
 3. Each press of the right button (select) advances one step: ESP-NOW→UDP→USB HID→ESP-NOW
-4. Only entering or leaving USB HID triggers an automatic restart
-
-(Not verified: switching between ESP-NOW and UDP does not restart automatically. If UDP communication does not start correctly after switching, try power-cycling the controller.)
+4. Entering USB HID restarts the controller automatically. When you return from USB HID to ESP-NOW, **switch the controller off and on** after the row changes (the setting is saved, but the automatic restart does not happen in the current firmware; found by reading the code, not verified on real hardware)
 
 ## 7. Pairing (Connecting to the Vehicle)
 
@@ -348,10 +351,9 @@ requires the user to pick one** (see `docs/plans/pairing-methods-plan.md` for th
    you start moving the cursor; from that point on the order is fixed, and any vehicle found later
    is added at the bottom of the list
 4. Move the highlight with the right stick up/down (or the two yellow buttons) and confirm with
-   (one deflection moves one row and nothing more happens until the stick returns to center; holding
-   it starts a slow auto-repeat after about 0.7 s, one row every 0.4 s; the highlight stops at the
-   ends instead of wrapping around)
-   the screen push button (M5 button). **An explicit press is always required, even with a single
+   the screen push button (M5 button). One deflection moves one row and nothing more happens until
+   the stick returns to center; holding it starts a slow auto-repeat after about 0.7 s, one row
+   every 0.4 s; the highlight stops at the ends. **An explicit press is always required, even with a single
    candidate** (this avoids mis-confirming a neighbor's vehicle when only it is visible)
 5. After confirming, the screen shows "Pairing... waiting for vehicle reply..." while it waits for
    the chosen vehicle to respond. Success switches to the flight screen; no reply within 5 seconds
@@ -394,10 +396,12 @@ The only way to switch is the "Stick: Mode 2/3" menu item (there is no power-on-
 
 | Operation | Action |
 |---|---|
-| Pressing the throttle-side stick (left on Mode 2, right on Mode 3) | Arm/disarm (start/stop the motors) |
-| Pressing the other stick | Commands a flip |
+| Pressing the throttle-side stick (left on Mode 2, right on Mode 3) | In POS HOLD and ALT HOLD: automatic take-off on the ground, automatic landing in flight (one more press during the landing stops the motors). In STABILIZE and ACRO: start and stop the motors (pressing in flight makes the drone fall) |
+| Pressing the other stick | Commands a flip. Off by default on the vehicle |
 | Right button | Toggles control mode STABILIZE ⇔ ACRO (screen display changes) |
 | Left button | Cycles altitude mode OFF (manual altitude) → ALT HOLD (automatic altitude hold) → POS HOLD (automatic position hold) → OFF (screen display changes) |
+
+Change the mode only after landing, with the motors stopped.
 
 The flip direction is chosen from whichever roll/pitch stick is deflected the most at the moment of the press; with both sticks near centre it falls back to the vehicle's default direction. Holding the button down still fires only once — release and press again for the next flip.
 
@@ -413,9 +417,9 @@ Switching to USB HID mode (Chapter 6) makes the controller appear as a standard 
 
 The stick assignment is whatever Mode 2/Mode 3 setting is active (Chapter 8).
 
-For how to actually fly the simulator, see the "Try the Simulator First!" section of the repository's root [README.md](../../README.md).
+For how to actually fly the simulator, see [Using the Simulator](../next_step.md#simulator-en).
 
-To go back to flying the real vehicle, repeat the Chapter 6 steps and press select once more on the "Comm: USB HID" row to return to ESP-NOW (automatic restart).
+To go back to flying the real vehicle, repeat the Chapter 6 steps and press select once more on the "Comm: USB HID" row to return to ESP-NOW, then switch the controller off and on.
 
 ## 12. Troubleshooting
 
@@ -424,10 +428,8 @@ To go back to flying the real vehicle, repeat the Chapter 6 steps and press sele
 | Boot screen freezes at "ESP-NOW: FAIL" | Radio initialization failed. Boot halts completely there — power-cycle the controller |
 | Boot screen shows "JOY: FAIL" | Internal communication with the stick/button board failed. Power-cycle the controller |
 | Boot screen shows "USB HID: FAIL" | USB HID initialization failed. Power-cycle the controller |
-| UDP mode shows "AP Not Found" / "Check Vehicle" | The vehicle's WiFi access point was not found. Check the vehicle's power and WiFi |
-| UDP mode shows "WiFi: Timeout" | Connecting to the vehicle's WiFi did not complete in time |
+| The screen shows "AP Not Found", "Check Vehicle" or "WiFi: Timeout" | The controller is in UDP mode, which does not work with the current vehicle. Return to ESP-NOW (Chapter 6) and switch the power off and on |
 | A beep repeats roughly every 500ms during flight | Communication with the vehicle may have been lost for a while (not verified: whether this is reflected on screen has not been confirmed on real hardware) |
-| After switching from ESP-NOW to UDP, UDP does not connect properly | Switching does not restart automatically. Power-cycle the controller if it does not connect (not verified: behavior without a restart) |
 | Changing Device ID does not fix multi-vehicle communication | The Device ID change is saved immediately, but a restart is needed for it to take effect on the radio |
 | No vehicle appears in the pairing list ("Searching..." stays) | Check that the vehicle is also in pairing mode (hold its button 3 seconds; its LED should blink blue rapidly) |
 | "No reply" appears after confirming, and it returns to the list | Check that the vehicle is still in pairing mode (LED blinking blue rapidly). This shows up whenever there is no reply within 5 seconds |

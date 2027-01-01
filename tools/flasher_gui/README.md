@@ -2,6 +2,8 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
+> **状態: 試験中。OS ごとの確認はまだです。** 機体と送信機への書き込みには、開発環境を入れて [`sf flash`](../../docs/commands/sf-flash.md) を使ってください（[セットアップガイド](../../docs/setup/README.md)）。
+
 ## 1. 概要
 
 ### これは何か
@@ -27,7 +29,7 @@ esptool をプロセス内で呼び出して書き込みます。
 
 ## 2. 入手方法
 
-### ネイティブアプリとしてインストール（推奨、`sf` 導入済みの場合）
+### ネイティブアプリとしてインストール（`sf` 導入済みの場合）
 
 `sf` CLI が使える環境（`source setup_env.sh` 済み）では、以下のコマンド1つで
 最新リリースを GitHub からダウンロード（SHA256 検証つき）し、OS ネイティブの
@@ -98,13 +100,15 @@ python3 tools/flasher_gui/stampfly_flasher.py --selftest
 |------|------|
 | `sf flash --gui` | sf CLI から本 GUI を起動するショートカット（インストール済みのネイティブアプリを優先） |
 | [sf flasher](../../docs/commands/sf-flasher.md) | 本 GUI をネイティブアプリとしてインストール・更新・削除するコマンド |
-| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ブラウザから書き込む版（Chrome/Edge、macOSではクラッシュする既知の問題あり） |
+| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | ブラウザから書き込む版（Chrome/Edge、macOSではクラッシュする既知の問題あり）。試験中 |
 
 ---
 
 <a id="english"></a>
 
 # StampFly Flasher (GUI)
+
+> **Status: under test; not yet checked on each OS.** To flash the drone and the transmitter, install the development environment and use [`sf flash`](../../docs/commands/sf-flash.md#english) ([Setup Guide](../../docs/setup/README.md#english)).
 
 ## 1. Overview
 
@@ -131,7 +135,7 @@ calling esptool in-process.
 
 ## 2. How to Get It
 
-### Install as a Native App (Recommended, if `sf` Is Already Set Up)
+### Install as a Native App (if `sf` Is Already Set Up)
 
 If you have the `sf` CLI available (`source setup_env.sh` already run), a single
 command downloads the latest release from GitHub (SHA256-verified) and installs it
@@ -204,4 +208,4 @@ python3 tools/flasher_gui/stampfly_flasher.py --selftest
 |-----------------|-------------|
 | `sf flash --gui` | Shortcut to launch this GUI from the sf CLI (prefers the installed native app) |
 | [sf flasher](../../docs/commands/sf-flasher.md) | Install, update, or remove this GUI as a native app |
-| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Browser-based flashing (Chrome/Edge; known to crash on macOS) |
+| [Web Flasher](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/) | Browser-based flashing (Chrome/Edge; known to crash on macOS). Under test |
