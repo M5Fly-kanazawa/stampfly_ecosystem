@@ -84,7 +84,7 @@ sf build vehicle
 sf flash vehicle
 ```
 
-送信機に書き込むときは、`vehicle` を `controller` に替えます。組み合わせ方と飛ばし方は[はじめて飛ばす](../guides/first-flight.md)に続きます。
+送信機に書き込むときは、`vehicle` を `controller` に替えます。絵つきの手順は[はじめて飛ばすの 3 章](../guides/first-flight.md#parts)に続きます。
 
 ## 6. 入る場所と、既存の環境を使う方法
 
@@ -251,7 +251,7 @@ sf build vehicle
 sf flash vehicle
 ```
 
-For the transmitter, use `controller` in place of `vehicle`. Pairing and flying continue in [First Flight](../guides/first-flight.md#english).
+For the transmitter, use `controller` in place of `vehicle`. The illustrated steps continue in [chapter 3 of First Flight](../guides/first-flight.md#parts-en).
 
 ## 6. Where it is installed, and using an existing environment
 

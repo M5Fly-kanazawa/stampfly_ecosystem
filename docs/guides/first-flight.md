@@ -127,6 +127,8 @@ sf flash controller
 | `No serial port detected` | 別のケーブルと別の差し込み口を試す |
 | つながらない、書き込みに失敗する（ほかの USB 機器や Bluetooth がある PC） | 別のポートを選んでいることがある。つなぐ物を抜き差しして増減するポートを調べ、`sf flash vehicle -p COM5`、`sf flash controller -p /dev/cu.usbmodem101` のように指定する。Windows はデバイスマネージャーの「ポート (COM と LPT)」、macOS は `ls /dev/cu.*`、Ubuntu は `ls /dev/ttyACM*` で見られる |
 
+Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/README.md#ubuntu)の後に、ログインし直したかを確かめます。
+
 機体で何度も失敗するときは、機体のボタン（機体の 1）を押しながら USB を差し直してから、もう一度書き込みます。
 
 ブラウザから書き込むページと書き込みアプリもありますが、試験中です。OS ごとの確認がまだなので、今は上の方法を使ってください。
@@ -138,14 +140,14 @@ sf flash controller
 初回だけの作業です（ペアリングと呼びます）。2 回目からは、電源を入れるだけでつながります。
 
 1. USB ケーブルを抜き、機体に電池をつなぐ。機体の電源が入り、組み合わせる送信機を探し始める。
-2. 送信機の電源を切り、**画面（送信機の 4）を押しながら**電源を入れる。`=== PAIRING ===` と出たら、画面から指を離す。
+2. 送信機の電源を切り、**画面（送信機の 4）を押しながら**電源を入れる。画面そのものがボタンで、横の小さなボタンではない。`=== PAIRING ===` と出たら、画面から指を離す。
 3. 見つけた機体の番号が一覧に出る。右スティックの上下で自分の機体を選び、画面を押して決める。
 
 ![送信機の画面に機体の一覧が出て、機体の状態のランプが青く光っているCG](../assets/readme/cg_pairing.jpg)
 
 *CG。左上は画面の拡大です。番号（A1B2）は例で、機体ごとに違います。*
 
-近くでほかの人も組み合わせをしているときは、一覧に複数の機体が並びます。自分の機体の番号を確かめてから決めてください。
+近くでほかの人も組み合わせをしているときは、一覧に複数の機体が並びます。自分の機体の番号を確かめてから決めてください。番号は、機体を PC につなぎ、`sf monitor` の画面で `mac` と打つと出ます（MAC アドレスの下 4 桁）。
 
 **こう見えたら成功:** 送信機が、`MODE` や `-STABILIZE-` の文字が並ぶ飛行用の画面に変わり、機体の状態のランプが青の点滅から緑になります。
 
@@ -162,7 +164,7 @@ sf flash controller
 | ふつうに降ろす | 左スティックを 1 回押し込む。自動で着陸する |
 | **すぐに止める** | 左スティックを続けて **2 回**押し込む。その場でモータが止まり、機体は落ちる |
 
-これは位置保持（`-Pos HOLD-`）と高度維持（ALT HOLD）の場合です。どちらも選んでいないときは、1 回でモータが止まって落ちます。画面には `-STABILIZE-` の行も同時に出ますが、`-Pos HOLD-` が出ていれば、上の表のとおりです。
+これは、送信機の画面に `-Pos HOLD-`（位置保持）か `-Auto ALT-`（高度維持、ALT HOLD）と出ている場合です。どちらも選んでいないときは、1 回でモータが止まって落ちます。画面には `-STABILIZE-` の行も同時に出ますが、`-Pos HOLD-` が出ていれば、上の表のとおりです。
 
 送信機との通信が切れたときや、電池の電圧が 3.0 V まで下がったときは、機体が自動で着陸に入ります。
 
@@ -172,7 +174,7 @@ sf flash controller
 
 **場所:** 人のいない、2 m 四方より広い屋内を選びます。床は、模様があるほうが場所を保ちやすくなります。機体は、下向きのカメラで床の模様の動きを見ているためです。プロペラとガードに傷がないことも確かめます。
 
-1. 送信機の電源を入れる（5 章から続けるときは、入れたままでよい）。
+1. 送信機の電源を入れる。5 章から続けるときは、送信機も機体も入れたままでよい。
 2. 機体に電池をつなぎ、前（USB の反対側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
 3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-`（画面のつづりのまま）の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
 
@@ -182,7 +184,7 @@ sf flash controller
 
 4. 手の届かない所まで機体から離れ、**左スティックを、カチッと押し込む**。
 5. 機体が 50 cm の高さまで、自動で上がる。スティックから手を離す。
-6. 左スティックをもう一度押し込むと、自動で着陸する。
+6. 左スティックをもう一度押し込むと、自動で着陸する。着陸の途中でまた押し込むと、その場でモータが止まって落ちるので、待つ。
 7. モータが止まったら、機体の電池を外し、送信機の電源を切る。
 
 **こう見えたら成功:** 手を離したまま、機体がその場に浮いています。揺れや、数 cm から 10 数 cm のずれはあります。
@@ -358,6 +360,8 @@ sf flash controller
 | `No serial port detected` | Try another cable and another USB socket |
 | It cannot connect, or flashing fails (on a PC with other USB or Bluetooth devices) | It may have chosen another port. Unplug the device and plug it in again to see which port comes and goes, then name it, for example `sf flash vehicle -p COM5` or `sf flash controller -p /dev/cu.usbmodem101`. Ports are listed under "Ports (COM & LPT)" in Device Manager on Windows, by `ls /dev/cu.*` on macOS and `ls /dev/ttyACM*` on Ubuntu |
 
+If Ubuntu says `Permission denied`, check that you logged out and back in after the [USB setting](../setup/README.md#ubuntu-en).
+
 If flashing the drone keeps failing, hold the drone's button (drone 1) while you plug in the USB cable, then flash again.
 
 There is also a page for flashing from a browser, and a flashing app. Both are under test and not yet checked on each OS, so use the steps above for now.
@@ -369,14 +373,14 @@ There is also a page for flashing from a browser, and a flashing app. Both are u
 You do this once. After that, they connect automatically at power-on.
 
 1. Unplug the USB cable and connect the battery to the drone. The drone starts and looks for a transmitter.
-2. Switch the transmitter off, then switch it on **while pressing the screen** (transmitter 4). Let go when `=== PAIRING ===` appears.
+2. Switch the transmitter off, then switch it on **while pressing the screen** (transmitter 4). The screen itself is the button, not the small button beside it. Let go when `=== PAIRING ===` appears.
 3. The drones it finds appear in a list. Choose yours by moving the right stick up or down, then press the screen.
 
 ![CG: the transmitter screen shows the list of drones and the status lamp of the drone is blue](../assets/readme/cg_pairing.jpg)
 
 *CG. The upper left enlarges the screen. The number (A1B2) is an example; every drone has its own.*
 
-If others are pairing nearby, several drones appear in the list. Check the number of your drone before you choose.
+If others are pairing nearby, several drones appear in the list. Check the number of your drone before you choose. To see it, connect the drone to the PC and type `mac` in `sf monitor` (the last 4 digits of the MAC address).
 
 **It works when** the transmitter changes to the flight screen, with lines such as `MODE` and `-STABILIZE-`, and the status lamp of the drone turns from blinking blue to green.
 
@@ -393,7 +397,7 @@ Read this before you fly. **Pushing down the left stick** also stops the drone.
 | Normal landing | Push down the left stick once. The drone lands by itself |
 | **Stop at once** | Push down the left stick **twice** in a row. The motors stop and the drone falls |
 
-This is for position hold (`-Pos HOLD-`) and altitude hold (ALT HOLD). With neither chosen, one push stops the motors and the drone falls. The screen shows `-STABILIZE-` at the same time, but as long as `-Pos HOLD-` is there, the table above applies.
+This is when the transmitter shows `-Pos HOLD-` (position hold) or `-Auto ALT-` (altitude hold, ALT HOLD). With neither chosen, one push stops the motors and the drone falls. The screen shows `-STABILIZE-` at the same time, but as long as `-Pos HOLD-` is there, the table above applies.
 
 The drone also starts landing by itself when it loses the transmitter, or when the battery voltage drops to 3.0 V.
 
@@ -403,7 +407,7 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 
 **Place:** choose an indoor area larger than 2 m x 2 m with nobody in it. A floor with a pattern helps the drone stay in place, because it watches the floor with a camera facing down. Check that the propellers and guards are not damaged.
 
-1. Switch on the transmitter (leave it on if you come straight from chapter 5).
+1. Switch on the transmitter. If you come straight from chapter 5, leave both the transmitter and the drone on.
 2. Connect the battery to the drone, put it on a flat floor with its front (the side opposite the USB socket) pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
 3. Press the **left yellow button twice** on the transmitter until the screen shows `-Pos HOLD-` (position hold). Each press moves through `-Auto ALT-`, `-Pos HOLD-` and `-Mnual ALT-`, so keep pressing if you go past it. The mode lamp turns magenta.
 
@@ -413,7 +417,7 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 
 4. Step back out of arm's reach and **push down the left stick until it clicks**.
 5. The drone climbs to 50 cm by itself. Take your hands off the sticks.
-6. Push down the left stick again and the drone lands by itself.
+6. Push down the left stick again and the drone lands by itself. Wait for it: one more push during the landing stops the motors and the drone falls.
 7. When the motors have stopped, take the battery off the drone and switch off the transmitter.
 
 **It works when** the drone stays in place with your hands off. Some sway, and an error from a few centimetres to a little over ten, is normal.

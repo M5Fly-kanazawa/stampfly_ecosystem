@@ -234,7 +234,7 @@ sf build vehicle
 sf flash vehicle
 ```
 
-For the transmitter, use `controller` in place of `vehicle`. Pairing and flying continue in [First Flight](../guides/first-flight.md#english).
+For the transmitter, use `controller` in place of `vehicle`. The illustrated steps continue in [chapter 3 of First Flight](../guides/first-flight.md#parts-en).
 
 ## 6. Where it is installed, and using an existing environment
 

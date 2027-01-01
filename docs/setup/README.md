@@ -110,6 +110,12 @@ sudo apt install -y git curl tar build-essential cmake ninja-build wget flex bis
     libffi-dev libssl-dev dfu-util libusb-1.0-0
 ```
 
+続けて、USB で書き込めるようにします（一度だけ）。**実行したら、いったんログアウトしてログインし直し**、端末を開いて②に進みます。
+
+```bash
+sudo usermod -a -G dialout $USER
+```
+
 **② このプロジェクトの一式を取得し、インストーラを実行する。**
 
 ```bash
@@ -127,15 +133,11 @@ source setup_env.sh
 sf doctor
 ```
 
-**④ USB のシリアルポートを使えるようにする**（一度だけ）。反映には、ログインし直します。
-
-```bash
-sudo usermod -a -G dialout $USER
-```
-
 **こう見えたら成功:** `All checks passed!` か `Environment has warnings but should work.` と出ます。出ないときは [Linux の詳細](linux.md)を見てください。
 
 **次は:** 「はじめて飛ばす」の[3 章](../guides/first-flight.md#parts)です。機体がまだないときは、[自分の制御を PC の中で飛ばす](../../README.md#write-control)ところから始められます。
+
+<a id="after"></a>
 
 ## 6. 入った後の使い方
 
@@ -225,7 +227,7 @@ Then go on to [chapter 3](../guides/first-flight.md#parts-en) of First Flight.
 |------|---------|
 | OS | Windows 10 version 1809 or later, macOS 12.0 or later, Ubuntu 22.04 LTS or later |
 | Free disk space | About 4-6 GB. On Windows, the tools for trying your own control inside the PC add about 2 GB |
-| Time | Depends on your download speed. On the automatic test machines (2026-12-31) the smallest configuration took about 2 minutes on Ubuntu, and 3-4 minutes on macOS and Windows. The optional tools on Windows take several to twenty-odd minutes more |
+| Time | Depends on your download speed. On the automatic test machines (2026-12-31) the smallest configuration took about 2 minutes on Ubuntu, and 3-4 minutes on macOS and Windows. The optional tools on Windows take from several to about 20 minutes more |
 | Python, ESP-IDF | Nothing to prepare. A private Python 3.12 and ESP-IDF v5.5.2 are installed automatically |
 | Cost | Free |
 
@@ -253,7 +255,7 @@ cd stampfly_ecosystem
 install.bat
 ```
 
-**Questions on the way:** for `Install the GUI Flasher ...?`, **type `n` and press Enter**. For `Install the SILS ...?`, **just press Enter** ([what they mean](#questions-en)). The SILS tools add about 2 GB and take several to twenty-odd minutes.
+**Questions on the way:** for `Install the GUI Flasher ...?`, **type `n` and press Enter**. For `Install the SILS ...?`, **just press Enter** ([what they mean](#questions-en)). The SILS tools add about 2 GB and take from several to about 20 minutes.
 
 **3. Activate the environment and check.** Run `setup_env.bat` in every new CMD window.
 
@@ -319,6 +321,12 @@ sudo apt install -y git curl tar build-essential cmake ninja-build wget flex bis
     libffi-dev libssl-dev dfu-util libusb-1.0-0
 ```
 
+Then allow flashing over USB (once). **Log out and back in after running this**, open a terminal and go on to step 2.
+
+```bash
+sudo usermod -a -G dialout $USER
+```
+
 **2. Get this project and run the installer.**
 
 ```bash
@@ -336,15 +344,11 @@ source setup_env.sh
 sf doctor
 ```
 
-**4. Allow access to the USB serial port** (once). Log out and back in to apply it.
-
-```bash
-sudo usermod -a -G dialout $USER
-```
-
 **It works when** you see `All checks passed!` or `Environment has warnings but should work.` If not, see [Linux in detail](linux.md#english).
 
 **Next:** [chapter 3](../guides/first-flight.md#parts-en) of First Flight. Without a drone, start by [flying your own control inside the PC](../../README.md#write-control-en).
+
+<a id="after-en"></a>
 
 ## 6. After the installation
 

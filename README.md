@@ -21,12 +21,13 @@
 
 | 段階 | すること | こう見えたら成功 |
 |---|---|---|
-| **1. 開発環境を入れる** | 電池の充電（約 55 分）を始めてから、自分の PC の手順を開く: **[Windows](docs/setup/README.md#windows)**、**[macOS](docs/setup/README.md#macos)**、**[Ubuntu](docs/setup/README.md#ubuntu)** | 診断の最後に `All checks passed!` か `Environment has warnings but should work.` |
+| **1. 開発環境を入れる** | [電池の充電](docs/guides/first-flight.md#prepare)を始めてから、自分の PC の手順を開く: **[Windows](docs/setup/README.md#windows)**、**[macOS](docs/setup/README.md#macos)**、**[Ubuntu](docs/setup/README.md#ubuntu)** | 診断（`sf doctor`）の最後に `All checks passed!` か `Environment has warnings but should work.` |
 | **2. [書き込む](docs/guides/first-flight.md#parts)** | 機体と送信機を順に USB でつなぎ、段階 1 で入る `sf` コマンドで書き込む | `Flash successful` |
 | **3. [組み合わせる](docs/guides/first-flight.md#pairing)** | 送信機の画面で、自分の機体を選ぶ（初回だけ） | 送信機が飛行用の画面に変わる |
-| **4. [飛ばす](docs/guides/first-flight.md#stop)** | 床に置き、位置保持（POS HOLD）を選んで、左スティックを押し込む。もう一度押すと着陸する | 50 cm の高さで、手を離しても浮いている |
+| **4. [飛ばす](docs/guides/first-flight.md#stop)** | 床に置き、位置保持（POS HOLD）を選んで、左スティックをカチッと押し込む。もう一度押し込むと着陸する | 50 cm の高さで、手を離しても浮いている |
 
 - **用意する物:** [機体](https://www.switch-science.com/products/11202)と[送信機](https://www.switch-science.com/products/9819)（電池つきで合わせて約 16,500 円、2026 年 10 月の国内価格）、データ通信用の USB-C ケーブル、空きが約 4〜6 GB（Windows は約 6〜8 GB）の PC。ソフトは無料です。
+- **時間:** 充電に約 55 分（1 回で約 4 分飛べます）。導入は、回線の速さで数分から数十分と変わります。
 - **注意:** 左スティックを押し込んだだけで離陸します。人のいない、2 m 四方より広い屋内で、先に[止め方](docs/guides/first-flight.md#stop)を覚えてから飛ばしてください。書き込むと、工場出荷時のプログラムは消えます（[戻し方](docs/guides/first-flight.md#restore)）。
 
 機体がまだなくても、段階 1 を済ませれば、次の「自分の制御を書く」を PC の中で始められます。
@@ -35,7 +36,7 @@
 
 ## 自分の制御を書く
 
-段階 1 の開発環境で、ひな形から自分のプロジェクト（ここでは `my_ctrl`）を作り、PC の中で飛ばします。動くのは、機体に書き込むのと同じプログラムです。
+段階 1 で開発環境を入れた端末で、ひな形から自分のプロジェクト（ここでは `my_ctrl`）を作り、PC の中で飛ばします。動くのは、機体に書き込むのと同じプログラムです。端末を開き直したときは、先に[環境を有効に](docs/setup/README.md#after)します。
 
 ```bash
 sf app new my_ctrl
@@ -47,10 +48,10 @@ sf app sils my_ctrl
 ```text
 [INFO] scenario alt_flight.scn: PASS (exit 0, 14 checks, events=events.jsonl)
   [PASS] log_contains any 'Takeoff complete'  (found)
-  [PASS] metric alt_rmse < 0.08 in [11.0,17.8]  (alt_rmse=0.0151)
+  [PASS] log_contains any 'Mode change: STABILIZE → ALT_HOLD'  (found)
 ```
 
-次に `firmware/apps/my_ctrl/app_controller.cpp` の式や数字を変え、もう一度試します。機体があれば、`sf app flash my_ctrl` で書き込んで飛ばせます。書き方は[独自プログラム開発入門](docs/guides/custom_program.md)にあります（C++ の基本と、PID 制御を聞いたことがある人向け）。
+次に `firmware/apps/my_ctrl/app_controller.cpp` をエディタで開いて式や数字を変え、もう一度試します。機体があれば、`sf app flash my_ctrl` で書き込んで飛ばせます。書き方は[独自プログラム開発入門](docs/guides/custom_program.md)にあります（C++ の基本と、PID 制御を聞いたことがある人向け）。
 
 - **土台の仕様:** ESP32-S3、約 37 g、毎秒 400 回の制御。加速度・角速度、距離、床の動きのセンサで姿勢と位置を推定します（ESKF）。制御器も推定器も差し替えられます。詳しくは[仕様](docs/hardware/specifications.md)へ。
 - **C++ を書かないとき:** [ブロックを並べて飛ばす](docs/guides/block_programming.md)か、[Python から飛ばす](tools/stampfly_py/README.md)こともできます。
@@ -109,13 +110,14 @@ Once you flash the firmware (the program that runs inside the drone), it can sta
 
 | Stage | What you do | It works when |
 |---|---|---|
-| **1. Install the development environment** | Start charging the battery (about 55 minutes), then open the steps for your PC: **[Windows](docs/setup/README.md#windows-en)**, **[macOS](docs/setup/README.md#macos-en)**, **[Ubuntu](docs/setup/README.md#ubuntu-en)** | The check ends with `All checks passed!` or `Environment has warnings but should work.` |
+| **1. Install the development environment** | [Start charging the battery](docs/guides/first-flight.md#prepare-en), then open the steps for your PC: **[Windows](docs/setup/README.md#windows-en)**, **[macOS](docs/setup/README.md#macos-en)**, **[Ubuntu](docs/setup/README.md#ubuntu-en)** | The check (`sf doctor`) ends with `All checks passed!` or `Environment has warnings but should work.` |
 | **2. [Flash](docs/guides/first-flight.md#parts-en)** | Connect the drone, then the transmitter, by USB and flash them with the `sf` command from stage 1 | `Flash successful` |
 | **3. [Pair](docs/guides/first-flight.md#pairing-en)** | Choose your drone on the transmitter's screen (once only) | The transmitter changes to the flight screen |
-| **4. [Fly](docs/guides/first-flight.md#stop-en)** | Put the drone on the floor, choose position hold (POS HOLD) and push down the left stick. Push it again to land | It stays in the air at 50 cm with your hands off |
+| **4. [Fly](docs/guides/first-flight.md#stop-en)** | Put the drone on the floor, choose position hold (POS HOLD) and press the left stick in until it clicks. Press it again to land | It stays in the air at 50 cm with your hands off |
 
 - **You need:** the [drone](https://www.switch-science.com/products/11202) and [transmitter](https://www.switch-science.com/products/9819) (about 16,500 yen together in Japan, batteries included, October 2026), a USB-C data cable, and a PC with about 4-6 GB free (about 6-8 GB on Windows). The software is free.
-- **Careful:** pushing down the left stick is enough to take off. Fly indoors, in an area larger than 2 m x 2 m with nobody in it, and learn [how to stop](docs/guides/first-flight.md#stop-en) first. Flashing erases the factory program ([how to restore it](docs/guides/first-flight.md#restore-en)).
+- **Time:** charging takes about 55 minutes and gives about 4 minutes of flight. The installation takes from a few minutes to several tens of minutes, depending on your connection.
+- **Caution:** pressing the left stick in is enough to take off. Fly indoors, in an area larger than 2 m x 2 m with nobody in it, and learn [how to stop](docs/guides/first-flight.md#stop-en) first. Flashing erases the factory program ([how to restore it](docs/guides/first-flight.md#restore-en)).
 
 No drone yet? Finish stage 1, and you can write your own control and fly it in simulation on your PC.
 
@@ -123,7 +125,7 @@ No drone yet? Finish stage 1, and you can write your own control and fly it in s
 
 ## Write your own control
 
-In the development environment from stage 1, create your own project (here `my_ctrl`) from a template and fly it in simulation on your PC. It runs the same program that you flash to the drone.
+In the terminal where you installed the development environment in stage 1, create your own project (here `my_ctrl`) from a template and fly it in simulation on your PC. It runs the same program that you flash to the drone. In a new terminal, [activate the environment](docs/setup/README.md#after-en) first.
 
 ```bash
 sf app new my_ctrl
@@ -135,10 +137,10 @@ This tries take-off and altitude hold automatically. It works when you see `PASS
 ```text
 [INFO] scenario alt_flight.scn: PASS (exit 0, 14 checks, events=events.jsonl)
   [PASS] log_contains any 'Takeoff complete'  (found)
-  [PASS] metric alt_rmse < 0.08 in [11.0,17.8]  (alt_rmse=0.0151)
+  [PASS] log_contains any 'Mode change: STABILIZE → ALT_HOLD'  (found)
 ```
 
-Next, change the formulas and numbers in `firmware/apps/my_ctrl/app_controller.cpp` and try again. With a drone, `sf app flash my_ctrl` flashes it for a real flight. The [Custom Program Guide](docs/guides/custom_program.md#english) shows how (you need basic C++, and to have heard of PID control).
+Next, open `firmware/apps/my_ctrl/app_controller.cpp` in an editor, change the formulas and numbers, and try again. With a drone, `sf app flash my_ctrl` flashes it for a real flight. The [Custom Program Guide](docs/guides/custom_program.md#english) shows how (you need basic C++, and to have heard of PID control).
 
 - **The platform:** ESP32-S3, about 37 g, a 400 Hz control loop, and an ESKF that estimates attitude and position from the IMU, distance and optical-flow sensors. You can replace both the controller and the estimator. See the [specifications](docs/hardware/specifications.md#english).
 - **Without writing C++:** fly it [by arranging blocks](docs/guides/block_programming.md#english) or [from Python](tools/stampfly_py/README.md#english).
