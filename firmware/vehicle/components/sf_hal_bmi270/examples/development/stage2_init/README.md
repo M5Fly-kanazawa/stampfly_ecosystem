@@ -251,6 +251,6 @@ Stage 3では以下を実装します：
 
 ## 参考ドキュメント
 
-- [docs/bmi270_doc_ja.md](../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
-- [include/bmi270_init.h](../../include/bmi270_init.h) - 初期化API仕様
-- [src/bmi270_init.c](../../src/bmi270_init.c) - 初期化実装
+- [docs/bmi270_doc_ja.md](../../../docs/bmi270_doc_ja.md) - BMI270実装ガイド
+- [include/bmi270_init.h](../../../include/bmi270_init.h) - 初期化API仕様
+- [src/bmi270_init.c](../../../src/bmi270_init.c) - 初期化実装

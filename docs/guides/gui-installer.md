@@ -114,7 +114,7 @@ StampFly Setup は既定でエコシステムを `~/stampfly_ecosystem`（変更
 | アンインストール | エコシステムを削除する | `install.bat --uninstall` / `./install.sh --uninstall` |
 
 何が削除され、何が残るか（ESP-IDF本体やツールチェーンなど、他プロジェクトと共有され得る
-ものは残す設計）の詳しい一覧は、[アップグレードガイド §5](upgrading.md#5)
+ものは残す設計）の詳しい一覧は、[アップグレードガイド §5](upgrading.md#lifecycle)
 の表を参照してください。同じ表が CLI 版の `--uninstall` / `--clean` 実行時にもコンソールへ表示されます。
 
 <a id="cli-fallback-ja"></a>
@@ -341,7 +341,7 @@ detects the ecosystem is already installed there, the "Options" screen
 
 For the full list of what gets removed versus what's left alone (ESP-IDF itself, its toolchain,
 and other items that may be shared with other projects are deliberately kept), see the table in
-[Upgrading Guide §5](upgrading.md#5-install-uninstall-lifecycle). The same table is printed to
+[Upgrading Guide §5](upgrading.md#lifecycle-en). The same table is printed to
 the console when running the CLI's `--uninstall` / `--clean`.
 
 <a id="cli-fallback-en"></a>

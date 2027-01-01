@@ -46,7 +46,7 @@ sf upgrade
 | 1 | リポジトリ確認 | Gitのクローンか、`origin`（公式リモート）が設定されているかを確認。現在のブランチを表示（`main` 以外なら警告のみ、続行） | `git remote get-url origin` |
 | 2 | 取得＋差分確認 | 最新情報を取得し、何コミット遅れているか判定。0件（最新）なら、ステップ6（専用環境への移行提案）→ステップ7（依存関係の再同期）→ステップ8（書き込みアプリ未導入時の一回限り提案）だけ実行して終了 | `git fetch origin main`<br>`git rev-list --count HEAD..origin/main` |
 | 3 | 更新内容のプレビュー | 取り込まれるコミットの一覧（最大15件）を表示し、`Y/n` で確認（`--yes` で省略可） | `git log --oneline HEAD..origin/main` |
-| 4 | ローカル変更の取り込み | 下記4.1参照 | 下記参照 |
+| 4 | ローカル変更の取り込み | 下記3.1参照 | 下記参照 |
 | 5 | sdkconfig陳腐化検出 | ファームウェアの既定設定（`sdkconfig.defaults` や `partitions.csv`）が変わっていたら、既存の `sdkconfig` を退避（詳細は下記） | `sf doctor --fix`（`sdkconfig.defaults` と食い違う `sdkconfig` を退避） |
 | 6 | 専用環境への移行提案 | まだ専用環境（自己完結した Python 3.12 + ESP-IDF v5.5.2 を SF_HOME 配下にまとめた環境）でなければ、移行するかの確認を表示する（対話時の既定は `Y`）。承諾した、または `--migrate` を指定した場合はここで移行を実行し、成功すればステップ7・8を飛ばして終了する。詳細は下記「5. インストール／アンインストールのライフサイクル」内の「専用環境への移行」を参照 | `python scripts/installer.py --dedicated --non-interactive --no-flasher` |
 | 7 | 依存関係の再同期 | Python依存パッケージを常に再インストール（`--skip-deps` で省略可）。差分がなければ数秒で終わる。併せて、matplotlib（グラフ描画ライブラリ）のGUIバックエンド（ウィンドウ表示の仕組み）が使えるかも確認し、必要ならPyQt6（Qtバインディング）を自動導入する | `pip install -e .` |
@@ -119,9 +119,11 @@ Once every file is resolved:
 
 **VSCodeを使う場合（推奨・視覚的にわかりやすい）:**
 
+`sf upgrade` は、自分の変更をいったん退避し、公式の最新版を取り込んでから、自分の変更を戻します。そのため、Current が公式の内容、Incoming が自分の変更です。
+
 1. 衝突したファイルを開くと、エディタ上部に「Accept Current Change」「Accept Incoming Change」「Accept Both Changes」というボタンが表示されます
-2. **自分の変更を残したい** → 「Accept Current Change」
-3. **公式の内容を採用したい** → 「Accept Incoming Change」
+2. **自分の変更を残したい** → 「Accept Incoming Change」
+3. **公式の内容を採用したい** → 「Accept Current Change」
 4. **両方とも残したい** → 「Accept Both Changes」（その後、内容が正しいか目視確認）
 5. 全ての衝突を解決したら保存
 
@@ -154,6 +156,8 @@ sf upgrade --discard-local
 git checkout -- .
 git stash drop
 ```
+
+<a id="lifecycle"></a>
 
 ## 5. インストール／アンインストールのライフサイクル
 
@@ -386,9 +390,11 @@ An affected file will contain markers like this:
 
 **Using VSCode (recommended — visual and easier):**
 
+`sf upgrade` sets your changes aside, takes in the latest official version, then puts your changes back. So Current is the official content and Incoming is your own edit.
+
 1. Opening a conflicted file shows "Accept Current Change" / "Accept Incoming Change" / "Accept Both Changes" buttons above the conflict
-2. **Keep your own edit** → "Accept Current Change"
-3. **Take the official version** → "Accept Incoming Change"
+2. **Keep your own edit** → "Accept Incoming Change"
+3. **Take the official version** → "Accept Current Change"
 4. **Keep both** → "Accept Both Changes" (then visually double-check the result)
 5. Save once every conflict is resolved
 
@@ -421,6 +427,8 @@ If you just want to get out of the conflict you're currently stuck in, this has 
 git checkout -- .
 git stash drop
 ```
+
+<a id="lifecycle-en"></a>
 
 ## 5. Install / Uninstall Lifecycle
 

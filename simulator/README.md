@@ -497,7 +497,6 @@ for device in hid.enumerate():
 
 | リソース | 説明 |
 |----------|------|
-| [MIGRATION_PLAN.md](MIGRATION_PLAN.md) | 移植計画（開発者向け） |
 | [stampfly_sim](https://github.com/kouhei1970/stampfly_sim) | オリジナルシミュレータ |
 | `firmware/vehicle/` | 実機ファームウェア |
 | `protocol/spec/` | プロトコル定義 |
@@ -511,7 +510,7 @@ for device in hid.enumerate():
 | Simulator | Features | Use Cases |
 |-----------|----------|-----------|
 | **VPython version** (this directory) | Lightweight, browser 3D, rich sensor models | Control learning, SILS/HILS |
-| **Genesis version** ([sandbox/genesis_sim/](sandbox/genesis_sim/)) | High-precision physics, 2000Hz, physical units | High-fidelity simulation |
+| **Genesis version** ([genesis/](genesis/README.md)) | High-precision physics, 2000Hz, physical units | High-fidelity simulation |
 | **ToF SLAM** ([slam/](slam/README.md)) | The real vehicle firmware flies in the SILS and maps a room, with a 3D dashboard (`sf slam run`) | Learning and research on autonomous flight and SLAM |
 
 ## 1. Overview
@@ -598,7 +597,6 @@ sudo apt-get install libhidapi-hidraw0
 ```
 simulator/
 ├── README.md              # This document
-├── MIGRATION_PLAN.md      # Migration plan (for developers)
 ├── requirements.txt       # Dependencies
 ├── __init__.py
 │
@@ -665,8 +663,9 @@ If you have a controller, you can experience drone piloting right away!
 #### Step 2: Launch the Simulator
 
 ```bash
-cd stampfly_ecosystem/simulator/scripts
-python run_sim.py
+cd stampfly_ecosystem
+source setup_env.sh
+sf sim run vpython
 ```
 
 A browser opens showing the 3D view. Use the sticks to fly the drone!
@@ -989,7 +988,6 @@ for device in hid.enumerate():
 
 | Resource | Description |
 |----------|-------------|
-| [MIGRATION_PLAN.md](MIGRATION_PLAN.md) | Migration plan (for developers) |
 | [stampfly_sim](https://github.com/kouhei1970/stampfly_sim) | Original simulator |
 | `firmware/vehicle/` | Actual firmware |
 | `protocol/spec/` | Protocol definitions |

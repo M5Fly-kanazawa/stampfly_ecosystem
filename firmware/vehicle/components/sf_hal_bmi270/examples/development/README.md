@@ -109,5 +109,5 @@ idf.py flash monitor
 ## 参考資料
 
 - [BMI270データシート](https://www.bosch-sensortec.com/products/motion-sensors/imus/bmi270/)
-- [M5StampFly仕様書](../../docs/M5StampFly_spec_ja.md)
+- [M5StampFly仕様書](../../docs/M5StamFly_spec_ja.md)
 - [API仕様書](../../docs/API.md)
