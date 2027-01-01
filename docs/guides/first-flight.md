@@ -122,7 +122,7 @@ sf flash controller
 
 ![送信機の画面に機体の一覧が出て、機体の状態のランプが青く光っているCG](../assets/readme/cg_pairing.jpg)
 
-*CG。番号（A1B2）は例で、機体ごとに違います。*
+*CG。左上は画面の拡大です。番号（A1B2）は例で、機体ごとに違います。*
 
 近くでほかの人も組み合わせをしているときは、一覧に複数の機体が並びます。自分の機体の番号を確かめてから決めてください。
 
@@ -329,7 +329,7 @@ You do this once. After that, they connect automatically at power-on.
 
 ![CG: the transmitter screen shows the list of drones and the status lamp of the drone is blue](../assets/readme/cg_pairing.jpg)
 
-*CG. The number (A1B2) is an example; every drone has its own.*
+*CG. The upper left enlarges the screen. The number (A1B2) is an example; every drone has its own.*
 
 If others are pairing nearby, several drones appear in the list. Check the number of your drone before you choose.
 
