@@ -308,7 +308,7 @@ StampFly フライトログ一式（`.sflog.zip`、拡張子固定）は、1回�
 | `distance8` | float | m | アンカー 8 までの距離の測定値（アンテナ遅延を引く前）。0 は応答なし、または設定なし。 |
 | `valid` | int | 0/1 | ソルバが位置を有効とした。 |
 | `ambiguous` | int | 0/1 | 位置の鏡像も同じくらい合う（高さが信用できない）。 |
-| `fixed_height` | int | 0/1 | z は測定値でなく、パラメータ uwb.fixed_height の値。 |
+| `fixed_height` | int | 0/1 | z は測定値でなく、ソルバに与えた高さ（パラメータ uwb.fixed_height ＋ 推定高度）。 |
 | `anchors_used` | int | count | ソルバが使った距離の数。 |
 | `excluded_mask` | int | bitfield | 外れ値として捨てた距離（ビット 0 = アンカー 1）。 |
 | `cycle_time` | float | s | 全アンカーとの測距にかかった時間。 |
@@ -844,7 +844,7 @@ Source: Uwb (0x53) / Nominal rate: 28 Hz / Required: no
 | `distance8` | float | m | Measured distance to anchor 8, antenna delay not removed; 0 = no answer or not configured. |
 | `valid` | int | 0/1 | The solver accepted the position. |
 | `ambiguous` | int | 0/1 | A mirror image of the position fits as well (the height cannot be trusted). |
-| `fixed_height` | int | 0/1 | z is the parameter uwb.fixed_height, not a measurement. |
+| `fixed_height` | int | 0/1 | z is the height given to the solver (parameter uwb.fixed_height + estimated altitude), not a measurement. |
 | `anchors_used` | int | count | Number of distances the solver used. |
 | `excluded_mask` | int | bitfield | Distances rejected as outliers (bit 0 = anchor 1). |
 | `cycle_time` | float | s | Time spent ranging with all anchors. |

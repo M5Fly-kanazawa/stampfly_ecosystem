@@ -1,0 +1,16 @@
+# uwb_range_dropout.expect — The anchors stop answering for 10 s / アンカーが 10 s 応答しなくなる
+exit 0
+log_contains any "UWB origin learned"
+log_contains any "UWB fixes stopped"
+order "UWB fixes stopped" "UWB re-acquisition"
+log_absent any "UWB heading wrong"
+# switched off at 30 s: no jump / 30 s に切る: 急な動きなし
+metric horizontal_drift_max < 0.30 in 29.9 31.9
+# drifted away, then back at no more than walking pace, without a large tilt / 離れたあと、大きく傾かずにゆっくり戻る
+metric launch_offset_max > 0.45 in 30.0 42.0
+metric tilt_max < 0.1222 in 29.0 68.0  # 7 deg
+bundle_value posvel.vel_x max < 0.60 in 29.0 68.0
+bundle_value posvel.vel_x min > -0.60 in 29.0 68.0
+bundle_value posvel.vel_y max < 0.60 in 29.0 68.0
+bundle_value posvel.vel_y min > -0.60 in 29.0 68.0
+metric launch_offset_max < 0.25 in 55.0 68.0

@@ -68,6 +68,7 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 | `surface` | `<x_min> <x_max> <y_min> <y_max> <height>` / `off` | 機体の下に持ち上がった箱（机）を置く。水平の範囲は NED 座標 [m]（x = 北、y = 東。`wind` と同じ座標系）、`height` は床からの上面の高さ [m]。機体の**真の**水平位置が箱の中にある間、下向き ToF の距離（傾きを含む）とオプティカルフローの高さから `height` を引く（センサの測る面が机の上面になる）。気圧計と Plant の床との接触は変えない（机は障害物ではなく、機体は机の中を通れる）。機体の真の高さが上面より低い状態で箱の上にいると、`SILS surface: craft below the table top` の 1 行を出す（`log_absent` で検査できる）。`surface off` で取り除く。箱は同時に 1 つ。ToF の段差は階段状（実機では縁でビームが両方の面にかかる）。この事象を使わないシナリオは変わらない |
 | `flow_bias` | `<前> <右>` | オプティカルフローの速度の誤差 [m/s、機体軸]。真の速度に足した値をフローが読むので、推定位置が真の位置から一定の速さでずれていく。次の `flow_bias` まで続き、`0 0` で無し。各値は −1〜1。この事象を使わないシナリオは変わらない |
 | `uwb` | `on` / `off` / `<キー> <値>` | 模擬の UWB 測位: Plant の真の水平位置から作った測位値を 35 ms ごとに `sensor_uwb` へ発行する。部屋の +X 軸は `on` のときの機首の向き。`off` で止まる（途切れ）。キー: `noise`[m、1σ、0.05]、`delay`[s、0.04]、`heading`[度、部屋の +X から機首まで、上から見て時計回りが正、0]、`outlier_rate`[0〜1、0]、`outlier_size`[m、2]、`shift`[m、部屋の X 方向の一定の誤差、0]（末尾の数は既定値）。推定器が使うのは `param eskf.use_uwb 1` のときだけ。この事象を使わなければタスクは増えず、結果は変わらない |
+| `uwb_range` | `on` / `off` / `<キー> <値>` | 模擬の UWB モジュール: パラメータ `uwb.anchorN.*`（時刻 0 の `param` で設定）のアンカーまでの距離を Plant の真の位置から作り、ファームの UwbTask とソルバが位置を計算する。`off` はアンカーの応答なし。キー: `noise`[m]、`error1`〜`error8`[m、アンカーごとの一定の誤差]、`drop_rate`[0〜1、応答なし]、`long_rate`[0〜1]・`long_size`[m]（反射で長い距離）、`heading`[度、`uwb` と同じ]。この事象を使わなければモジュールなしとして起動し、結果は変わらない |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | 生IMUに決定論的なバイアスを注入（機体 FRD＝前右下座標系）。加速度 [m/s²]・角速度 [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | 人が持ち上げて運ぶ動作の模擬（lift→right→carry→place）。`carry_alt_m>0`、各所要時間 `>0` 必須。タイムライン上は瞬時に作動し、その後の disarmed な `rc` 保持が実時間を占有する |
 | `btn` | （未実装・予約） | 現状は警告を出して読み飛ばされるだけ（GPIOボタンの模擬は将来実装） |
@@ -101,7 +102,7 @@ SILS（Software-in-the-Loop＝実機ファームを無改変のままPC上の物
 - `rc`: `hold_ms` ぶん先（0 なら単発フレームで時間を消費しない）
 - `rc_ramp`: 掃引に要するフレーム数 × 周期
 - `wind`: `dur_ms` を指定したときだけその時間ぶん（突風パルス）。省略時（定常ステップ）は瞬時
-- それ以外（`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`param`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
+- それ以外（`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`uwb_range`/`param`/`handle`/`btn`）: タイムライン上は瞬時（0ms）
 
 ## 3. `.expect` の書き方
 
@@ -364,6 +365,7 @@ One event per line. Blank lines and anything after `#` are ignored.
 | `surface` | `<x_min> <x_max> <y_min> <y_max> <height>` / `off` | Puts a raised box (a table) under the craft. The horizontal extent is in NED metres (x = north, y = east, the frame of `wind`); `height` is the top above the floor [m]. While the craft's TRUE horizontal position is inside the box, `height` is subtracted from the downward ToF distance (tilt included) and from the optical-flow height (the sensors measure the table top). The barometer and the plant's floor contact are unchanged (the table is not an obstacle: the craft can pass through it). If the craft's true height is below the top while over the box, one line `SILS surface: craft below the table top` is printed (check it with `log_absent`). `surface off` removes it. One box at a time. The ToF step is a hard step (a real beam straddles both surfaces at an edge). A scenario without this event is unchanged |
 | `flow_bias` | `<forward> <right>` | Velocity error of the optical flow [m/s, body axes]. The flow reads the true velocity plus this value, so the estimated position drifts away from the true one at a steady speed. It lasts until the next `flow_bias`; `0 0` = none. Each value is in −1 to 1. A scenario without this event is unchanged |
 | `uwb` | `on` / `off` / `<key> <value>` | Simulated UWB positioning: publishes fixes made from the plant's true horizontal position on `sensor_uwb` every 35 ms, in a room frame whose +X axis is the nose direction at `on`. `off` stops them (dropout). Keys: `noise` [m, 1σ, 0.05], `delay` [s, 0.04], `heading` [deg, room +X to the nose, + = clockwise from above, 0], `outlier_rate` [0–1, 0], `outlier_size` [m, 2], `shift` [m, a constant error along room X, 0]. The estimator uses the fixes only with `param eskf.use_uwb 1`. Without this event there is no extra task and the run is unchanged |
+| `uwb_range` | `on` / `off` / `<key> <value>` | Simulated UWB module: makes the distances to the anchors of the parameters `uwb.anchorN.*` (set with `param` at time 0) from the plant's true position; the firmware's UwbTask and solver compute the position. `off` = the anchors do not answer. Keys: `noise` [m], `error1`–`error8` [m, constant error per anchor], `drop_rate` [0–1, no answer], `long_rate` [0–1] and `long_size` [m] (distances too long by a reflection), `heading` [deg, as `uwb`]. Without this event the craft boots as one without the module and the run is unchanged |
 | `bias` | `<ax> <ay> <az> <gx> <gy> <gz>` | Injects a deterministic raw IMU bias (body FRD = Forward-Right-Down). Accel [m/s²], gyro [rad/s] |
 | `handle` | `<carry_alt_m> <place_x> <place_y> <lift_ms> <carry_ms> <place_ms>` | Simulates a human hand-carry maneuver (lift→right→carry→place). `carry_alt_m>0` and each duration `>0` are required. Fires instantaneously on the timeline; a following disarmed `rc` hold occupies the real time it takes |
 | `btn` | (reserved, not implemented) | Currently just warns and is skipped (GPIO button simulation is a future feature) |
@@ -397,7 +399,7 @@ One event per line. Blank lines and anything after `#` are ignored.
 - `rc`: `hold_ms` later (0 consumes no time — single frame)
 - `rc_ramp`: frame count needed for the sweep × its period
 - `wind`: only if `dur_ms` was given (gust pulse); a sustained step (no `dur_ms`) is instantaneous
-- everything else (`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`param`/`handle`/`btn`): instantaneous (0 ms) on the timeline
+- everything else (`key`/`cli`/`api`/`fault`/`bias`/`tof_silent`/`tof_invalid`/`tof_deadzone`/`tof_offline`/`battery`/`baro`/`surface`/`flow_bias`/`uwb`/`uwb_range`/`param`/`handle`/`btn`): instantaneous (0 ms) on the timeline
 
 ## 3. Writing a `.expect` file
 

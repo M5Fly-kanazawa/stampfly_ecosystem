@@ -107,7 +107,7 @@ struct EskfConfig {
     // UWB horizontal position / UWB の水平位置
     // The noise is the smallest standard deviation given to a fix; the solver's own value is used when larger.
     // ノイズは測位値に与える標準偏差の下限。ソルバ自身の値のほうが大きければそちらを使う。
-    float uwb_noise          = 0.15f;     // [m] eskf.obs.uwb_noise
+    float uwb_noise          = 0.10f;     // [m] eskf.obs.uwb_noise
     float uwb_innov_gate     = 0.5f;      // [m] eskf.gate.uwb_innov, distance / 距離
     // Largest move of the estimate by one fix: a jump of the estimate is a jump of the position error, and the
     // position loop would answer it with speed.

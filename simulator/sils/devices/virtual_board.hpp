@@ -136,6 +136,10 @@ void sils_board_set_flow_bias(float forward_mps, float right_mps);
 // 機体の「真の」水平位置 NED [m] とヨー [rad]。模擬の UWB 測位（devices/uwb_source.cpp）が使う。Plant が接続されていなければ 0 を返す。
 int sils_board_true_horizontal_pose(float* north_m, float* east_m, float* yaw_rad);
 
+// The craft's TRUE height above the floor [m], for the simulated distances to the anchors (devices/uwb_tag_sim.cpp).
+// 機体の床からの「真の」高さ [m]。アンカーとの距離の模擬（devices/uwb_tag_sim.cpp）が使う。
+float sils_board_true_height(void);
+
 // Fault injection (scenario `tof_offline`): the downward ToF stops answering on the I2C bus (1: every transaction is
 // NACKed, as if its supply or its bus connection were lost) / answers again (0), but without its configuration: no
 // sample until the firmware has reset and initialised it. Unlike `tof_silent` the firmware sees bus errors.

@@ -8,29 +8,34 @@
 
 /**
  * @file uwb_task.cpp
- * @brief UWB positioning task, RECORD ONLY (build option CONFIG_SF_ENABLE_UWB, default off)
- *        UWB 測位タスク。**記録専用**（ビルドの選択肢 CONFIG_SF_ENABLE_UWB。既定は無効）
+ * @brief UWB positioning task (build option CONFIG_SF_ENABLE_UWB, default off)
+ *        UWB 測位タスク（ビルドの選択肢 CONFIG_SF_ENABLE_UWB。既定は無効）
  *
- * Ranges with each anchor in turn (about 9 ms per anchor), computes a position from the distances and
- * publishes both on uwb_measurement for the log and the CLI. It does NOT publish sensor_uwb, the topic the
- * estimator reads: the measured position cannot reach the estimator or the control, even with
- * eskf.use_uwb = 1. Connecting the two is a later stage (docs/plans/uwb-positioning.md).
+ * Ranges with each anchor in turn (about 9 ms per anchor) and computes the position from the distances. The
+ * horizontal position goes to the estimator on sensor_uwb; the estimator applies it only with eskf.use_uwb = 1
+ * (default 0). Everything that was measured goes to the log and the CLI on uwb_measurement.
  *
- * アンカーと 1 台ずつ測距し（1 台あたり約 9 ms）、距離から位置を計算して、両方を uwb_measurement に発行する
- * （ログと CLI のため）。推定器が読む sensor_uwb には**発行しない**: eskf.use_uwb = 1 にしても、測った位置が
- * 推定や制御に届くことはない。両者をつなぐのは後の段階（docs/plans/uwb-positioning.md）。
+ * The solver is given the height of the craft: the height on the floor (uwb.fixed_height) plus the estimated
+ * altitude, which comes from the ToF. See uwb_position_solver.hpp for the reasons.
  *
- * @publisher  uwb_measurement
- * @subscriber none
+ * アンカーと 1 台ずつ測距し（1 台あたり約 9 ms）、距離から位置を計算する。水平位置は sensor_uwb で推定器に渡す。
+ * 推定器が適用するのは eskf.use_uwb = 1（既定は 0）のときだけ。測った内容はすべて uwb_measurement に発行する
+ * （ログと CLI のため）。
+ *
+ * ソルバには機体の高さを与える: 床にあるときの高さ（uwb.fixed_height）に、ToF による推定高度を足した値。理由は
+ * uwb_position_solver.hpp を参照。
+ *
+ * @publisher  sensor_uwb, uwb_measurement
+ * @subscriber estimate_state
  *
  * Failure classification (hardware_init.md §5): Optional. Without the module the task logs one warning and
  * ends; its stack is returned to the heap.
  * 失敗の分類（hardware_init.md §5）: Optional。モジュールが無ければ警告を 1 行出してタスクを終え、スタックはヒープに戻る。
  *
- * @design architecture.md §6 — UwbTask: optional, core 0, record only     [OK]
+ * @design architecture.md §6 — UwbTask: optional, core 0                  [OK]
  * @design detailed_design.md §8 — UwbTask: priority 11, stack 8192        [OK]
  * @design topic_reference.md §3 — uwb_measurement: Latest                 [OK]
- * @design docs/plans/uwb-positioning.md — stage 2                         [OK]
+ * @design docs/plans/uwb-positioning.md §2 — from the module to the estimator  [OK]
  */
 
 #include "freertos/FreeRTOS.h"   // brings in sdkconfig.h / sdkconfig.h もここから入る
@@ -125,9 +130,7 @@ static int configureAnchors()
     for (int i = 0; i < count; ++i) {
         anchors[i] = anchorFromParams(i + 1);
     }
-    float fixed_height_m = 0.0f;
-    sf::params::get_float("uwb.fixed_height", fixed_height_m);
-    const esp_err_t err = g_uwb_tag.setAnchors(anchors, static_cast<size_t>(count), fixed_height_m);
+    const esp_err_t err = g_uwb_tag.setAnchors(anchors, static_cast<size_t>(count));
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "anchors rejected: %s", esp_err_to_name(err));
         return 0;
@@ -138,7 +141,7 @@ static int configureAnchors()
 static const char* solveModeText(stampfly::UwbSolveMode mode)
 {
     switch (mode) {
-        case stampfly::UwbSolveMode::FixedHeight:      return "x,y at the fixed height";
+        case stampfly::UwbSolveMode::FixedHeight:      return "x,y at the known height";
         case stampfly::UwbSolveMode::ThreeDimensional: return "x,y,z";
         default:                                       return "distances only";
     }
@@ -174,6 +177,32 @@ static bool startTag(sf::UwbMeasurement& measurement)
     return true;
 }
 
+/// Room height of the tag now: its height on the floor plus the estimated altitude.
+/// 今のタグの部屋での高さ: 床にあるときの高さ ＋ 推定高度。
+static float tagHeight(float floor_height_m)
+{
+    return floor_height_m - sf::estimate_state.latest().position[2];   // NED: z is down / NED: z は下向き
+}
+
+/// Give the horizontal position of one cycle to the estimator. A cycle without a position is not published: the
+/// estimator side detects the silence.
+/// 1 周ぶんの水平位置を推定器に渡す。位置が出なかった周は発行しない: 途絶は推定器の側が検出する。
+static void publishFix(const stampfly::UwbCycle& cycle, float tag_height_m)
+{
+    if (!cycle.horizontal_valid) {
+        return;
+    }
+    sf::UwbFix fix{};
+    fix.position_room[0] = cycle.horizontal_room[0];
+    fix.position_room[1] = cycle.horizontal_room[1];
+    fix.position_room[2] = tag_height_m;
+    fix.sigma_m          = cycle.horizontal_sigma_m;
+    fix.anchors_used     = cycle.horizontal_anchors;
+    fix.valid            = true;
+    fix.timestamp        = cycle.timestamp_us;
+    sf::sensor_uwb.publish(fix);
+}
+
 /// Copy one ranging cycle into the topic format.
 /// 測距 1 周の結果をトピックの形に写す。
 static void copyCycle(const stampfly::UwbCycle& cycle, sf::UwbMeasurement& out)
@@ -207,9 +236,14 @@ void UwbTask(void* /*pvParameters*/)
         return;
     }
 
+    float floor_height_m = 0.0f;
+    sf::params::get_float("uwb.fixed_height", floor_height_m);
+
     while (true) {
         stampfly::UwbCycle cycle{};
-        if (g_uwb_tag.measure(cycle)) {
+        const float tag_height_m = tagHeight(floor_height_m);
+        if (g_uwb_tag.measure(tag_height_m, cycle)) {
+            publishFix(cycle, tag_height_m);
             copyCycle(cycle, measurement);
             sf::uwb_measurement.publish(measurement);
         }

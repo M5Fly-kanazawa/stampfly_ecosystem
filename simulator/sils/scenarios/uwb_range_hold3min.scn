@@ -1,0 +1,40 @@
+# uwb_range_hold3min.scn — 3 min of POS_HOLD on distances to four anchors / アンカー 4 台との距離を使う 3 分の POS_HOLD
+#
+# Stage 1 of the drone show plan: within 0.25 m of the place in the room for 3 minutes. The firmware's own UwbTask and
+# solver compute the position from simulated distances (noise 5 cm, calibration errors up to 5 cm, reflections, missing
+# answers). The optical flow has a velocity error of 5 cm/s; without UWB the craft is 9 m away after 3 minutes.
+# ドローンショーの計画の段階 1: 3 分間、部屋の中の場所から 0.25 m 以内。位置は、ファーム自身の UwbTask とソルバが、模擬した
+# 距離（ノイズ 5 cm、5 cm までの校正の誤差、反射、応答なし）から計算する。オプティカルフローには 5 cm/s の速度の誤差が
+# ある。UWB が無いと、3 分後に機体は 9 m 離れる。
+#
+# See docs/plans/uwb-positioning.md for the design and devices/scenario.hpp for the keys of `uwb_range`.
+# 設計は docs/plans/uwb-positioning.md、`uwb_range` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_range_hold3min.scn --target vehicle --duration 194000000 --noise n2 --seed 1
+#
+   0    param eskf.use_uwb 1
+   0    param uwb.anchor.count 4
+   0    param uwb.anchor1.x -0.5
+   0    param uwb.anchor1.y -1
+   0    param uwb.anchor1.z 0.3
+   0    param uwb.anchor2.x 4.5
+   0    param uwb.anchor2.y -1
+   0    param uwb.anchor2.z 1.8
+   0    param uwb.anchor3.x 4.5
+   0    param uwb.anchor3.y 4
+   0    param uwb.anchor3.z 0.3
+   0    param uwb.anchor4.x -0.5
+   0    param uwb.anchor4.y 4
+   0    param uwb.anchor4.z 1.8
+   0    uwb_range on
+   0    uwb_range error1  0.05                       # left over after the calibration / 校正で残った誤差
+   0    uwb_range error2 -0.05
+   0    uwb_range error3  0.05
+   0    uwb_range error4 -0.03
+   0    uwb_range long_rate 0.03                     # reflections, 1 m too long / 反射で 1 m 長い
+   0    uwb_range drop_rate 0.05                     # no answer / 応答なし
+   0    flow_bias 0.05 0.0
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest; the UWB origin is learned / 起動して静止。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     185000    50        0     0     1  # climb and hold / 上昇して保持

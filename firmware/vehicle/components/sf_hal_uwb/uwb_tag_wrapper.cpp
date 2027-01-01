@@ -11,13 +11,11 @@
  * @brief UWB ranging tag on the vendored localizer (uwb_tag_wrapper.hpp)
  *        取り込んだ測位ライブラリを使う UWB 測距のタグ（uwb_tag_wrapper.hpp）
  *
- * The solver level is Lv2 (least squares on one cycle of distances). The library's own Kalman filter
- * (Lv3) is not used: the craft's estimator already filters, and filtering twice would hide the delay.
+ * Radio and ranging only; the position is computed in uwb_position_solver.cpp, which the SILS runs as well.
  *
- * ソルバは Lv2（1 周ぶんの距離の最小二乗）。ライブラリが持つカルマンフィルタ（Lv3）は使わない: 機体の推定器が
- * すでにフィルタをかけるので、二重にかけると遅れが見えなくなる。
+ * 無線と測距だけを扱う。位置の計算は uwb_position_solver.cpp にあり、SILS も同じものを動かす。
  *
- * @design docs/plans/uwb-positioning.md — stage 2: driver and recording task     [OK]
+ * @design docs/plans/uwb-positioning.md — §2: driver and task                   [OK]
  */
 
 #include "uwb_tag_wrapper.hpp"
@@ -27,15 +25,12 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 
+#include "uwb_position_solver.hpp"
 #include "uwb_qm33120.hpp"
 #include "uwb_qm33120_phy_kconfig.hpp"
-#include "uwb_ranging_anchor_table.hpp"
-#include "uwb_ranging_pipeline.hpp"
 #include "uwb_ranging_scheduler.hpp"
 
 namespace stampfly {
-
-static_assert(kUwbMaxAnchors == uwb::kMaxAnchors, "CONFIG_UWB_LOC_MAX_ANCHORS must match kUwbMaxAnchors");
 
 namespace {
 
@@ -91,11 +86,10 @@ uint32_t meanMeasurementTime(const uwb::RangingSample* samples, size_t count, in
 /// The vendored objects. Allocated by init(), so a build with UWB on a craft without the module keeps its RAM.
 /// 取り込んだ側のオブジェクト。init() で確保するので、モジュールの無い機体では RAM を使わない。
 struct UwbTagWrapper::Impl {
-    uwb::Qm33120             radio;
-    uwb::AnchorTable         anchors;
-    uwb::RangingScheduler    scheduler{radio, anchors};
-    uwb::PositioningPipeline solver{anchors};
-    bool                     ready = false;
+    uwb::Qm33120          radio;
+    UwbPositionSolver     solver;
+    uwb::RangingScheduler scheduler{radio, solver.anchors()};
+    bool                  ready = false;
 };
 
 UwbTagWrapper::~UwbTagWrapper()
@@ -142,36 +136,19 @@ esp_err_t UwbTagWrapper::init(const Config& config)
     return ESP_OK;
 }
 
-esp_err_t UwbTagWrapper::setAnchors(const UwbAnchor* anchors, size_t count, float fixed_height_m)
+esp_err_t UwbTagWrapper::setAnchors(const UwbAnchor* anchors, size_t count)
 {
     if (impl_ == nullptr) {
         return ESP_ERR_INVALID_STATE;
     }
-    if (anchors == nullptr || count == 0 || count > kUwbMaxAnchors) {
+    if (!impl_->solver.setAnchors(anchors, count)) {
         return ESP_ERR_INVALID_ARG;
     }
-
-    uwb::AnchorEntry entries[kUwbMaxAnchors];
-    for (size_t i = 0; i < count; ++i) {
-        entries[i].short_addr      = anchors[i].address;
-        entries[i].antenna_delay_m = anchors[i].antenna_delay_m;
-        entries[i].enabled         = true;
-        for (int axis = 0; axis < 3; ++axis) {
-            entries[i].pos[axis] = anchors[i].position_room[axis];
-        }
-    }
-    impl_->anchors.setZFixedM(fixed_height_m);
-    if (!impl_->anchors.set(entries, count)) {
-        return ESP_ERR_INVALID_ARG;
-    }
-    // Three anchors, or anchors all in one plane, do not determine z: the solver then keeps the height fixed.
-    // 3 台のとき、または全アンカーが同じ平面にあるときは z が決まらない。そのときソルバは高さを固定する。
-    impl_->anchors.evaluateMode();
     impl_->ready = true;
     return ESP_OK;
 }
 
-bool UwbTagWrapper::measure(UwbCycle& cycle)
+bool UwbTagWrapper::measure(float tag_height_m, UwbCycle& cycle)
 {
     if (impl_ == nullptr || !impl_->ready) {
         return false;
@@ -183,26 +160,10 @@ bool UwbTagWrapper::measure(UwbCycle& cycle)
     const size_t count = impl_->scheduler.runCycle(samples, kUwbMaxAnchors);
     cycle.cycle_ms     = impl_->scheduler.lastCycleMs();
     cycle.timestamp_us = meanMeasurementTime(samples, count, cycle_start_us);
-    for (size_t i = 0; i < count; ++i) {
-        cycle.distance_m[samples[i].anchor_index] = samples[i].ok ? samples[i].distance_m : 0.0f;
-    }
-    if (solveMode() == UwbSolveMode::DistancesOnly) {
-        return true;
-    }
 
     const int64_t solve_start_us = esp_timer_get_time();
-    const uwb::PositionResult position = impl_->solver.solve(samples, count);
+    impl_->solver.solve(samples, count, tag_height_m, cycle);
     cycle.solve_us = static_cast<uint32_t>(esp_timer_get_time() - solve_start_us);
-
-    cycle.valid         = position.ok;
-    cycle.ambiguous     = position.ambiguous;
-    cycle.sigma_m       = position.sigma;
-    cycle.residual_m    = position.residualRms;
-    cycle.anchors_used  = static_cast<uint8_t>(position.nUsed);
-    cycle.excluded_mask = static_cast<uint8_t>(position.excluded);
-    for (int axis = 0; axis < 3; ++axis) {
-        cycle.position_room[axis] = position.p[axis];
-    }
     return true;
 }
 
@@ -217,14 +178,7 @@ UwbAnchorCount UwbTagWrapper::anchorCount(size_t index) const
 
 UwbSolveMode UwbTagWrapper::solveMode() const
 {
-    if (impl_ == nullptr) {
-        return UwbSolveMode::DistancesOnly;
-    }
-    switch (impl_->anchors.modeDecision().mode) {
-        case uwb::PositioningMode::Mode2D: return UwbSolveMode::FixedHeight;
-        case uwb::PositioningMode::Mode3D: return UwbSolveMode::ThreeDimensional;
-        default:                           return UwbSolveMode::DistancesOnly;
-    }
+    return (impl_ != nullptr) ? impl_->solver.mode() : UwbSolveMode::DistancesOnly;
 }
 
 uint32_t UwbTagWrapper::deviceId() const

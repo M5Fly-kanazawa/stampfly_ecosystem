@@ -103,10 +103,28 @@ enum class UwbTaskState : uint8_t {
     Ranging,         // measuring / 測定中
 };
 
-/// What the UWB module on the craft measured in one ranging cycle (RECORD ONLY: nothing in the estimator or the
-/// control reads it; the fixes the estimator may use are `UwbFix` on sensor_uwb)
-/// 機体の UWB モジュールが測距 1 周で測った内容（**記録専用**: 推定も制御も読まない。推定器が使いうる測位値は
-/// sensor_uwb の `UwbFix`）
+/// How the UWB fixes are used (published by ImuTask when it changes). Whether the estimator applies them at all is the
+/// parameter eskf.use_uwb.
+/// UWB の測位値をどう使っているか（変わったときに ImuTask が発行する）。推定器がそもそも適用するかは、パラメータ
+/// eskf.use_uwb が決める。
+enum class UwbAidingState : uint8_t {
+    NoFixes = 0,      // no fix in the last second / 直近の 1 s に測位値が無い
+    LearningOrigin,   // fixes arrive, the origin is not known yet / 測位値は届くが、原点がまだ決まっていない
+    Ready,            // fixes can be converted to the estimator's frame / 測位値を推定器の座標系に変換できる
+    HeadingWrong,     // the heading is wrong or unknown: no fix is used until the craft is on the floor / 方位が誤っているか不明: 床に戻るまで測位値を使わない
+};
+
+struct UwbAiding {
+    float          origin_room[2];  // [m] room x, y of the estimator's origin; valid in Ready / 推定器の原点の部屋座標 x, y。Ready のとき有効
+    float          heading_offset;  // [rad] nose from room +X, clockwise from above, measured while moving; 0 = not measured / 部屋の +X から機首までの角度（上から見て時計回りが正）。移動中に測る。0 = 未測定
+    uint32_t       timestamp;       // [us]
+    UwbAidingState state;
+};
+
+/// What the UWB module on the craft measured in one ranging cycle, for the log and the CLI. Nothing in the estimator or
+/// the control reads it; the fixes for the estimator are `UwbFix` on sensor_uwb.
+/// 機体の UWB モジュールが測距 1 周で測った内容。ログと CLI のため。推定も制御も読まない。推定器に渡す測位値は
+/// sensor_uwb の `UwbFix`。
 struct UwbMeasurement {
     float    position_room[3];            // [m] x, y, z in the room frame; valid only while `valid` / 部屋座標。`valid` のときだけ有効
     float    sigma_m;                     // [m] position standard deviation reported by the solver / ソルバが出す位置の標準偏差
@@ -125,7 +143,7 @@ struct UwbMeasurement {
     uint8_t  excluded_mask;               // bit i: distance of anchor i rejected as an outlier / ビット i: アンカー i の距離を外れ値として捨てた
     bool     valid;                       // the solver accepted the position / ソルバが位置を有効とした
     bool     ambiguous;                   // a mirror image of the position fits as well / 位置の鏡像も同じくらい合う
-    bool     fixed_height;                // z is uwb.fixed_height, not measured / z は測定値でなく uwb.fixed_height
+    bool     fixed_height;                // z is uwb.fixed_height + the estimated altitude, not measured by UWB / z は UWB の測定値でなく、uwb.fixed_height ＋ 推定高度
 };
 
 /// Magnetometer data from BMM150 (25Hz)

@@ -22,7 +22,7 @@
 | 自動の離陸、軌道の追従、終点の真下への着陸 | 実装済み |
 | 演技ファイルの灯りのデータ | 検査と保存だけ。LED にはまだ出さない |
 | 複数の機体の時刻合わせ、親機からの開始・一時停止 | 未実装。開始は機体ごとに `show start` |
-| 実機の UWB 測位での位置補正 | 未接続（`docs/plans/uwb-positioning.md` の段階 3 以降）。SILS では有効にして試験した |
+| 実機の UWB 測位での位置補正 | 実装済み、既定は無効（`docs/plans/uwb-positioning.md`）。実機では未確認。軌道の基準は離陸点のまま |
 
 ## 2. 使い方
 
@@ -129,7 +129,7 @@ UWB なしで不合格になった 1 本は、離陸中に推定位置が約 0.1
 | 4 | 3 の途中で `sf stop` と、スティックでの解除 | その場で保持し、演技が再開しない |
 | 5 | 半径 1 m、0.5 m/s、2 周を 3 回 | 下の測り方で RMS 0.2 m 以下 |
 
-**誤差の測り方**: `sf show status` の誤差は機体の推定位置で計算するので、推定のずれは現れない。床に円を描いて真上か側面から撮影するか、UWB の測位の記録（`uwb_measurement`）と照らす。UWB による補正が実機につながるまでは、5 章の「UWB なし」に近い結果になると見込む。
+**誤差の測り方**: `sf show status` の誤差は機体の推定位置で計算するので、推定のずれは現れない。床に円を描いて真上か側面から撮影するか、UWB の測位の記録（`uwb_measurement`）と照らす。UWB による補正を有効にしない機体では、5 章の「UWB なし」に近い結果になると見込む。
 
 ---
 
@@ -157,7 +157,7 @@ People who fly a track, and people who change this function.
 | Automatic takeoff, track following, landing below the end | implemented |
 | Light events of the file | checked and stored only; not shown on the LED |
 | Common time of several craft, start and pause from a conductor | not implemented; each craft starts on `show start` |
-| Position correction by UWB on the real craft | not connected (`docs/plans/uwb-positioning.md`, stage 3 on); enabled in the SILS tests |
+| Position correction by UWB on the real craft | implemented, off by default (`docs/plans/uwb-positioning.md`); not verified on hardware. Tracks still start from the takeoff point |
 
 ## 2. Use
 
@@ -257,4 +257,4 @@ Nothing has been checked on the real craft. Go in this order, with at least 1 m 
 | 4 | `sf stop`, and a stick, in the middle of 3 | holds where it is; the show does not resume |
 | 5 | radius 1 m, 0.5 m/s, two laps, three times | RMS at most 0.2 m, measured as below |
 
-**Measuring the error:** `sf show status` uses the craft's estimated position, so a drift of the estimate does not appear. Draw the circle on the floor and film it, or compare with the recorded UWB positions (`uwb_measurement`). Until UWB corrects the estimate on the real craft, expect results near "without UWB" in chapter 5.
+**Measuring the error:** `sf show status` uses the craft's estimated position, so a drift of the estimate does not appear. Draw the circle on the floor and film it, or compare with the recorded UWB positions (`uwb_measurement`). On a craft without the UWB correction switched on, expect results near "without UWB" in chapter 5.

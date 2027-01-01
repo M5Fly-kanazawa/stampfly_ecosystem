@@ -1039,10 +1039,10 @@ streams:
     nominal_rate_hz: 28
     required: false
     # Optional stream of the current design (see `versioning` above): what the UWB module on the craft measured in each
-    # ranging cycle, observation only (neither the estimator nor the control reads it). Only from firmware built with
-    # CONFIG_SF_ENABLE_UWB (default off). The rate depends on the number of anchors: about 9 ms per anchor.
-    # 現行の設計の任意ストリーム（上の `versioning` 参照）: 機体の UWB モジュールが測距 1 周ごとに測った内容。観測のみ
-    # （推定も制御も読まない）。CONFIG_SF_ENABLE_UWB のファームだけが送る（既定は無効）。レートはアンカーの台数で変わる:
+    # ranging cycle, for the record (the estimator gets its horizontal position from the topic sensor_uwb, which is not in
+    # this stream). Only from firmware built with CONFIG_SF_ENABLE_UWB (default off). The rate depends on the number of anchors: about 9 ms per anchor.
+    # 現行の設計の任意ストリーム（上の `versioning` 参照）: 機体の UWB モジュールが測距 1 周ごとに測った内容の記録
+    # （推定器に渡す水平位置は別のトピック sensor_uwb で、このストリームには無い）。CONFIG_SF_ENABLE_UWB のファームだけが送る（既定は無効）。レートはアンカーの台数で変わる:
     # 1 台あたり約 9 ms。
     columns:
       - name: timestamp_us
@@ -1128,8 +1128,8 @@ streams:
       - name: fixed_height
         type: int
         unit: "0/1"
-        description_ja: z は測定値でなく、パラメータ uwb.fixed_height の値。
-        description_en: "z is the parameter uwb.fixed_height, not a measurement."
+        description_ja: z は測定値でなく、ソルバに与えた高さ（パラメータ uwb.fixed_height ＋ 推定高度）。
+        description_en: "z is the height given to the solver (parameter uwb.fixed_height + estimated altitude), not a measurement."
       - name: anchors_used
         type: int
         unit: "count"

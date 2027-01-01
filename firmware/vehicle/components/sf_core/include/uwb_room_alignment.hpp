@@ -46,8 +46,9 @@ namespace sf {
 
 class UwbRoomAlignment {
 public:
-    /// Fixes whose median gives the origin: about 0.5 s at 28.6 Hz. 原点の中央値に使う測位値の数。28.6 Hz で約 0.5 s。
-    static constexpr int kOriginSamples = 15;
+    /// Fixes whose median gives the origin: about 1.6 s at 28.6 Hz. An error of the origin stays for the whole flight.
+    /// 原点の中央値に使う測位値の数。28.6 Hz で約 1.6 s。原点の誤差は、その飛行の間ずっと残る。
+    static constexpr int kOriginSamples = 45;
     /// Kept fixes are dropped after a gap longer than this: the craft may have been carried meanwhile.
     /// これより長く途切れたら、保った測位値を捨てる: その間に機体が運ばれたかもしれない。
     static constexpr uint32_t kMaxGapUs = 1000000;
@@ -82,6 +83,10 @@ public:
         heading_known_ = false;
     }
 
+    /// The heading turned out to be wrong (UwbHeadingCheck): no fix is used until the craft is on the floor again.
+    /// 方位が誤っているとわかった（UwbHeadingCheck）: 床に戻るまで測位値を使わない。
+    void onHeadingWrong() { heading_known_ = false; }
+
     /// Convert one fix. Returns true when `out` holds a position the estimator can use; false while the origin
     /// is being learned, or when the fix is not usable.
     /// 測位値を 1 つ変換する。`out` に推定器が使える位置が入れば true。原点の学習中や、使えない測位値なら false。
@@ -112,6 +117,8 @@ public:
     }
 
     bool  originSet() const { return origin_set_; }
+    bool  isHeld() const { return held_; }
+    bool  headingKnown() const { return heading_known_; }
     /// Room position of the estimator's origin [m]. 推定器の原点の部屋座標 [m]。
     float originRoomX() const { return origin_north_; }
     float originRoomY() const { return -origin_east_; }

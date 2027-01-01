@@ -1,0 +1,11 @@
+# uwb_range_hold3min.expect — 3 min of POS_HOLD on distances to four anchors / アンカー 4 台との距離を使う 3 分の POS_HOLD
+exit 0
+log_contains any "UWB fixes arriving"
+log_contains any "UWB origin learned"
+order "UWB origin learned" "ARM accepted"
+log_contains any "Auto-takeoff complete — normal mode law engaged"
+log_absent any "UWB heading wrong"
+metric launch_offset_max < 0.25 in 13.0 193.0
+metric tilt_max < 0.1745 in 13.0 193.0  # 10 deg
+metric alt_mean > 0.40 in 14.0 193.0
+metric alt_mean < 0.65 in 14.0 193.0

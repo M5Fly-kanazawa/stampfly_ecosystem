@@ -152,6 +152,6 @@ void TelloStateTask(void* pvParameters);
 /// 保存した演技ファイルを飛ばす（50Hz、優先度7）
 void ShowTask(void* pvParameters);
 
-/// UWB positioning, record only (one cycle per ~9 ms and anchor, priority 11); build option CONFIG_SF_ENABLE_UWB
-/// UWB 測位、記録専用（1 周はアンカー 1 台あたり約 9 ms、優先度11）。ビルドの選択肢 CONFIG_SF_ENABLE_UWB
+/// UWB positioning (one cycle per ~9 ms and anchor, priority 11); build option CONFIG_SF_ENABLE_UWB
+/// UWB 測位（1 周はアンカー 1 台あたり約 9 ms、優先度11）。ビルドの選択肢 CONFIG_SF_ENABLE_UWB
 void UwbTask(void* pvParameters);
