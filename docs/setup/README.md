@@ -4,220 +4,302 @@
 
 ## 1. 概要
 
-StampFly Ecosystemの開発環境セットアップガイドです。
+プログラムを書き換えてビルドするための開発環境を、自分の PC に入れる手順です。
 
-## 2. 必要要件
+**機体を飛ばすだけなら、開発環境は要りません。** ブラウザから書き込めます（[はじめて飛ばす](../guides/first-flight.md)）。
 
-既定のインストール（**専用環境**。以下の表と本節を参照）は、参加者のPCにあるPythonや
-ESP-IDFに一切依存しません。
+## 2. 始める前に
 
-| 項目 | 要件 |
+| 項目 | 内容 |
 |------|------|
-| OS | macOS, Linux, Windows 10 バージョン1803（2018年4月更新）以降 |
-| Python | **不要**（専用のPython 3.12がインストーラによって自動導入されます） |
-| ESP-IDF | 不要（専用のESP-IDF v5.5.2が自動導入されます） |
-| Git | 最新版 |
-| ディスク容量 | 約4〜6 GB |
+| OS | Windows 10 バージョン 1803 以降、macOS、Ubuntu 22.04 LTS 以降 |
+| 空き容量 | 約 4〜6 GB |
+| 時間 | ダウンロードの速さで変わる。自動試験の環境（2026-12-31）では、インストーラの実行に Ubuntu で約 2 分、macOS と Windows で 3〜4 分 |
+| Python、ESP-IDF | 用意しなくてよい。専用の Python 3.12 と ESP-IDF v5.5.2 が自動で入る |
+| 費用 | 無料 |
 
-開発者向けに、既存のESP-IDF・システムPythonをそのまま使う**旧来モード**も
-`--use-existing-idf`（または `--idf-path`）で選べます。この場合はシステムPython
-3.10〜3.12が必要です。
+手順はどの OS でも同じ 3 段階です。コードブロックを 1 つずつ端末に貼り付け、終わるのを待ってから次に進みます。
 
-## 3. クイックスタート
+**コマンドラインで入れてください。** 画面で操作するインストーラ「StampFly Setup」もありますが、動作の安定性をまだ確認できていません（[GUI インストーラガイド](../guides/gui-installer.md)）。
 
-### ステップ 1: リポジトリをクローン
+## 3. Windows
+
+コマンドプロンプト（CMD）で実行します。WSL は不要です。
+
+**① Git を入れる**（すでにあれば省略）。末尾の 2 つのオプションは、初回に出る利用規約への同意の質問を省くためのものです。終わったら CMD を一度閉じて開き直します。
+
+```cmd
+winget install Git.Git --accept-source-agreements --accept-package-agreements
+```
+
+**② リポジトリを取得し、インストーラを実行する。** 途中の質問には、画面の指示に従って答えます。
+
+```cmd
+git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
+cd stampfly_ecosystem
+install.bat
+```
+
+**③ 開発環境を有効にして診断する。** 新しい CMD を開くたびに `setup_env.bat` を実行します。
+
+```cmd
+setup_env.bat
+sf doctor
+```
+
+**こう見えたら成功:** `sf doctor` が問題なしと表示します。うまくいかないときは [Windows の詳細](windows.md)を見てください。
+
+## 4. macOS
+
+ターミナルで実行します。
+
+**① Homebrew を入れる**（すでにあれば省略）。Enter を押し、Mac のログインパスワードを入力します。Xcode Command Line Tools がなければ、ここで一緒に入ります。終わりに「Next steps」として表示されるコマンドを、そのままコピーして実行してください。
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+続けて、ビルドに必要な道具を入れます。
+
+```bash
+brew install cmake ninja dfu-util ccache
+```
+
+**② リポジトリを取得し、インストーラを実行する。** 途中の質問には、画面の指示に従って答えます。
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
 cd stampfly_ecosystem
-```
-
-### ステップ 2: インストーラを実行
-
-```bash
 ./install.sh
 ```
 
-既定では、このエコシステム専用のPython 3.12・ESP-IDF v5.5.2・ツール一式を
-`SF_HOME`（macOS/Linuxは `~/.stampfly`、Windowsは `C:\StampFly`。環境変数
-`SF_HOME` で上書き可）の下に自己完結させてインストールします。加えて以下も
-インストールされます:
-- sf CLI（コマンドラインツール）
-- VPythonシミュレータ依存（vpython, pygame等）
-- 解析ツール依存（numpy, matplotlib等）
-
-> **Note**: プラットフォーム別の詳細（配置場所の一覧・旧来モードへの切替方法・
-> アンインストール手順を含む）は [macOS](macos.md) / [Linux](linux.md) /
-> [Windows](windows.md) を参照。
-
-### ステップ 3: sf CLIの確認
+**③ 開発環境を有効にして診断する。** 新しいターミナルを開くたびに、`stampfly_ecosystem` の中で `source setup_env.sh` を実行します。
 
 ```bash
-# 開発環境のセットアップ
 source setup_env.sh
-
-# sf CLIが利用可能か確認
-sf version
-```
-
-### ステップ 4: 環境診断
-
-```bash
 sf doctor
 ```
 
-## 4. 基本的なワークフロー
+**こう見えたら成功:** `sf doctor` が問題なしと表示します。うまくいかないときは [macOS の詳細](macos.md)を見てください。
+
+## 5. Ubuntu
+
+ターミナルで実行します。
+
+**① Git とビルドに必要な道具を入れる。** パスワードを求められたら入力します。
 
 ```bash
-# 1. 開発環境のセットアップ
+sudo apt update
+sudo apt install -y git curl tar cmake ninja-build wget flex bison gperf ccache \
+    libffi-dev libssl-dev dfu-util libusb-1.0-0
+```
+
+**② リポジトリを取得し、インストーラを実行する。** 途中の質問には、画面の指示に従って答えます。
+
+```bash
+git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
+cd stampfly_ecosystem
+./install.sh
+```
+
+**③ 開発環境を有効にして診断する。** 新しいターミナルを開くたびに、`stampfly_ecosystem` の中で `source setup_env.sh` を実行します。
+
+```bash
 source setup_env.sh
+sf doctor
+```
 
-# 2. ファームウェアをビルド
+**④ USB のシリアルポートを使えるようにする**（一度だけ）。反映には、ログインし直します。
+
+```bash
+sudo usermod -a -G dialout $USER
+```
+
+**こう見えたら成功:** `sf doctor` が問題なしと表示します。うまくいかないときは [Linux の詳細](linux.md)を見てください。
+
+## 6. 入った後の使い方
+
+機体を USB でつなぎ、ビルドして書き込み、シリアルモニタを開きます。
+
+```bash
 sf build vehicle
-
-# 3. デバイスに書き込み
 sf flash vehicle
-
-# 4. シリアルモニタを開く
 sf monitor
 ```
 
-## 5. シミュレータのセットアップ
+| したいこと | 読むもの |
+|---|---|
+| シミュレータで練習する、ほかの飛び方を覚える | [次のステップ](../next_step.md) |
+| 自分の制御を書く | [独自プログラム開発入門](../guides/custom_program.md) |
+| 後で最新版に更新する | `sf upgrade`（[アップグレードガイド](../guides/upgrading.md)） |
+| 高精度のシミュレータ Genesis を足す（PyTorch を含み約 2 GB） | `sf setup genesis` の後に `sf sim run genesis` |
+| 機体を家庭や教室の WiFi につなぐ | [WiFi STA](wifi-sta.md) |
 
-### VPythonシミュレータ（デフォルトでインストール済み）
+## 7. 入る場所と、既存の環境を使う方法
 
-```bash
-sf sim run vpython
-```
+専用の Python、ESP-IDF、道具の一式は、`SF_HOME` という場所にまとめて入ります。PC にもとからある Python や ESP-IDF には依存しません。
 
-### Genesisシミュレータ（オプション）
+| OS | `SF_HOME` の既定の場所 |
+|---|---|
+| Windows | `C:\StampFly` |
+| macOS、Linux | `~/.stampfly` |
 
-Genesisは高精度物理エンジンですが、PyTorch（~2GB）を含む大きな依存があります。
+環境変数 `SF_HOME` で場所を変えられます。sf CLI のほか、VPython シミュレータ（vpython、pygame など）と解析（numpy、matplotlib など）の部品も入ります。
 
-```bash
-# Genesisをインストール
-sf setup genesis
+すでにある ESP-IDF とシステムの Python（3.10〜3.12）をそのまま使いたい開発者には、**旧来モード**があります。インストーラに `--use-existing-idf`（または `--idf-path`）を付けて実行します。
 
-# Genesisを起動
-sf sim run genesis
-```
-
-## 6. プラットフォーム別ガイド
-
-| プラットフォーム | ガイド |
-|-----------------|--------|
-| macOS | [macos.md](macos.md) |
-| Linux (Ubuntu/Debian) | [linux.md](linux.md) |
-| Windows | [windows.md](windows.md) |
+中身の一覧、旧来モードの詳細、アンインストールは、[Windows](windows.md)、[macOS](macos.md)、[Linux](linux.md) の各ページにあります。
 
 ---
 
 <a id="english"></a>
 
+# Setup Guide
+
 ## 1. Overview
 
-Setup guide for StampFly Ecosystem development environment.
+How to install, on your own PC, the development environment for changing and building the programs.
 
-## 2. Requirements
+**You do not need it just to fly.** You can flash from a web browser ([First Flight](../guides/first-flight.md#english)).
 
-The default install (the **dedicated environment** -- see the table and this section)
-does not depend on any Python or ESP-IDF already on your machine.
+## 2. Before you start
 
-| Item | Requirement |
-|------|-------------|
-| OS | macOS, Linux, Windows 10 version 1803 (April 2018 Update) or later |
-| Python | **Not required** (a private Python 3.12 is installed automatically) |
-| ESP-IDF | Not required (a private ESP-IDF v5.5.2 is installed automatically) |
-| Git | Latest version |
-| Disk space | About 4-6 GB |
+| Item | Details |
+|------|---------|
+| OS | Windows 10 version 1803 or later, macOS, Ubuntu 22.04 LTS or later |
+| Free disk space | About 4-6 GB |
+| Time | Depends on your download speed. On the automatic test machines (2026-12-31) the installer took about 2 minutes on Ubuntu, and 3-4 minutes on macOS and Windows |
+| Python, ESP-IDF | Nothing to prepare. A private Python 3.12 and ESP-IDF v5.5.2 are installed automatically |
+| Cost | Free |
 
-Developers can opt into a **legacy mode** that uses an existing ESP-IDF and system
-Python instead, via `--use-existing-idf` (or `--idf-path`). That mode requires a
-system Python 3.10-3.12.
+The procedure has the same three stages on every OS. Paste one code block at a time into your terminal and wait for it to finish.
 
-## 3. Quick Start
+**Install from the command line.** A graphical installer, "StampFly Setup", also exists, but its stability is not yet confirmed ([GUI Installer Guide](../guides/gui-installer.md)).
 
-### Step 1: Clone Repository
+## 3. Windows
+
+Run in Command Prompt (CMD). WSL is not required.
+
+**1. Install Git** (skip if you have it). The two trailing options skip the license-agreement questions that appear on first use. Close and reopen CMD when it finishes.
+
+```cmd
+winget install Git.Git --accept-source-agreements --accept-package-agreements
+```
+
+**2. Get the repository and run the installer.** Answer its questions as prompted on screen.
+
+```cmd
+git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
+cd stampfly_ecosystem
+install.bat
+```
+
+**3. Activate the environment and check.** Run `setup_env.bat` in every new CMD window.
+
+```cmd
+setup_env.bat
+sf doctor
+```
+
+**It works when** `sf doctor` reports no problems. If not, see [Windows in detail](windows.md).
+
+## 4. macOS
+
+Run in Terminal.
+
+**1. Install Homebrew** (skip if you have it). Press Enter and type your Mac login password. If the Xcode Command Line Tools are missing, they are installed here as well. When it finishes, copy and run the commands shown under "Next steps".
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+Then install the build tools.
+
+```bash
+brew install cmake ninja dfu-util ccache
+```
+
+**2. Get the repository and run the installer.** Answer its questions as prompted on screen.
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
 cd stampfly_ecosystem
-```
-
-### Step 2: Run Installer
-
-```bash
 ./install.sh
 ```
 
-By default, this installs a private Python 3.12, ESP-IDF v5.5.2, and toolchain for
-this ecosystem alone, self-contained under `SF_HOME` (macOS/Linux: `~/.stampfly`;
-Windows: `C:\StampFly`; override with the `SF_HOME` environment variable). It also
-installs:
-- sf CLI (command-line tool)
-- VPython simulator dependencies (vpython, pygame, etc.)
-- Analysis tool dependencies (numpy, matplotlib, etc.)
-
-> **Note**: See the platform guides for details -- including the full layout, how to
-> switch to legacy mode, and uninstall steps: [macOS](macos.md) / [Linux](linux.md) /
-> [Windows](windows.md)
-
-### Step 3: Verify sf CLI
+**3. Activate the environment and check.** In every new terminal, run `source setup_env.sh` inside `stampfly_ecosystem`.
 
 ```bash
-# Activate development environment
 source setup_env.sh
-
-# Verify sf CLI is available
-sf version
-```
-
-### Step 4: Run Diagnostics
-
-```bash
 sf doctor
 ```
 
-## 4. Basic Workflow
+**It works when** `sf doctor` reports no problems. If not, see [macOS in detail](macos.md).
+
+## 5. Ubuntu
+
+Run in a terminal.
+
+**1. Install Git and the build tools.** Type your password when asked.
 
 ```bash
-# 1. Activate development environment
+sudo apt update
+sudo apt install -y git curl tar cmake ninja-build wget flex bison gperf ccache \
+    libffi-dev libssl-dev dfu-util libusb-1.0-0
+```
+
+**2. Get the repository and run the installer.** Answer its questions as prompted on screen.
+
+```bash
+git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
+cd stampfly_ecosystem
+./install.sh
+```
+
+**3. Activate the environment and check.** In every new terminal, run `source setup_env.sh` inside `stampfly_ecosystem`.
+
+```bash
 source setup_env.sh
+sf doctor
+```
 
-# 2. Build firmware
+**4. Allow access to the USB serial port** (once). Log out and back in to apply it.
+
+```bash
+sudo usermod -a -G dialout $USER
+```
+
+**It works when** `sf doctor` reports no problems. If not, see [Linux in detail](linux.md).
+
+## 6. After the installation
+
+Connect the drone by USB, build and flash its firmware, and open the serial monitor.
+
+```bash
 sf build vehicle
-
-# 3. Flash to device
 sf flash vehicle
-
-# 4. Open serial monitor
 sf monitor
 ```
 
-## 5. Simulator Setup
+| I want to | Read |
+|---|---|
+| Practise in the simulator, learn the other flight modes | [Next Steps](../next_step.md#english) |
+| Write my own control | [Custom Program Guide](../guides/custom_program.md#english) |
+| Update to the latest version later | `sf upgrade` ([Upgrading Guide](../guides/upgrading.md#english)) |
+| Add Genesis, the high-accuracy simulator (about 2 GB with PyTorch) | `sf setup genesis`, then `sf sim run genesis` |
+| Connect the drone to the WiFi of a home or classroom | [WiFi STA](wifi-sta.md) |
 
-### VPython Simulator (Installed by Default)
+## 7. Where it is installed, and using an existing environment
 
-```bash
-sf sim run vpython
-```
+The private Python, ESP-IDF and toolchain are kept together in a place called `SF_HOME`. They do not depend on a Python or ESP-IDF already on the PC.
 
-### Genesis Simulator (Optional)
+| OS | Default `SF_HOME` |
+|---|---|
+| Windows | `C:\StampFly` |
+| macOS, Linux | `~/.stampfly` |
 
-Genesis is a high-precision physics engine but has large dependencies including PyTorch (~2GB).
+The environment variable `SF_HOME` changes the place. Besides the sf CLI, the parts for the VPython simulator (vpython, pygame, etc.) and for analysis (numpy, matplotlib, etc.) are installed.
 
-```bash
-# Install Genesis
-sf setup genesis
+Developers who want to keep using an existing ESP-IDF and the system Python (3.10-3.12) can use the **legacy mode**: run the installer with `--use-existing-idf` (or `--idf-path`).
 
-# Run Genesis
-sf sim run genesis
-```
-
-## 6. Platform Guides
-
-| Platform | Guide |
-|----------|-------|
-| macOS | [macos.md](macos.md) |
-| Linux (Ubuntu/Debian) | [linux.md](linux.md) |
-| Windows | [windows.md](windows.md) |
+The list of contents, details of the legacy mode and uninstalling are on the pages for [Windows](windows.md), [macOS](macos.md) and [Linux](linux.md).

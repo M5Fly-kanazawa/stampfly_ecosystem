@@ -123,15 +123,17 @@ nav:
 
   # ==================== docs/ ドキュメント ====================
   - ドキュメント:
-    - 概要: docs/overview.md
+    - はじめて飛ばす: docs/guides/first-flight.md
     - 次のステップ: docs/next_step.md
+    - 全体図: docs/overview.md
+    - 仕様: docs/hardware/specifications.md
     - スライド資料: docs/slides.md
     - ドキュメント目録: docs/DOCUMENT_INDEX.md
     - セットアップ:
       - 概要: docs/setup/README.md
       - macOS: docs/setup/macos.md
       - Linux: docs/setup/linux.md
-      - Windows (WSL2): docs/setup/windows.md
+      - Windows: docs/setup/windows.md
       - WiFi STA: docs/setup/wifi-sta.md
     - アーキテクチャ:
       - 制御系設計: docs/architecture/control-system.md
@@ -155,7 +157,18 @@ nav:
       - sf sim: docs/commands/sf-sim.md
       - sf cal: docs/commands/sf-cal.md
       - sf blocks: docs/commands/sf-blocks.md
+      - sf app: docs/commands/sf-app.md
+      - sf lesson: docs/commands/sf-lesson.md
+      - sf competition: docs/commands/sf-competition.md
+      - sf rc: docs/commands/sf-rc.md
+      - sf sysid: docs/commands/sf-sysid.md
+      - 飛行コマンド: docs/commands/flight-commands.md
+      - 照会コマンド: docs/commands/query-commands.md
+      - sf docs: docs/commands/sf-docs.md
     - ガイド:
+      - 送信機の使い方: docs/guides/controller.md
+      - 独自プログラム開発入門: docs/guides/custom_program.md
+      - ブロックプログラミング: docs/guides/block_programming.md
       - アップグレードガイド: docs/guides/upgrading.md
       - GUI インストーラガイド: docs/guides/gui-installer.md
       - 安全ガイド: docs/guides/safety.md
@@ -164,6 +177,7 @@ nav:
       - 開発ツール: docs/guides/tools.md
       - フライトログ可視化: docs/guides/flight-log-viz.md
     - 教育:
+      - 講習の資料: docs/events/README.md
       - ワークショップガイド: docs/events/stampfly_workshop/workshop_guide.md
       - スケジュール: docs/events/stampfly_workshop/workshop_schedule.md
       - 競技ルール: docs/events/stampfly_workshop/competition_rules.md
@@ -267,7 +281,6 @@ nav:
     - 解析:
       - 概要: analysis/README.md
       - データセット: analysis/datasets/README.md
-      - ノートブック: analysis/notebooks/README.md
       - スクリプト: analysis/scripts/README.md
     - ツール:
       - 概要: tools/README.md
