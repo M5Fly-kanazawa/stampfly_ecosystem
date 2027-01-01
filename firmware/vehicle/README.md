@@ -120,9 +120,7 @@ idf.py flash monitor
 
 ## 5. 開発状況
 
-現在の開発フェーズ・実装状況は [`docs/implementation_log.md`](docs/implementation_log.md) で時系列に記録されています。
-
-進行中: Phase 2 (HAL 接続) — IMU / Motor / ESP-NOW / UDP 完了、ToF / Baro / Mag / Power / NVS / Logger 残
+機能ごとの実装と確認の状況は [`docs/feature_status.md`](docs/feature_status.md) にあります。開発の経過は [`docs/implementation_log.md`](docs/implementation_log.md) に時系列で記録しています。
 
 ---
 

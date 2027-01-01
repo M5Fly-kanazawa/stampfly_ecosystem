@@ -14,7 +14,7 @@
 
 ### 接続
 
-機体の WiFi（既定のアドレス `192.168.10.1`）に PC をつなぐ。別のアドレスは `--ip` で指定する。
+機体の WiFi（既定のアドレス `192.168.10.1`）に PC をつなぐ（機体の WiFi は既定では切れている。入れ方は[次のステップ](../next_step.md#wifi)）。別のアドレスは `--ip` で指定する。
 機体は飛行コマンドを UDP 8889 だけで受け付ける（TCP 23 の CLI は台上・デバッグ用で、飛行コマンドは無い）。
 
 ## 2. コマンド
@@ -104,7 +104,7 @@ is the reference document. The implementation is `lib/sfcli/commands/flight.py` 
 
 ### Connection
 
-Connect the PC to the vehicle's WiFi (default address `192.168.10.1`); give another address with `--ip`.
+Connect the PC to the vehicle's WiFi, default address `192.168.10.1` (the vehicle's WiFi is off by default; see [Next Steps](../next_step.md#wifi-en) for switching it on); give another address with `--ip`.
 The vehicle accepts flight commands on UDP 8889 only (the TCP 23 CLI is a bench / debug console with no
 flight commands).
 

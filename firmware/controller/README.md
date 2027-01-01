@@ -20,13 +20,13 @@ StampFly コントローラは、M5Stack AtomS3とAtom JoyStickを使用したSt
 
 ### 通信モード
 
-本ファームウェアは3つの通信モードをサポートしています。
+本ファームウェアには3つの通信モードがあります。操作のしかたは[送信機の使い方](../../docs/guides/controller.md)にあります。
 
 | モード | 用途 | 切り替え方法 |
 |-------|------|-------------|
 | ESP-NOW | 実機ドローンの操縦（複数機） | メニューで選択（デフォルト） |
-| UDP | 実機ドローンの操縦（単機） | メニューで「UDP Mode」を選択 |
-| USB HID | PC接続・シミュレータ | メニューで「USB Mode」を選択 |
+| UDP | 今の機体ファームウェアでは使えない（9 章） | メニューの `Comm:` の行で切り替え |
+| USB HID | PC接続・シミュレータ | メニューの `Comm:` の行で切り替え |
 
 **ESP-NOW vs UDP の選択基準:**
 - **ESP-NOW**: 複数機編隊飛行、TDMA同期が必要な場合
@@ -294,6 +294,8 @@ USB HIDモード中にメニューから「ESP-NOW Mode」を選択すると、�
 
 ## 9. UDP通信モード
 
+> **注意:** UDP 通信モードは、今の機体ファームウェアでは使えません（機体側に受ける処理がなく、`comm` コマンドもありません。2027-01-01 に確認）。この章は、以前の機体ファームウェア向けの記録です。
+
 ESP-NOWの代替として、WiFi AP経由のUDP通信をサポートしています。単機運用や開発・デバッグ時に便利です。
 
 ### UDP通信の仕組み
@@ -541,13 +543,13 @@ StampFly Controller is a firmware for controlling StampFly drones using M5Stack 
 
 ### Communication Modes
 
-This firmware supports three communication modes.
+This firmware has three communication modes. See the [Controller Guide](../../docs/guides/controller.md#english) for operation.
 
 | Mode | Use Case | How to Switch |
 |------|----------|---------------|
 | ESP-NOW | Control real drone (multi-vehicle) | Select from menu (default) |
-| UDP | Control real drone (single-vehicle) | Select "UDP Mode" from menu |
-| USB HID | PC connection / Simulator | Select "USB Mode" from menu |
+| UDP | Does not work with the current vehicle firmware (chapter 9) | The `Comm:` row of the menu |
+| USB HID | PC connection / Simulator | The `Comm:` row of the menu |
 
 **ESP-NOW vs UDP:**
 - **ESP-NOW**: For multi-vehicle formation flying, TDMA synchronization required
@@ -814,6 +816,8 @@ Connect the controller to a PC via USB to use it as a gamepad. Perfect for pract
 Select "ESP-NOW Mode" from the menu while in USB HID mode to return to ESP-NOW mode for controlling the real drone.
 
 ## 9. UDP Communication Mode
+
+> **Note:** The UDP communication mode does not work with the current vehicle firmware (the vehicle has no receiver for it and no `comm` command; checked 2027-01-01). This chapter is a record for an earlier vehicle firmware.
 
 UDP communication over WiFi AP is supported as an alternative to ESP-NOW. Useful for single-vehicle operation and development/debugging.
 

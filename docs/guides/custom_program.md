@@ -27,7 +27,7 @@
 
 ### 前提
 
-この記事は、リポジトリ直下の `README.md` にある「実際に飛ばしてみよう」まで一度済ませていることを前提にする。つまり、標準ファームウェアを機体に書き込み、送信機で一度は飛ばした経験があるということである。まだの場合は先にそちらを終えてから本記事に進んでほしい。
+この記事は、[はじめて飛ばす](first-flight.md)と、開発環境の[セットアップ](../setup/README.md)を済ませていることを前提にする。つまり、標準ファームウェアを機体に書き込み、送信機で一度は飛ばした経験があるということである。まだの場合は先にそちらを終えてから本記事に進んでほしい。
 
 この記事が扱うのは `firmware/vehicle`（vehicle本体。実機・SILS〈SILS: Software In the Loop Simulation、ファームウェアそのものをPC上で動かす検証方法〉の両方で使われる主力ファームウェア）の **L1 Topic API**（`sf::api::` 名前空間と、差し替え可能な `IController` というインターフェース〈interface: 「この関数さえ実装すれば中身は自由」という取り決め〉）である。センサドライバやハードウェア初期化そのものを書く層（HAL/BSP）はこの記事の範囲外である。
 
@@ -514,7 +514,7 @@ SILSまたは送信機のスティックを動かし、ログの「target」列�
 
 - **プロペラを必ず外すか、機体をしっかり固定してから実機で試すこと。** まだピッチ・ヨー軸は制御されておらず（後の章で追加する）、ロール軸も調整前の値であるため、機体が制御されずに傾く可能性がある。
 - 確認の順序は必ず **SILS → 実機ベンチ（プロペラを外した状態、または固定した状態）**。いきなり自由飛行させない。
-- `docs/guides/safety.md` の緊急停止手段（`sf emergency` または送信機の緊急停止）をいつでも実行できる態勢で臨む。
+- `docs/guides/safety.md` の緊急停止手段（送信機のスティックの押し込み、PC からは `sf emergency`）をいつでも実行できる態勢で臨む。
 
 ### 実装（ロール軸のみ）
 
@@ -765,7 +765,7 @@ constexpr float kMaxYawTorqueNm       = 1.226e-3f;
 
 constexpr float kRollKp = 1.0e-3f,       kRollTi = 0.7f,  kRollTd = 0.002f;
 constexpr float kPitchKp = 1.426432e-3f, kPitchTi = 0.7f, kPitchTd = 0.025f;
-constexpr float kYawKp = 8.029796e-4f,   kYawTi = 0.8f,   kYawTd = 0.01f;
+constexpr float kYawKp = 8.029796e-4f,   kYawTi = 0.8f,   kYawTd = 0.0f;
 
 constexpr float kLandingDescentS = 3.0f;   // §11 で使う降下時間
 }  // namespace
@@ -880,7 +880,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 |----|----|--------|--------|---------|
 | ロール | 1.0e-3 | 0.7 | 0.002 | ±5.2e-3 Nm |
 | ピッチ | 1.426432e-3 | 0.7 | 0.025 | ±5.2e-3 Nm |
-| ヨー | 8.029796e-4 | 0.8 | 0.01 | ±1.226e-3 Nm |
+| ヨー | 8.029796e-4 | 0.8 | 0 | ±1.226e-3 Nm |
 
 これらは、この機体（StampFly）で実際に飛行検証済みの目安値である。ただし、この記事のPID実装（積分の素朴なクランプ、微分にフィルタなし）は、本物の `PidController`（Tustin法による双一次変換・条件付き積分アンチワインドアップ）とは離散化の方式が異なるため、挙動が完全に一致するわけではない。400Hzという十分に速い制御周期のもとでは実用上の差は小さいが、シビアに詰めたい場合は `pid.hpp` の実装を参考にしてほしい。
 
@@ -946,7 +946,7 @@ void AppController::onLanding()
    | 3 | バッテリーが十分に充電されている（30%以上） |
    | 4 | 飛行エリアが確保されている（2m×2m以上、障害物なし） |
    | 5 | 周囲に人がいない |
-   | 6 | 緊急停止方法（`sf emergency` または送信機の緊急停止）を確認した |
+   | 6 | 緊急停止方法（送信機のスティックの押し込み、PC からは `sf emergency`）を確認した |
 
 4. 初回飛行は、想定外の挙動が起きやすい。安定して飛ぶと確認できるまでは、緊急停止をすぐに実行できる態勢で臨む。
 
@@ -1004,7 +1004,7 @@ This guide is also a first step toward eventually being able to write the entire
 
 ### Prerequisites
 
-This guide assumes you have already completed the "Fly the Real Drone" section of the top-level `README.md` — that is, you have flashed the stock firmware and flown it once with the transmitter. If you have not done that yet, finish it before continuing here.
+This guide assumes you have completed [First Flight](first-flight.md#english) and the [Setup Guide](../setup/README.md#english) — that is, you have flashed the stock firmware and flown it once with the transmitter. If you have not done that yet, finish it before continuing here.
 
 This guide covers the **L1 Topic API** of `firmware/vehicle` (the vehicle firmware — the primary firmware used both on real hardware and in SILS, short for Software In the Loop Simulation, a way to run the firmware itself on a PC): the `sf::api::` namespace, together with the swappable `IController` interface (a contract that says "implement these functions and the internals are up to you"). Writing the sensor-driver / hardware-initialization layer itself (HAL/BSP) is out of scope.
 
@@ -1491,7 +1491,7 @@ From here on, nonzero commands actually reach the motors. Follow these rules wit
 
 - **Always remove the propellers, or firmly restrain the craft, before trying this on real hardware.** Pitch and yaw are not yet under control (they're added in later chapters), and even roll uses an untuned value — the craft can behave erratically.
 - Always confirm in this order: **SILS -> real-hardware bench (props off, or the craft restrained)**. Never go straight to free flight.
-- Be ready to execute the emergency stop (`sf emergency`, or the transmitter's emergency stop — see `docs/guides/safety.md`) at any moment.
+- Be ready to execute the emergency stop (pressing the throttle stick in, or `sf emergency` from the PC — see `docs/guides/safety.md`) at any moment.
 
 ### Implementation (Roll Axis Only)
 
@@ -1742,7 +1742,7 @@ constexpr float kMaxYawTorqueNm       = 1.226e-3f;
 
 constexpr float kRollKp = 1.0e-3f,       kRollTi = 0.7f,  kRollTd = 0.002f;
 constexpr float kPitchKp = 1.426432e-3f, kPitchTi = 0.7f, kPitchTd = 0.025f;
-constexpr float kYawKp = 8.029796e-4f,   kYawTi = 0.8f,   kYawTd = 0.01f;
+constexpr float kYawKp = 8.029796e-4f,   kYawTi = 0.8f,   kYawTd = 0.0f;
 
 constexpr float kLandingDescentS = 3.0f;   // §11 で使う降下時間
 }  // namespace
@@ -1857,7 +1857,7 @@ void AppController::onModeChange(sf::FlightMode new_mode)
 |------|----|--------|--------|--------------|
 | Roll  | 1.0e-3 | 0.7 | 0.002 | ±5.2e-3 Nm |
 | Pitch | 1.426432e-3 | 0.7 | 0.025 | ±5.2e-3 Nm |
-| Yaw   | 8.029796e-4 | 0.8 | 0.01 | ±1.226e-3 Nm |
+| Yaw   | 8.029796e-4 | 0.8 | 0 | ±1.226e-3 Nm |
 
 These are values with real flight history on this craft (StampFly). That said, this guide's PID implementation (a naive clamped integral, an unfiltered derivative) discretizes things differently from the real `PidController` (bilinear/Tustin transform, conditional-integration anti-windup), so behavior will not match exactly. At a control period as fast as 400 Hz the practical difference is small, but if you want to chase it down precisely, look at the `pid.hpp` implementation.
 
@@ -1923,7 +1923,7 @@ Don't test this landing law by cutting the transmitter's power mid-flight during
    | 3 | Battery sufficiently charged (above 30%) |
    | 4 | Flight area secured (at least 2m x 2m, no obstacles) |
    | 5 | No people nearby |
-   | 6 | Emergency-stop method confirmed (`sf emergency`, or the transmitter's emergency stop) |
+   | 6 | Emergency-stop method confirmed (pressing the throttle stick in, or `sf emergency` from the PC) |
 
 4. A first flight is more likely to behave unexpectedly than usual. Until you've confirmed stable flight, stay ready to execute the emergency stop immediately.
 

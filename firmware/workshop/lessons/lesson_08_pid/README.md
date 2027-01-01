@@ -111,7 +111,6 @@ if (!ws::is_armed()) {
 | `ws::rc_roll/pitch/yaw()` | Stick inputs [-1, +1] |
 | `ws::rc_throttle()` | Throttle [0, 1] |
 | `ws::motor_mixer(T,R,P,Y)` | Apply control |
-| `ws::telemetry_send(name, val)` | Send telemetry |
 
 ## Steps / 手順
 1. `sf lesson switch 8`

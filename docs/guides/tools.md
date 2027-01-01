@@ -37,7 +37,7 @@ sf log viz
 
 ## ログ取得（sf log wifi）400Hzテレメトリ
 
-StampFlyのWiFi APに接続してWiFi UDPで400Hzテレメトリをキャプチャし、**StampFlyフライトログ
+StampFlyのWiFi AP（既定では切れている。[入れ方](../next_step.md#wifi)）に接続してWiFi UDPで400Hzテレメトリをキャプチャし、**StampFlyフライトログ
 v1一式**（`.sflog.zip`。信号ごとのCSVと`meta.json`/`schema.json`をzipにまとめたもの。以下
 「一式」）として保存します。USBシリアル経由の取得（旧`sf log capture`）は`vehicle_old`専用
 機能として廃止済みです。
@@ -183,8 +183,7 @@ sf cal plot logs/flight_20260908T121243.sflog.zip -o mag_xy.png
 - 正常: 原点中心の円
 - 要調整: オフセットまたは楕円
 
-その他のキャリブレーション（ジャイロ・加速度）は `sf cal gyro` / `sf cal accel`、一覧は
-`sf cal list` を使用してください。詳細は `tools/calibration/README.md` を参照。
+ジャイロは、電源を入れて床に置いている間に自動で校正されるので、コマンドは要りません。詳細は [sf cal](../commands/sf-cal.md) を参照。
 
 ---
 

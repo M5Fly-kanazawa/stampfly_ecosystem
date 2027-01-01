@@ -101,7 +101,6 @@ void loop_400Hz(float dt)
 | **LED** | `ws::led_color(r, g, b)` | LED 色設定 (0-255) |
 | **IMU** | `ws::gyro_x/y/z()` | 角速度 (rad/s) |
 | | `ws::accel_x/y/z()` | 加速度 (m/s^2) |
-| **Telemetry** | `ws::telemetry_send(name, value)` | テレメトリ送信 |
 | **Estimation** | `ws::estimated_roll/pitch/yaw()` | 推定姿勢角 (rad) |
 | | `ws::estimated_altitude()` | 推定高度 (m) |
 | **Utility** | `ws::millis()` | 起動後ミリ秒 |
@@ -136,7 +135,7 @@ M1(FR): CCW  M2(RR): CW  M3(RL): CCW  M4(FL): CW
 | | 01 | モータ制御 | `ws::motor_set_duty()` |
 | | 02 | コントローラ入力 | `ws::rc_*()` |
 | | 03 | LED 表示 | `ws::led_color()` |
-| | 04 | IMU センサ | `ws::gyro_*()`, `ws::telemetry_send()` |
+| | 04 | IMU センサ | `ws::gyro_*()` |
 | Day 2 | 05 | 角速度 P 制御 | `ws::motor_mixer()` |
 | | 06 | PID 制御 | I 項/D 項追加 |
 | | 07 | テレメトリ活用 | `sf log wifi`, `sf log viz` |

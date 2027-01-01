@@ -101,7 +101,6 @@ sf test --filter Failsafe  # 名前が合うものだけ実行（正規表現）
 ```bash
 # キャプチャ
 sf log wifi -d 30          # WiFiで30秒キャプチャ
-sf log capture -d 60       # USBシリアルで60秒キャプチャ
 
 # 解析
 sf log list                # ログファイル一覧
@@ -123,7 +122,6 @@ sf sim headless -d 30      # 30秒ヘッドレス実行
 
 ```bash
 sf cal list                # キャリブレーション一覧
-sf cal gyro                # ジャイロキャリブレーション
 sf cal mag start           # 磁気キャリブレーション開始
 sf cal mag save            # 磁気キャリブレーション保存
 sf cal plot                # 磁気XYプロット
@@ -248,7 +246,6 @@ sf test --filter Failsafe  # Run only the tests whose name matches (regular expr
 ```bash
 # Capture
 sf log wifi -d 30          # Capture 30s via WiFi
-sf log capture -d 60       # Capture 60s via USB serial
 
 # Analysis
 sf log list                # List log files
@@ -270,7 +267,6 @@ sf sim headless -d 30      # 30s headless run
 
 ```bash
 sf cal list                # List calibration types
-sf cal gyro                # Gyro calibration
 sf cal mag start           # Start mag calibration
 sf cal mag save            # Save mag calibration
 sf cal plot                # Plot mag XY

@@ -24,7 +24,7 @@ pip install numpy matplotlib
 ### 使い方
 
 ```bash
-python plot_mag_xy.py sensor.bin
+python plot_mag_xy.py logs/flight.sflog.zip
 ```
 
 ### 判定基準
@@ -65,7 +65,7 @@ calibration/
 ## Usage
 
 ```bash
-python plot_mag_xy.py sensor.bin
+python plot_mag_xy.py logs/flight.sflog.zip
 ```
 
 ## Validation

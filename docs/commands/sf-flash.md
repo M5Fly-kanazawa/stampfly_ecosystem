@@ -36,7 +36,7 @@ sf flash vehicle
 sf flash vehicle -m
 
 # ポートを指定
-sf flash vehicle -p /dev/ttyUSB0
+sf flash vehicle -p /dev/ttyACM0
 
 # controllerに書き込み
 sf flash controller

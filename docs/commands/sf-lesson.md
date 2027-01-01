@@ -112,7 +112,7 @@ sf lesson info sci2026:3
 ```bash
 sf lesson switch 1
 sf lesson build
-sf lesson flash -m
+sf lesson flash
 ```
 
 **必ずプロペラを外した状態で行う**こと。ARM すると `user_code.cpp`
@@ -236,7 +236,7 @@ From an already set-up environment, the shortest path to spinning one motor:
 ```bash
 sf lesson switch 1
 sf lesson build
-sf lesson flash -m
+sf lesson flash
 ```
 
 **Always remove the propellers first.** Arming spins the motors at the duty

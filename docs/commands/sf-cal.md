@@ -8,6 +8,8 @@
 
 ## 2. サブコマンド
 
+> **注意:** 今の機体ファームウェアでは、`gyro`、`accel`、`level` は働きません。コマンドは成功したように表示しますが、機体側に受ける処理がありません。ジャイロは、電源を入れて床に置いている間に自動で校正されます。使えるのは `mag` と `plot` です。
+
 | サブコマンド | 説明 |
 |-------------|------|
 | `list` | 利用可能なキャリブレーション一覧 |
@@ -32,7 +34,7 @@ sf cal list
 
 ```bash
 sf cal gyro                 # 自動検出ポートを使用
-sf cal gyro -p /dev/ttyUSB0 # ポート指定
+sf cal gyro -p /dev/ttyACM0 # ポート指定
 ```
 
 ### 手順
@@ -116,12 +118,12 @@ sf cal status
 
 ## 9. sf cal plot
 
-バイナリログから磁気データをプロットし、キャリブレーションを検証します。
+フライトログから磁気データをプロットし、キャリブレーションを検証します。
 
 ```bash
 sf cal plot                  # 最新ログをプロット
-sf cal plot sensor.bin       # 指定ファイルをプロット
-sf cal plot sensor.bin -o mag.png  # 画像保存
+sf cal plot logs/flight.sflog.zip  # 指定ファイルをプロット
+sf cal plot logs/flight.sflog.zip -o mag.png  # 画像保存
 ```
 
 ### 出力
@@ -139,6 +141,8 @@ sf cal plot sensor.bin -o mag.png  # 画像保存
 Run sensor calibration via serial connection to StampFly.
 
 ## 2. Subcommands
+
+> **Note:** With the current vehicle firmware `gyro`, `accel` and `level` have no effect. They report success, but the vehicle has no such command. The gyro is calibrated automatically while the vehicle rests on the floor after power-on. `mag` and `plot` work.
 
 | Subcommand | Description |
 |------------|-------------|
@@ -184,12 +188,12 @@ sf cal mag save
 
 ## 4. sf cal plot
 
-Plot magnetometer data from binary log to verify calibration.
+Plot magnetometer data from a flight log to verify calibration.
 
 ```bash
 sf cal plot                  # Plot latest log
-sf cal plot sensor.bin       # Plot specific file
-sf cal plot sensor.bin -o mag.png  # Save image
+sf cal plot logs/flight.sflog.zip  # Plot specific file
+sf cal plot logs/flight.sflog.zip -o mag.png  # Save image
 ```
 
 ### Output

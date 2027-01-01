@@ -35,7 +35,7 @@ JSON レコードを並べたテキスト形式）は、一式から必要なと
 ## 3. sf log wifi
 
 WiFi 経由（UDP）でフルレートのテレメトリを取得し、一式として保存します。
-StampFly の電源を入れて WiFi AP に接続するだけでよく、USB での事前設定は不要です。
+機体の WiFi は既定では切れているので、最初に一度だけ USB で WiFi を入れます（[手順](../next_step.md#wifi)）。その後は、StampFly の電源を入れて WiFi AP に接続するだけです。
 
 ```bash
 sf log wifi -d 30
@@ -330,7 +330,7 @@ sf log viz logs/flight_20260911T121243.sflog.zip -i
 
 | オプション | 説明 | 既定値 |
 |-----------|------|-------|
-| `--mode` | パネル群（`all`/`attitude`/`sensors`/`position`/`eskf`） | `all` |
+| `--mode` | パネル群（`all`/`attitude`/`sensors`/`position`/`eskf`/`flip`） | `all` |
 | `--cols` | 一覧の列数（1〜4）。パネルを格子に並べ、時間軸は全パネルで共有 | 3 |
 | `--save FILE` | 画面表示せずファイルへ保存（`-i` 併用時は PNG ではなくダッシュボード HTML） | - |
 | `--time-range START END` | プロットする時間範囲（最初のサンプルからの秒数） | 全範囲 |
@@ -564,8 +564,9 @@ newest bundle in `logs/` when none is given. A bundle name's extension may be om
 
 ## 3. sf log wifi
 
-Captures full-rate telemetry over WiFi (UDP) and saves it as a bundle. Just power
-on StampFly and connect to its WiFi AP — no USB setup step is needed beforehand.
+Captures full-rate telemetry over WiFi (UDP) and saves it as a bundle. The
+vehicle's WiFi is off by default: switch it on once over USB ([steps](../next_step.md#wifi-en)).
+After that, just power on StampFly and connect to its WiFi AP.
 
 ```bash
 sf log wifi -d 30
@@ -859,7 +860,7 @@ See `docs/guides/flight-log-viz.md` for the panel list and what each mode shows.
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `--mode` | Panel group (`all`/`attitude`/`sensors`/`position`/`eskf`) | `all` |
+| `--mode` | Panel group (`all`/`attitude`/`sensors`/`position`/`eskf`/`flip`) | `all` |
 | `--cols` | Number of panel columns in the overview grid (1-4); all panels share the time axis | 3 |
 | `--save FILE` | Save instead of opening a window (with `-i`: dashboard HTML instead of PNG) | - |
 | `--time-range START END` | Time range to plot (seconds from the first sample) | Full range |

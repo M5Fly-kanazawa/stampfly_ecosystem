@@ -110,7 +110,7 @@ ESP-NOW との共存品質を決めるのはデータ量ではなく **sendto() 
 
 ## 5. 関連ファイル
 
-> **注記:** 本設計は当初の旧 `firmware/vehicle`（現 `firmware/vehicle_old`、凍結・新規開発なし）で確立された。ファームウェア昇格リファクタ（`vehicle_new` → `vehicle`）後は、電文互換の「Data Stream」として `firmware/vehicle/components/sf_telemetry/` 配下に再実装されており、`sf log wifi` / `sf log viz` は無改造で動作する。
+> **注記:** 本設計は当初の旧 `firmware/vehicle`（後に `firmware/vehicle_old` と改名し、2026-09-13 に削除）で確立された。ファームウェア昇格リファクタ（`vehicle_new` → `vehicle`）後は、電文互換の「Data Stream」として `firmware/vehicle/components/sf_telemetry/` 配下に再実装されており、`sf log wifi` / `sf log viz` は無改造で動作する。
 
 | ファイル | 役割 |
 |---------|------|

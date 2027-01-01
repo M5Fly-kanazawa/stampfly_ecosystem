@@ -27,7 +27,7 @@ sf monitor [options]
 sf monitor
 
 # ポートを指定
-sf monitor -p /dev/ttyUSB0
+sf monitor -p /dev/ttyACM0
 
 # ボーレートを指定
 sf monitor -b 921600
@@ -51,12 +51,10 @@ sf monitor -b 921600
 | `help` | コマンド一覧 |
 | `status` | システム状態 |
 | `sensor` | センサデータ表示 |
-| `calib gyro` | ジャイロキャリブレーション |
 | `magcal start` | 磁気キャリブレーション開始 |
 | `motor test` | モーターテスト |
-| `gain` | PIDゲイン設定 |
-| `trim` | トリム調整 |
-| `fftmode on` | FFTモード有効化 |
+| `param list` | 設定値の一覧（PID ゲイン、トリムなど）。変更は `param set <名前> <値>`、保存は `param save` |
+| `wifi` | WiFi の設定を表示、変更 |
 
 ---
 
@@ -87,7 +85,7 @@ sf monitor [options]
 sf monitor
 
 # Specify port
-sf monitor -p /dev/ttyUSB0
+sf monitor -p /dev/ttyACM0
 ```
 
 ## 4. Monitor Controls
@@ -107,6 +105,5 @@ Commands available in monitor:
 | `help` | List commands |
 | `status` | System status |
 | `sensor` | Show sensor data |
-| `calib gyro` | Gyro calibration |
 | `magcal start` | Start mag calibration |
 | `motor test` | Motor test |

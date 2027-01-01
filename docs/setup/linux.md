@@ -8,9 +8,9 @@ Linux（Ubuntu/Debian）でのStampFly開発環境セットアップ手順です
 このエコシステム専用のPython 3.12とESP-IDF v5.5.2が `~/.stampfly` 配下に自己完結導入され、
 このPCに既にあるPythonやESP-IDFには一切依存しません。
 
-### 方法A: GUI インストーラ（推奨・ターミナル不要）
+### 方法A: GUI インストーラ（ターミナル不要。動作の安定性は確認中）
 
-ターミナル操作に不慣れな場合は、GUI 版「StampFly Setup」がおすすめです。
+ターミナル操作に不慣れな場合は、GUI 版「StampFly Setup」もあります。
 
 - Linux 用の実行ファイル（拡張子なし）をダウンロードし、実行権限を付与して起動するだけ
 - 5画面のウィザードでインストール先やオプションを選択
@@ -18,7 +18,7 @@ Linux（Ubuntu/Debian）でのStampFly開発環境セットアップ手順です
 
 詳細手順は **[GUI インストーラガイド](../guides/gui-installer.md)** を参照してください。
 
-### 方法B: CLI（このガイドの手順）
+### 方法B: CLI（推奨。このガイドの手順）
 
 ターミナル操作に抵抗がなければ、以下の手順で依存パッケージのインストールから進めることも
 できます。
@@ -132,16 +132,16 @@ sudo udevadm trigger
 
 ## 7. 開発環境の有効化と動作確認
 
-開発環境をセットアップします。
-
-```bash
-source setup_env.sh
-```
-
-プロジェクトディレクトリに移動し、環境診断とシリアルポートの確認を行います。
+プロジェクトディレクトリに移動し、開発環境を有効にします。
 
 ```bash
 cd path/to/stampfly_ecosystem
+source setup_env.sh
+```
+
+環境診断とシリアルポートの確認を行います。
+
+```bash
 sf doctor
 ls /dev/ttyUSB* /dev/ttyACM*
 ```
@@ -182,7 +182,7 @@ dmesg | tail -20
 権限を確認します。
 
 ```bash
-ls -la /dev/ttyUSB0
+ls -la /dev/ttyACM0
 ```
 
 ### Python関連エラー
@@ -204,7 +204,7 @@ default install self-contains a private Python 3.12 and ESP-IDF v5.5.2 for this
 ecosystem alone under `~/.stampfly`, independent of any Python or ESP-IDF already on
 this machine.
 
-### Method A: GUI Installer (Recommended — No Terminal Needed)
+### Method A: GUI Installer (no terminal needed; stability not yet confirmed)
 
 If you're not comfortable with the terminal, the GUI version "StampFly Setup" is the easier
 path.
@@ -216,7 +216,7 @@ path.
 
 See the **[GUI Installer Guide](../guides/gui-installer.md)** for details.
 
-### Method B: CLI (This Guide's Steps)
+### Method B: CLI (recommended; this guide's steps)
 
 If you're comfortable with the terminal, you can also start from installing the dependency
 packages below.
@@ -332,16 +332,16 @@ sudo udevadm trigger
 
 ## 7. Activate and Verify
 
-Activate the development environment.
-
-```bash
-source setup_env.sh
-```
-
-Navigate to the project and run diagnostics and a serial port check.
+Navigate to the project and activate the development environment.
 
 ```bash
 cd path/to/stampfly_ecosystem
+source setup_env.sh
+```
+
+Run diagnostics and a serial port check.
+
+```bash
 sf doctor
 ls /dev/ttyUSB* /dev/ttyACM*
 ```
@@ -382,7 +382,7 @@ dmesg | tail -20
 Check permissions.
 
 ```bash
-ls -la /dev/ttyUSB0
+ls -la /dev/ttyACM0
 ```
 
 ### Python-related Errors

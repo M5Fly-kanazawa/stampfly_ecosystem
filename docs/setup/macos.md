@@ -8,10 +8,10 @@ macOSでのStampFly開発環境セットアップ手順です。既定のイン�
 このエコシステム専用のPython 3.12とESP-IDF v5.5.2が `~/.stampfly` 配下に
 自己完結導入され、Macに既にあるPythonやESP-IDFには一切依存しません。
 
-### 方法A: GUI インストーラ（推奨・ターミナル不要）
+### 方法A: GUI インストーラ（ターミナル不要。動作の安定性は確認中）
 
 ターミナル操作に不慣れな場合は、ダブルクリックだけで導入できる GUI 版
-「StampFly Setup」がおすすめです。
+「StampFly Setup」もあります。
 
 - macOS 用の `.zip`（Apple Silicon / Intel を選択）をダウンロードして展開・起動するだけ
 - 5画面のウィザードでインストール先やオプションを選択
@@ -21,7 +21,7 @@ macOSでのStampFly開発環境セットアップ手順です。既定のイン�
 
 詳細手順は **[GUI インストーラガイド](../guides/gui-installer.md)** を参照してください。
 
-### 方法B: CLI（このガイドの手順）
+### 方法B: CLI（推奨。このガイドの手順）
 
 ターミナル操作に抵抗がなければ、以下の手順で Xcode Command Line Tools のインストールから
 進めることもできます。
@@ -107,7 +107,7 @@ cd esp-idf
 
 ## 7. シリアルポートドライバ
 
-M5Stack製品（CH9102F）のドライバは通常不要です。認識しない場合は、USBデバイスが
+ドライバは要りません。認識しない場合は、USBデバイスが
 見えているか確認してください。
 
 ```bash
@@ -116,16 +116,16 @@ ls /dev/tty.usb*
 
 ## 8. 開発環境の有効化と動作確認
 
-開発環境をセットアップします。
-
-```bash
-source setup_env.sh
-```
-
-プロジェクトディレクトリに移動し、環境診断とバージョン確認を行います。
+プロジェクトディレクトリに移動し、開発環境を有効にします。
 
 ```bash
 cd path/to/stampfly_ecosystem
+source setup_env.sh
+```
+
+環境診断とバージョン確認を行います。
+
+```bash
 sf doctor
 sf version
 ```
@@ -177,7 +177,7 @@ Setup instructions for StampFly development environment on macOS. The default in
 self-contains a private Python 3.12 and ESP-IDF v5.5.2 for this ecosystem alone under
 `~/.stampfly`, independent of any Python or ESP-IDF already on your Mac.
 
-### Method A: GUI Installer (Recommended — No Terminal Needed)
+### Method A: GUI Installer (no terminal needed; stability not yet confirmed)
 
 If you're not comfortable with the terminal, the GUI version "StampFly Setup" lets you install
 with just a few clicks.
@@ -190,7 +190,7 @@ with just a few clicks.
 
 See the **[GUI Installer Guide](../guides/gui-installer.md)** for details.
 
-### Method B: CLI (This Guide's Steps)
+### Method B: CLI (recommended; this guide's steps)
 
 If you're comfortable with the terminal, you can also start from installing the Xcode Command
 Line Tools below.
@@ -276,7 +276,7 @@ to the repository folder and run the installer with `--use-existing-idf` (or
 
 ## 7. Serial Port Driver
 
-Driver for M5Stack products (CH9102F) is usually not needed. If not recognized:
+No driver is needed. If the device is not recognised:
 
 ```bash
 ls /dev/tty.usb*
@@ -285,8 +285,8 @@ ls /dev/tty.usb*
 ## 8. Activate and Verify
 
 ```bash
-source setup_env.sh
 cd path/to/stampfly_ecosystem
+source setup_env.sh
 sf doctor
 sf version
 ```

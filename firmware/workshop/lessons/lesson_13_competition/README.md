@@ -74,13 +74,9 @@ Stick Input ──> [Scale] ──> Target Rate ──>(+)──> Error ──> 
 
 ### Use Telemetry / テレメトリを活用する
 
-```cpp
-ws::telemetry_send("roll_error", roll_error);
-ws::telemetry_send("roll_out", roll_output);
-```
-
 ```bash
-sf log wifi     # View real-time telemetry / リアルタイムテレメトリ確認
+sf log wifi     # Record a flight at 400 Hz / 飛行を 400 Hz で記録
+sf log viz      # Show the graphs / グラフを表示
 ```
 
 ### D-Term Filtering / D項フィルタリング

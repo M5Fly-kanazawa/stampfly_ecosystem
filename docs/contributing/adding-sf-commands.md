@@ -8,7 +8,9 @@
 
 ## 2. クイックスタート
 
-### スキャフォールディングツールを使用（推奨）
+### スキャフォールディングツールを使う（未実装）
+
+> **注意:** `sf dev` コマンドは、まだ実装されていません。今は下の「手動で追加」の手順を使ってください。
 
 ```bash
 # 新しいコマンドを生成
@@ -411,7 +413,9 @@ This document explains the procedures and rules for adding new commands to the S
 
 ## 2. Quick Start
 
-### Using Scaffolding Tool (Recommended)
+### Using the scaffolding tool (not implemented)
+
+> **Note:** The `sf dev` command is not implemented yet. Use the manual steps below for now.
 
 ```bash
 # Generate a new command

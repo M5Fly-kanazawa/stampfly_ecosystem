@@ -2,18 +2,15 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-## 1. 環境セットアップ
+## 1. 最初に見るもの
 
-| 問題 | 原因 | 解決策 |
-|------|------|--------|
-| Jupyter が起動しない | jupyter 未インストール | `pip install jupyter` を実行 |
-| ウィジェットが表示されない | ipywidgets の設定 | `jupyter nbextension enable --py widgetsnbextension` |
+書き込み、組み合わせ（ペアリング）、最初の飛行でつまずいたときは、先に[はじめて飛ばす](first-flight.md)の「うまくいかないとき」を見てください。
 
 ## 2. WiFi 接続
 
 | 問題 | 原因 | 解決策 |
 |------|------|--------|
-| StampFly の WiFi が見つからない | 電源が入っていない | バッテリーを確認、電源を入れ直す |
+| StampFly の WiFi が見つからない | 機体の WiFi は既定では切れている | USB でつないで一度だけ WiFi を入れる（[手順](../next_step.md#wifi)）。入れた後は、電池と電源を確かめる |
 | 接続しても通信できない | IP アドレスが違う | `192.168.10.1` を確認 |
 | 接続が不安定 | 距離が遠い | StampFly に近づく（1m以内推奨）|
 | タイムアウトエラー | ファームウェアが応答しない | StampFly を再起動 |
@@ -22,30 +19,21 @@
 
 | 問題 | 原因 | 解決策 |
 |------|------|--------|
-| モーターが回らない | バッテリー切れ | バッテリーを充電 |
-| 離陸しない | キャリブレーション未実施 | `sf cal gyro` を実行 |
-| ドリフトする | 磁気キャリブレーション未実施 | `sf cal mag` を実行 |
-| 急に落ちる | バッテリー電圧低下 | バッテリーを交換・充電 |
+| モータが回らない、離陸しない（低い音が 1 回鳴る） | USB から電気が来ている、電池が少ない（3.3 V 未満）、起動後の準備が終わっていない | USB を抜き、電池を確かめ、水平な床に置いて「ピッピッピッ」と鳴るまで待つ。理由は `sf monitor` の `status` で見られる |
+| 位置保持なのに流れていく | 床に模様がない、暗い、画面が `-Pos HOLD-` でない | 模様のある明るい床で飛ばす。画面の表示を確かめる |
+| どのモードでも一方向に流れる | 送信機のスティックの中央がずれている | 送信機のメニューの Calibration を行う（[送信機の使い方](controller.md)） |
+| 急に落ちる | 電池の電圧低下、飛行中にモードを切り替えた | 電池を充電・交換する。モードは着陸してから切り替える |
+| 水色に点滅する | 電池が少ない（3.4 V 以下） | 着陸して充電する |
 | 振動する | PID ゲインが高すぎる | ゲインを下げる |
 
-## 4. ノートブック実行
+## 4. シミュレータ関連
 
 | 問題 | 原因 | 解決策 |
 |------|------|--------|
-| プロットが表示されない | バックエンドの設定 | `%matplotlib inline` をセルの先頭に追加 |
-| sympy の数式が表示されない | LaTeX 未設定 | `from IPython.display import Math` を使用 |
-| カーネルが落ちる | メモリ不足 | 大きなデータセットを分割して処理 |
-| グラフが文字化け | フォント設定 | `plt.rcParams['font.family'] = 'sans-serif'` |
+| VPython が起動しない | vpython が入っていない | `sf setup sim` |
+| 送信機が認識されない | USB HID モードになっていない | 送信機の画面に `= USB HID MODE =` と出ているか確かめ、USB を差し直す |
 
-## 5. シミュレータ関連
-
-| 問題 | 原因 | 解決策 |
-|------|------|--------|
-| シミュレータに自動フォールバック | WiFi 未接続 | 意図的ならそのまま使用可 |
-| VPython が起動しない | vpython 未インストール | `pip install vpython` |
-| シミュレーションが遅い | データ点数が多い | dt を大きくする |
-
-## 6. グラフ表示（matplotlib）
+## 5. グラフ表示（matplotlib）
 
 | 症状 | 原因 | 解決策 |
 |------|------|--------|
@@ -68,7 +56,7 @@
 | バックエンドを自分で固定したいとき | 環境変数 `MPLBACKEND` で明示指定する（例: `MPLBACKEND=agg`）|
 | そもそもウィンドウ不要で保存だけでよいとき | `--save <ファイル名>`（`sf log viz`）や `--plot-output <ファイル名>`（`sf sysid fit/noise`）を付けて実行する |
 
-## 7. 環境（専用環境）
+## 6. 環境（専用環境）
 
 2026-09 以降の新規インストールは、参加者の PC にある Python や ESP-IDF に依存しない
 **専用環境**（`SF_HOME` 配下に自己完結した Python 3.12 + ESP-IDF v5.5.2 一式。
@@ -87,18 +75,15 @@ Windows は `C:\StampFly`、macOS/Linux は `~/.stampfly`）を既定で使い�
 
 <a id="english"></a>
 
-## 1. Environment Setup
+## 1. Look here first
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| Jupyter won't start | jupyter not installed | Run `pip install jupyter` |
-| Widgets not displayed | ipywidgets setup | Run `jupyter nbextension enable --py widgetsnbextension` |
+If you are stuck at flashing, pairing or the first flight, see "When it does not work" in [First Flight](first-flight.md#english) first.
 
 ## 2. WiFi Connection
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| Cannot find StampFly WiFi | Not powered on | Check battery, restart |
+| Cannot find StampFly WiFi | The drone's WiFi is off by default | Connect by USB and switch it on once ([steps](../next_step.md#wifi-en)). After that, check the battery and the power |
 | Connected but no communication | Wrong IP | Verify `192.168.10.1` |
 | Unstable connection | Too far | Move closer (within 1m) |
 
@@ -106,26 +91,18 @@ Windows は `C:\StampFly`、macOS/Linux は `~/.stampfly`）を既定で使い�
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| Motors don't spin | Dead battery | Charge battery |
-| Won't take off | Not calibrated | Run `sf cal gyro` |
-| Drifts | Mag cal needed | Run `sf cal mag` |
+| The motors do not start, no take-off (one low sound) | Power from USB, a low battery (below 3.3 V), or the start-up is not finished | Unplug the USB cable, check the battery, put the drone on a level floor and wait for the three beeps. `status` in `sf monitor` shows the reason |
+| Drifts away in position hold | A plain floor, a dark room, or the screen does not show `-Pos HOLD-` | Fly over a bright floor with a pattern. Check the screen |
+| Drifts one way in every mode | The centre of the transmitter's sticks is off | Run Calibration in the transmitter's menu ([Controller Guide](controller.md#english)) |
 
-## 4. Notebook Execution
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| No plots | Backend config | Add `%matplotlib inline` |
-| Kernel crashes | Out of memory | Process data in chunks |
-
-## 5. Simulator
+## 4. Simulator
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| Automatic fallback to the simulator | WiFi not connected | Fine to keep using it if intended |
-| VPython does not start | vpython not installed | `pip install vpython` |
-| Simulation is slow | Too many data points | Increase dt |
+| VPython does not start | vpython not installed | `sf setup sim` |
+| The transmitter is not recognised | It is not in USB HID mode | Check that its screen shows `= USB HID MODE =`, then reconnect the USB cable |
 
-## 6. Plot Window (matplotlib)
+## 5. Plot Window (matplotlib)
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
@@ -148,7 +125,7 @@ Windows は `C:\StampFly`、macOS/Linux は `~/.stampfly`）を既定で使い�
 | To pin the backend yourself | Set the `MPLBACKEND` environment variable (e.g. `MPLBACKEND=agg`) |
 | When a window is not needed at all | Pass `--save <file>` (`sf log viz`) or `--plot-output <file>` (`sf sysid fit/noise`) |
 
-## 7. Environment (Dedicated)
+## 6. Environment (Dedicated)
 
 New installs since 2026-09 default to a **dedicated environment**: a self-contained
 Python 3.12 + ESP-IDF v5.5.2 under `SF_HOME` (Windows: `C:\StampFly`; macOS/Linux:

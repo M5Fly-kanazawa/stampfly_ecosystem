@@ -33,7 +33,9 @@ param save
 | パスワード（既定） | `stampfly` |
 | 機体アドレス | `192.168.10.1`（既定） |
 
-**API 経由の飛行は POS_HOLD モード必須です。** 送信機の飛行モードスイッチを POS_HOLD に設定してください。
+機体の WiFi は既定では切れています。最初に一度だけ入れます（[手順](../next_step.md#wifi)）。
+
+**離陸のブロックを使うと、機体は位置保持（POS_HOLD）で飛びます。** 送信機でモードを選ぶ必要はありませんが、いつでも止められるように、送信機の電源を入れて手元に置いてください。
 
 ### インターネット
 
@@ -122,8 +124,11 @@ param save
 | Password (default) | `stampfly` |
 | Vehicle address | `192.168.10.1` (default) |
 
-**Flight via the API requires POS_HOLD mode.** Set the transmitter's flight mode
-switch to POS_HOLD before flying.
+The vehicle's WiFi is off by default. Switch it on once ([steps](../next_step.md#wifi-en)).
+
+**The take-off block makes the vehicle fly in position hold (POS_HOLD).** You do not need to
+choose the mode on the transmitter, but keep the transmitter on and at hand so that you can stop
+the vehicle at any time.
 
 ### Internet
 

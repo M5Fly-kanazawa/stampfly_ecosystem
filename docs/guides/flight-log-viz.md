@@ -14,7 +14,7 @@ StampFly のフライトログを取得し、`sf log viz` で可視化する手�
 ### 前提条件
 
 - 開発環境がセットアップ済み（`source setup_env.sh`）
-- StampFly が WiFi モードで起動している
+- 機体の WiFi を入れてある（既定では切れている。[一度だけの設定](../next_step.md#wifi)）
 - Python 3.x と必要なライブラリ（numpy, pandas, matplotlib）がインストール済み
 
 ## 2. ログ取得
@@ -166,7 +166,7 @@ matplotlib の GUI バックエンド（Tk/Qt 等の画面描画の仕組み）�
 sf log wifi -i 192.168.10.1
 ```
 
-StampFly の AP（SSID: `StampFly_XXXX`）に接続されているか確認し、IP アドレスを明示的に指定
+StampFly の AP（SSID: `StampFly-XXYY`）に接続されているか確認し、IP アドレスを明示的に指定
 します。
 
 ### 一式が壊れている／空
@@ -218,7 +218,7 @@ subcommand reference.
 
 ## 2. Log Capture
 
-Connect to StampFly's WiFi AP and run:
+The vehicle's WiFi is off by default; switch it on once ([steps](../next_step.md#wifi-en)). Then connect to StampFly's WiFi AP and run:
 
 ```bash
 sf log wifi -d 30
@@ -352,7 +352,7 @@ Interactive mode (`-i`, Plotly) opens in a browser and is unaffected by this fal
 sf log wifi -i 192.168.10.1
 ```
 
-Check that you are connected to StampFly's AP (SSID: `StampFly_XXXX`), and specify the IP address
+Check that you are connected to StampFly's AP (SSID: `StampFly-XXYY`), and specify the IP address
 explicitly.
 
 ### Bundle is broken or empty

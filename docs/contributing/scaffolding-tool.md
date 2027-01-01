@@ -4,6 +4,8 @@
 
 ## 1. 概要
 
+> **状態:** 設計のみ。`sf dev` コマンドは、まだ実装されていません（2027-01-01 に確認）。
+
 `sf dev new-command` は、新しいコマンドを追加するためのスキャフォールディング（雛形生成）ツールです。
 定型コードを自動生成し、開発者が本質的なロジック実装に集中できるようにします。
 
@@ -416,6 +418,8 @@ def run_{{ sub }}(args: argparse.Namespace) -> int:
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Status:** Design only. The `sf dev` command is not implemented yet (checked 2027-01-01).
 
 `sf dev new-command` is a scaffolding tool for adding new commands.
 It auto-generates boilerplate code so developers can focus on implementing core logic.

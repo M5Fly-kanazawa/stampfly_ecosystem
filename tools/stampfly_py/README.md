@@ -32,6 +32,7 @@ StampFly の `vehicle` ファームは **DJI Tello SDK プロトコル**のコ�
 ```bash
 pip install djitellopy
 # 機体を起動・静置 → Ready 音（静止校正）→ 送信機を中立で ON のまま（安全パイロット）
+# 機体の WiFi は既定では切れている。一度だけ入れる（docs/next_step.md の「WiFi を使う準備」）
 # 機体の WiFi AP（SSID: StampFly-XXXX）に PC を接続（PC は 192.168.10.x を取得）
 python3 example_djitellopy.py
 ```
@@ -112,7 +113,8 @@ as-is**. There is no camera, so video is the one unsupported feature; everything
 ```bash
 pip install djitellopy
 # Power on, place still, wait for the ready chime. Keep the paired RC ON, sticks
-# neutral (it is the safety pilot). Join the vehicle's WiFi AP (StampFly-XXXX).
+# neutral (it is the safety pilot). The vehicle's WiFi is off by default: switch it
+# on once ("Getting ready to use WiFi" in docs/next_step.md). Join the vehicle's WiFi AP (StampFly-XXXX).
 python3 example_djitellopy.py
 ```
 

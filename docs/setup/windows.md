@@ -8,10 +8,10 @@ WindowsでのStampFly開発環境セットアップ手順です。`install.bat` 
 このエコシステム専用の Python 3.12・ESP-IDF v5.5.2・sf CLI が自動的にインストール
 されます。参加者のPCに既にあるPythonやESP-IDFには一切依存しません。
 
-### 方法A: GUI インストーラ（推奨・ターミナル不要）
+### 方法A: GUI インストーラ（ターミナル不要。動作の安定性は確認中）
 
 ターミナル（CMD）操作に不慣れな場合は、ダブルクリックだけで導入できる GUI 版
-「StampFly Setup」がおすすめです。
+「StampFly Setup」もあります。
 
 - Windows 用の実行ファイル（`.exe`）をダウンロードして起動するだけ
 - 5画面のウィザードでインストール先やオプションを選択
@@ -19,7 +19,7 @@ WindowsでのStampFly開発環境セットアップ手順です。`install.bat` 
 
 詳細手順は **[GUI インストーラガイド](../guides/gui-installer.md)** を参照してください。
 
-### 方法B: CLI（このガイドの手順）
+### 方法B: CLI（推奨。このガイドの手順）
 
 ターミナル操作に抵抗がなければ、以下の手順で `install.bat` を直接実行することもできます。
 
@@ -99,8 +99,7 @@ setup_env.bat
 
 ## 5. USBシリアルドライバ
 
-CH9102F（M5Stack製品）用ドライバをインストール:
-- https://docs.m5stack.com/en/download
+**ドライバは要りません。** StampFly の機体も送信機も、マイコン（ESP32-S3）の USB に直接つながります。つなぐと、デバイスマネージャーの「ポート (COM と LPT)」に出ます。
 
 ## 6. 動作確認
 
@@ -137,7 +136,7 @@ Windows 固有ではない問題（`curl.exe`/`tar.exe` が見つからない、
 
 ### シリアルポートが認識されない
 
-CH9102F ドライバがインストールされているか確認してください。デバイスマネージャーの「ポート (COM & LPT)」にデバイスが表示されれば OK です。
+データ通信用の USB-C ケーブルを使っているか、別の差し込み口ではどうかを確かめてください。デバイスマネージャーの「ポート (COM と LPT)」にデバイスが表示されれば OK です。
 
 ---
 
@@ -150,7 +149,7 @@ Setup instructions for StampFly development environment on Windows. Just run
 CLI for this ecosystem alone. It does not depend on any Python or ESP-IDF already on
 your machine.
 
-### Method A: GUI Installer (Recommended — No Terminal Needed)
+### Method A: GUI Installer (no terminal needed; stability not yet confirmed)
 
 If you're not comfortable with the terminal (CMD), the GUI version "StampFly Setup" lets you
 install with just a few clicks.
@@ -162,7 +161,7 @@ install with just a few clicks.
 
 See the **[GUI Installer Guide](../guides/gui-installer.md)** for details.
 
-### Method B: CLI (This Guide's Steps)
+### Method B: CLI (recommended; this guide's steps)
 
 If you're comfortable with the terminal, you can also run `install.bat` directly by following
 the steps below.
@@ -244,8 +243,7 @@ setup_env.bat
 
 ## 5. USB Serial Driver
 
-Install CH9102F (M5Stack products) driver:
-- https://docs.m5stack.com/en/download
+**No driver is needed.** Both the StampFly and the transmitter connect directly to the USB of their microcontroller (ESP32-S3). Once connected, they appear under "Ports (COM & LPT)" in Device Manager.
 
 ## 6. Verify Installation
 
@@ -281,4 +279,4 @@ If Python cannot be found in legacy mode, see "Legacy Mode" above.
 
 ### Serial Port Not Recognized
 
-Verify the CH9102F driver is installed. The device should appear under "Ports (COM & LPT)" in Device Manager.
+Check that you use a USB-C data cable, and try another USB socket. The device should appear under "Ports (COM & LPT)" in Device Manager.
