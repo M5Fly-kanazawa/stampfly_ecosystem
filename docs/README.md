@@ -4,6 +4,10 @@
 
 ## 1. 概要
 
+### はじめての人は
+
+絵つきの手順書 **[はじめて飛ばす](guides/first-flight.md)** を、上から順に進めてください。開発環境の導入（[Windows](setup/README.md#windows)、[macOS](setup/README.md#macos)、[Ubuntu](setup/README.md#ubuntu)）、書き込み、組み合わせ、飛行の順に、1 本の道筋になっています。
+
 ### このディレクトリについて
 
 `docs/` は人間が読むための文書と、公開サイト（GitHub Pages の `/docs/` 配下）のソースを置く場所である。
@@ -18,8 +22,8 @@
 
 | したいこと | 読むもの |
 |---|---|
-| 開発環境を入れる（最初の一歩） | [setup/README.md](setup/README.md) |
-| はじめて飛ばす | [guides/first-flight.md](guides/first-flight.md) |
+| はじめて飛ばす（最初の一歩） | [guides/first-flight.md](guides/first-flight.md) |
+| 開発環境だけを入れる | [setup/README.md](setup/README.md) |
 | シミュレータで練習する、ほかの飛び方を覚える | [next_step.md](next_step.md) |
 | 自分の制御を書く | [guides/custom_program.md](guides/custom_program.md) |
 | 講習や授業で使う | [events/README.md](events/README.md) |
@@ -75,6 +79,10 @@ docs/
 
 ## 1. Overview
 
+### If you are new here
+
+Follow the illustrated guide **[First Flight](guides/first-flight.md#english)** from top to bottom. It is one path: install the development environment ([Windows](setup/README.md#windows-en), [macOS](setup/README.md#macos-en), [Ubuntu](setup/README.md#ubuntu-en)), flash, pair, and fly.
+
 ### About This Directory
 
 `docs/` holds human-readable documentation and the source for the public site (served under
@@ -90,8 +98,8 @@ in [DOCUMENT_INDEX.md](DOCUMENT_INDEX.md); this file does not attempt to be exha
 
 | I want to | Read |
 |---|---|
-| Install the development environment (first step) | [setup/README.md](setup/README.md#english) |
-| Fly for the first time | [guides/first-flight.md](guides/first-flight.md#english) |
+| Fly for the first time (first step) | [guides/first-flight.md](guides/first-flight.md#english) |
+| Install the development environment only | [setup/README.md](setup/README.md#english) |
 | Practise in the simulator, learn the other flight modes | [next_step.md](next_step.md#english) |
 | Write my own control | [guides/custom_program.md](guides/custom_program.md#english) |
 | Use it in a class or workshop | [events/README.md](events/README.md#english) |

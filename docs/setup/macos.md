@@ -132,7 +132,7 @@ cd esp-idf
 データ通信用の USB-C ケーブルか、別の差し込み口ではどうかを確かめます。次のコマンドで名前が出れば、つながっています。
 
 ```bash
-ls /dev/tty.usb*
+ls /dev/cu.*
 ```
 
 ### pyserial がないと出る
@@ -299,7 +299,7 @@ to the repository folder and run the installer with `--use-existing-idf` (or
 Check that you use a USB-C data cable, and try another USB socket. The drone is connected when this command shows a name.
 
 ```bash
-ls /dev/tty.usb*
+ls /dev/cu.*
 ```
 
 ### pyserial is missing

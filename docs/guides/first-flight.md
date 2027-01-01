@@ -2,22 +2,43 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-StampFly と送信機にファームウェア（中で動くプログラム）を書き込み、手を離しても同じ場所に浮き続ける飛行をするまでの手順です。
+何も入れていない PC から始めて、手を離しても同じ場所に浮き続ける飛行をするまでの手順です。上から順に進めてください。
 
-> **先に済ませること:** [開発環境を入れて](../setup/README.md)、`sf doctor` の最後に `All checks passed!` か `Environment has warnings but should work.` と出ることを確かめてください。この手順は `sf` コマンドを使います。
+| 段階 | 章 |
+|---|---|
+| 1. 開発環境を入れる | [1 章](#prepare)で電池の充電を始め、待つ間に [2 章](#setup) |
+| 2. 機体と送信機に書き込む | [3 章](#parts)、[4 章](#flash) |
+| 3. 機体と送信機を組み合わせる | [5 章](#pairing) |
+| 4. 飛ばす | [6 章](#stop)、[7 章](#fly) |
 
-## 1. 用意する物
+<a id="prepare"></a>
+
+## 1. 用意する物と、電池の充電
 
 | 物 | 説明 | 価格の目安 |
 |---|---|---|
 | StampFly（機体） | [M5Stamp Fly v1.1](https://www.switch-science.com/products/11202) など。電池 1 本つき | 10,439 円 |
 | 送信機 | [M5Atom Joystick](https://www.switch-science.com/products/9819)（AtomS3 つき）。機体の電池の充電もできる | 6,083 円 |
 | USB-C ケーブル | データ通信用。充電専用のケーブルでは書き込めない | |
-| PC | Windows、macOS、Ubuntu。[開発環境](../setup/README.md)を入れておく | |
+| PC | Windows、macOS、Ubuntu。空きが約 4〜6 GB（Windows は約 6〜8 GB） | |
 
-価格はスイッチサイエンスの税込価格です（2026 年 10 月時点）。機体の電池は、送信機の充電口に差して充電します。飛べる時間は 1 本で約 4 分です（[M5Stack の仕様](https://docs.m5stack.com/ja/app/StampFly_v1.1)）。
+価格はスイッチサイエンスの税込価格です（2026 年 10 月時点）。
 
-## 2. 各部の場所
+**先に充電を始めます。** 機体の電池を、送信機の電池の場所（[3 章](#parts)の送信機の絵の 6）に差し、送信機を USB-C ケーブルで電源につなぎます。空の状態から約 55 分かかり、1 本で約 4 分飛べます（[M5Stack の仕様](https://docs.m5stack.com/ja/app/StampFly_v1.1)）。待つ間に、2 章へ進みます。ケーブルが 1 本なら、充電が終わってから 4 章で使います。
+
+<a id="setup"></a>
+
+## 2. 開発環境を入れる
+
+プログラムを機体用に変換する作業（ビルド）と、書き込みに使う `sf` コマンドを、PC に入れます。無料です。自分の PC の手順を開き、終わったら[3 章](#parts)に進みます。
+
+**[Windows](../setup/README.md#windows)** ／ **[macOS](../setup/README.md#macos)** ／ **[Ubuntu](../setup/README.md#ubuntu)**
+
+**こう見えたら成功:** `sf doctor` の最後に、`All checks passed!` か `Environment has warnings but should work.` と出ます。
+
+<a id="parts"></a>
+
+## 3. 各部の場所
 
 この後の説明は、次の番号と名前を使います。
 
@@ -50,9 +71,7 @@ StampFly と送信機にファームウェア（中で動くプログラム）�
 
 スティックの割り当ては、初めの設定（Mode 2）の場合です。左右を入れ替えた設定（Mode 3）では、3 と 5 の働きが逆になります。切り替え方は[送信機の使い方](controller.md)にあります。
 
-## 3. 電池を充電する
-
-機体の電池を送信機の電池の場所（送信機の 6）に差し、送信機を USB-C ケーブルで電源につなぎます。空の状態から約 55 分かかります（M5Stack の仕様）。
+<a id="flash"></a>
 
 ## 4. 書き込む
 
@@ -67,11 +86,13 @@ StampFly と送信機にファームウェア（中で動くプログラム）�
 | Windows | `cd /d C:\dev\stampfly_ecosystem` の後に `setup_env.bat` |
 | macOS、Ubuntu | `cd ~/stampfly_ecosystem` の後に `source setup_env.sh` |
 
+フォルダを別の所に置いたときは、その場所に読み替えます。
+
 **② 機体を PC につなぐ。** 機体の 3 に、データ通信用の USB-C ケーブルを差します。USB から電気が来て、電源が入ります。送信機は、まだつなぎません。
 
 ![ノート PC と StampFly を USB ケーブルでつなぎ、画面で sf build vehicle と sf flash vehicle を実行しているCG](../assets/readme/cg_flash_drone.jpg)
 
-*CG。画面の文字は、打つものと最後の行だけを抜き出した例です。*
+*CG。画面の文字は、打つものと最後の行だけを抜き出した例です。行の頭の `$` は打ちません。*
 
 **③ 機体のファームウェアをビルドして、書き込む。** 初めてのビルドには数分かかります。
 
@@ -82,6 +103,8 @@ sf build vehicle
 ```bash
 sf flash vehicle
 ```
+
+`Flash successful: vehicle` と出れば成功です。機体は自動で再起動し、起動音（ドミソ）を鳴らします。
 
 **④ 送信機につなぎ替える。** 機体の USB を抜きます。送信機の電源を入れ、送信機の 7（**画面に近いほう**の差し込み口）に差します。
 
@@ -97,14 +120,12 @@ sf build controller
 sf flash controller
 ```
 
-**こう見えたら成功:** それぞれの最後に `Flash successful: vehicle`、`Flash successful: controller` と出ます。機体は自動で再起動し、起動音（ドミソ）を鳴らします。
-
-フォルダを別の所に置いたときは、その場所に読み替えてください。
+**こう見えたら成功:** `Flash successful: controller` と出ます。
 
 | 見えること | すること |
 |---|---|
 | `No serial port detected` | 別のケーブルと別の差し込み口を試す |
-| つながらない、書き込みに失敗する（ほかの USB 機器や Bluetooth がある PC） | 別のポートを選んでいることがある。機体を抜き差しして増減するポートを調べ、`sf flash vehicle -p COM5` のように指定する。Windows はデバイスマネージャーの「ポート (COM と LPT)」、macOS は `ls /dev/cu.*`、Ubuntu は `ls /dev/ttyACM*` で見られる |
+| つながらない、書き込みに失敗する（ほかの USB 機器や Bluetooth がある PC） | 別のポートを選んでいることがある。つなぐ物を抜き差しして増減するポートを調べ、`sf flash vehicle -p COM5`、`sf flash controller -p /dev/cu.usbmodem101` のように指定する。Windows はデバイスマネージャーの「ポート (COM と LPT)」、macOS は `ls /dev/cu.*`、Ubuntu は `ls /dev/ttyACM*` で見られる |
 
 機体で何度も失敗するときは、機体のボタン（機体の 1）を押しながら USB を差し直してから、もう一度書き込みます。
 
@@ -117,7 +138,7 @@ sf flash controller
 初回だけの作業です（ペアリングと呼びます）。2 回目からは、電源を入れるだけでつながります。
 
 1. USB ケーブルを抜き、機体に電池をつなぐ。機体の電源が入り、組み合わせる送信機を探し始める。
-2. 送信機の電源を切り、**画面（送信機の 4）を押しながら**電源を入れる。
+2. 送信機の電源を切り、**画面（送信機の 4）を押しながら**電源を入れる。`=== PAIRING ===` と出たら、画面から指を離す。
 3. 見つけた機体の番号が一覧に出る。右スティックの上下で自分の機体を選び、画面を押して決める。
 
 ![送信機の画面に機体の一覧が出て、機体の状態のランプが青く光っているCG](../assets/readme/cg_pairing.jpg)
@@ -130,6 +151,8 @@ sf flash controller
 
 機体が送信機を探さないときは、機体のボタン（機体の 1）を 3 秒ほど長押しします。前の組み合わせが消え、探し直します。
 
+<a id="stop"></a>
+
 ## 6. 止め方を覚える
 
 飛ばす前に読んでください。止めるのも、**左スティックの押し込み**です。
@@ -139,7 +162,7 @@ sf flash controller
 | ふつうに降ろす | 左スティックを 1 回押し込む。自動で着陸する |
 | **すぐに止める** | 左スティックを続けて **2 回**押し込む。その場でモータが止まり、機体は落ちる |
 
-これは位置保持（POS HOLD）と高度維持（ALT HOLD）の場合です。STABILIZE と ACRO では、1 回でモータが止まって落ちます。
+これは位置保持（`-Pos HOLD-`）と高度維持（ALT HOLD）の場合です。どちらも選んでいないときは、1 回でモータが止まって落ちます。画面には `-STABILIZE-` の行も同時に出ますが、`-Pos HOLD-` が出ていれば、上の表のとおりです。
 
 送信機との通信が切れたときや、電池の電圧が 3.0 V まで下がったときは、機体が自動で着陸に入ります。
 
@@ -149,9 +172,9 @@ sf flash controller
 
 **場所:** 人のいない、2 m 四方より広い屋内を選びます。床は、模様があるほうが場所を保ちやすくなります。機体は、下向きのカメラで床の模様の動きを見ているためです。プロペラとガードに傷がないことも確かめます。
 
-1. 送信機の電源を入れる。
+1. 送信機の電源を入れる（5 章から続けるときは、入れたままでよい）。
 2. 機体に電池をつなぎ、前（USB の反対側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
-3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-` の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
+3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-`（画面のつづりのまま）の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
 
    ![床に置いた StampFly を後ろから見たCG。状態のランプが緑、モードのランプが赤紫に光っている](../assets/readme/cg_ready.jpg)
 
@@ -160,12 +183,13 @@ sf flash controller
 4. 手の届かない所まで機体から離れ、**左スティックを、カチッと押し込む**。
 5. 機体が 50 cm の高さまで、自動で上がる。スティックから手を離す。
 6. 左スティックをもう一度押し込むと、自動で着陸する。
+7. モータが止まったら、機体の電池を外し、送信機の電源を切る。
 
 **こう見えたら成功:** 手を離したまま、機体がその場に浮いています。揺れや、数 cm から 10 数 cm のずれはあります。
 
 > **注意:** 左スティックを押し込んだだけで離陸します。機体の上に顔を出したり、飛んでいる機体に手を伸ばしたりしないでください。飛んでいる間は、黄色いボタンを押さないでください。高さを保つ機能が切れて、落ちることがあります。
 
-動かすときは、スティックを少し倒して、離します。離した場所で止まります。右スティックで前後と左右、左スティックで上下と向きです。電池が少なくなると、機体のランプが水色に点滅します。着陸して、電池を替えてください。
+動かすときは、スティックを少し倒して、離します。離した場所で止まります。右スティックで前後と左右、左スティックで上下と向きです。電池が少なくなると、機体の状態のランプ（機体の 2）が水色に点滅します。着陸して、電池を替えてください。
 
 ## 8. うまくいかないとき
 
@@ -209,22 +233,43 @@ M5Stack の書き込みツール M5Burner でも戻せます（[M5Stack の説�
 
 # First Flight
 
-This guide flashes firmware (the program that runs inside) to the StampFly and its transmitter, and takes you to a flight that stays in place with your hands off the sticks.
+This guide starts from a PC with nothing installed and takes you to a flight that stays in place with your hands off the sticks. Follow it from top to bottom.
 
-> **Do this first:** [install the development environment](../setup/README.md#english) and check that `sf doctor` ends with `All checks passed!` or `Environment has warnings but should work.` This guide uses the `sf` command.
+| Stage | Chapters |
+|---|---|
+| 1. Install the development environment | Start charging in [chapter 1](#prepare-en), then do [chapter 2](#setup-en) while you wait |
+| 2. Flash the drone and the transmitter | [Chapter 3](#parts-en), [chapter 4](#flash-en) |
+| 3. Pair them | [Chapter 5](#pairing-en) |
+| 4. Fly | [Chapter 6](#stop-en), [chapter 7](#fly-en) |
 
-## 1. What you need
+<a id="prepare-en"></a>
+
+## 1. What you need, and charging the battery
 
 | Item | Notes | Price |
 |---|---|---|
 | StampFly (the drone) | For example [M5Stamp Fly v1.1](https://www.switch-science.com/products/11202). One battery included | 10,439 yen |
 | Transmitter | [M5Atom Joystick](https://www.switch-science.com/products/9819) (AtomS3 included). It also charges the drone's battery | 6,083 yen |
 | USB-C cable | A data cable. A charge-only cable cannot flash | |
-| PC | Windows, macOS or Ubuntu with the [development environment](../setup/README.md#english) installed | |
+| PC | Windows, macOS or Ubuntu with about 4-6 GB free (about 6-8 GB on Windows) | |
 
-Prices are Switch Science (Japan), tax included, as of October 2026. The drone's battery is charged in the charging slot of the transmitter. One battery flies for about 4 minutes ([M5Stack specification](https://docs.m5stack.com/ja/app/StampFly_v1.1)).
+Prices are Switch Science (Japan), tax included, as of October 2026.
 
-## 2. Where things are
+**Start charging first.** Insert the drone's battery into a battery slot of the transmitter (number 6 in the transmitter picture in [chapter 3](#parts-en)) and connect the transmitter to a USB power source with the USB-C cable. A full charge takes about 55 minutes and flies for about 4 minutes ([M5Stack specification](https://docs.m5stack.com/ja/app/StampFly_v1.1)). Go on to chapter 2 while you wait. If you have only one cable, use it for chapter 4 when charging is done.
+
+<a id="setup-en"></a>
+
+## 2. Install the development environment
+
+This puts the `sf` command on your PC. It builds the firmware (turns it into a form the drone can run) and flashes it. It is free. Open the steps for your PC, then go on to [chapter 3](#parts-en).
+
+**[Windows](../setup/README.md#windows-en)** / **[macOS](../setup/README.md#macos-en)** / **[Ubuntu](../setup/README.md#ubuntu-en)**
+
+**It works when** `sf doctor` ends with `All checks passed!` or `Environment has warnings but should work.`
+
+<a id="parts-en"></a>
+
+## 3. Where things are
 
 The rest of this page uses these numbers and names.
 
@@ -257,9 +302,7 @@ The pictures are computer graphics (CG) made from the 3D model.
 
 The sticks are described for the initial setting (Mode 2). In Mode 3 the roles of 3 and 5 are swapped. The [Controller Guide](controller.md#english) shows how to switch.
 
-## 3. Charge the battery
-
-Insert the drone's battery into a battery slot of the transmitter (transmitter 6) and connect the transmitter to a USB power source with the USB-C cable. A full charge takes about 55 minutes (M5Stack specification).
+<a id="flash-en"></a>
 
 ## 4. Flash
 
@@ -274,11 +317,13 @@ Flashing erases the factory program. [Chapter 9](#restore-en) explains how to re
 | Windows | `cd /d C:\dev\stampfly_ecosystem`, then `setup_env.bat` |
 | macOS, Ubuntu | `cd ~/stampfly_ecosystem`, then `source setup_env.sh` |
 
+If you put the folder somewhere else, use that place instead.
+
 **2. Connect the drone to the PC** with a USB-C data cable (drone 3). It gets power from USB and starts. Do not connect the transmitter yet.
 
 ![CG of a laptop connected to the StampFly by USB, running sf build vehicle and sf flash vehicle](../assets/readme/cg_flash_drone.jpg)
 
-*CG. The screen is an example that shows only what you type and the last lines.*
+*CG. The screen is an example that shows only what you type and the last lines. Do not type the `$`.*
 
 **3. Build and flash the drone firmware.** The first build takes a few minutes.
 
@@ -289,6 +334,8 @@ sf build vehicle
 ```bash
 sf flash vehicle
 ```
+
+It works when you see `Flash successful: vehicle`. The drone restarts by itself and plays its start-up sound (three rising notes).
 
 **4. Connect the transmitter instead.** Unplug the drone. Switch the transmitter on and use its socket 7, the one **closer to the screen**.
 
@@ -304,14 +351,12 @@ sf build controller
 sf flash controller
 ```
 
-**It works when** each ends with `Flash successful: vehicle` and `Flash successful: controller`. The drone restarts by itself and plays its start-up sound (three rising notes).
-
-If you put the folder somewhere else, use that place instead.
+**It works when** you see `Flash successful: controller`.
 
 | What you see | What to do |
 |---|---|
 | `No serial port detected` | Try another cable and another USB socket |
-| It cannot connect, or flashing fails (on a PC with other USB or Bluetooth devices) | It may have chosen another port. Unplug and plug in the drone to see which port comes and goes, then name it, for example `sf flash vehicle -p COM5`. Ports are listed under "Ports (COM & LPT)" in Device Manager on Windows, by `ls /dev/cu.*` on macOS and `ls /dev/ttyACM*` on Ubuntu |
+| It cannot connect, or flashing fails (on a PC with other USB or Bluetooth devices) | It may have chosen another port. Unplug the device and plug it in again to see which port comes and goes, then name it, for example `sf flash vehicle -p COM5` or `sf flash controller -p /dev/cu.usbmodem101`. Ports are listed under "Ports (COM & LPT)" in Device Manager on Windows, by `ls /dev/cu.*` on macOS and `ls /dev/ttyACM*` on Ubuntu |
 
 If flashing the drone keeps failing, hold the drone's button (drone 1) while you plug in the USB cable, then flash again.
 
@@ -324,7 +369,7 @@ There is also a page for flashing from a browser, and a flashing app. Both are u
 You do this once. After that, they connect automatically at power-on.
 
 1. Unplug the USB cable and connect the battery to the drone. The drone starts and looks for a transmitter.
-2. Switch the transmitter off, then switch it on **while pressing the screen** (transmitter 4).
+2. Switch the transmitter off, then switch it on **while pressing the screen** (transmitter 4). Let go when `=== PAIRING ===` appears.
 3. The drones it finds appear in a list. Choose yours by moving the right stick up or down, then press the screen.
 
 ![CG: the transmitter screen shows the list of drones and the status lamp of the drone is blue](../assets/readme/cg_pairing.jpg)
@@ -337,6 +382,8 @@ If others are pairing nearby, several drones appear in the list. Check the numbe
 
 If the drone is not looking for a transmitter, hold the drone's button (drone 1) for about 3 seconds. This clears the old pairing and starts again.
 
+<a id="stop-en"></a>
+
 ## 6. Learn how to stop
 
 Read this before you fly. **Pushing down the left stick** also stops the drone.
@@ -346,7 +393,7 @@ Read this before you fly. **Pushing down the left stick** also stops the drone.
 | Normal landing | Push down the left stick once. The drone lands by itself |
 | **Stop at once** | Push down the left stick **twice** in a row. The motors stop and the drone falls |
 
-This is for position hold (POS HOLD) and altitude hold (ALT HOLD). In STABILIZE and ACRO, one push stops the motors and the drone falls.
+This is for position hold (`-Pos HOLD-`) and altitude hold (ALT HOLD). With neither chosen, one push stops the motors and the drone falls. The screen shows `-STABILIZE-` at the same time, but as long as `-Pos HOLD-` is there, the table above applies.
 
 The drone also starts landing by itself when it loses the transmitter, or when the battery voltage drops to 3.0 V.
 
@@ -356,7 +403,7 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 
 **Place:** choose an indoor area larger than 2 m x 2 m with nobody in it. A floor with a pattern helps the drone stay in place, because it watches the floor with a camera facing down. Check that the propellers and guards are not damaged.
 
-1. Switch on the transmitter.
+1. Switch on the transmitter (leave it on if you come straight from chapter 5).
 2. Connect the battery to the drone, put it on a flat floor with its front (the side opposite the USB socket) pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
 3. Press the **left yellow button twice** on the transmitter until the screen shows `-Pos HOLD-` (position hold). Each press moves through `-Auto ALT-`, `-Pos HOLD-` and `-Mnual ALT-`, so keep pressing if you go past it. The mode lamp turns magenta.
 
@@ -367,12 +414,13 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 4. Step back out of arm's reach and **push down the left stick until it clicks**.
 5. The drone climbs to 50 cm by itself. Take your hands off the sticks.
 6. Push down the left stick again and the drone lands by itself.
+7. When the motors have stopped, take the battery off the drone and switch off the transmitter.
 
 **It works when** the drone stays in place with your hands off. Some sway, and an error from a few centimetres to a little over ten, is normal.
 
 > **Warning:** Pushing down the left stick is enough to take off. Do not lean over the drone or reach for it in flight. Do not press the yellow buttons in flight: the drone can lose its height control and fall.
 
-To move, tilt a stick a little and let go. The drone stops where you let go. The right stick moves it forward, back, left and right; the left stick moves it up and down and turns it. When the battery is low, the lamps blink light blue: land and change the battery.
+To move, tilt a stick a little and let go. The drone stops where you let go. The right stick moves it forward, back, left and right; the left stick moves it up and down and turns it. When the battery is low, the status lamp (drone 2) blinks light blue: land and change the battery.
 
 ## 8. When it does not work
 

@@ -348,7 +348,7 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
     <a href="#features" data-i18n="navFeatures">特徴</a>
     <a href="#specs" data-i18n="navSpecs">仕様</a>
     <a href="#workshop" data-i18n="navWorkshop">ワークショップ</a>
-    <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener" data-i18n="navSetup">はじめる</a>
+    <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="navSetup">はじめる</a>
     <a class="nav-cta" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener">GitHub</a>
   </div>
   <div class="lang-switch" id="langSwitch" aria-label="language">
@@ -377,7 +377,8 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
       <span class="chip">MIT License</span>
     </div>
     <div class="btns reveal in d3">
-      <a class="btn btn-primary" href="#demo" data-i18n="btnDemo">▶ デモを見る</a>
+      <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="btnFirstFlight">はじめて飛ばす</a>
+      <a class="btn btn-ghost" href="#demo" data-i18n="btnDemo">▶ デモを見る</a>
       <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem" target="_blank" rel="noopener" data-i18n="btnGithub">GitHub で見る</a>
       <a class="btn btn-ghost" href="#install" data-i18n="btnInstall">インストール</a>
     </div>
@@ -597,8 +598,8 @@ footer{padding:56px 0 40px;border-top:1px solid var(--panel-border);margin-top:3
         <h2 data-i18n="ctaTitle">さあ、<span class="grad-text">飛ばしてみよう</span></h2>
         <p data-i18n="ctaP">まず開発環境を PC に入れます。次に、機体と送信機に <code>sf flash</code> で書き込めば、自分の機体を飛ばせます。</p>
         <div class="btns">
-          <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener" data-i18n="ctaBtnSetup">開発環境を入れて、飛ばす</a>
-          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="ctaBtnFirstFlight">はじめて飛ばす手順を見る</a>
+          <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/guides/first-flight.md" target="_blank" rel="noopener" data-i18n="ctaBtnFirstFlight">はじめて飛ばす</a>
+          <a class="btn btn-ghost" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener" data-i18n="ctaBtnSetup">開発環境だけを入れる</a>
         </div>
         <p class="cta-cmd-label" data-i18n="ctaCliLabel">macOS と Linux のコマンド（必要な道具と Windows の手順は、上のボタンの先にあります）:</p>
         <div class="code">
@@ -659,7 +660,7 @@ const I18N = {
     heroSub:'An education &amp; research platform to <strong>learn</strong>, <strong>build</strong>, and <strong>experiment</strong> with control.',
     heroLead:'Turn textbook PID and attitude estimation into something that actually flies — from design to analysis to teaching, end to end.',
     badgePrice:'≈ $50 / unit', badgeWeight:'37 g', badgeFleet:'30 drones at once',
-    btnDemo:'▶ Watch demo', btnGithub:'View on GitHub', btnInstall:'Install',
+    btnFirstFlight:'Fly for the first time', btnDemo:'▶ Watch demo', btnGithub:'View on GitHub', btnInstall:'Install',
     statPrice:'Price per unit', statWeight:'Weight (light &amp; safe)', statFleet:'Flown at once per class', statRate:'Real-time control loop',
     clsTitle:'In class, <span class="grad-text">30 drones fly at once</span>',
     clsLead:'Cheap, light, and safe — so a class where every student flies their own drone becomes reality.',
@@ -714,8 +715,8 @@ const I18N = {
     wsBtn:'Open all 156 workshop slides',
     ctaTitle:'Ready to <span class="grad-text">take off</span>?',
     ctaP:'First install the development environment on your PC. Then flash the drone and the transmitter with <code>sf flash</code>, and fly your own drone.',
-    ctaBtnSetup:'Install the development environment and fly',
-    ctaBtnFirstFlight:'See the first-flight steps',
+    ctaBtnSetup:'Install the development environment only',
+    ctaBtnFirstFlight:'Fly for the first time',
     ctaCliLabel:'Commands for macOS and Linux (the required tools and the Windows steps are behind the button above):',
     ctaBtnRepo:'GitHub repository',
     ctaTrialLabel:'Under test (not yet checked on each OS):',
@@ -730,7 +731,7 @@ const I18N = {
     heroSub:'用于<strong>学习</strong>、<strong>实现</strong>与<strong>实验</strong>控制的教育与研究平台。',
     heroLead:'把课本上的 PID 与姿态估计变成真正会飞的东西——从设计到分析再到教学，一以贯之。',
     badgePrice:'单台约 $50', badgeWeight:'重量 37 g', badgeFleet:'30 台同时飞行',
-    btnDemo:'▶ 观看演示', btnGithub:'在 GitHub 查看', btnInstall:'安装',
+    btnFirstFlight:'首次飞行', btnDemo:'▶ 观看演示', btnGithub:'在 GitHub 查看', btnInstall:'安装',
     statPrice:'单台价格', statWeight:'整机重量（轻巧安全）', statFleet:'一间教室同时飞行（台）', statRate:'实时控制循环',
     clsTitle:'课堂上，<span class="grad-text">30 台无人机同时起飞</span>',
     clsLead:'便宜、轻巧、安全——让“每位学生都能操控自己的无人机”的课堂成为现实。',
@@ -785,8 +786,8 @@ const I18N = {
     wsBtn:'打开全部 156 页工作坊幻灯片',
     ctaTitle:'现在就<span class="grad-text">起飞吧</span>',
     ctaP:'先在电脑上安装开发环境，再用 <code>sf flash</code> 为机体和遥控器烧录固件，就能让自己的无人机飞起来。',
-    ctaBtnSetup:'安装开发环境并起飞',
-    ctaBtnFirstFlight:'查看首次飞行步骤',
+    ctaBtnSetup:'仅安装开发环境',
+    ctaBtnFirstFlight:'首次飞行',
     ctaCliLabel:'macOS 与 Linux 的命令（所需工具和 Windows 的步骤见上方按钮）：',
     ctaBtnRepo:'GitHub 仓库',
     ctaTrialLabel:'测试中（尚未在各操作系统上逐一确认）：',

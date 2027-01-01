@@ -123,8 +123,8 @@ nav:
 
   # ==================== docs/ ドキュメント ====================
   - ドキュメント:
-    - 開発環境を入れる: docs/setup/README.md
     - はじめて飛ばす: docs/guides/first-flight.md
+    - 開発環境を入れる: docs/setup/README.md
     - 次のステップ: docs/next_step.md
     - 全体図: docs/overview.md
     - 仕様: docs/hardware/specifications.md
