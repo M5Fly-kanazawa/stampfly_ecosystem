@@ -1451,8 +1451,10 @@ _COLUMN_META = {   'imu': [   {   'name': 'timestamp_us',
                {   'name': 'fixed_height',
                    'type': 'int',
                    'unit': '0/1',
-                   'description_ja': 'z は測定値でなく、パラメータ uwb.fixed_height の値。',
-                   'description_en': 'z is the parameter uwb.fixed_height, not a '
+                   'description_ja': 'z は測定値でなく、ソルバに与えた高さ（パラメータ uwb.fixed_height ＋ '
+                                     '推定高度）。',
+                   'description_en': 'z is the height given to the solver (parameter '
+                                     'uwb.fixed_height + estimated altitude), not a '
                                      'measurement.'},
                {   'name': 'anchors_used',
                    'type': 'int',

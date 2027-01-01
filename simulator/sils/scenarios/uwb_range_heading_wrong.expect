@@ -1,0 +1,8 @@
+# uwb_range_heading_wrong.expect — The nose is 90 deg off room +X / 機首が部屋の +X から 90 度ずれている
+exit 0
+log_contains any "UWB origin learned"
+log_contains any "UWB heading wrong"
+metric launch_offset_max < 1.50 in 11.0 53.0
+metric tilt_max < 0.1745 in 11.0 53.0  # 10 deg
+# after the fixes are no longer used the craft stays where it is / 測位値を使わなくなったあとは、その場に留まる
+metric horizontal_drift_max < 0.60 in 35.0 53.0

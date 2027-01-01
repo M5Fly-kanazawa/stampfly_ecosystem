@@ -1631,11 +1631,33 @@ static void printUwbPosition(const sf::UwbMeasurement& uwb)
                 static_cast<double>(uwb.position_room[0]), static_cast<double>(uwb.position_room[1]),
                 static_cast<double>(uwb.position_room[2]), static_cast<unsigned>(uwb.anchors_used),
                 static_cast<double>(uwb.sigma_m), static_cast<double>(uwb.residual_m),
-                uwb.fixed_height ? ", z is uwb.fixed_height" : "", uwb.ambiguous ? ", ambiguous" : "");
+                uwb.fixed_height ? ", z from the altitude" : "", uwb.ambiguous ? ", ambiguous" : "");
 }
 
-/// `uwb` — what the UWB module measured last. Record only: none of it is used for flight. Read-only fact display.
-/// `uwb` — UWB モジュールが最後に測った内容。記録専用で、飛行には使わない。読み取り専用の事実表示。
+/// The correction part of the `uwb` command: whether the fixes correct the position, and since where.
+/// `uwb` コマンドの補正の部分: 測位値で位置を補正しているか、原点はどこか。
+static void printUwbAiding()
+{
+    bool enabled = false;
+    sf::params::get_bool("eskf.use_uwb", enabled);
+    const sf::UwbAiding aiding = sf::uwb_aiding.latest();
+    const char* state = "no fixes";
+    switch (aiding.state) {
+        case sf::UwbAidingState::NoFixes:        break;
+        case sf::UwbAidingState::LearningOrigin: state = "learning the origin"; break;
+        case sf::UwbAidingState::Ready:          state = "ready";               break;
+        case sf::UwbAidingState::HeadingWrong:   state = "stopped, the nose is not along room +X (land to clear)"; break;
+    }
+    std::printf("correct : eskf.use_uwb %d, %s", enabled ? 1 : 0, state);
+    if (aiding.state == sf::UwbAidingState::Ready) {
+        std::printf(", origin x %.3f  y %.3f m", static_cast<double>(aiding.origin_room[0]),
+                    static_cast<double>(aiding.origin_room[1]));
+    }
+    std::printf("\n");
+}
+
+/// `uwb` — what the UWB module measured last and how it is used. Read-only fact display.
+/// `uwb` — UWB モジュールが最後に測った内容と、その使われ方。読み取り専用の事実表示。
 int cmd_uwb(int argc, char** argv)
 {
     (void)argc;
@@ -1655,11 +1677,12 @@ int cmd_uwb(int argc, char** argv)
         case sf::UwbTaskState::Ranging:
             break;
     }
-    std::printf("uwb     : radio 0x%08lx, record only (not used for flight)\n", static_cast<unsigned long>(uwb.device_id));
+    std::printf("uwb     : radio 0x%08lx\n", static_cast<unsigned long>(uwb.device_id));
     for (int i = 0; i < uwb.anchors_configured; ++i) {
         printUwbAnchor(uwb, i);
     }
     printUwbPosition(uwb);
+    printUwbAiding();
     std::printf("timing  : ranging %lu ms, solver %lu us, stack min free %lu B\n",
                 static_cast<unsigned long>(uwb.cycle_ms), static_cast<unsigned long>(uwb.solve_us),
                 static_cast<unsigned long>(uwb.stack_free_bytes));
@@ -1852,7 +1875,7 @@ const CliCommand kCommands[] = {
     {"status",  "Show flight state, pairing, attitude, battery, sensors", &cmd_status},
     {"sensor",  "sensor [imu|mag|baro|tof|flow|power|all] — print readings", &cmd_sensor},
 #if CONFIG_SF_ENABLE_UWB
-    {"uwb",     "Show the UWB distances and position (record only)", &cmd_uwb},
+    {"uwb",     "Show the UWB distances and position, and how they are used", &cmd_uwb},
 #endif
     {"version", "Show firmware version / build date",            &cmd_version},
     {"mac",     "Show this vehicle's MAC and 4-hex-digit label",  &cmd_mac},

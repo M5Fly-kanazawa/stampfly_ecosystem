@@ -157,11 +157,19 @@ sf_add_test(test_uwb_position
     SOURCES test_uwb_position.cpp ${COMPONENTS}/sf_estimator_eskf/eskf_core.cpp
     INCLUDES ${INCLUDES_STUB})
 
-# UWB: the vendored solver with the pipeline the wrapper uses (sf_hal_uwb), on distances computed from known positions.
-# UWB: 取り込んだソルバと、ラッパ（sf_hal_uwb）が使う処理の流れを、既知の位置から計算した距離で試す。
+# UWB: a nose that does not point along room +X, found in flight (header-only).
+# UWB: 部屋の +X を向いていない機首の、飛行中の検出（ヘッダのみ）。
+sf_add_test(test_uwb_heading_check
+    SOURCES test_uwb_heading_check.cpp
+    INCLUDES ${INCLUDES_STUB})
+
+# UWB: the vendored solver and UwbPositionSolver (sf_hal_uwb), on distances computed from known positions. The ESP-IDF
+# headers named by the wrapper's header come from the SILS host shims.
+# UWB: 取り込んだソルバと UwbPositionSolver（sf_hal_uwb）を、既知の位置から計算した距離で試す。ラッパのヘッダが名指しする
+# ESP-IDF のヘッダは、SILS のホスト用の代わりを使う。
 set(UWB_LOCALIZER ${COMPONENTS}/sf_hal_uwb/vendor/m5stamp_uwb_localizer)
 sf_add_test(test_uwb_solver
-    SOURCES test_uwb_solver.cpp
+    SOURCES test_uwb_solver.cpp ${COMPONENTS}/sf_hal_uwb/uwb_position_solver.cpp
         ${UWB_LOCALIZER}/uwb_loc/src/uwb_model.c
         ${UWB_LOCALIZER}/uwb_loc/src/uwb_closed_form.c
         ${UWB_LOCALIZER}/uwb_loc/src/uwb_nls.c
@@ -171,6 +179,10 @@ sf_add_test(test_uwb_solver
         ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_mode.cpp
         ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_pipeline.cpp
     INCLUDES
+        ${COMPONENTS}/sf_hal_uwb
+        ${COMPONENTS}/sf_hal_uwb/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../simulator/sils/esp_idf_host
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../simulator/sils/compat
         ${UWB_LOCALIZER}/uwb_loc/include
         ${UWB_LOCALIZER}/uwb_loc/src
         ${UWB_LOCALIZER}/uwb_math/include

@@ -50,17 +50,24 @@ public:
     /// 起動時の機首のヨー NED [rad]。heading_deg とあわせて、部屋の +X がどちらを向くかを決める。
     float boot_yaw_rad = 0.0f;
 
-    /// Fix for the true position NED [m]. 真の位置 NED [m] に対する測位値。
-    void measure(float north_m, float east_m, float& room_x, float& room_y)
+    /// Room x, y of the true position NED [m]. 真の位置 NED [m] の部屋座標 x, y。
+    void toRoom(float north_m, float east_m, float& room_x, float& room_y) const
     {
         // Turn NED into the axes along room X and room -Y, then into the z-up room frame.
         // NED を、部屋の X と −Y に沿った軸に回してから、z が上の部屋座標にする。
         const float room_x_yaw = boot_yaw_rad - config.heading_deg * static_cast<float>(M_PI) / 180.0f;
         const float along_x    = std::cos(room_x_yaw) * north_m + std::sin(room_x_yaw) * east_m;
         const float right_of_x = -std::sin(room_x_yaw) * north_m + std::cos(room_x_yaw) * east_m;
+        room_x = kStartX + along_x;
+        room_y = kStartY - right_of_x;
+    }
 
-        room_x = kStartX + along_x + config.shift_m + config.noise_m * normal_(rng_);
-        room_y = kStartY - right_of_x + config.noise_m * normal_(rng_);
+    /// Fix for the true position NED [m]. 真の位置 NED [m] に対する測位値。
+    void measure(float north_m, float east_m, float& room_x, float& room_y)
+    {
+        toRoom(north_m, east_m, room_x, room_y);
+        room_x += config.shift_m + config.noise_m * normal_(rng_);
+        room_y += config.noise_m * normal_(rng_);
         if (uniform_(rng_) < config.outlier_rate) {
             const float direction = 2.0f * static_cast<float>(M_PI) * uniform_(rng_);
             room_x += config.outlier_size_m * std::cos(direction);

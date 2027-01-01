@@ -46,6 +46,7 @@ Topic<BaroData,        Queue, 2>       sensor_baro;
 #if CONFIG_SF_ENABLE_UWB
 Topic<UwbFix,          Queue, 2>       sensor_uwb;
 Topic<UwbMeasurement,  Latest, 1>      uwb_measurement;
+Topic<UwbAiding,       Latest, 1>      uwb_aiding;
 #endif
 Topic<PowerData,       Latest, 1>      sensor_power;
 Topic<SensorSnapshot,  Latest, 1>      sensor_snapshot;
@@ -97,6 +98,7 @@ void topics_init()
 #if CONFIG_SF_ENABLE_UWB
     sensor_uwb.init();
     uwb_measurement.init();
+    uwb_aiding.init();
 #endif
     sensor_power.init();
     sensor_snapshot.init();
@@ -743,7 +745,7 @@ namespace param_vars {
     // UWB position aiding (build option). PROVISIONAL defaults: SILS only, not flown.
     // UWB 位置補正（ビルドの選択肢）。暫定の既定値: SILS だけで確かめ、実機では未飛行。
     bool  eskf_use_uwb       = false;
-    float eskf_uwb_noise     = 0.15f;
+    float eskf_uwb_noise     = 0.10f;
     float eskf_uwb_innov     = 0.5f;
     float eskf_uwb_max_step  = 0.02f;
 
@@ -1065,14 +1067,15 @@ static const ParamEntry table[] = {
     // UWB 位置補正（docs/plans/uwb-positioning.md）: スイッチ、観測ノイズ [m]、距離の判定しきい値 [m]、
     // 測位値 1 つで直す量の上限 [m]。
     {"eskf.use_uwb",         ParamType::BOOL,  &eskf_use_uwb,      0.0f,  0.0f,   1.0f, &notifyEstimatorReload},
-    {"eskf.obs.uwb_noise",   ParamType::FLOAT, &eskf_uwb_noise,    0.15f, 0.01f,  5.0f, &notifyEstimatorReload},
+    {"eskf.obs.uwb_noise",   ParamType::FLOAT, &eskf_uwb_noise,    0.10f, 0.01f,  5.0f, &notifyEstimatorReload},
     {"eskf.gate.uwb_innov",  ParamType::FLOAT, &eskf_uwb_innov,    0.5f,  0.05f,  5.0f, &notifyEstimatorReload},
     {"eskf.gate.uwb_step",   ParamType::FLOAT, &eskf_uwb_max_step, 0.02f, 0.001f, 0.5f, &notifyEstimatorReload},
 
     // UWB anchors (UwbTask, read at boot only): how many, then for each its radio address, its place in the room [m]
-    // and the length subtracted from its distance [m]; and the height [m] used when the anchors do not determine z.
+    // and the length subtracted from its distance [m]; and the room height z of the UWB antenna while the craft is on
+    // the floor [m], to which the estimated altitude is added in flight.
     // UWB アンカー（UwbTask。起動時だけ読む）: 台数、続いて 1 台ごとに無線のアドレス、部屋の中の位置 [m]、距離から引く
-    // 長さ [m]。最後は、アンカーから z が決まらないときに使う高さ [m]。
+    // 長さ [m]。最後は、機体が床にあるときの UWB のアンテナの部屋での高さ z [m]。飛行中はこれに推定高度を足す。
     {"uwb.anchor.count",     ParamType::INT,   &uwb_anchor_count,  0.0f,  0.0f,   static_cast<float>(kUwbMaxAnchors), nullptr},
 #define SF_UWB_ANCHOR_ROWS(name, index, address) \
     {name ".addr",  ParamType::INT,   &uwb_anchor_address[index],     address, 1.0f, 65534.0f, nullptr}, \

@@ -59,6 +59,12 @@
  *                                                  `delay` [s], `heading` [deg, room X axis to the nose at boot, + = clockwise
  *                                                  from above], `outlier_rate` [0-1], `outlier_size` [m], `shift` [m, a constant
  *                                                  error along room X]. The estimator uses them only with eskf.use_uwb = 1
+ *   <t> uwb_range <on|off|key value>               simulated UWB module: distances to the anchors uwb.anchor<n>.* (set them
+ *                                                  with `param` at time 0), from which the firmware's UwbTask computes the
+ *                                                  position. `off` (default) = the anchors do not answer. Keys: `noise` [m],
+ *                                                  `error1`..`error8` [m, constant error of an anchor, e.g. not calibrated],
+ *                                                  `drop_rate` [0-1, no answer], `long_rate` [0-1] and `long_size` [m] (reflections),
+ *                                                  `heading` [deg, as `uwb`]
  *   <t> param   <name> <value>                     set one firmware parameter mid-run (type-correct,
  *                                                  range-validated; the change callback fires, so a
  *                                                  controller parameter is reloaded)

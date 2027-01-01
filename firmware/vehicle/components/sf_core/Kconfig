@@ -1,20 +1,17 @@
 menu "StampFly UWB Positioning"
 
     config SF_ENABLE_UWB
-        bool "Build the UWB driver, its recording task and the position aiding"
+        bool "Build the UWB driver, its task and the position aiding"
         default n
         help
             Builds the driver of the M5Stamp UWB Module (QM33120W, wired to
             the 12-pin FPC connector at the back of the StampS3A) and UwbTask,
-            which measures the distances to the anchors, computes a position
-            and records both in the log (docs/plans/uwb-positioning.md).
+            which measures the distances to the anchors, computes the position,
+            records both in the log and gives the position to the estimator
+            (docs/plans/uwb-positioning.md).
 
-            Stage 2: record only. UwbTask does not publish sensor_uwb, so the
-            position measured on the craft never reaches the estimator or the
-            control, whatever the parameters say. The path from sensor_uwb
-            into the estimator (stage 1) is built as well; only the host
-            simulation (SILS) publishes simulated fixes on it, and they
-            correct the estimate only while eskf.use_uwb is 1 (default 0).
+            The position corrects the estimate only while the parameter
+            eskf.use_uwb is 1 (default 0).
 
             A craft without the module flies as usual: the task logs one
             warning and ends.

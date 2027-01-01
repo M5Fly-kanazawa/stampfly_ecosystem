@@ -1,0 +1,32 @@
+# uwb_range_heading_wrong.scn — The nose is 90 deg off room +X / 機首が部屋の +X から 90 度ずれている
+#
+# With the nose 90 deg off, corrections push the craft sideways and the position diverges (4 m in about 30 s). The firmware
+# must find the wrong heading from the movement, stop using UWB and hold on the optical flow.
+# 機首が 90 度ずれていると、補正は機体を横へ動かし、位置が発散する（約 30 s で 4 m）。ファームは移動から方位の誤りを検出し、
+# UWB を使うのをやめ、オプティカルフローで保持しなければならない。
+#
+# See docs/plans/uwb-positioning.md for the design and devices/scenario.hpp for the keys of `uwb_range`.
+# 設計は docs/plans/uwb-positioning.md、`uwb_range` のキーは devices/scenario.hpp を参照。
+#
+# Run: sf sils scenario simulator/sils/scenarios/uwb_range_heading_wrong.scn --target vehicle --duration 54000000 --noise n2 --seed 1
+#
+   0    param eskf.use_uwb 1
+   0    param uwb.anchor.count 4
+   0    param uwb.anchor1.x -0.5
+   0    param uwb.anchor1.y -1
+   0    param uwb.anchor1.z 0.3
+   0    param uwb.anchor2.x 4.5
+   0    param uwb.anchor2.y -1
+   0    param uwb.anchor2.z 1.8
+   0    param uwb.anchor3.x 4.5
+   0    param uwb.anchor3.y 4
+   0    param uwb.anchor3.z 0.3
+   0    param uwb.anchor4.x -0.5
+   0    param uwb.anchor4.y 4
+   0    param uwb.anchor4.z 1.8
+   0    uwb_range on
+   0    uwb_range heading 90
+   +    rc   2048  2048   2048    2048  0     6000      50                       # boot at rest; the UWB origin is learned / 起動して静止。UWB の原点を学習する
+   +    rc   2048  2048   2048    2048  0     1500      50        0     0     1  # POS switch ON while disarmed / DISARM のまま POS に切り替える
+   +    rc   2048  2048   2048    2048  1     1000      50        0     0     1  # ARM, auto-takeoff / ARM、自動離陸
+   +    rc   2048  2048   2048    2048  1     45000     50        0     0     1  # hold / 保持

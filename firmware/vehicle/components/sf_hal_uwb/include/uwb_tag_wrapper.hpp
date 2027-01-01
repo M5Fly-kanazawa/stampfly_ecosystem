@@ -20,7 +20,7 @@
  * シミュレーション）はこのファイルだけで足りる。
  *
  * @design hardware_init.md §6 — HAL connection rules: borrows the SPI bus (R2)   [OK]
- * @design docs/plans/uwb-positioning.md — stage 2: driver and recording task     [OK]
+ * @design docs/plans/uwb-positioning.md — §2: driver and task                   [OK]
  */
 
 #pragma once
@@ -55,13 +55,17 @@ struct UwbAnchorCount {
 /// Result of one ranging cycle over all anchors
 /// 全アンカーを一巡した測距 1 回の結果
 struct UwbCycle {
-    float    position_room[3];            // [m] valid only while `valid` / `valid` のときだけ有効
+    float    horizontal_room[2];          // [m] x, y solved at the given height; valid only while `horizontal_valid` / 与えた高さで解いた x, y。`horizontal_valid` のときだけ有効
+    float    horizontal_sigma_m;          // [m] standard deviation of horizontal_room reported by the solver / ソルバが出す horizontal_room の標準偏差
+    float    position_room[3];            // [m] x, y, z for the record; valid only while `valid` / 記録用の x, y, z。`valid` のときだけ有効
     float    sigma_m;                     // [m] position standard deviation reported by the solver / ソルバが出す位置の標準偏差
     float    residual_m;                  // [m] RMS of the distance residuals / 距離の残差の二乗平均平方根
     float    distance_m[kUwbMaxAnchors];  // [m] as measured, antenna delay not removed; 0 = no answer / 測定値のまま（アンテナ遅延を引く前）。0 = 応答なし
     uint32_t timestamp_us;                // mean time of the successful rangings (start of the cycle when none) / 成功した測距の時刻の平均（1 つも無ければ周の開始時刻）
     uint32_t cycle_ms;                    // time spent ranging with all anchors / 全アンカーとの測距にかかった時間
     uint32_t solve_us;                    // time spent in the solver / ソルバにかかった時間
+    uint8_t  horizontal_anchors;          // distances horizontal_room was solved from / horizontal_room を解くのに使った距離の数
+    bool     horizontal_valid;            // the solver accepted horizontal_room / ソルバが horizontal_room を有効とした
     uint8_t  anchors_used;                // distances the solver used / ソルバが使った距離の数
     uint8_t  excluded_mask;               // bit i: distance of anchor i rejected as an outlier / ビット i: アンカー i の距離を外れ値として捨てた
     bool     valid;                       // the solver accepted the position / ソルバが位置を有効とした
@@ -72,8 +76,8 @@ struct UwbCycle {
 /// 設定されたアンカーから、ソルバがどう位置を出すか
 enum class UwbSolveMode : uint8_t {
     DistancesOnly = 0,  // too few anchors for a position / アンカーが足りず、位置は出さない
-    FixedHeight,        // x, y solved at a fixed height / 高さを固定して x, y を解く
-    ThreeDimensional,   // x, y, z solved / x, y, z を解く
+    FixedHeight,        // x, y solved at the given height / 与えた高さで x, y を解く
+    ThreeDimensional,   // x, y, z solved as well, for the record / x, y, z も解く（記録用）
 };
 
 /**
@@ -109,14 +113,14 @@ public:
 
     /// Register the anchors and choose how to solve. Call after init(), before measure().
     /// アンカーを登録し、解き方を決める。init() のあと、measure() の前に呼ぶ。
-    /// @param fixed_height_m height used when the anchors do not determine z / アンカーから z が決まらないときに使う高さ
     /// @return ESP_OK, ESP_ERR_INVALID_STATE or ESP_ERR_INVALID_ARG
-    esp_err_t setAnchors(const UwbAnchor* anchors, size_t count, float fixed_height_m);
+    esp_err_t setAnchors(const UwbAnchor* anchors, size_t count);
 
     /// Range with every anchor once and solve the position. Blocks for about 9 ms per anchor.
     /// 全アンカーと 1 回ずつ測距し、位置を解く。アンカー 1 台あたり約 9 ms 待つ。
+    /// @param tag_height_m room height (z) of the tag now / 今のタグの部屋での高さ（z）
     /// @return false when the tag is not ready / タグの準備ができていなければ false
-    bool measure(UwbCycle& cycle);
+    bool measure(float tag_height_m, UwbCycle& cycle);
 
     UwbAnchorCount anchorCount(size_t index) const;
     UwbSolveMode solveMode() const;

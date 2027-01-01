@@ -126,7 +126,7 @@
 
 | # | 責務 | ESP-IDF コンポーネント | 備考 |
 |---|------|----------------------|------|
-| 1 | センシング | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb`（任意、記録専用） | センサごとに HAL コンポーネント |
+| 1 | センシング | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb`（任意） | センサごとに HAL コンポーネント |
 | 2 | 状態推定 | `sf_estimator`（インターフェース）, `sf_estimator_eskf`（ESKF実装） | 差し替え可能設計のため2層 |
 | 3 | 状態管理 | `sf_state` | — |
 | 4 | フェイルセーフ | `sf_failsafe` | — |
@@ -596,7 +596,7 @@ ESP_LOG（どのタスクでも）──→ ログシンク（sf_core/log_sink.c
 | CLITask | 20Hz | 5 | 8KB | CLI + パラメータ |
 | LogTask | 非同期 | 5 | 6KB | データロガー + Blackbox + ログシンク（ESP_LOG の出力） |
 
-`CONFIG_SF_ENABLE_UWB` のビルド（既定は無効）では、UwbTask（測距 1 周ごと、優先度 11、8KB、コア 0、記録専用）が加わる。モジュールが無いとき、またはアンカーが未設定のときは、起動時に終わる。
+`CONFIG_SF_ENABLE_UWB` のビルド（既定は無効）では、UwbTask（測距 1 周ごと、優先度 11、8KB、コア 0）が加わり、水平位置を `sensor_uwb` で推定器に渡す（推定器が使うのは `eskf.use_uwb=1` のときだけ）。モジュールが無いとき、またはアンカーが未設定のときは、起動時に終わる。
 
 ### 統合の理由
 
@@ -776,7 +776,7 @@ The 14 design responsibilities expand to ESP-IDF component granularity as follow
 
 | # | Responsibility | ESP-IDF Component(s) | Notes |
 |---|----------------|---------------------|-------|
-| 1 | Sensing | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb` (optional, record only) | One HAL component per sensor |
+| 1 | Sensing | `sf_hal_bmi270`, `sf_hal_bmm150`, `sf_hal_bmp280`, `sf_hal_pmw3901`, `sf_hal_vl53l3cx`, `sf_hal_button`, `sf_hal_power`, `sf_hal_uwb` (optional) | One HAL component per sensor |
 | 2 | State Estimation | `sf_estimator` (interface), `sf_estimator_eskf` (ESKF impl) | Two layers for replaceability |
 | 3 | State Management | `sf_state` | — |
 | 4 | Failsafe | `sf_failsafe` | — |
@@ -939,7 +939,7 @@ The numeric streams (the unified packet 0x50 and the status packet 0x4F of the D
 | CLITask | 20Hz | 5 | 8KB | CLI + Parameters |
 | LogTask | Async | 5 | 6KB | Data Logger + Blackbox + log sink (ESP_LOG output) |
 
-A build with `CONFIG_SF_ENABLE_UWB` (off by default) adds UwbTask (one run per ranging cycle, priority 11, 8KB, core 0, record only). It ends at boot when there is no module or no anchor is configured.
+A build with `CONFIG_SF_ENABLE_UWB` (off by default) adds UwbTask (one run per ranging cycle, priority 11, 8KB, core 0), which passes the horizontal position to the estimator on `sensor_uwb` (used only with `eskf.use_uwb=1`). It ends at boot when there is no module or no anchor is configured.
 
 ### Log Output Path (400 Hz tasks never wait for the console)
 

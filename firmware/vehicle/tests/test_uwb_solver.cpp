@@ -23,6 +23,7 @@
 #include <cmath>
 #include <vector>
 
+#include "uwb_position_solver.hpp"
 #include "uwb_ranging_anchor_table.hpp"
 #include "uwb_ranging_pipeline.hpp"
 
@@ -161,4 +162,92 @@ TEST(UwbSolver, one_wrong_distance_is_excluded)
     EXPECT_EQ(result.excluded, 1ul << kWrongAnchor);
     EXPECT_NEAR(result.p[0], kCraft.x, 0.05f);
     EXPECT_NEAR(result.p[1], kCraft.y, 0.05f);
+}
+
+// --- UwbPositionSolver: the two positions of a cycle / 1 周から出す 2 つの位置 ---------------------------------
+
+namespace {
+
+// Four anchors at two heights, as planned for the room. / 2 通りの高さの 4 台。部屋での計画と同じ。
+const std::vector<Point> kFourAnchors = {{0, 0, 0.3f}, {4, 0, 1.8f}, {4, 3, 0.3f}, {0, 3, 1.8f}};
+
+stampfly::UwbCycle solveCycle(const std::vector<Point>& anchors, const std::vector<uwb::RangingSample>& samples,
+                              float tag_height_m, float antenna_delay_m = 0.0f)
+{
+    std::vector<stampfly::UwbAnchor> configured;
+    for (size_t i = 0; i < anchors.size(); ++i) {
+        configured.push_back({static_cast<uint16_t>(i + 2), {anchors[i].x, anchors[i].y, anchors[i].z}, antenna_delay_m});
+    }
+    stampfly::UwbPositionSolver solver;
+    stampfly::UwbCycle cycle{};
+    EXPECT_TRUE(solver.setAnchors(configured.data(), configured.size()));
+    solver.solve(samples.data(), samples.size(), tag_height_m, cycle);
+    return cycle;
+}
+
+void expectHorizontalNearCraft(const stampfly::UwbCycle& cycle, float tolerance_m)
+{
+    ASSERT_TRUE(cycle.horizontal_valid);
+    EXPECT_NEAR(cycle.horizontal_room[0], kCraft.x, tolerance_m);
+    EXPECT_NEAR(cycle.horizontal_room[1], kCraft.y, tolerance_m);
+}
+
+}  // namespace
+
+TEST(UwbPositionSolver, both_positions_from_four_anchors)
+{
+    const auto cycle = solveCycle(kFourAnchors, distancesFrom(kCraft, kFourAnchors), kCraft.z);
+    expectHorizontalNearCraft(cycle, kToleranceM);
+    EXPECT_EQ(cycle.horizontal_anchors, 4);
+    ASSERT_TRUE(cycle.valid);
+    EXPECT_NEAR(cycle.position_room[2], kCraft.z, kToleranceM);
+}
+
+TEST(UwbPositionSolver, one_wrong_distance_of_four_is_left_out)
+{
+    for (size_t wrong = 0; wrong < kFourAnchors.size(); ++wrong) {
+        auto samples = distancesFrom(kCraft, kFourAnchors);
+        samples[wrong].distance_m += 1.0f;   // a reflection / 反射
+        const auto cycle = solveCycle(kFourAnchors, samples, kCraft.z);
+        expectHorizontalNearCraft(cycle, kToleranceM);
+        EXPECT_EQ(cycle.horizontal_anchors, 3) << wrong;
+    }
+}
+
+TEST(UwbPositionSolver, one_silent_anchor_of_four)
+{
+    auto samples = distancesFrom(kCraft, kFourAnchors);
+    samples[1].ok = false;
+    const auto cycle = solveCycle(kFourAnchors, samples, kCraft.z);
+    expectHorizontalNearCraft(cycle, kToleranceM);
+    EXPECT_EQ(cycle.distance_m[1], 0.0f);
+}
+
+TEST(UwbPositionSolver, anchors_of_one_height_give_the_horizontal_position)
+{
+    const auto cycle = solveCycle(kFlatAnchors, distancesFrom(kCraft, kFlatAnchors), kCraft.z);
+    expectHorizontalNearCraft(cycle, kToleranceM);
+    ASSERT_TRUE(cycle.valid);
+    EXPECT_FLOAT_EQ(cycle.position_room[2], kCraft.z);   // the height that was given / 与えた高さ
+}
+
+TEST(UwbPositionSolver, small_error_of_the_height_hardly_matters)
+{
+    const auto cycle = solveCycle(kFourAnchors, distancesFrom(kCraft, kFourAnchors), kCraft.z + 0.05f);
+    expectHorizontalNearCraft(cycle, 0.05f);
+}
+
+TEST(UwbPositionSolver, antenna_delay_is_removed)
+{
+    const auto cycle = solveCycle(kFourAnchors, distancesFrom(kCraft, kFourAnchors, 0.4f), kCraft.z, 0.4f);
+    expectHorizontalNearCraft(cycle, kToleranceM);
+}
+
+TEST(UwbPositionSolver, two_anchors_give_distances_only)
+{
+    const std::vector<Point> two(kFourAnchors.begin(), kFourAnchors.begin() + 2);
+    const auto cycle = solveCycle(two, distancesFrom(kCraft, two), kCraft.z);
+    EXPECT_FALSE(cycle.horizontal_valid);
+    EXPECT_FALSE(cycle.valid);
+    EXPECT_GT(cycle.distance_m[0], 0.0f);
 }

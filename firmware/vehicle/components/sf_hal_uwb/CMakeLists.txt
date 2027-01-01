@@ -5,7 +5,7 @@
 # 選択肢が無効のときはソースが無いので、既定のファームのイメージは変わらない。
 #
 # @design hardware_init.md §6 — HAL connection rules                     [OK]
-# @design docs/plans/uwb-positioning.md — stage 2                        [OK]
+# @design docs/plans/uwb-positioning.md — §2                             [OK]
 
 set(LOCALIZER vendor/m5stamp_uwb_localizer)
 set(UWB_SRCS "")
@@ -13,6 +13,7 @@ set(UWB_PRIV_INCLUDES "")
 if(CONFIG_SF_ENABLE_UWB)
     set(UWB_SRCS
         uwb_tag_wrapper.cpp
+        uwb_position_solver.cpp
         ${LOCALIZER}/qm33120w_sdk/deca_compat.c
         ${LOCALIZER}/qm33120w_sdk/deca_interface.c
         ${LOCALIZER}/qm33120w_sdk/deca_rsl.c

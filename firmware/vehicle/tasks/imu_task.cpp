@@ -48,6 +48,7 @@
 #include "failsafe_status_guard.hpp"   // reader-side guard: a stale failsafe_status reads as ToF silent
 #include "tof_health_tracker.hpp"       // has the estimator re-acquired the downward ToF?
 #include "barometric_height_estimator.hpp"   // floor-relative barometric height (observation only)
+#include "uwb_heading_check.hpp"        // wrong heading found in flight (CONFIG_SF_ENABLE_UWB) / 飛行中に方位の誤りを検出
 #include "uwb_room_alignment.hpp"       // room frame -> estimator frame (CONFIG_SF_ENABLE_UWB) / 部屋座標 → 推定器の座標系
 #include "takeoff_policy.hpp"           // TakeoffFloorWatch / LiftoffWatch: the positive evidence that an auto-takeoff is still on the floor / that a craft in ARMED_GROUND is off it
 #include "bmi270_wrapper.hpp"
@@ -703,12 +704,41 @@ static bool consumeBaroSamples(bool armed, sf::SensorSnapshot& snap)
 /// @design docs/plans/uwb-positioning.md §3 — room frame, heading and origin [OK]
 static sf::UwbRoomAlignment g_uwb_alignment;
 
-/// Log when the origin is learned in time for the flight, and when the fixes stop or come back: the only
-/// trace of the UWB in stage 1. Called every cycle.
-/// 原点の学習が済んだとき、測位値が途切れたとき・戻ったときにログを出す: 段階 1 で UWB の様子がわかる唯一の記録。
-/// 毎周期呼ぶ。
-static void logUwbChanges(bool had_fix, uint32_t now_us)
+/// Finds out that the nose was not along room +X, from the movement in flight.
+/// 機首が部屋の +X を向いていなかったことを、飛行中の移動から検出する。
+/// @design docs/plans/uwb-positioning.md §3 — heading check in flight [OK]
+static sf::UwbHeadingCheck g_uwb_heading_check;
+
+/// Horizontal position from the estimated velocity alone, since the craft left the floor: the integral of the flow, without
+/// the corrections by UWB. Reference of the heading check.
+/// 床を離れてからの、推定速度だけによる水平位置: UWB の補正を含まない、フローの積分。方位の検査の基準。
+static float g_flow_north_m = 0.0f;
+static float g_flow_east_m  = 0.0f;
+
+static void integrateFlowPosition(const sf::StateEstimate& estimate)
 {
+    if (g_uwb_alignment.isHeld() || !g_uwb_alignment.originSet()) {
+        g_flow_north_m = 0.0f;
+        g_flow_east_m  = 0.0f;
+        g_uwb_heading_check.reset();
+        return;
+    }
+    g_flow_north_m += estimate.velocity[0] * config::IMU_DT;
+    g_flow_east_m  += estimate.velocity[1] * config::IMU_DT;
+}
+
+static sf::UwbAidingState uwbAidingState(bool receiving)
+{
+    if (!g_uwb_alignment.headingKnown()) return sf::UwbAidingState::HeadingWrong;
+    if (!receiving)                      return sf::UwbAidingState::NoFixes;
+    return g_uwb_alignment.originSet() ? sf::UwbAidingState::Ready : sf::UwbAidingState::LearningOrigin;
+}
+
+/// Publish uwb_aiding when the state changes, and log what changed. Called every cycle.
+/// 状態が変わったら uwb_aiding を発行し、変わった内容をログに出す。毎周期呼ぶ。
+static void reportUwbAiding(bool had_fix, uint32_t now_us)
+{
+    static sf::UwbAiding reported{};
     static bool     origin_was_set = false;
     static bool     receiving      = false;
     static uint32_t last_fix_us    = 0;
@@ -717,6 +747,7 @@ static void logUwbChanges(bool had_fix, uint32_t now_us)
     const bool receives_now = had_fix || (receiving && now_us - last_fix_us <= sf::UwbRoomAlignment::kMaxGapUs);
     if (receives_now != receiving) {
         ESP_LOGI(TAG, "UWB fixes %s", receives_now ? "arriving" : "stopped");
+        g_uwb_heading_check.reset();   // the flow drifted during the gap: do not compare across it / 途切れた間にフローがずれた: またいで比べない
     }
     receiving = receives_now;
 
@@ -726,7 +757,36 @@ static void logUwbChanges(bool had_fix, uint32_t now_us)
                  static_cast<double>(g_uwb_alignment.originRoomX()),
                  static_cast<double>(g_uwb_alignment.originRoomY()));
     }
+
+    const sf::UwbAidingState state = uwbAidingState(receiving);
+    if (state != reported.state || origin_set != origin_was_set) {
+        reported.state          = state;
+        reported.origin_room[0] = g_uwb_alignment.originRoomX();
+        reported.origin_room[1] = g_uwb_alignment.originRoomY();
+        reported.heading_offset = g_uwb_heading_check.offset();
+        reported.timestamp      = now_us;
+        sf::uwb_aiding.publish(reported);
+    }
     origin_was_set = origin_set;
+}
+
+/// Compare the movement measured by UWB with that measured by the flow. A wrong heading ends the use of the fixes until the
+/// craft is on the floor again: near 90 deg the corrections would make the position diverge.
+/// UWB で測った移動とフローで測った移動を比べる。方位が誤っていたら、床に戻るまで測位値を使わない: 90 度付近では、
+/// 補正が位置を発散させるため。
+/// @return true when the fix may be used / 測位値を使ってよければ true
+static bool checkUwbHeading(const sf::UwbPosition& fix, const sf::StateEstimate& estimate)
+{
+    // Where the flow had the craft when the fix was measured. / 測位値を測った時刻の、フローの積分による位置。
+    const float flow_north = g_flow_north_m - estimate.velocity[0] * fix.age_s;
+    const float flow_east  = g_flow_east_m  - estimate.velocity[1] * fix.age_s;
+    if (!g_uwb_heading_check.add(fix.north_m, fix.east_m, flow_north, flow_east)) return true;
+
+    constexpr float kDegreesPerRadian = 57.29578f;
+    g_uwb_alignment.onHeadingWrong();
+    ESP_LOGW(TAG, "UWB heading wrong: the nose is about %.0f deg from room +X - UWB not used until landing",
+             static_cast<double>(g_uwb_heading_check.offset() * kDegreesPerRadian));
+    return false;
 }
 
 /// Convert every UWB fix to the estimator's frame and give it to the estimator (which uses it only with eskf.use_uwb).
@@ -734,16 +794,18 @@ static void logUwbChanges(bool had_fix, uint32_t now_us)
 static void consumeUwbFixes()
 {
     const uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
+    integrateFlowPosition(g_estimator->getState());
     bool had_fix = false;
     sf::UwbFix fix;
     sf::UwbPosition position;
     while (sf::sensor_uwb.read(fix)) {
         had_fix = true;
-        if (g_uwb_alignment.convert(fix, g_estimator->getState(), now_us, position)) {
+        const sf::StateEstimate estimate = g_estimator->getState();
+        if (g_uwb_alignment.convert(fix, estimate, now_us, position) && checkUwbHeading(position, estimate)) {
             g_estimator->updateUwb(position);
         }
     }
-    logUwbChanges(had_fix, now_us);
+    reportUwbAiding(had_fix, now_us);
 }
 #endif
 

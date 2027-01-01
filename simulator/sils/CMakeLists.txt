@@ -319,11 +319,28 @@ if(SILS_BUILD_EMU)
        ${VN}/tasks/*.cpp ${VN}/tasks/*.c
        ${VN}/components/*.cpp ${VN}/components/*.c)
   list(FILTER EMU_FW_SRCS EXCLUDE REGEX "/(docs|examples|test|build)/|_test\\.|/CubeIDE")
-  # The UWB radio driver is not simulated: devices/uwb_tag_absent.cpp answers "no module", so UwbTask ends as on a
-  # craft without the module. Simulated fixes come from devices/uwb_source.cpp.
-  # UWB の無線ドライバは模擬しない: devices/uwb_tag_absent.cpp が「モジュールなし」と答えるので、UwbTask は
-  # モジュールの無い機体と同じように終わる。模擬の測位値は devices/uwb_source.cpp が出す。
+  # The UWB radio is not simulated: devices/uwb_tag_sim.cpp replaces the driver. It answers "no module", or gives UwbTask
+  # simulated distances (scenario `uwb_range`), from which the firmware's own solver computes the position.
+  # UWB の無線は模擬しない: devices/uwb_tag_sim.cpp がドライバを置き換える。「モジュールなし」と答えるか、模擬した距離を
+  # UwbTask に渡す（シナリオ `uwb_range`）。位置は、その距離からファーム自身のソルバが計算する。
   list(FILTER EMU_FW_SRCS EXCLUDE REGEX "/components/sf_hal_uwb/")
+  set(UWB_LOCALIZER ${VN}/components/sf_hal_uwb/vendor/m5stamp_uwb_localizer)
+  add_library(uwb_position_solver STATIC
+    ${VN}/components/sf_hal_uwb/uwb_position_solver.cpp
+    ${UWB_LOCALIZER}/uwb_loc/src/uwb_model.c
+    ${UWB_LOCALIZER}/uwb_loc/src/uwb_closed_form.c
+    ${UWB_LOCALIZER}/uwb_loc/src/uwb_nls.c
+    ${UWB_LOCALIZER}/uwb_loc/src/uwb_ekf.c
+    ${UWB_LOCALIZER}/uwb_math/src/uwb_math.c
+    ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_anchor_table.cpp
+    ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_mode.cpp
+    ${UWB_LOCALIZER}/uwb_ranging/src/uwb_ranging_pipeline.cpp)
+  target_include_directories(uwb_position_solver BEFORE PUBLIC
+    ${EMU_HOST} ${SILS_COMPAT} ${CMAKE_CURRENT_SOURCE_DIR}/rtos
+    ${VN}/components/sf_hal_uwb ${VN}/components/sf_hal_uwb/include
+    ${UWB_LOCALIZER}/uwb_loc/include ${UWB_LOCALIZER}/uwb_loc/src
+    ${UWB_LOCALIZER}/uwb_math/include ${UWB_LOCALIZER}/uwb_ranging/include)
+  target_compile_definitions(uwb_position_solver PUBLIC UWB_MAX_ANCHORS=8)   # as the Kconfig default of the vehicle / 機体の Kconfig の既定と同じ
 
   # The C HAL/driver sources (BMI270, PMW3901, VL53L3CX BareDriver) compile as C
   # against the C-compatible host shims — exactly as on real ESP-IDF. The .cpp
@@ -376,7 +393,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_vehicle_glue.cpp  # ApiTask scenario-injection registration
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario.cpp          # P8: *.scn scripted-input driver
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_source.cpp        # scenario `uwb`: simulated UWB fixes → sensor_uwb
-    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_tag_absent.cpp    # UWB driver stand-in: no module
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_tag_sim.cpp       # UWB driver stand-in: no module, or simulated distances (scenario `uwb_range`)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario_inject.cpp   # P8: 14B ControlPacket builder (SSOT)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/console_feeder.cpp    # P8: scripted console bytes → stdin
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
@@ -396,7 +413,7 @@ if(SILS_BUILD_EMU)
     ${EMU_HOST} ${SILS_COMPAT} ${CMAKE_CURRENT_SOURCE_DIR}/rtos
     ${CMAKE_CURRENT_SOURCE_DIR}/plant ${CMAKE_CURRENT_SOURCE_DIR}/frames
     ${CMAKE_CURRENT_SOURCE_DIR}/devices ${EMU_FW_INCS})
-  target_link_libraries(emu_vehicle PRIVATE Threads::Threads mujoco)
+  target_link_libraries(emu_vehicle PRIVATE Threads::Threads mujoco uwb_position_solver)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
   # CONFIG_SF_ENABLE_UWB: the UWB position aiding, also off by default on the vehicle (docs/plans/uwb-positioning.md).
@@ -489,7 +506,7 @@ if(SILS_BUILD_EMU)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/emu_vehicle_glue.cpp  # ApiTask scenario-injection registration; reused unchanged
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario.cpp          # P8: *.scn scripted-input driver
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_source.cpp        # scenario `uwb`: simulated UWB fixes → sensor_uwb
-    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_tag_absent.cpp    # UWB driver stand-in: no module
+    ${CMAKE_CURRENT_SOURCE_DIR}/devices/uwb_tag_sim.cpp       # UWB driver stand-in: no module, or simulated distances (scenario `uwb_range`)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/scenario_inject.cpp   # P8: 14B ControlPacket builder (SSOT)
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/console_feeder.cpp    # P8: scripted console bytes → stdin
     ${CMAKE_CURRENT_SOURCE_DIR}/devices/esp_console_shim.cpp  # Phase 6: CLI console registry (cli_task)
@@ -515,7 +532,7 @@ if(SILS_BUILD_EMU)
     ${EMU_HOST} ${SILS_COMPAT} ${CMAKE_CURRENT_SOURCE_DIR}/rtos
     ${CMAKE_CURRENT_SOURCE_DIR}/plant ${CMAKE_CURRENT_SOURCE_DIR}/frames
     ${CMAKE_CURRENT_SOURCE_DIR}/devices ${EMU_FW_INCS} ${WS}/main)
-  target_link_libraries(emu_workshop PRIVATE Threads::Threads mujoco)
+  target_link_libraries(emu_workshop PRIVATE Threads::Threads mujoco uwb_position_solver)
   # Same SNN switch as sf_cores above (these executables compile stock_hooks.cpp themselves).
   # 上の sf_cores と同じ SNN の切り替え（これらは stock_hooks.cpp を自前でコンパイルする）。
   # CONFIG_SF_ENABLE_UWB: the UWB position aiding, also off by default on the vehicle (docs/plans/uwb-positioning.md).

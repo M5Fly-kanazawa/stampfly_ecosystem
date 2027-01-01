@@ -84,8 +84,9 @@ TEST_F(UwbAlignment, RoomXIsNorthAndRoomYIsWest)
 
 TEST_F(UwbAlignment, OutliersOnTheFloorDoNotMoveTheOrigin)
 {
-    feed(2.0f, 1.5f, 11);
-    feed(9.0f, -7.0f, 4);
+    constexpr int kOutliers = sf::UwbRoomAlignment::kOriginSamples / 4;
+    feed(2.0f, 1.5f, sf::UwbRoomAlignment::kOriginSamples - kOutliers);
+    feed(9.0f, -7.0f, kOutliers);
     takeoff();
     EXPECT_FLOAT_EQ(alignment.originRoomX(), 2.0f);
     EXPECT_FLOAT_EQ(alignment.originRoomY(), 1.5f);
@@ -158,6 +159,22 @@ TEST_F(UwbAlignment, AttitudeResetInFlightStopsTheAidingUntilTheFloor)
     EXPECT_FALSE(converted);
 
     alignment.setHeld(true, now_us);
+    feed(2.0f, 1.5f, sf::UwbRoomAlignment::kOriginSamples);
+    takeoff();
+    feed(2.0f, 1.5f, 1);
+    EXPECT_TRUE(converted);
+}
+
+TEST_F(UwbAlignment, WrongHeadingStopsTheAidingUntilTheFloor)
+{
+    feed(2.0f, 1.5f, sf::UwbRoomAlignment::kOriginSamples);
+    takeoff();
+    alignment.onHeadingWrong();
+    feed(2.0f, 1.5f, 3 * sf::UwbRoomAlignment::kOriginSamples);
+    EXPECT_FALSE(converted);
+    EXPECT_FALSE(alignment.headingKnown());
+
+    alignment.setHeld(true, now_us);   // put down again, now the right way round / 今度は正しい向きに置き直した
     feed(2.0f, 1.5f, sf::UwbRoomAlignment::kOriginSamples);
     takeoff();
     feed(2.0f, 1.5f, 1);

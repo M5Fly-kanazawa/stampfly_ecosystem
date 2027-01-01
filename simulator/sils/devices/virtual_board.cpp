@@ -464,6 +464,11 @@ int sils_board_true_horizontal_pose(float* north_m, float* east_m, float* yaw_ra
     return 1;
 }
 
+float sils_board_true_height(void)
+{
+    return (g_plant != nullptr) ? -g_plant->truth().pos_ned.z : 0.0f;
+}
+
 void sils_board_set_wind(float fx, float fy, float fz)
 {
     if (g_plant == nullptr) return;
