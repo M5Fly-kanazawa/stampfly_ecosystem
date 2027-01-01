@@ -1,0 +1,16 @@
+# show_interrupt — `stop` and the stick end the show; the craft holds and lands on request.
+# show_interrupt — `stop` とスティックが演技を終わらせ、機体は保持し、求めに応じて着陸する。
+log_contains any "PID: Trajectory 1 engaged"
+log_contains any "reply: ok state:idle;result:interrupted;"
+log_contains any "PID: Trajectory 2 engaged"
+log_contains any "Guidance cancelled by pilot stick"
+log_absent any "Show ended: completed"
+log_absent any "Trajectory samples stopped"
+# Flight 1 after `stop` (given at 22.6 s, 2 s to brake): it stays there. / 飛行 1 の `stop`（22.6 s）の後、2 s で止まり、そこに留まる。
+metric horizontal_drift_max < 0.35 in 24.6 27.9
+metric alt_min > 0.35 in 22.6 27.9
+# Flight 2 after the stick is released / 飛行 2 のスティックを離した後
+metric horizontal_drift_max < 0.35 in 52.5 55.0
+metric alt_min > 0.35 in 50.0 55.0
+metric tilt_max < 0.35
+metric alt_max < 0.10 in 60.5 61.9

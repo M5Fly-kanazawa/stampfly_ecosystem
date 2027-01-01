@@ -67,6 +67,7 @@ sf <command> [subcommand] [options]
 | `sf acceleration` | 加速度 (0.001 g) を取得 | [query-commands.md](query-commands.md) |
 | `sf speed` | 設定速度 (cm/s) を取得 | [query-commands.md](query-commands.md) |
 | `sf rc` | RC 操作（単発またはキーボード対話。UDP 8889） | [sf-rc.md](sf-rc.md) |
+| `sf show` | 演技ファイル（`.sfshow`）の転送・開始・結果の表示、試験用の円の作成 | [show_flight.md](../../firmware/vehicle/docs/show_flight.md) |
 | `sf lesson` | 実習管理 | [sf-lesson.md](sf-lesson.md) |
 | `sf competition` | ワークショップ競技会用ツール | [sf-competition.md](sf-competition.md) |
 | `sf app` | 自分のドローンファームプロジェクトを管理 | [sf-app.md](sf-app.md) |
@@ -214,6 +215,7 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf acceleration` | Query acceleration (0.001 g) | [query-commands.md](query-commands.md) |
 | `sf speed` | Query configured speed (cm/s) | [query-commands.md](query-commands.md) |
 | `sf rc` | RC control (one-shot or interactive keyboard) | [sf-rc.md](sf-rc.md) |
+| `sf show` | Upload and fly a show file (`.sfshow`), show the result, make a test circle | [show_flight.md](../../firmware/vehicle/docs/show_flight.md#english) |
 | `sf lesson` | Lesson management | [sf-lesson.md](sf-lesson.md) |
 | `sf competition` | Workshop competition tools | [sf-competition.md](sf-competition.md) |
 | `sf app` | Manage your own drone-firmware projects | [sf-app.md](sf-app.md) |

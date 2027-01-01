@@ -64,6 +64,9 @@
  *                                                  controller parameter is reloaded)
  *   <t> api     "<command line>"                  Tello-style API command into the
  *                                                  firmware ApiTask parser
+ *   <t> show_upload "<file>"                       send a show file (.sfshow) with the real upload lines
+ *                                                  (`show begin`, `show data`..., `show commit`, one every 25 ms);
+ *                                                  the path is relative to the scenario file
  *   <t> handle  <carry_alt> <px> <py> <lift_ms> <carry_ms> <place_ms>
  *                                                  physical handling: lift→right→carry→place
  *                                                  (instantaneous trigger; Plant kinematic)

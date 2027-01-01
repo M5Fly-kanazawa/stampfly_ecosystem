@@ -346,6 +346,7 @@ lib/
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
 
 - 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
+- 演技ファイル（`.sfshow`、軌道のデータ）の転送と開始（`sf show`）も同じ API を通る。形式の仕様はこのリポジトリの外（ドローンショーのプロジェクト）が正で、`firmware/vehicle/components/sf_show/include/show_protocol.hpp` はそこから生成したファイルの写し。ここでは手で直さない
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。

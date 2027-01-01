@@ -111,6 +111,7 @@ inline constexpr UBaseType_t PRIORITY_POWER     = 12;
 inline constexpr UBaseType_t PRIORITY_UWB       = 11;  // optional, record only: below every flight task / 任意・記録専用: 飛行に関わる全タスクより下
 inline constexpr UBaseType_t PRIORITY_BUTTON    = 10;
 inline constexpr UBaseType_t PRIORITY_NOTIFY    = 8;
+inline constexpr UBaseType_t PRIORITY_SHOW      = 7;   // above the API and the log: a late target is an error on the track / API とログより上: 目標の遅れは軌道のずれになる
 inline constexpr UBaseType_t PRIORITY_CLI       = 5;
 inline constexpr UBaseType_t PRIORITY_LOG       = 5;
 inline constexpr UBaseType_t PRIORITY_API       = 6;   // Tello-style network API
@@ -139,6 +140,7 @@ inline constexpr uint32_t STACK_CLI       = 8192;
 inline constexpr uint32_t STACK_LOG       = 6144;   // writes the log sink to the console (printf needs ~1.5 KB) / ログシンクをコンソールへ書く（printf は約 1.5 KB 要る）
 inline constexpr uint32_t STACK_API       = 6144;   // Tello-style network API
 inline constexpr uint32_t STACK_TELLO_STATE = 4096; // Tello UDP:8890 state stream
+inline constexpr uint32_t STACK_SHOW      = 4096;   // flies the stored show file / 保存した演技ファイルを飛ばす
 inline constexpr uint32_t STACK_UWB       = 8192;   // only with CONFIG_SF_ENABLE_UWB; the solver works in double / CONFIG_SF_ENABLE_UWB のときだけ。ソルバは double で計算する
 
 // =============================================================================
@@ -518,6 +520,7 @@ inline constexpr float MOTOR_SWEEP_VOLTAGE_VALID_MIN = 0.1f;
 // `mode` が受理された後は CLI_MODE_SETTLE_MS（StateTask 3 周期）待ってモードを読み直す。モード調停が
 // 1 周期以内に送信機のスイッチ位置を再適用するため。
 inline constexpr uint32_t CLI_REQUEST_POLL_MS = 10;
+inline constexpr uint32_t SHOW_PERIOD_MS = 20;   // ShowTask: 50 Hz; the controller extrapolates in between / ShowTask は 50 Hz。間は制御器が外挿する
 inline constexpr uint32_t CLI_REQUEST_WAIT_MS = 120;
 inline constexpr uint32_t CLI_MODE_SETTLE_MS  = 60;
 

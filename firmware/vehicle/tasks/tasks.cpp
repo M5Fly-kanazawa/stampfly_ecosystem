@@ -17,13 +17,13 @@
  * pipeline tasks that need to notify each other register their own handle via
  * xTaskGetCurrentTaskHandle() (R3: no extern task handles).
  *
- * 16 個の FreeRTOS タスクを生成する。xTaskCreate を app_main にベタ書きせずここに
+ * 17 個の FreeRTOS タスクを生成する。xTaskCreate を app_main にベタ書きせずここに
  * 集約することで main.cpp を宣言的に保つ: app_main は起動フェーズを並べるだけ、
  * 本ファイルがタスク表を所有する。ハンドルの出力引数は取らない — 相互通知が必要な
  * パイプラインタスクは自身のハンドルを xTaskGetCurrentTaskHandle() で登録する
  * （R3: extern タスクハンドル禁止）。
  *
- * @design architecture.md §6 — Task list (16 tasks)                    [OK]
+ * @design architecture.md §6 — Task list (17 tasks)                    [OK]
  * @design detailed_design.md §8 — Task priorities and stacks           [OK]
  * @design hardware_init.md §4 — Phase 4: tasks::start_all()            [OK]
  */
@@ -100,6 +100,13 @@ void start_all()
     xTaskCreatePinnedToCore(TelloStateTask, "TelloStateTask",
         config::STACK_TELLO_STATE, nullptr, config::PRIORITY_TELLO_STATE, nullptr, 0);
 
+    // Optional function: without the memory for its stack the craft still flies, only `show start` is refused.
+    // 任意の機能: スタックのメモリが取れなくても機体は飛べる。`show start` が拒否されるだけである。
+    if (xTaskCreatePinnedToCore(ShowTask, "ShowTask",
+            config::STACK_SHOW, nullptr, config::PRIORITY_SHOW, nullptr, 0) != pdPASS) {
+        ESP_LOGW(TAG, "ShowTask not started (no memory)");
+    }
+
 #if CONFIG_SF_ENABLE_UWB
     // Optional UWB positioning, record only (core 0, below every flight task).
     // 任意の UWB 測位、記録専用（コア 0、飛行に関わる全タスクより下）。
@@ -109,7 +116,7 @@ void start_all()
     }
 #endif
 
-    ESP_LOGI(TAG, "All 16 tasks started");
+    ESP_LOGI(TAG, "All 17 tasks started");
 }
 
 }  // namespace tasks

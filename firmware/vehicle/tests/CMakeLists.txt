@@ -183,6 +183,19 @@ sf_add_test(test_flip_sequencer
     SOURCES test_flip_sequencer.cpp ${COMPONENTS}/sf_controller_pid/flip_sequencer.cpp
     INCLUDES ${INCLUDES_STUB})
 
+# Show flight: the file, its storage, the sequence and the trajectory target.
+# 演技の飛行: ファイル・保存・進行・軌道の目標。
+sf_add_test(test_show_flight
+    SOURCES test_show_flight.cpp
+        ${COMPONENTS}/sf_show/show_file.cpp
+        ${COMPONENTS}/sf_show/show_runner.cpp
+        ${COMPONENTS}/sf_show/show_storage.cpp
+        ${SILS_SHIMS_CLOCK_LOG}
+    INCLUDES ${INCLUDES_SILS} ${SILS_ESP_IDF_HOST}
+        ${COMPONENTS}/sf_show/include
+        ${COMPONENTS}/sf_controller_pid/include
+    DEFINITIONS SF_TEST_SHOW_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shows")
+
 # Tilt consistency monitor (detailed_design §3 note 10); sf_math is header-only.
 # 傾き整合モニタ（detailed_design §3 注10）。sf_math はヘッダのみ。
 sf_add_test(test_tilt_consistency

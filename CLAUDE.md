@@ -107,6 +107,7 @@ sf flash vehicle -m    # 書き込み後にモニタを開く
 | `sf sils regression` | SILS の再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）。**既定は最重要の 30 本**（`simulator/sils/scenarios/CORE.txt`）。**全本数は `--all`（main に取り込む前だけ。CI は `--all`）**。`--list` で一覧、`--match <接頭辞>` で変更に関係する分だけ |
 | `sf sim list/run` | シミュレータ操作 |
 | `sf slam rooms/run/view/evaluate/export` | 前方・下面 ToF による SLAM のシミュレーション（SILS の中を実機と同じファームが飛ぶ）と 3D ダッシュボード。`rooms` は部屋の一覧（10 種類）、`run --room <名前>` は実行中の表示、`view` は再生（部屋を選べる）、`evaluate --all-rooms --seeds N` は部屋と乱数を変えた評価（要 `sf sils build --target vehicle`）|
+| `sf show upload/start/status/circle` | 演技ファイル（`.sfshow`、軌道のデータ）の転送・開始・結果の表示と、試験用の円の作成（`firmware/vehicle/docs/show_flight.md`）|
 | `sf blocks` | ブロックプログラミングWeb UI（Blockly、--demo でデモモード）|
 
 ### Genesis Simulator

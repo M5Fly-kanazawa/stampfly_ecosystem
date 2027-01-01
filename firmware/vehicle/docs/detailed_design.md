@@ -999,7 +999,8 @@ nvs,       data, nvs,     0x9000,   0x6000,           # 24KB — パラメータ
 phy_init,  data, phy,     0xF000,   0x1000,           # 4KB  — WiFi/BT校正
 factory,   app,  factory, 0x10000,  0x300000,          # 3MB  — ファームウェア
 storage,   data, spiffs,  0x310000, 0x200000,          # 2MB  — Blackbox
-# 残り 2MB (0x510000〜0x800000) は未割当（将来用）
+show,      data, 0x40,    0x510000, 0x10000,           # 64KB — 演技ファイル（show_flight.md）
+# 残り約 2.9MB (0x520000〜0x800000) は未割当（将来用）
 ```
 
 ### Blackbox容量
@@ -1016,7 +1017,7 @@ storage,   data, spiffs,  0x310000, 0x200000,          # 2MB  — Blackbox
 
 ### RAMメモリ（ESP32-S3 512KB）
 
-タスクスタックの合計: 約104KB
+タスクスタックの合計: 約108KB
 
 TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗しても終了せず、ARM されていない間はセンサを再初期化する（注12）。待機中の CPU 負荷は数マイクロ秒/周期、スタックは再初期化でも起動時と同じ呼び出しなので増やさない。
 
@@ -1034,15 +1035,16 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | PowerTask | 4KB |
 | ButtonTask | 4KB |
 | NotifyTask | 4KB |
+| ShowTask | 4KB |
 | ApiTask | 6KB |
 | TelloStateTask | 4KB |
 | CLITask | 8KB |
 | LogTask | 6KB |
-| **合計** | **104KB** |
+| **合計** | **108KB** |
 
 `CONFIG_SF_ENABLE_UWB` のビルドでは UwbTask の 8KB が加わる。
 
-残り約408KBでPub-Subバッファ、ESKF行列、ヒープ等を賄う。
+残り約404KBでPub-Subバッファ、ESKF行列、ヒープ等を賄う。
 
 ### ログシンクとループ周期の監視（400Hz タスクの周期を守る）
 
@@ -1112,7 +1114,7 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | 境界（`status` の表示） | 検査する値 | 個数 | 検査の場所 | 現行の上下限（この境界の手前の処理） |
 |------------------------|-----------|------|-----------|--------------------------------------|
 | `EstimateInput`（estimate input） | `estimate_state` の姿勢（クォータニオン）・位置・速度・機体角速度 | 13 | `nonfinite_guard.hpp` `checkControllerInputs()`（ControlTask が呼ぶ） | 推定器の出力。上下限なし |
-| `SetpointInput`（setpoint input） | `command_setpoint` のスロットル・スロットル軸・ロール・ピッチ・ヨー（5 個）と、`command_target`（API / ナビゲータの誘導目標）の位置 3・ヨー・速度・速度指令 3・ヨーレート（9 個）。誘導目標はトピックにある値のまま毎周期検査する | 14 | 同上 | パイロットの目標値は `sf_command` の正規化（比較式のクリップ）。誘導目標は API の解析の境界（`sf::api_arguments`）が有限でない数を拒否する。それ以外の上下限なし |
+| `SetpointInput`（setpoint input） | `command_setpoint` のスロットル・スロットル軸・ロール・ピッチ・ヨー（5 個）と、`command_target`（API / ナビゲータの誘導目標）の位置 3・ヨー・速度・速度指令 3・ヨーレート・軌道の速度 3 と加速度 3（15 個）。誘導目標はトピックにある値のまま毎周期検査する | 20 | 同上 | パイロットの目標値は `sf_command` の正規化（比較式のクリップ）。誘導目標は API の解析の境界（`sf::api_arguments`）が有限でない数を拒否する。それ以外の上下限なし |
 | `ControlReference`（control reference） | 制御器の外側ループの出力 `rate_ref`・`angle_ref` | 5 | `control_task.cpp` `checkControllerOutputs()` | 外側ループ（姿勢 PID）の出力は `pid.hpp` の `±output_limit` の比較式（上限は `pid_controller.cpp` が設定） |
 | `ControlOutput`（control output） | 制御器の出力（レート PID の出力）: 推力 `thrust` とトルク `torque[3]` | 4 | 同上 | トルクは `pid.hpp` の `±output_limit` の比較式（積分器にも同じ上下限）。推力は `pid_controller.cpp` の `thrust < 0`・`> max_thrust_` の比較式と、`blind_descent.hpp`・`blind_landing.hpp` の降下推力の上下限（比較式） |
 | `MixerOutput`（mixer output） | ミキサーが出した 4 モータの duty（上下限の**前**） | 4 | `actuator.cpp` `Actuator::update()` | なし（`thrustToDuty()` は `thrust <= 0` の比較。NaN は通る） |
@@ -1126,7 +1128,7 @@ TofTask（8KB、優先度 14、30Hz）は底面センサの立ち上げに失敗
 | `NON-FINITE in D of N armed cycles; first at <境界>, T s after boot` | N 周期のうち D 周期で有限でない値があった。最初に検出した境界と、起動からの時刻（`esp_timer`） |
 | `cycles per boundary: estimate …, setpoint …, reference …, controller …, mixer …, motor …` | 境界ごとの「有限でない値があった周期」の数。上流で発生した NaN は下流のすべての境界に現れるので、最も上流で 0 でない境界が発生箇所の手がかり |
 
-1 周期あたりの費用: 検査する値は 44 個（13 + 14 + 5 + 4 + 4 + 4）で、1 個につき `std::isfinite` 1 回。ESP32-S3 向けにビルドした機械語では、1 個あたり約 10 命令（読み込み・`abs.s`・比較・分岐・ビット操作）、合計で約 440 命令。240 MHz で 1 命令 1 サイクルなら約 1.8 µs で、周期 2500 µs の 0.1% 未満（見積もり。実機での計測は未実施。実機では `status` の `control` 行の `busy max` で確かめる）。
+1 周期あたりの費用: 検査する値は 50 個（13 + 20 + 5 + 4 + 4 + 4）で、1 個につき `std::isfinite` 1 回。ESP32-S3 向けにビルドした機械語では、1 個あたり約 10 命令（読み込み・`abs.s`・比較・分岐・ビット操作）、合計で約 500 命令。240 MHz で 1 命令 1 サイクルなら約 2.1 µs で、周期 2500 µs の 0.1% 未満（見積もり。実機での計測は未実施。実機では `status` の `control` 行の `busy max` で確かめる）。
 
 SILS: エミュレータは終了時に `[emu] nonfinite: detected N of M armed cycles, first boundary: <境界>` を出し、`sf sils scenario`・`sf sils regression` がこれを読む。`.expect` に `nonfinite_cycles <op> <回数>` の行がなければ、N が 0 であることを自動で検査する（`nonfinite_cycles == 0`。不合格のときは detail に最初の境界が出る）。意図的な検出を想定するシナリオは、その行で回数を指定する。故障注入: `sf sils scenario <シナリオ> --param rate.roll.kp=nan` のように、有限でない値（`nan`・`inf`）をパラメータに設定して実行すると、その経路の境界で検出され、出力は 0 になる（エミュレータの終了時の出力に境界ごとの周期数も出る）。この値は SILS の駆動部だけが、機体のパラメータ設定の範囲検査（`sf::params::isFloatInRange`: 有限かつ範囲内。CLI・API・NVS の読み込みは NaN・無限大を拒否する）を通さずに直接書き込む（機体側の検査は緩めない）。この場合の判定は `nonfinite_cycles == 0` で不合格になる。ホスト試験は `test/test_nonfinite_guard.cpp`（マスク・監視器の全分岐、有限な duty がビット単位で不変、NaN・±無限大が 0、上下限に隠れる +無限大が 0）。
 
@@ -1233,6 +1235,21 @@ void MyGuidanceTask(void* pvParameters) {
 ```
 
 Controller / Estimator / HW のことは何も触らずに、自分のロジックだけ書けば済む。これが 4 階層アクセスの「L1 だけで完結」の意味。
+
+### 演技の飛行（`GuidanceTarget.mode` 3、2027-01-01）
+
+演技ファイル（`.sfshow`）の軌道を飛ぶ、Guidance の最初の実装である。動作・使い方・結果は [`show_flight.md`](show_flight.md)。
+
+| 部品 | 役割 |
+|------|------|
+| `sf_show`（`ShowFile`・`ShowStorage`・`ShowRunner`） | ファイルの検査と補間、フラッシュの区画、1 回の演技の進行。FreeRTOS に依存する部分を持たない |
+| ShowTask（50 Hz） | 事実をトピックから読み、`ShowRunner` の求めに応じて離陸・着陸を要求し、`command_target` を発行する |
+| ApiTask（`show …`） | 転送と問い合わせ。開始は `show_command` に入れるだけ |
+| `TrajectoryGuidance`（制御器） | 最新の標本を 400 Hz の時刻へ外挿し、終わったセッションを再び受け取らない |
+
+軌道の標本は、位置・速度・加速度・機首の向き・セッションの番号を運ぶ。制御器は POS_HOLD と ALT_HOLD の設定点を標本に置き、速度と加速度を位置・速度ループの出力に足す。標本が 0.2 s 来なければその場で保持する。
+
+INV との関係: 姿勢の経路は 1 本のまま（INV-1）。スティック・着陸・モード変更・ほかの誘導目標でセッションが終わり、同じ番号では再開しない（INV-2）。ShowTask は飛行状態を変えず、要求するだけ（INV-3）。状態の表に変更は無い（INV-4）。値は物理単位（INV-5）。
 
 ### 実装フェーズ
 
@@ -1648,12 +1665,13 @@ nvs,       data, nvs,     0x9000,   0x6000,    # 24KB
 phy_init,  data, phy,     0xF000,   0x1000,    # 4KB
 factory,   app,  factory, 0x10000,  0x300000,   # 3MB
 storage,   data, spiffs,  0x310000, 0x200000,   # 2MB Blackbox
-# Remaining 2MB unallocated (future use)
+show,      data, 0x40,    0x510000, 0x10000,    # 64KB show file (show_flight.md)
+# Remaining 2.9MB (0x520000-0x800000) unallocated (future use)
 ```
 
 ### Task Stack Summary
 
-Total task stacks: ~104KB out of 512KB RAM (LogTask 6KB, since it writes the log sink to the console). TofTask (8 KB, priority 14, 30 Hz) does not exit when the bottom sensor fails to come up: while the craft is not armed it re-initialises the sensor (note 12); its idle cost is a few microseconds per cycle, and its stack is not enlarged because a re-initialisation is the same call as the boot bring-up. Remaining ~408KB for Pub-Sub buffers, ESKF matrices, heap, etc.
+Total task stacks: ~108KB out of 512KB RAM (LogTask 6KB, since it writes the log sink to the console). TofTask (8 KB, priority 14, 30 Hz) does not exit when the bottom sensor fails to come up: while the craft is not armed it re-initialises the sensor (note 12); its idle cost is a few microseconds per cycle, and its stack is not enlarged because a re-initialisation is the same call as the boot bring-up. Remaining ~404KB for Pub-Sub buffers, ESKF matrices, heap, etc.
 
 ### Log Sink and Loop Timing Monitor (keeping the 400 Hz period)
 
@@ -1720,7 +1738,7 @@ Boundaries (`NonFiniteStage`, from input to motor; they are recorded upstream fi
 | Boundary (as shown by `status`) | Values checked | Count | Where | Existing limit before this boundary |
 |---------------------------------|----------------|-------|-------|-------------------------------------|
 | `EstimateInput` (estimate input) | attitude (quaternion), position, velocity, body angular rate of `estimate_state` | 13 | `nonfinite_guard.hpp` `checkControllerInputs()`（ControlTask が呼ぶ） | the estimator output; no limit |
-| `SetpointInput` (setpoint input) | throttle, throttle axis, roll, pitch, yaw of `command_setpoint` (5 values) and position 3, yaw, speed, velocity 3, yaw rate of `command_target` (the guidance target of the API / Navigator; 9 values). The guidance target is checked as it stands in the topic, every cycle | 14 | same | pilot setpoint: normalization in `sf_command` (comparison clips). Guidance target: the API parsing boundary (`sf::api_arguments`) rejects non-finite numbers; no other limit |
+| `SetpointInput` (setpoint input) | throttle, throttle axis, roll, pitch, yaw of `command_setpoint` (5 values) and position 3, yaw, speed, velocity 3, yaw rate, trajectory velocity 3 and acceleration 3 of `command_target` (the guidance target of the API / Navigator; 15 values). The guidance target is checked as it stands in the topic, every cycle | 20 | same | pilot setpoint: normalization in `sf_command` (comparison clips). Guidance target: the API parsing boundary (`sf::api_arguments`) rejects non-finite numbers; no other limit |
 | `ControlReference` (control reference) | outer-loop output of the controller: `rate_ref`, `angle_ref` | 5 | `control_task.cpp` `checkControllerOutputs()` | the output of the outer loop (attitude PID) is a `+-output_limit` comparison in `pid.hpp` (the limit is set by `pid_controller.cpp`) |
 | `ControlOutput` (control output) | controller output (the rate PID output): `thrust` and `torque[3]` | 4 | same | torque is a `+-output_limit` comparison in `pid.hpp` (the integrator has the same limits); thrust is the `thrust < 0` / `> max_thrust_` comparisons in `pid_controller.cpp` plus the descent-thrust limits (comparisons) of `blind_descent.hpp` and `blind_landing.hpp` |
 | `MixerOutput` (mixer output) | the 4 motor duties the mixer produced, **before** the limits | 4 | `actuator.cpp` `Actuator::update()` | none (`thrustToDuty()` tests `thrust <= 0`; NaN passes) |
@@ -1734,6 +1752,21 @@ Exit guard (`sf::guardMotorDuties()`): the mixer output is checked **before** th
 | `NON-FINITE in D of N armed cycles; first at <boundary>, T s after boot` | D of the N cycles held a non-finite value. The first boundary detected, and the time since boot (`esp_timer`) |
 | `cycles per boundary: estimate ..., setpoint ..., reference ..., controller ..., mixer ..., motor ...` | Per boundary, the cycles that held a non-finite value. A NaN that originates upstream shows in every boundary downstream of it, so the most upstream boundary that is not 0 points to where it came from |
 
-Cost per cycle: 44 values are checked (13 + 14 + 5 + 4 + 4 + 4), one `std::isfinite` each. In the machine code built for the ESP32-S3 that is about 10 instructions per value (load, `abs.s`, compare, branch, bit operation), about 440 in all: about 1.8 us at 240 MHz if one instruction takes one cycle, under 0.1% of the 2500 us period (an estimate; not measured on the real craft, where `busy max` of the `control` line of `status` shows it).
+Cost per cycle: 50 values are checked (13 + 20 + 5 + 4 + 4 + 4), one `std::isfinite` each. In the machine code built for the ESP32-S3 that is about 10 instructions per value (load, `abs.s`, compare, branch, bit operation), about 500 in all: about 2.1 us at 240 MHz if one instruction takes one cycle, under 0.1% of the 2500 us period (an estimate; not measured on the real craft, where `busy max` of the `control` line of `status` shows it).
 
 SILS: at its end the emulator prints `[emu] nonfinite: detected N of M armed cycles, first boundary: <boundary>`, which `sf sils scenario` and `sf sils regression` read. Without a `nonfinite_cycles <op> <count>` line in the `.expect`, N is checked to be 0 automatically (`nonfinite_cycles == 0`; a failure names the first boundary in its detail). A scenario that expects a detection states the count on that line. Fault injection: set a parameter to a value that is not finite (`nan`, `inf`), e.g. `sf sils scenario <scenario> --param rate.roll.kp=nan`; the run is detected at the boundary on that path and the outputs become 0 (the emulator also prints the cycles per boundary at its end). Only the SILS driver writes such a value, directly and past the range check of the parameter setting of the vehicle (`sf::params::isFloatInRange`: finite and inside the range; the CLI, the API and the NVS load refuse a NaN or an infinity); the check of the vehicle is not loosened. Such a run fails `nonfinite_cycles == 0`. Host test: `test/test_nonfinite_guard.cpp` (every branch of the mask and the monitor, finite duties bit for bit unchanged, NaN and +-infinity driven as 0, +infinity hidden by a limit driven as 0).
+
+## 9. Show Flight (`GuidanceTarget.mode` 3, 2027-01-01)
+
+The first implementation of the Guidance layer: it flies the track of a show file (`.sfshow`). Behaviour, use and results: [`show_flight.md`](show_flight.md).
+
+| Part | Role |
+|------|------|
+| `sf_show` (`ShowFile`, `ShowStorage`, `ShowRunner`) | check and interpolation of the file, flash partition, sequence of one show; independent of FreeRTOS |
+| ShowTask (50 Hz) | reads the facts from topics, requests takeoff and landing as `ShowRunner` asks, publishes `command_target` |
+| ApiTask (`show ...`) | upload and queries; a start only goes into `show_command` |
+| `TrajectoryGuidance` (controller) | extrapolates the latest sample to the 400 Hz cycle and never takes up an ended session again |
+
+A sample carries position, velocity, acceleration, heading and a session number. The controller puts the POS_HOLD and ALT_HOLD setpoints on it and adds its velocity and acceleration to the outputs of the position and velocity loops. Without a sample for 0.2 s it holds where it is.
+
+Invariants: one attitude path as before (INV-1); a stick, a landing, a mode change or another guidance target ends the session, and the same number never resumes (INV-2); ShowTask only requests and never changes the flight state (INV-3); the state table is unchanged (INV-4); physical units (INV-5).

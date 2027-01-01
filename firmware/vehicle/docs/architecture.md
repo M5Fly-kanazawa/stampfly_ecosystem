@@ -590,6 +590,7 @@ ESP_LOG（どのタスクでも）──→ ログシンク（sf_core/log_sink.c
 | PowerTask | 10Hz | 12 | 4KB | センシング(Power) + フェイルセーフ |
 | ButtonTask | 50Hz | 10 | 4KB | ボタン入力 |
 | NotifyTask | 30Hz | 8 | 4KB | 通知(LED/ブザー) |
+| ShowTask | 50Hz | 7 | 4KB | 演技の進行（離陸の要求・軌道の発行・着陸の要求。`show_flight.md`） |
 | ApiTask | 50Hz(ポーリング) | 6 | 6KB | 外部API(Tello風 UDP:8889) + スケジュールautotune |
 | TelloStateTask | 10Hz | 6 | 4KB | テレメトリ(Tello状態 UDP:8890) |
 | CLITask | 20Hz | 5 | 8KB | CLI + パラメータ |
@@ -932,6 +933,7 @@ The numeric streams (the unified packet 0x50 and the status packet 0x4F of the D
 | PowerTask | 10Hz | 12 | 4KB | Sensing(Power) + Failsafe |
 | ButtonTask | 50Hz | 10 | 4KB | Button input |
 | NotifyTask | 30Hz | 8 | 4KB | Notification(LED/Buzzer) |
+| ShowTask | 50Hz | 7 | 4KB | Show sequence (takeoff request, trajectory, landing request; `show_flight.md`) |
 | ApiTask | 50Hz(polling) | 6 | 6KB | External API(Tello-style UDP:8889) + scheduled autotune |
 | TelloStateTask | 10Hz | 6 | 4KB | Telemetry(Tello state UDP:8890) |
 | CLITask | 20Hz | 5 | 8KB | CLI + Parameters |

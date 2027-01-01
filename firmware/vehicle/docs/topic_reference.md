@@ -108,6 +108,8 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 | 9 | `control_output` | `ControlOutput` | Latest | 1 | ControlTask | TelemetryTask | 400Hz | 推力・トルク出力 |
 | 9b | `controller_status` | `ControllerStatus` | Latest | 1 | ControlTask | ApiTask, ImuTask（ToF なし接地検出器）, TelemetryTask（50 Hz の記録用の目標と励振の状態） | 400Hz | guidance_active の事実（誘導解除を API へ同期, M-3）。フリップ関連は `flip_ready`/`flip_block_reason`/`flip_active`/`flip_done`/`flip_result` に加え、フライトログ用の `flip_phase`（`FlipPhase`: Idle/Boost/Spin/Brake/Recover/Done）と `flip_phi_rad`（積算回転角）。ToF なしの降下の事実として `vertical_velocity_up`（加速度計に基づく鉛直速度の推定、上が正 [m/s]）と `blind_thrust_ratio`（指令推力 ÷ 支持推力。ToF なし降下がなければ 0）を載せ、ImuTask の加速度計による接地検出器（衝撃のあとの静止、または床が機体を支えている）が読む。検出器は ToF が出力停止の LANDING で働く。`vertical_rise_m`（地上で最後に静止してからの上昇量の推定 [m]、鉛直速度の推定の積分、静止中は 0）は、ImuTask の ToF 健全性トラッカーが、TAKEOFF で「床を離れた」と「まだセンサの不感帯にいる」を区別するのに読む（`tof_health_tracker.hpp`。誤っても無効サンプルを「早く」数えるだけなので、安全判断の判定条件には使わない）。`position_hold_valid` / `position_hold_ned`（制御器が POS_HOLD で保持している水平の点、NED の北・東 [m]。取り込み済みのときだけ有効）は、API の `takeoff` の完了のとき ApiTask が読み、誘導目標の水平を、その時点の推定の位置でなくこの点にする（上昇中のずれを目標に取り込まない。`detailed_design.md` 注4 ④）。ControlTask が armed 中のみ発行（disarm 中は最後の値のまま）。Data Stream が 400Hz `flight_phase`・50Hz `flight_flags` として記録（`protocol/spec/flight_log.yaml`）。`vertical_velocity_up`・`vertical_rise_m`・`blind_thrust_ratio`（ログの列名は `descent_thrust_ratio`）は 50Hz `tof_silence`（0x4E）にも載る 推力励振（診断オーバーレイ。detailed_design §3「推力励振」）の状態として `thrust_excitation_state`（0 なし・1 待機・2 立ち上げ・3 実行・4 立ち下げ）・`thrust_excitation_result`（0 なし・1 実行中・2 満了・3 拒否・4 打ち切り）・`thrust_excitation_reason`（理由の符号）・`thrust_excitation_elapsed_ms`・`thrust_excitation_amplitude_permille`・`thrust_excitation_ack`（制御器が受理・拒否した命令の通し番号）を載せる（ApiTask が応答に使う）。50 Hz の記録 `ctrl_ref` 用に、高さの目標 `reference_altitude_m`・鉛直速度の指令 `reference_climb_velocity_mps`・スティックの上昇率の指令 `reference_climb_rate_command_mps`・位置の保持の目標 `reference_position_ned`（TelemetryTask が読む）も載せる。 |
 | 9c | `thrust_excitation_command` | `ThrustExcitationCommand` | Queue | 2 | ApiTask | ControlTask | event | 推力励振の命令（種類: 多重正弦波・階段・取り消し、振幅[%]・長さ・半周期・回数、通し番号）。ControlTask が飛行中（ARM 中）にだけ取り出して制御器の `startThrustExcitation()` / `cancelThrustExcitation()` に渡す。`Queue` なので `overflow_count` を持つ（R14）。角速度の励振用 `sysid_command` とは単位が違う（[rad/s] と [%]）ので別のトピックにした |
+| 9d | `show_command` | `ShowCommand` | Queue | 2 | ApiTask | ShowTask | event | 演技の開始・取り消し（通し番号つき）。[`show_flight.md`](show_flight.md) |
+| 9e | `show_status` | `ShowStatus` | Latest | 1 | ShowTask | ApiTask（`show result?`、演技中のコマンドの拒否） | 50Hz | 演技の進行・直前の結果・演技時刻・推定位置と軌道の水平の差 |
 | 10 | `actuator_motor` | `MotorOutput` | Latest | 1 | ControlTask | (motor driver) | 400Hz | モータ duty |
 | 11 | `system_mode` | `SystemMode` | Latest | 1 | StateTask | ControlTask, NotifyTask, CLI, ImuTask・StateTask（`state_since_us`） | event | ARM 状態・フライトモード・`arm_block`（ARM が今拒否される理由 `ArmBlock`: None/Pairing/Battery/Calibrating/BenchRelevel/TiltPending/TiltMismatch/TofSilent。StateManager が ARM 前判定を1か所で評価し、変化時のみ再発行。NotifyTask の LED と CLI `status` が読む。detailed_design §3 注10）。`mode_block`（直近のモード変更要求が拒否された理由 `ModeBlock`: None/TofSilent/TofSwitchConsumed。ToF 出力停止のエピソード中の ALT_HOLD・POS_HOLD 要求。TofSilent=地上で拒否（エッジは持続し、エピソード終了で自動適用）、TofSwitchConsumed=飛行中に拒否（エッジは消費、パイロットが入れ直す）、detailed_design 注12）。`state_since_us`（`state` に入った時刻 [us]。StateManager が刻む「この状態にいる時間」の唯一の時計。TAKEOFF の経過時間は ImuTask の ToF 無効の規則と StateTask の中止の両方がこれの差で求める）。Data Stream が `mode_block`（`arm_block` は 50Hz `flight_flags`） を 50Hz `tof_silence`（0x4E）として記録（`protocol/spec/flight_log.yaml`） |
 | 12 | `system_alert` | `SystemAlert` | Queue | 4 | Failsafe (PowerTask) / ImuAnomalyDetector (ImuTask) | StateTask (StateManager), TelemetryTask | event | 警告・エラー。`AlertType` に `TOF_SILENT`（7: 下向き ToF 出力停止。ARM 中のみ・約 1 s ごとに再発報、detailed_design 注12）を追加。`LOW_BATTERY` の EMERGENCY は危険電圧未満の間、領域への突入時と約 5 s ごとに再発報する（detailed_design 注14） |
@@ -130,11 +132,11 @@ Topic<DataType, BufferPolicy, BufferSize>  topic_name;
 
 ### 3.2 予約 Topic（実体定義済み・producer 未配線、または未定義）
 
-vehicle v3 設計で予約した将来 Topic。`command_target` / `nav_path` は実体を定義済み（producer は将来配線）、`sensor_imu_raw` は未定義（型 `ImuRawData` も未定義）。
+vehicle v3 設計で予約した将来 Topic。`command_target` は配線済み、`nav_path` は実体だけを定義済み（producer は将来配線）、`sensor_imu_raw` は未定義（型 `ImuRawData` も未定義）。
 
 | # | Topic 名 | データ型 | バッファ | サイズ | Publisher | Subscriber | レート | 用途 | 状態 |
 |---|---------|---------|--------|------|-----------|-----------|------|------|------|
-| 24 | `command_target` | `GuidanceTarget` | Latest | 1 | (Navigator / Guidance) | ControlTask, NotifyTask | 10Hz | 位置 + yaw target、ウェイポイント | 実体定義済 (M4+ 配線) |
+| 24 | `command_target` | `GuidanceTarget` | Latest | 1 | ApiTask, ShowTask（演技中だけ） | ControlTask | event / 50Hz（演技中） | 誘導の目標: 位置（`mode` 1）・速度（2）・軌道の標本（3: 位置・速度・加速度・セッション） | 配線済み |
 | 25 | `nav_path` | `NavigationPath` | Queue | 4 | (Navigator) | (Guidance) | 1Hz | 経路シーケンス | 実体定義済 (Phase 6 配線) |
 | 26 | `sensor_imu_raw` | `ImuRawData` | RingBuffer | 8 | ImuTask | (学習者・SILS 検証) | 400Hz | キャリブ前の生 IMU。教育用、L2 学習者向け | 未定義 (M2) |
 
@@ -385,6 +387,7 @@ struct SensorHealth {
 | 2026-11-10 | 追加 | imu_loop_timing, control_loop_timing | 400Hz タスクの周期の監視（ImuTask・ControlTask が毎秒発行、CLI の `status` が表示）。型 `LoopTiming`（`data_types.hpp`）を追加。ARM の遷移で ESP_LOG が 400Hz の周期を 5〜50 ms 止めた原因（USB コンソールの待ち）への対策（ログシンク）の効果を、実機で数で確かめるため |
 | 2026-12-28 | 追加 | sensor_uwb | UWB 測位の水平位置を推定器へ渡す（段階 1: コードと SILS のみ、既定のビルドには入らない）。Queue 2: ほかの低レートのセンサと同じで、400 Hz の ImuTask が毎周期排出するので溜まらない。溢れた場合に失うのは測位値 1 つ |
 | 2026-12-29 | 追加 | uwb_measurement | 実機の UWB の測定の記録（段階 2）。sensor_uwb と分けたのは、記録だけの段階で測位値が推定器に届かないようにするため。Latest: 読む側は最新の 1 周が要るだけで、読み手が 2 つある（Queue は 1 読み手） |
+| 2027-01-01 | 追加・変更 | show_command, show_status / command_target, controller_status | 演技の飛行（軌道の追従）。`show_command` は開始と取り消しを失わないよう Queue、`show_status` は最新だけが要るので Latest。`GuidanceTarget` に軌道の速度・加速度・セッション、`ControllerStatus` に `trajectory_session` を追加 |
 
 ---
 
@@ -409,3 +412,5 @@ See the Japanese section above for full content.
 > **Added fields:** `TofData` carries `signal_rate`, `ambient_rate` [Mcps] and `sigma_mm` [mm] besides `distance` and `status` (the VL53LX range status); `SensorSnapshot` mirrors them for both ToF sensors; `imu_loop_timing`, `control_loop_timing` and `nonfinite_status` are also read by TelemetryTask for the status packet v4.
 
 > **Optional topic (2026-12-28):** `sensor_uwb` (`UwbFix`, Queue 2, ImuTask consumes) exists only in a build with `CONFIG_SF_ENABLE_UWB`. It carries positions from UWB positioning in the room frame with the time of ranging. Only the SILS publishes it. `uwb_measurement` (`UwbMeasurement`, Latest, 2026-12-29) carries what the UWB module on the craft measured (UwbTask → Data Stream entry 0x53 and CLI `uwb`); it is record only and separate from `sensor_uwb` so that it cannot reach the estimator. See `docs/plans/uwb-positioning.md`.
+
+> **Show flight (2027-01-01):** `show_command` (`ShowCommand`, Queue 2, ApiTask → ShowTask) starts or cancels a show; `show_status` (`ShowStatus`, Latest, 50 Hz, ShowTask → ApiTask) carries its progress and last result. `command_target` has a mode 3 for the samples of a trajectory (position, velocity, acceleration, session), and `controller_status.trajectory_session` tells which session the controller follows. See [`show_flight.md`](show_flight.md).

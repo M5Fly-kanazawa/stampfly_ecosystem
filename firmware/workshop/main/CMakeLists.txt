@@ -54,6 +54,7 @@ idf_component_register(
         "${VEHICLE_TASKS_DIR}/cli_task.cpp"
         "${VEHICLE_TASKS_DIR}/log_task.cpp"
         "${VEHICLE_TASKS_DIR}/api_task.cpp"
+        "${VEHICLE_TASKS_DIR}/api_show.cpp"   # no ShowTask here: `show start` is refused / ShowTask は無く、`show start` は拒否される
     INCLUDE_DIRS "." "${VEHICLE_MAIN_DIR}" "${VEHICLE_TASKS_DIR}"
     # Place the 400 Hz path (ImuTask and the ESKF) in IRAM, using the SAME linker
     # fragment as firmware/vehicle (not copied, so the two cannot diverge). This
@@ -100,4 +101,5 @@ idf_component_register(
         sf_hal_buzzer
         sf_hal_button
         sf_hal_power
+        sf_show
 )

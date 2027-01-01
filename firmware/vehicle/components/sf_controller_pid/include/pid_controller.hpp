@@ -32,6 +32,7 @@
 #include "sensor_freshness.hpp"
 #include "sf_math.hpp"
 #include "thrust_excitation.hpp"   // sf::ThrustExcitation (waveform, start / abort judgement, state machine)
+#include "trajectory_guidance.hpp"   // sf::TrajectoryGuidance (mode 3: a moving target with feedforward)
 #include "vertical_velocity_estimator.hpp"   // sf::VerticalVelocityEstimator
 
 namespace sf {
@@ -397,7 +398,17 @@ private:
         return guidance_active_ && current_mode_ >= FlightMode::POS_HOLD &&
                phase_ == VerticalPhase::Airborne;
     }
-    uint8_t guide_mode_      = 0;          // 1=position seek, 2=velocity(rc) / 1=位置シーク,2=速度
+    uint8_t guide_mode_      = 0;          // 1=position seek, 2=velocity(rc), 3=trajectory / 1=位置シーク,2=速度,3=軌道
+    // Trajectory guidance (mode 3) and the feedforward it gives the POS_HOLD / altitude loops in this cycle (all 0 in
+    // every other case, so the loops are unchanged bit for bit).
+    // 軌道の誘導（mode 3）と、この周期に POS_HOLD・高度のループへ与えるフィードフォワード（それ以外では全て 0 で、
+    // ループはビット単位で変わらない）。
+    TrajectoryGuidance trajectory_;
+    TrajectoryPoint    feedforward_{};     // only velocity and acceleration are used / 速度と加速度だけを使う
+    bool setTrajectoryTarget(const GuidanceTarget& target, const CommandSetpoint& current_sticks);
+    void followTrajectory(uint32_t now_us);   // setpoints + feedforward of this cycle, or release when stale / この周期の設定点とフィードフォワード。途絶なら手を離す
+    void snapshotSticks(const CommandSetpoint& current_sticks);
+    void endGuidanceAndHold();
     float guide_pos_[3]      = {0, 0, 0};  // [m] NED target (mode 1) / NED 目標
     float guide_yaw_         = 0;          // [rad] target yaw (mode 1) / 目標ヨー
     float guide_speed_       = 0.3f;       // [m/s] setpoint walk speed (mode 1) / 設定点速度

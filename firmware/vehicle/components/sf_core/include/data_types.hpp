@@ -689,7 +689,7 @@ struct LoopTiming {
 /// NonFiniteStatus::stage_count の添字。
 enum class NonFiniteStage : uint8_t {
     EstimateInput    = 0,   // estimate_state: attitude, position, velocity, angular rate (13 values) / 推定値の入力（姿勢・位置・速度・角速度の 13 個）
-    SetpointInput    = 1,   // command_setpoint (throttle, throttle axis, roll, pitch, yaw = 5 values) and command_target (guidance: position 3, yaw, speed, velocity 3, yaw rate = 9 values) / 目標値の入力（command_setpoint のスロットル・スロットル軸・ロール・ピッチ・ヨーの 5 個と、command_target の誘導目標: 位置 3・ヨー・速度・速度指令 3・ヨーレートの 9 個）
+    SetpointInput    = 1,   // command_setpoint (throttle, throttle axis, roll, pitch, yaw = 5 values) and command_target (guidance: position 3, yaw, speed, velocity 3, yaw rate, trajectory velocity 3 and acceleration 3 = 15 values) / 目標値の入力（command_setpoint のスロットル・スロットル軸・ロール・ピッチ・ヨーの 5 個と、command_target の誘導目標: 位置 3・ヨー・速度・速度指令 3・ヨーレート・軌道の速度 3 と加速度 3 の 15 個）
     ControlReference = 2,   // controller outer-loop output: rate_ref[3], angle_ref[2] (5 values) / 制御器の外側ループの出力（rate_ref・angle_ref の 5 個）
     ControlOutput    = 3,   // controller output (the rate PID output): thrust and torque[3] (4 values) / 制御器の出力（レート PID の出力）: 推力とトルク 3 軸の 4 個
     MixerOutput      = 4,   // mixer output before the limits: 4 motor duties / 上下限の前のミキサの出力: 4 モータの duty
@@ -870,6 +870,7 @@ struct ControllerStatus {
     float    reference_climb_velocity_mps;         // [m/s] vertical-velocity command (output of the position loop, or the stick climb rate) / 鉛直速度の指令（位置ループの出力、またはスティックの上昇率）
     float    reference_climb_rate_command_mps;     // [m/s] stick / rc climb-rate command (0 = hold) / スティック・rc の上昇率の指令（0 = 保持）
     float    reference_position_ned[2];            // [m] horizontal hold target north, east (POS_HOLD) / 水平の保持目標 北・東（POS_HOLD）
+    uint32_t trajectory_session;                   // GuidanceTarget::session being followed (0 = none) / 追っている軌道の番号（0 = なし）
 };
 
 // =============================================================================
@@ -1431,11 +1432,15 @@ struct SysidFreqResult {
 /// `speed` で位置目標へシーク（設定点が目標へ歩き、POS_HOLD カスケードが歩く設定点を
 /// 追従）し、yaw はレート制限付き P ループで向く。Tello 風 API（ApiTask）と将来の
 /// Navigator が発行する。
+/// Mode 3 (trajectory, ShowTask): position + velocity + acceleration of a moving target, sampled at 50 Hz. The controller
+/// follows it with feedforward instead of walking toward it; see trajectory_guidance.hpp.
+/// mode 3（軌道、ShowTask）: 動く目標の位置・速度・加速度を 50 Hz で標本化したもの。制御器は歩いて向かうのでなく、
+/// フィードフォワードを使って追う。trajectory_guidance.hpp 参照。
 struct GuidanceTarget {
-    float    position[3];   // target position [m] NED (mode 1) / 目標位置
-    float    yaw;           // target yaw [rad]        (mode 1)  / 目標ヨー
+    float    position[3];   // target position [m] NED (mode 1, 3) / 目標位置
+    float    yaw;           // target yaw [rad]        (mode 1, 3)  / 目標ヨー
     float    speed;         // approach speed [m/s]    (mode 1)  / 接近速度
-    uint8_t  mode;          // 0=none, 1=position+yaw, 2=velocity(rc) / 0=なし,1=位置+yaw,2=速度(rc)
+    uint8_t  mode;          // 0=none, 1=position+yaw, 2=velocity(rc), 3=trajectory / 0=なし,1=位置+yaw,2=速度(rc),3=軌道
     // Velocity command (mode 2 — the Tello `rc a b c d` continuous control). The
     // controller reuses POS_HOLD's stick-velocity reposition path with these instead
     // of the pilot sticks; pilot stick movement still cancels guidance instantly
@@ -1448,6 +1453,82 @@ struct GuidanceTarget {
     float    vz;            // climb rate, up+       [m/s] (mode 2) / 上昇率
     float    vyaw;          // yaw rate, cw+       [rad/s] (mode 2) / ヨーレート
     uint32_t timestamp;     // [us]
+    // Trajectory (mode 3). `session` numbers one run of a trajectory (not 0): samples of a session that the controller
+    // has ended are ignored. `timestamp` is the time the sample is for.
+    // 軌道（mode 3）。`session` は軌道の 1 回の実行の番号（0 以外）: 制御器が終わらせたセッションの標本は無視される。
+    // `timestamp` は標本が表す時刻。
+    float    velocity_ned[3];       // target velocity [m/s] NED (mode 3) / 目標の速度
+    float    acceleration_ned[3];   // target acceleration [m/s^2] NED (mode 3) / 目標の加速度
+    uint32_t session;               // run number (mode 3) / 実行の番号
+};
+
+// =============================================================================
+// Show flight (docs/show_flight.md)
+// 演技の飛行（docs/show_flight.md）
+// =============================================================================
+
+/// ApiTask → ShowTask: fly the stored show file, or let go of the craft.
+/// ApiTask → ShowTask: 保存した演技ファイルを飛ばす、または機体から手を離す。
+struct ShowCommand {
+    bool     start;       // true = start, false = stop publishing targets / true = 始める、false = 目標の発行をやめる
+    uint32_t sequence;    // echoed in ShowStatus::sequence / ShowStatus::sequence に返す通し番号
+    uint32_t timestamp;   // [us]
+};
+
+/// What ShowTask is doing. / ShowTask がしていること。
+enum class ShowState : uint8_t {
+    Idle       = 0,   // no show / 演技をしていない
+    Takeoff    = 1,   // takeoff requested, not flying yet / 離陸を要求し、まだ飛行していない
+    Performing = 2,   // waiting at keyframe 0 or following the track / 最初の点で待つか、軌道を追っている
+};
+
+/// How the last show ended. / 直前の演技の終わり方。
+enum class ShowResult : uint8_t {
+    None          = 0,   // not ended yet, or none since boot / まだ終わっていない、または起動後まだ無い
+    Completed     = 1,   // the track was flown to its end / 軌道を最後まで飛んだ
+    BadFile       = 2,   // the stored file cannot be flown / 保存したファイルを飛ばせない
+    TakeoffFailed = 3,   // not flying when the track began / 軌道の開始までに飛行に入れなかった
+    FlightEnded   = 4,   // landing, disarm or a failsafe ended the flight / 着陸・DISARM・フェイルセーフで飛行が終わった
+    Interrupted   = 5,   // the pilot's stick or `stop` took over / スティックか `stop` が引き取った
+    NotFollowed   = 6,   // the controller did not take up the track / 制御器が軌道を受け取らなかった
+};
+
+inline const char* showStateText(ShowState state)
+{
+    switch (state) {
+        case ShowState::Idle:       return "idle";
+        case ShowState::Takeoff:    return "takeoff";
+        case ShowState::Performing: return "performing";
+    }
+    return "unknown";
+}
+
+inline const char* showResultText(ShowResult result)
+{
+    switch (result) {
+        case ShowResult::None:          return "none";
+        case ShowResult::Completed:     return "completed";
+        case ShowResult::BadFile:       return "bad file";
+        case ShowResult::TakeoffFailed: return "takeoff failed";
+        case ShowResult::FlightEnded:   return "flight ended";
+        case ShowResult::Interrupted:   return "interrupted";
+        case ShowResult::NotFollowed:   return "not followed";
+    }
+    return "unknown";
+}
+
+/// ShowTask → ApiTask, 50 Hz. The errors are horizontal distances between the estimated position and the track, from the
+/// start of the track; they say nothing about an error of the estimate itself.
+/// ShowTask → ApiTask、50 Hz。誤差は、軌道の開始からの、推定位置と軌道の水平の距離。推定そのものの誤差は含まない。
+struct ShowStatus {
+    uint8_t  state;          // ShowState
+    uint8_t  result;         // ShowResult
+    uint32_t sequence;       // of the last ShowCommand read (0 = none) / 最後に読んだ ShowCommand の番号（0 = なし）
+    uint32_t show_time_ms;   // [ms] frozen at the end / 終了後は止まる
+    float    error_m;        // [m] now / 現在
+    float    error_rms_m;    // [m]
+    float    error_max_m;    // [m]
+    uint32_t timestamp;      // [us]
 };
 
 /// nav_path — RESERVED (Phase 6). Waypoint sequence from the Navigator.

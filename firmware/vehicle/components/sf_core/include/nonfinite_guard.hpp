@@ -188,10 +188,10 @@ inline void checkEstimateInput(NonFiniteMonitor& monitor, const StateEstimate& s
 
 /// Check the targets the controller is given and record them as ONE boundary, SetpointInput: the pilot setpoint
 /// (throttle, throttle axis, roll, pitch, yaw = 5 values) and the guidance target of the API / Navigator (position 3,
-/// yaw, speed, velocity 3, yaw rate = 9 values). The guidance target is read as it stands in the topic, every armed
+/// yaw, speed, velocity 3, yaw rate, trajectory velocity 3 and acceleration 3 = 15 values). The guidance target is read as it stands in the topic, every armed
 /// cycle: a non-finite value that stays there is counted in every cycle it stays. Only counts; no value is changed.
 /// 制御器に与える目標を検査し、1 つの境界 SetpointInput として記録する: パイロットの目標値（スロットル・スロットル軸・
-/// ロール・ピッチ・ヨー = 5 個）と、API / ナビゲータの誘導目標（位置 3・ヨー・速度・速度指令 3・ヨーレート = 9 個）。
+/// ロール・ピッチ・ヨー = 5 個）と、API / ナビゲータの誘導目標（位置 3・ヨー・速度・速度指令 3・ヨーレート・軌道の速度 3 と加速度 3 = 15 個）。
 /// 誘導目標はトピックにある値のまま、ARM 中の毎周期読む: 有限でない値が残っている間は、その周期ごとに数える。
 /// 数えるだけで、値は変えない。
 ///
@@ -203,7 +203,10 @@ inline void checkCommandInputs(NonFiniteMonitor& monitor, const CommandSetpoint&
                                      setpoint.pitch, setpoint.yaw};
     const float guidance_values[] = {guidance.position[0], guidance.position[1], guidance.position[2],
                                      guidance.yaw, guidance.speed, guidance.vx, guidance.vy, guidance.vz,
-                                     guidance.vyaw};
+                                     guidance.vyaw,
+                                     guidance.velocity_ned[0], guidance.velocity_ned[1], guidance.velocity_ned[2],
+                                     guidance.acceleration_ned[0], guidance.acceleration_ned[1],
+                                     guidance.acceleration_ned[2]};
     const uint32_t command_bad = countNonFinite(setpoint_values, sizeof(setpoint_values) / sizeof(float))
                                + countNonFinite(guidance_values, sizeof(guidance_values) / sizeof(float));
     monitor.record(NonFiniteStage::SetpointInput, command_bad);
