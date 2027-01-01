@@ -4,6 +4,10 @@
 
 > **English:** Firmware, tools and lessons for flying the palm-sized StampFly drone, and then flying it with control code you wrote yourself. [English version](#english)
 
+### [ブラウザから書き込んで、はじめて飛ばす](docs/guides/first-flight.md)
+
+PC へのインストールは要りません。[StampFly](https://www.switch-science.com/products/11202) と[送信機](https://www.switch-science.com/products/9819)（電池つきで合わせて約 16,500 円、2026 年 10 月の国内価格）、データ通信用の USB-C ケーブル、Chrome か Edge が動く PC を使います。
+
 <p align="center">
   <img src="docs/assets/readme/stampfly_on_hand.jpg" width="49%" alt="手のひらに載せた StampFly の実機の写真">
   <img src="docs/assets/readme/poshold_log_replay.webp" width="49%" alt="位置保持で浮いている StampFly の飛行記録を 3D で再生した動画">
@@ -13,10 +17,6 @@
 
 - **向いている人:** 制御や組み込みを、実際に飛ぶ機体で学びたい人、教えたい人、研究に使いたい人。
 - **うれしいこと:** ファームウェア（機体の中で動くプログラム）を書き込むと、手を離してもその場に浮く飛行ができます。その中身は公開していて、一部を自分のコードに差し替え、PC の中で試してから実機で飛ばせます。
-
-### [ブラウザから書き込んで、はじめて飛ばす](docs/guides/first-flight.md)
-
-PC へのインストールは要りません。[StampFly](https://www.switch-science.com/products/11202) と[送信機](https://www.switch-science.com/products/9819)（電池つきで合わせて約 16,500 円、2026 年 10 月の国内価格）、データ通信用の USB-C ケーブル、Chrome か Edge が動く PC を使います。
 
 ---
 
