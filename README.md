@@ -84,6 +84,7 @@ sf app sils my_ctrl
 | `sf` コマンドを引く | [コマンド一覧](docs/commands/README.md) |
 | 寸法、センサ、回路図を知る | [仕様](docs/hardware/specifications.md) |
 | ファームウェアの設計を読む | [機体ファームウェア](firmware/vehicle/README.md)、[全体図](docs/overview.md) |
+| 機体の 3D モデルを回して見る | [紹介ページ](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) |
 | 最新版に更新する | [更新のしかた](docs/guides/upgrading.md) |
 | ほかの文書を探す | [検索できる文書サイト](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/)、[文書の目録](docs/DOCUMENT_INDEX.md) |
 | 困った、質問したい | [よくある問題](docs/guides/troubleshooting.md)、[質問する（Issues）](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/issues) |
@@ -173,6 +174,7 @@ Left: a photo of the real drone. Right: a real flight record (2026-06-27) replay
 | Look up an `sf` command | [Command reference](docs/commands/README.md#english) |
 | See size, sensors and schematics | [Specifications](docs/hardware/specifications.md#english) |
 | Read the firmware design | [Vehicle firmware](firmware/vehicle/README.md#english), [overview](docs/overview.md#english) |
+| Turn the 3D model of the drone around | [Project page](https://m5fly-kanazawa.github.io/stampfly_ecosystem/) |
 | Update to the latest version | [Upgrading Guide](docs/guides/upgrading.md#english) |
 | Find another document | [Documentation site](https://m5fly-kanazawa.github.io/stampfly_ecosystem/docs/), [document index](docs/DOCUMENT_INDEX.md#english) |
 | Get help or ask a question | [Troubleshooting](docs/guides/troubleshooting.md#english), [Issues](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/issues) |
