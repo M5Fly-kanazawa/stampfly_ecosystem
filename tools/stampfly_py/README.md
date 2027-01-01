@@ -1,6 +1,8 @@
 # StampFly × Tello SDK Compatibility
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** 機体に[このリポジトリのファームウェアを書き込んで](../../docs/guides/first-flight.md)おきます。書き込みと WiFi の設定には[開発環境](../../docs/setup/README.md)を使います。
 
 ## 1. 概要
 
@@ -85,6 +87,8 @@ tello = Tello(host="192.168.1.42")   # 機体の LAN IP を渡す
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** Flash [this repository's firmware](../../docs/guides/first-flight.md#english) to the drone. Flashing and the WiFi setting use the [development environment](../../docs/setup/README.md#english).
 
 ### About This Directory
 

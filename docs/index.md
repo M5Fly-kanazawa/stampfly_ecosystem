@@ -4,13 +4,15 @@
 
 手のひらサイズのドローン StampFly を、飛ばして、調べて、自分で書いた制御で飛ばすための、ファームウェアと道具と教材の一式です。
 
-**最初の一歩:** [ブラウザから書き込んで、はじめて飛ばす](guides/first-flight.md)（PC へのインストールは要りません）
+**最初の一歩:**
+
+1. [開発環境を入れる](setup/README.md)
+2. [はじめて飛ばす](guides/first-flight.md)
 
 ## 1. やりたいこと別の案内
 
 | やりたいこと | 読むもの |
 |-----------|------|
-| 開発環境を入れる | [セットアップガイド](setup/README.md) |
 | シミュレータで練習する、ほかの飛び方を覚える | [次のステップ](next_step.md) |
 | 送信機のボタンとメニューを知る | [送信機の使い方](guides/controller.md) |
 | 自分の制御を書く | [独自プログラム開発入門](guides/custom_program.md) |
@@ -31,13 +33,15 @@
 
 Firmware, tools and lessons for the palm-sized StampFly drone: fly it, study it, then fly it with control code you wrote yourself.
 
-**First step:** [flash from your browser and fly for the first time](guides/first-flight.md#english) (nothing to install on the PC)
+**First steps:**
+
+1. [Install the development environment](setup/README.md#english)
+2. [Fly for the first time](guides/first-flight.md#english)
 
 ## 1. Find what you need
 
 | I want to | Read |
 |---------|-------------|
-| Install the development environment | [Setup Guide](setup/README.md#english) |
 | Practise in the simulator, learn the other flight modes | [Next Steps](next_step.md#english) |
 | Learn the transmitter's buttons and menu | [Controller Guide](guides/controller.md#english) |
 | Write my own control | [Custom Program Guide](guides/custom_program.md#english) |

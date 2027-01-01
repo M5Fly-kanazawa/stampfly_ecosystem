@@ -1,6 +1,8 @@
 # sf lesson
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 実習（レッスン）を滞りなく進めるための**近道コマンド**。課題コードの切替・編集・ビルド・
 書き込み・モニタ・SILS 実行を、レッスン用ファームウェアに対して短い形で呼べる。
@@ -124,6 +126,8 @@ sf lesson flash
 <a id="english"></a>
 
 # sf lesson
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 **Shortcut commands** for moving through the exercises (lessons) smoothly: switch, edit, build,
 flash, monitor and SILS-run the exercise code against the lesson firmware.

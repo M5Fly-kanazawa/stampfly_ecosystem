@@ -4,56 +4,35 @@
 
 ## 1. 概要
 
-macOSでのStampFly開発環境セットアップ手順です。既定のインストールでは、
-このエコシステム専用のPython 3.12とESP-IDF v5.5.2が `~/.stampfly` 配下に
-自己完結導入され、Macに既にあるPythonやESP-IDFには一切依存しません。
+StampFly の開発環境を Mac に入れ、機体に書き込めるようにする手順です。上から順に、ターミナルで実行します。
 
-### 方法A: GUI インストーラ（ターミナル不要。動作の安定性は確認中）
+この環境だけで使う Python 3.12 と ESP-IDF v5.5.2、`sf` コマンドが自動で入ります。Mac にもとからある Python や ESP-IDF には依存しません。
 
-ターミナル操作に不慣れな場合は、ダブルクリックだけで導入できる GUI 版
-「StampFly Setup」もあります。
+## 2. 用意する
 
-- macOS 用の `.zip`（Apple Silicon / Intel を選択）をダウンロードして展開・起動するだけ
-- 5画面のウィザードでインストール先やオプションを選択
-- 中身は `scripts/installer.py`（本ガイドの `./install.sh` が最終的に呼び出すのと同じ本体）を
-  直接動かす。ただし `./install.sh` 自身が事前に行う Xcode CLT / Homebrew の必須チェックは
-  GUI 側では行わないため、事前にそれらを導入していない場合は挙動が異なることがある
-
-詳細手順は **[GUI インストーラガイド](../guides/gui-installer.md)** を参照してください。
-
-### 方法B: CLI（推奨。このガイドの手順）
-
-ターミナル操作に抵抗がなければ、以下の手順で Xcode Command Line Tools のインストールから
-進めることもできます。
-
-## 2. 前提条件
-
-| 項目 | 要件 |
+| 項目 | 内容 |
 |------|------|
-| macOS | 12.0 (Monterey) 以降 |
-| Xcode CLT | 必須 |
-| Homebrew | 必須（cmake・ninja・dfu-util・ccacheの導入に使用） |
-| Python | **不要**（専用のPython 3.12がインストーラによって自動導入される） |
+| macOS | 12.0（Monterey）以降 |
+| 空き容量 | 約 4〜6 GB |
+| Xcode Command Line Tools | 必須。なければ Homebrew と一緒に入る |
+| Homebrew | 必須。下の手順で入れる |
+| Python | 用意しなくてよい |
 
-## 3. Xcode Command Line Toolsのインストール
-
-```bash
-xcode-select --install
-```
-
-## 4. Homebrewのインストール
+**① Homebrew を入れる**（すでにあれば省略）。Enter を押し、Mac のログインパスワードを入力します。終わりに「Next steps」として出るコマンドを、そのままコピーして実行してください。
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-## 5. 依存パッケージのインストール
+**② ビルドに必要な道具を入れる。**
 
 ```bash
 brew install cmake ninja dfu-util ccache
 ```
 
-## 6. インストーラの実行
+<a id="install-ja"></a>
+
+## 3. インストールする
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
@@ -61,16 +40,57 @@ cd stampfly_ecosystem
 ./install.sh
 ```
 
-既定では、このエコシステム専用のPython 3.12とESP-IDF v5.5.2を `SF_HOME`
-（`~/.stampfly`。環境変数 `SF_HOME` で上書き可）の下に自己完結インストールし、
-続けて sf CLI をセットアップします。末尾の「Step 4/4: GUI Flasher」では、
-GUIフラッシャ「StampFly Flasher」をネイティブアプリとしてインストールするかどうかの
-確認が表示されます（既定 Yes、`--no-flasher` でスキップ可）。インストールすると
-`~/Applications/StampFlyFlasher.app` に置かれ、Launchpad から起動できます。
+`XCode Command Line Tools not installed` と出て止まったら、`xcode-select --install` を実行し、終わってから `./install.sh` をやり直します。
+
+### 途中の質問への答え方
+
+質問は終わり近くに 2 つ出ます。次のように答えます。
+
+| 質問 | 答え |
+|------|------|
+| `Install the GUI Flasher as a desktop app? [Y/n]` | **`n` を入力して Enter。** 画面で操作する書き込みアプリは試験中で、OS ごとの確認はまだです。書き込みには `sf flash` を使います |
+| `Install the SILS development toolchain ...? [Y/n]` | **そのまま Enter。** 自分の制御を PC の中で試す `sf app sils` に使います。Mac では、ここで追加のダウンロードはありません |
+
+`Installation Complete!` と出たら、インストールは終わりです。
+
+## 4. 開発環境を有効にして診断する
+
+`stampfly_ecosystem` の中で実行します。
+
+```bash
+source setup_env.sh
+sf doctor
+```
+
+**こう見えたら成功:** 最後の `Summary` に、次のどちらかが出ます。
+
+| 最後の行 | 意味 |
+|------|------|
+| `[OK] All checks passed!` | 問題なし |
+| `[WARN] Environment has warnings but should work.` | これも成功。入れたばかりの PC では、`ffmpeg not found` のような警告が出ることがある。ビルドと書き込みには使わない物なので、そのままでよい |
+
+直すのは `[ERROR]` の行だけです。このときは、最後に `Environment has critical issues. Please fix before proceeding.` と出ます。ただし、警告に `ESP-IDF not found` があるときはビルドできません。[3 章](#install-ja)のインストーラをもう一度実行してください。
+
+専用の環境が使われていれば、`Dedicated environment: /Users/<ユーザー名>/.stampfly` という行も出ます。
+
+**次からの始め方:** 新しいターミナルを開くたびに `source setup_env.sh` が要ります。インストーラが作る「**StampFly Terminal**」（`~/Applications`。Launchpad にも出る）を開けば、有効になった端末がすぐに出るので、このコマンドは要りません。
+
+## 5. ビルドして書き込む
+
+機体をデータ通信用の USB-C ケーブルで PC につなぎ、次を実行します。ドライバは要りません。
+
+```bash
+sf build vehicle
+sf flash vehicle
+```
+
+送信機に書き込むときは、`vehicle` を `controller` に替えます。組み合わせ方と飛ばし方は[はじめて飛ばす](../guides/first-flight.md)に続きます。
+
+## 6. 入る場所と、既存の環境を使う方法
 
 ### 何が、どこに入るか
 
-既定の `SF_HOME` は `~/.stampfly` です。合計の容量は約4〜6 GBです。
+`SF_HOME` という場所の下にまとめて入ります。既定は `~/.stampfly` で、環境変数 `SF_HOME` で変えられます。
 
 | フォルダ／ファイル | 内容 |
 |--------------------|------|
@@ -105,124 +125,81 @@ cd esp-idf
 > を使いますが、StampFly Ecosystem での日常的な開発では（旧来モードでも）
 > `source setup_env.sh` を使用してください。
 
-## 7. シリアルポートドライバ
+## 7. トラブルシューティング
 
-ドライバは要りません。認識しない場合は、USBデバイスが
-見えているか確認してください。
+### シリアルポートが出てこない
+
+データ通信用の USB-C ケーブルか、別の差し込み口ではどうかを確かめます。次のコマンドで名前が出れば、つながっています。
 
 ```bash
 ls /dev/tty.usb*
 ```
 
-## 8. 開発環境の有効化と動作確認
+### pyserial がないと出る
 
-プロジェクトディレクトリに移動し、開発環境を有効にします。
-
-```bash
-cd path/to/stampfly_ecosystem
-source setup_env.sh
-```
-
-環境診断とバージョン確認を行います。
-
-```bash
-sf doctor
-sf version
-```
-
-`sf doctor` の「Checking environment」の項目に
-`Dedicated environment: /Users/<ユーザー名>/.stampfly` のように表示されれば、
-専用環境が正しく使われています。
-
-## 9. アンインストール
-
-```bash
-./install.sh --uninstall
-```
-
-sf CLI と設定ファイルが環境から削除されます（GUIフラッシャも導入済みなら
-一緒に削除）。専用環境（`SF_HOME`、約4〜6 GB）も含めて完全に削除したい場合は
-`--purge` を付けます（確認なしで削除されるため注意）。
-
-```bash
-./install.sh --uninstall --purge
-```
-
-## 10. トラブルシューティング
-
-Mac固有ではない問題（SF_HOMEのパスに関する警告、「Dedicated environment is
-incomplete」、`sf doctor` が「別のPythonで動いている」と警告する等）は
-**[トラブルシューティングガイド「7. 環境（専用環境）」](../guides/troubleshooting.md)**
-にまとめてあります。
-
-### Python関連エラー
-
-pyserialが無いというエラーが出た場合はインストールしてください。
+開発環境を有効にした端末で入れます。
 
 ```bash
 pip3 install pyserial
 ```
 
-### USB権限エラー
+### そのほか
 
-macOSでは通常不要ですが、問題がある場合はシステム環境設定でセキュリティを確認してください。
+`SF_HOME` のパスに警告が出る、`Dedicated environment is incomplete` と出る、`sf doctor` が別の Python で動いていると警告する、といった問題は、[トラブルシューティングガイドの「7. 環境（専用環境）」](../guides/troubleshooting.md)にあります。
+
+## 8. アンインストール
+
+```bash
+./install.sh --uninstall
+```
+
+sf CLI と設定ファイルが消えます。書き込みアプリを入れていれば、それも消えます。専用環境（`SF_HOME`、約 4〜6 GB）も消すときは `--purge` を付けます。確認なしで消えるので注意してください。
+
+```bash
+./install.sh --uninstall --purge
+```
+
+## 9. 画面で操作するインストーラ
+
+「StampFly Setup」というインストーラもありますが、試験中で、OS ごとの確認はまだです（[GUI インストーラガイド](../guides/gui-installer.md)）。上の手順を使ってください。
 
 ---
 
 <a id="english"></a>
 
+# macOS Setup
+
 ## 1. Overview
 
-Setup instructions for StampFly development environment on macOS. The default install
-self-contains a private Python 3.12 and ESP-IDF v5.5.2 for this ecosystem alone under
-`~/.stampfly`, independent of any Python or ESP-IDF already on your Mac.
+How to install the StampFly development environment on a Mac and get ready to flash the drone. Run the steps from top to bottom in Terminal.
 
-### Method A: GUI Installer (no terminal needed; stability not yet confirmed)
+A Python 3.12 and ESP-IDF v5.5.2 used only by this environment, and the `sf` command, are installed automatically. They do not depend on any Python or ESP-IDF already on the Mac.
 
-If you're not comfortable with the terminal, the GUI version "StampFly Setup" lets you install
-with just a few clicks.
+## 2. Prepare
 
-- Download and unzip a `.zip` for macOS (choose Apple Silicon or Intel), then launch it
-- A 5-screen wizard walks you through the install location and options
-- Runs `scripts/installer.py` directly (the same program this guide's `./install.sh` eventually
-  calls). Note that `./install.sh` itself performs prerequisite checks (Xcode CLT / Homebrew)
-  before that, which the GUI does not -- behavior can differ if those aren't already installed
-
-See the **[GUI Installer Guide](../guides/gui-installer.md)** for details.
-
-### Method B: CLI (recommended; this guide's steps)
-
-If you're comfortable with the terminal, you can also start from installing the Xcode Command
-Line Tools below.
-
-## 2. Prerequisites
-
-| Item | Requirement |
-|------|-------------|
+| Item | Details |
+|------|---------|
 | macOS | 12.0 (Monterey) or later |
-| Xcode CLT | Required |
-| Homebrew | Required (used to install cmake, ninja, dfu-util, ccache) |
-| Python | **Not required** (a private Python 3.12 is installed automatically) |
+| Free disk space | About 4-6 GB |
+| Xcode Command Line Tools | Required. Installed together with Homebrew if missing |
+| Homebrew | Required. Install it below |
+| Python | Nothing to prepare |
 
-## 3. Install Xcode Command Line Tools
-
-```bash
-xcode-select --install
-```
-
-## 4. Install Homebrew
+**1. Install Homebrew** (skip if you have it). Press Enter and type your Mac login password. When it finishes, copy and run the commands shown under "Next steps".
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-## 5. Install Dependencies
+**2. Install the build tools.**
 
 ```bash
 brew install cmake ninja dfu-util ccache
 ```
 
-## 6. Run the Installer
+<a id="install-en"></a>
+
+## 3. Install
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
@@ -230,16 +207,57 @@ cd stampfly_ecosystem
 ./install.sh
 ```
 
-By default, this installs a private Python 3.12 and ESP-IDF v5.5.2 for this
-ecosystem alone, self-contained under `SF_HOME` (`~/.stampfly`; override with the
-`SF_HOME` environment variable), then sets up sf CLI. The final "Step 4/4: GUI
-Flasher" prompt offers to install the GUI flasher "StampFly Flasher" as a native app
-(default Yes; skip with `--no-flasher`). Once installed, it lands at
-`~/Applications/StampFlyFlasher.app` and appears in Launchpad.
+If it stops with `XCode Command Line Tools not installed`, run `xcode-select --install`, wait for it to finish, and run `./install.sh` again.
 
-### What Gets Installed Where
+### How to answer the questions
 
-The default `SF_HOME` is `~/.stampfly`. Total disk space is about 4-6 GB.
+Two questions appear near the end. Answer them like this.
+
+| Question | Answer |
+|----------|--------|
+| `Install the GUI Flasher as a desktop app? [Y/n]` | **Type `n` and press Enter.** The graphical flashing app is under test and not yet checked on each OS. You flash with `sf flash` |
+| `Install the SILS development toolchain ...? [Y/n]` | **Just press Enter.** `sf app sils`, which tries your own control inside the PC, needs it. Nothing more is downloaded here on a Mac |
+
+The installation is finished when you see `Installation Complete!`.
+
+## 4. Activate the environment and check it
+
+Run this inside `stampfly_ecosystem`.
+
+```bash
+source setup_env.sh
+sf doctor
+```
+
+**It works when** the final `Summary` shows one of these.
+
+| Last line | Meaning |
+|-----------|---------|
+| `[OK] All checks passed!` | No problems |
+| `[WARN] Environment has warnings but should work.` | This is also a success. A freshly set up PC may show warnings such as `ffmpeg not found`. Building and flashing do not use it, so you can leave it |
+
+Only `[ERROR]` lines need fixing. In that case the last line is `Environment has critical issues. Please fix before proceeding.` One exception: with the warning `ESP-IDF not found` you cannot build. Run the installer in [section 3](#install-en) again.
+
+When the dedicated environment is in use, a line `Dedicated environment: /Users/<you>/.stampfly` also appears.
+
+**From the next time:** every new terminal needs `source setup_env.sh`. Or open "**StampFly Terminal**", which the installer creates (`~/Applications`, also shown in Launchpad). It opens a terminal with the environment already active, so you do not need the command.
+
+## 5. Build and flash
+
+Connect the drone to the PC with a USB-C data cable and run the following. No driver is needed.
+
+```bash
+sf build vehicle
+sf flash vehicle
+```
+
+For the transmitter, use `controller` in place of `vehicle`. Pairing and flying continue in [First Flight](../guides/first-flight.md#english).
+
+## 6. Where it is installed, and using an existing environment
+
+### What gets installed where
+
+Everything goes under a place called `SF_HOME`. The default is `~/.stampfly`, and the environment variable `SF_HOME` changes it.
 
 | Folder / File | Contents |
 |----------------|----------|
@@ -274,54 +292,40 @@ to the repository folder and run the installer with `--use-existing-idf` (or
 > but for day-to-day StampFly Ecosystem development (legacy mode included), use
 > `source setup_env.sh` instead.
 
-## 7. Serial Port Driver
+## 7. Troubleshooting
 
-No driver is needed. If the device is not recognised:
+### The serial port does not appear
+
+Check that you use a USB-C data cable, and try another USB socket. The drone is connected when this command shows a name.
 
 ```bash
 ls /dev/tty.usb*
 ```
 
-## 8. Activate and Verify
+### pyserial is missing
 
-```bash
-cd path/to/stampfly_ecosystem
-source setup_env.sh
-sf doctor
-sf version
-```
-
-`sf doctor`'s "Checking environment" section should show something like
-`Dedicated environment: /Users/<you>/.stampfly`, confirming the dedicated
-environment is in use.
-
-## 9. Uninstall
-
-```bash
-./install.sh --uninstall
-```
-
-Removes sf CLI and its config from the environment (also removes the GUI Flasher if
-installed). To also delete the dedicated environment (`SF_HOME`, about 4-6 GB)
-entirely, add `--purge` (this deletes without asking, so use it deliberately).
-
-```bash
-./install.sh --uninstall --purge
-```
-
-## 10. Troubleshooting
-
-Issues that are not Mac-specific (warnings about the SF_HOME path, "Dedicated
-environment is incomplete", `sf doctor` warning it is "running under a different
-Python", etc.) are covered in
-**["7. Environment (Dedicated)" in the Troubleshooting Guide](../guides/troubleshooting.md)**.
-
-### Python-related Errors
+Install it in a terminal where the environment is active.
 
 ```bash
 pip3 install pyserial
 ```
 
-### USB Permission Errors
+### Other problems
 
-Usually not needed on macOS. If you encounter issues, check Security settings in System Preferences.
+Warnings about the `SF_HOME` path, `Dedicated environment is incomplete`, or `sf doctor` warning that it runs under a different Python: see ["7. Environment (Dedicated)" in the Troubleshooting Guide](../guides/troubleshooting.md#english).
+
+## 8. Uninstall
+
+```bash
+./install.sh --uninstall
+```
+
+This removes the sf CLI and its config file, and the flashing app if you installed it. To also delete the dedicated environment (`SF_HOME`, about 4-6 GB), add `--purge`. It deletes without asking, so be careful.
+
+```bash
+./install.sh --uninstall --purge
+```
+
+## 9. Graphical installer
+
+An installer called "StampFly Setup" also exists, but it is under test and not yet checked on each OS ([GUI Installer Guide](../guides/gui-installer.md#english)). Use the steps above.

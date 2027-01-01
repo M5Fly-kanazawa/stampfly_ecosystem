@@ -1,6 +1,8 @@
 # アップグレードガイド
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 3行でわかる結論
 
@@ -164,15 +166,15 @@ git stash drop
 ### 場面別 早見表 — どういう時にどうすればいいか
 
 対象は2つあります: **①エコシステム本体**（リポジトリ + ESP-IDF + `sf`）と
-**②書き込みアプリ**（StampFly Flasher）。迷ったら次の1行判定:
+**②書き込みアプリ**（StampFly Flasher。試験中）。迷ったら次の1行判定:
 「最新にしたい → `sf upgrade`」「アプリを入れたい/消したい → `sf flasher install / uninstall`」
 「環境ごと直したい → `install.bat --force`（Mac/Linux は `./install.sh --force`）」。
 
 | 場面 | やること |
 |------|---------|
-| 新しい PC に何も無い（初インストール） | `git clone` → `install.bat` / `./install.sh`（Step 1〜4 一括。書き込みアプリは Y/n） |
-| 機体に書き込みたいだけ（開発環境は不要） | リリースページから書き込みアプリをダウンロード（または Web フラッシャ）。本体のインストール不要 |
-| 開発環境はあるが書き込みアプリが未導入 | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ確認が表示される） |
+| 新しい PC に何も無い（初インストール） | `git clone` → `install.bat` / `./install.sh`（Step 1〜4 一括。書き込みアプリの質問には、今は `n` と答える） |
+| 機体に書き込みたい | 開発環境を入れて（1 つ上の行）、`sf flash vehicle`。書き込みアプリと Web フラッシャは試験中で、OS ごとの確認はまだ |
+| 書き込みアプリ（試験中）も試したい | `sf flasher install`（または `sf upgrade` 実行時にチェックアウトにつき一回だけ確認が表示される） |
 | 通常の更新 | `sf upgrade`（書き込みアプリが未導入なら初回のみ入れるかの確認が表示される。既定は入れない＝`n`。`--yes`/`--no-flasher` は確認を表示せずスキップ） |
 | 古いチェックアウト（2026-07-19 の更新前で `sf upgrade` が無い） | 初回のみ `git pull` → 以後 `sf upgrade` |
 | 自分の編集を残したまま更新 | そのまま `sf upgrade`（自動退避・復元。衝突時は §4 へ） |
@@ -286,6 +288,8 @@ sf doctor --fix
 <a id="english"></a>
 
 ## 1. Three-Line Summary
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 - To update the ecosystem to the latest version, **just run `sf upgrade`**.
 - Any files you were editing are automatically stashed (safely tucked away — see below) and restored afterward. Nothing is lost.
@@ -435,15 +439,15 @@ git stash drop
 ### Quick reference — which situation calls for which command
 
 Two things are managed: the **ecosystem itself** (repository + ESP-IDF + `sf`) and the
-**flashing app** (StampFly Flasher). One-line rule of thumb: "want the latest → `sf upgrade`",
+**flashing app** (StampFly Flasher, under test). One-line rule of thumb: "want the latest → `sf upgrade`",
 "want the app in/out → `sf flasher install / uninstall`", "want the environment repaired →
 `install.bat --force` (`./install.sh --force` on Mac/Linux)".
 
 | Situation | What to do |
 |-----------|------------|
-| Brand-new PC (first install) | `git clone` → `install.bat` / `./install.sh` (Steps 1–4; flashing app offered as Y/n) |
-| Just want to flash a craft (no dev environment) | Download the flashing app from the Releases page (or use the Web flasher); no ecosystem install needed |
-| Dev environment present, flashing app missing | `sf flasher install` (or wait — `sf upgrade` also asks once per checkout) |
+| Brand-new PC (first install) | `git clone` → `install.bat` / `./install.sh` (Steps 1–4; answer `n` to the flashing-app question for now) |
+| Want to flash a craft | Install the development environment (the row above), then `sf flash vehicle`. The flashing app and the Web flasher are under test and not yet checked on each OS |
+| Want to try the flashing app as well (under test) | `sf flasher install` (or wait — `sf upgrade` also asks once per checkout) |
 | Regular update | `sf upgrade` (asks once, the first time, whether to install the flashing app if it's missing; default No. `--yes`/`--no-flasher` skip the ask) |
 | Checkout older than the 2026-07-19 update (no `sf upgrade` yet) | One-time plain `git pull`, then `sf upgrade` from there on |
 | Update while keeping your local edits | Just run `sf upgrade` (auto-stash and restore; conflicts → §4) |

@@ -16,13 +16,13 @@
 
 | ファイル | 説明 |
 |---------|------|
-| [guides/first-flight.md](guides/first-flight.md) | はじめて飛ばす（ブラウザから書き込んで、位置保持で飛ぶまで） |
 | [next_step.md](next_step.md) | 次のステップ（シミュレータの使い方・飛行方法・sf CLI・開発者向け機能） |
 | [overview.md](overview.md) | プロジェクト全体の俯瞰図 |
 | [setup/README.md](setup/README.md) | セットアップガイド（概要） |
 | [setup/macos.md](setup/macos.md) | macOS セットアップ手順 |
 | [setup/linux.md](setup/linux.md) | Linux (Ubuntu/Debian) セットアップ手順 |
 | [setup/windows.md](setup/windows.md) | Windows セットアップ手順（コマンドプロンプト。WSL は不要） |
+| [guides/first-flight.md](guides/first-flight.md) | はじめて飛ばす（ビルドして書き込み、位置保持で飛ぶまで） |
 
 ### sf CLI コマンドリファレンス
 
@@ -72,7 +72,7 @@
 |---------|------|
 | [guides/safety.md](guides/safety.md) | 安全ガイド |
 | [guides/upgrading.md](guides/upgrading.md) | アップグレードガイド（`sf upgrade`） |
-| [guides/gui-installer.md](guides/gui-installer.md) | GUI インストーラガイド（StampFly Setup） |
+| [guides/gui-installer.md](guides/gui-installer.md) | GUI インストーラガイド（StampFly Setup。試験中） |
 | [guides/controller.md](guides/controller.md) | 送信機（コントローラ）操作ガイド |
 | [guides/troubleshooting.md](guides/troubleshooting.md) | トラブルシューティング |
 | [guides/glossary.md](guides/glossary.md) | 用語集 |
@@ -258,13 +258,13 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 
 | File | Description |
 |------|-------------|
-| [guides/first-flight.md](guides/first-flight.md#english) | First Flight (flash from a browser and fly in position hold) |
 | [next_step.md](next_step.md) | Next steps (using the simulator, how to fly, sf CLI, developer features) |
 | [overview.md](overview.md) | Project overview |
 | [setup/README.md](setup/README.md) | Setup guide (overview) |
 | [setup/macos.md](setup/macos.md) | macOS setup instructions |
 | [setup/linux.md](setup/linux.md) | Linux (Ubuntu/Debian) setup instructions |
 | [setup/windows.md](setup/windows.md) | Windows setup (Command Prompt; WSL is not required) |
+| [guides/first-flight.md](guides/first-flight.md#english) | First Flight (build, flash and fly in position hold) |
 
 ### sf CLI Command Reference
 
@@ -314,7 +314,7 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 |------|-------------|
 | [guides/safety.md](guides/safety.md) | Safety guide |
 | [guides/upgrading.md](guides/upgrading.md) | Upgrading guide (`sf upgrade`) |
-| [guides/gui-installer.md](guides/gui-installer.md) | GUI installer guide (StampFly Setup) |
+| [guides/gui-installer.md](guides/gui-installer.md) | GUI installer guide (StampFly Setup; under test) |
 | [guides/controller.md](guides/controller.md) | Controller (transmitter) operation guide |
 | [guides/troubleshooting.md](guides/troubleshooting.md) | Troubleshooting |
 | [guides/glossary.md](guides/glossary.md) | Glossary |

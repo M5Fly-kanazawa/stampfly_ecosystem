@@ -1,6 +1,8 @@
 # 12_app_task_hello — Topic を読む最小の追加タスク
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 Tier: L1 (Topic API) / Type: embedded
 
@@ -61,6 +63,8 @@ sf app flash my_hello -m
 <a id="english"></a>
 
 ## 1. Purpose
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 `sf::app::start()`
 (`firmware/vehicle/components/sf_app_hooks/include/app_hooks.hpp`) is called

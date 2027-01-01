@@ -123,14 +123,14 @@ nav:
 
   # ==================== docs/ ドキュメント ====================
   - ドキュメント:
+    - 開発環境を入れる: docs/setup/README.md
     - はじめて飛ばす: docs/guides/first-flight.md
     - 次のステップ: docs/next_step.md
     - 全体図: docs/overview.md
     - 仕様: docs/hardware/specifications.md
     - スライド資料: docs/slides.md
     - ドキュメント目録: docs/DOCUMENT_INDEX.md
-    - セットアップ:
-      - 概要: docs/setup/README.md
+    - セットアップ（OS 別）:
       - macOS: docs/setup/macos.md
       - Linux: docs/setup/linux.md
       - Windows: docs/setup/windows.md
@@ -170,7 +170,7 @@ nav:
       - 独自プログラム開発入門: docs/guides/custom_program.md
       - ブロックプログラミング: docs/guides/block_programming.md
       - アップグレードガイド: docs/guides/upgrading.md
-      - GUI インストーラガイド: docs/guides/gui-installer.md
+      - GUI インストーラガイド（試験中）: docs/guides/gui-installer.md
       - 安全ガイド: docs/guides/safety.md
       - トラブルシューティング: docs/guides/troubleshooting.md
       - 用語集: docs/guides/glossary.md

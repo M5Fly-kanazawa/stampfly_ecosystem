@@ -19,7 +19,7 @@
 
 ### DXH 高校教員向け体験講座（2 時間）
 
-プログラミング初心者も含む高校教員向けの体験講座です。操縦体験、開発環境のインストール、プログラムの書き換え、モータの制御の 4 テーマを 120 分で回ります。ビルドせずにブラウザから書き込む手順を使うので、短時間でも実機を動かせます。
+プログラミング初心者も含む高校教員向けの体験講座です。操縦体験、開発環境のインストール、プログラムの書き換え、モータの制御の 4 テーマを 120 分で回ります。書き込みの実習は、開発環境を入れておいた PC から `sf flash` で行います。自分で始めるときは、先に[開発環境を入れて](../setup/README.md)ください。
 
 | 資料 | 内容 |
 |------|------|
@@ -143,7 +143,7 @@ The standard curriculum for undergraduate and graduate students. Learners write 
 
 ### DXH Workshop for High-School Teachers (2 hours)
 
-A hands-on session for high-school teachers, including programming beginners. Four themes in 120 minutes: flying, installing the development environment, editing a program, and controlling the motors. It uses the browser-based flasher, so the real drone runs even in a short session.
+A hands-on session for high-school teachers, including programming beginners. Four themes in 120 minutes: flying, installing the development environment, editing a program, and controlling the motors. Participants flash with `sf flash` from PCs where the development environment is already installed. To start on your own, [install the development environment](../setup/README.md#english) first.
 
 | Material | Contents |
 |----------|----------|

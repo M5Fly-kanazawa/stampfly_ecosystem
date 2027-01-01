@@ -91,7 +91,8 @@ stampfly_ecosystem/
 
 ### 初めての飛行
 
-ブラウザから書き込んで飛ばします。手順は[はじめて飛ばす](guides/first-flight.md)にあります。
+1. [開発環境を入れる](setup/README.md)
+2. ビルドして書き込み、[はじめて飛ばす](guides/first-flight.md)
 
 ### 自分の制御を作るとき
 
@@ -205,7 +206,8 @@ The intent and responsibility of each directory are in [PROJECT_PLAN.md](../PROJ
 
 ### First flight
 
-Flash from a web browser and fly. The steps are in [First Flight](guides/first-flight.md#english).
+1. [Install the development environment](setup/README.md#english)
+2. Build, flash and [fly for the first time](guides/first-flight.md#english)
 
 ### Making your own control
 

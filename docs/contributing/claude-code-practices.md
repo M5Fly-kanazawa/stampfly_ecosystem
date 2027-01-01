@@ -1,6 +1,8 @@
 # Claude Code 活用ノウハウ
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 本ドキュメントは、StampFly Ecosystem 開発で蓄積した Claude Code の実践的な使い方をまとめたものである。2026年4月の初版執筆時点で50件超、2026年9月時点で1,800件を超えるコミットを通じて得られた知見に基づく。
 
@@ -206,6 +208,8 @@ CLAUDE.md 自体が「プロジェクト固有の学習済みルールブック�
 <a id="english"></a>
 
 # Claude Code Best Practices
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 This document summarizes practical know-how for using Claude Code, accumulated through the development of the StampFly Ecosystem. It was first written in April 2026, based on insights from 50+ commits; by September 2026 the project had grown past 1,800 commits.
 

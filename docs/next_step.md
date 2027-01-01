@@ -2,13 +2,12 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
-[はじめて飛ばす](guides/first-flight.md)の次に読む文書です。PC の中で操縦を練習し、ほかの飛び方を覚え、自分のプログラムを書くところまで進みます。
+[開発環境を入れて](setup/README.md)、[はじめて飛ばした](guides/first-flight.md)後に読む文書です。PC の中で操縦を練習し、ほかの飛び方を覚え、自分のプログラムを書くところまで進みます。
 
 | したいこと | 読む章 |
 |---|---|
 | PC の中で操縦を練習する | [2 章](#simulator) |
 | 飛ばす前に確かめる、ほかの飛び方を覚える | [3 章](#preflight)、[4 章](#flying) |
-| 開発環境なしで書き込む | [5 章](#no-build) |
 | `sf` コマンドと、記録や PC からの操縦を使う | [6 章](#sf-cli)、[7 章](#developer) |
 
 ---
@@ -36,7 +35,7 @@
 
 ### 送信機を準備する
 
-送信機に一度も書き込んでいないときは、先に書き込みます。[ブラウザから書き込む](guides/first-flight.md)か、USB でつないで次を実行します。
+送信機に一度も書き込んでいないときは、先に書き込みます。USB でつないで次を実行します。
 
 ```bash
 sf build controller
@@ -185,30 +184,16 @@ sf sim run genesis
 
 <a id="no-build"></a>
 
-## 5. ビルドせずに書き込む
+## 5. 試験中の書き込み方
 
-開発環境を構築しなくても、ブラウザから実機にファームウェアを書き込めます。
+書き込みは `sf flash`（[6 章](#sf-cli)）で行います。次の 2 つは試験中で、OS ごとの確認がまだです。今は勧めません。
 
-### Web Flasher
-
-| 項目 | 内容 |
+| 方法 | 説明 |
 |-----|------|
-| URL | https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/ |
-| 必要環境 | Chrome または Edge（Web Serial対応）＋ USB-Cケーブル（データ通信対応） |
-| できること | 最新の GitHub Release のフルイメージをブラウザから直接書き込み |
+| ブラウザから書き込むページ | [書き込みのページ](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/)。macOS の Chrome では、途中でブラウザが落ちる不具合が知られている |
+| 書き込みアプリ StampFly Flasher | [sf flasher](commands/sf-flasher.md) |
 
-### デスクトップ版（StampFly Flasher）
-
-ブラウザ書き込み（Web Serial）は macOS の Chrome でクラッシュする既知の不具合があるほか、
-ブラウザなしでオフライン書き込みしたい教室にも便利なため、デスクトップ GUI アプリも用意されています。
-
-| 項目 | 内容 |
-|-----|------|
-| 入手先 | [リリースページ](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest)（v2026.07.1 以降のリリースに添付。Linux版は v2026.07.2 以降） |
-| 対応 | Windows / macOS（Apple Silicon・Intel）/ Linux（x64） |
-| 使い方 | ダウンロード → 起動 → 対象を選んで書き込み（macOS初回は右クリック→開く） |
-| ソースから | `python3 tools/flasher_gui/stampfly_flasher.py`（要 `pip install esptool`）または `sf flash --gui` |
-| `sf` 導入済みなら | `sf flasher install` でダウンロード〜SHA256検証〜ネイティブアプリ導入を自動化（詳細: [sf flasher](commands/sf-flasher.md)） |
+どちらも、書き込まれるのは最新のリリースです。開発中の最新のコードとは違うことがあります。
 
 <a id="sf-cli"></a>
 
@@ -336,13 +321,12 @@ python3 tools/stampfly_py/example_djitellopy.py
 
 # Next Steps
 
-Read this after [First Flight](guides/first-flight.md#english). It takes you through practising inside the PC, learning the other flight modes, and starting to write your own program.
+Read this after [installing the development environment](setup/README.md#english) and [First Flight](guides/first-flight.md#english). It takes you through practising inside the PC, learning the other flight modes, and starting to write your own program.
 
 | I want to | Chapter |
 |---|---|
 | Practise piloting inside the PC | [2](#simulator-en) |
 | Check before a flight, learn the other flight modes | [3](#preflight-en), [4](#flying-en) |
-| Flash without a development environment | [5](#no-build-en) |
 | Use the `sf` command, record flights, fly from the PC | [6](#sf-cli-en), [7](#developer-en) |
 
 ---
@@ -370,7 +354,7 @@ You can practise piloting in a 3D simulator without a drone: you need the transm
 
 ### Prepare the transmitter
 
-If you have never flashed the transmitter, do that first: [from a browser](guides/first-flight.md#english), or connect it by USB and run:
+If you have never flashed the transmitter, do that first. Connect it by USB and run:
 
 ```bash
 sf build controller
@@ -519,30 +503,16 @@ Each press of the left button moves through STABILIZE, ALT HOLD and POS HOLD; th
 
 <a id="no-build-en"></a>
 
-## 5. Flashing Without Building
+## 5. Other ways to flash (under test)
 
-You can flash firmware to the real hardware straight from your browser — no build environment needed.
+Flash with `sf flash` ([chapter 6](#sf-cli-en)). The two ways below are under test and not yet checked on each OS, so they are not recommended for now.
 
-### Web Flasher
-
-| Item | Details |
+| Way | Notes |
 |------|---------|
-| URL | https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/ |
-| Requirements | Chrome or Edge (Web Serial support) + a USB-C data cable |
-| What it does | Flashes the latest GitHub Release full firmware image directly from the browser |
+| Flashing page in the browser | [Flashing page](https://m5fly-kanazawa.github.io/stampfly_ecosystem/flash/). Chrome on macOS is known to crash while flashing |
+| StampFly Flasher app | [sf flasher](commands/sf-flasher.md) |
 
-### Desktop App (StampFly Flasher)
-
-A desktop GUI app is also available — the browser flasher (Web Serial) has a known bug that
-crashes Chrome on macOS, and some classrooms need offline/no-browser flashing anyway.
-
-| Item | Details |
-|------|---------|
-| Get it | [Releases page](https://github.com/M5Fly-kanazawa/stampfly_ecosystem/releases/latest) (attached to releases from v2026.07.1 onward; Linux build from v2026.07.2 onward) |
-| Supported | Windows / macOS (Apple Silicon and Intel) / Linux (x64) |
-| Usage | Download → launch → select target → flash (on macOS, right-click → Open the first time) |
-| From source | `python3 tools/flasher_gui/stampfly_flasher.py` (requires `pip install esptool`) or `sf flash --gui` |
-| If `sf` is set up | `sf flasher install` automates download, SHA256 verification, and native-app install (details: [sf flasher](commands/sf-flasher.md)) |
+Both write the latest release, which can differ from the newest code.
 
 <a id="sf-cli-en"></a>
 

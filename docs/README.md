@@ -18,8 +18,8 @@
 
 | したいこと | 読むもの |
 |---|---|
+| 開発環境を入れる（最初の一歩） | [setup/README.md](setup/README.md) |
 | はじめて飛ばす | [guides/first-flight.md](guides/first-flight.md) |
-| 開発環境を入れる | [setup/README.md](setup/README.md) |
 | シミュレータで練習する、ほかの飛び方を覚える | [next_step.md](next_step.md) |
 | 自分の制御を書く | [guides/custom_program.md](guides/custom_program.md) |
 | 講習や授業で使う | [events/README.md](events/README.md) |
@@ -90,8 +90,8 @@ in [DOCUMENT_INDEX.md](DOCUMENT_INDEX.md); this file does not attempt to be exha
 
 | I want to | Read |
 |---|---|
+| Install the development environment (first step) | [setup/README.md](setup/README.md#english) |
 | Fly for the first time | [guides/first-flight.md](guides/first-flight.md#english) |
-| Install the development environment | [setup/README.md](setup/README.md#english) |
 | Practise in the simulator, learn the other flight modes | [next_step.md](next_step.md#english) |
 | Write my own control | [guides/custom_program.md](guides/custom_program.md#english) |
 | Use it in a class or workshop | [events/README.md](events/README.md#english) |

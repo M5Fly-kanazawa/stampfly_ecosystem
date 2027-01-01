@@ -2,17 +2,17 @@
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
 
+> **状態: 試験中。OS ごとの確認はまだです。** 開発環境は、コマンドラインで入れてください（[セットアップガイド](../setup/README.md)）。
+
 ## 1. 3行でわかる結論
 
-- ターミナルを使わずにエコシステムを導入したいなら、GUI インストーラ「**StampFly Setup**」を使ってください。ダウンロードして起動し、ウィザードの画面に従うだけです。
-- 中身は CLI インストーラ（`install.sh` / `install.bat`）とまったく同じロジックが動いています。GUI はウィザード画面と進捗表示だけを担当するので、機能差はありません。
+- 「**StampFly Setup**」は、ターミナルの代わりにウィザードの画面でエコシステムを導入する、試験中の GUI インストーラです。
+- 中では CLI インストーラの本体（`scripts/installer.py`）が動きます。GUI はウィザード画面と進捗表示を担当します。
 - 途中で詰まったら → [7. うまくいかないとき（CLI へのフォールバック）](#cli-fallback-ja)。
 
 ## 2. 対象読者
 
-このガイドは、**ターミナル（CMD / シェル）を使った操作に慣れていない教員・学生**を対象にしています。GitやPythonのコマンドを打たなくても、ダウンロードしたアプリを起動してクリックするだけでエコシステム（`sf` CLI・ESP-IDF・書き込みアプリ）を導入できます。
-
-すでにターミナル操作に慣れている場合は、[各OSのセットアップガイド](../setup/README.md)の CLI 手順（`install.sh` / `install.bat`）を直接使っても構いません。
+このガイドは、**StampFly Setup を試す人**を対象にしています。授業や講習の準備など、確実に導入したいときは、[各OSのセットアップガイド](../setup/README.md)の CLI 手順（`install.sh` / `install.bat`）を使ってください。
 
 ## 3. ダウンロード
 
@@ -221,23 +221,21 @@ macOS の関連付けで決まります。Finder で `StampFly Terminal.app` を
 
 <a id="english"></a>
 
+> **Status: under test; not yet checked on each OS.** Install the development environment from the command line ([Setup Guide](../setup/README.md#english)).
+
 ## 1. Three-Line Summary
 
-- If you'd rather install the ecosystem without touching a terminal, use the GUI installer
-  "**StampFly Setup**." Download it, launch it, and follow the wizard.
-- Internally it runs the exact same logic as the CLI installer (`install.sh` / `install.bat`).
-  The GUI only adds the wizard screens and progress display, so there is no feature gap.
+- "**StampFly Setup**" is a GUI installer under test. It installs the ecosystem through wizard
+  screens instead of a terminal.
+- Internally it runs the main program of the CLI installer (`scripts/installer.py`).
+  The GUI adds the wizard screens and the progress display.
 - If you get stuck, see [7. Falling Back to the CLI](#cli-fallback-en).
 
 ## 2. Target Audience
 
-This guide targets **teachers and students who are not comfortable operating a terminal
-(CMD / shell)**. You can install the ecosystem (`sf` CLI, ESP-IDF, the flashing app) by
-downloading an app and clicking through it — no `git` or Python commands required.
-
-If you're already comfortable with a terminal, feel free to use the CLI steps
-(`install.sh` / `install.bat`) directly from the [per-OS setup guides](../setup/README.md)
-instead.
+This guide is for **people who want to try StampFly Setup**. When you need a dependable
+installation, for example to prepare a class or a workshop, use the CLI steps
+(`install.sh` / `install.bat`) in the [per-OS setup guides](../setup/README.md#english).
 
 ## 3. Download
 

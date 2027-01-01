@@ -1,6 +1,8 @@
 # sf CLI コマンドリファレンス
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. 概要
 
@@ -32,7 +34,7 @@ sf <command> [subcommand] [options]
 | `sf setup` | 追加の依存パッケージをインストール | [sf-setup.md](sf-setup.md) |
 | `sf build` | ファームウェアビルド | [sf-build.md](sf-build.md) |
 | `sf flash` | ファームウェア書き込み | [sf-flash.md](sf-flash.md) |
-| `sf flasher` | ネイティブ GUI フラッシャアプリの管理 | [sf-flasher.md](sf-flasher.md) |
+| `sf flasher` | ネイティブ GUI フラッシャアプリの管理（試験中。書き込みは `sf flash`） | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | シリアルモニタを開く | [sf-monitor.md](sf-monitor.md) |
 | `sf hub` | USB ハブのポート電源制御（uhubctl） | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | 50Hz テレメトリのライブ表示（既定=ターミナル、`--web` でブラウザ） | `sf telemetry --help` |
@@ -149,6 +151,8 @@ sf upgrade                 # 最新版に更新
 
 ## 1. Overview
 
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
+
 `sf` is the integrated command-line tool for StampFly Ecosystem. It manages firmware development, log capture, simulation, and calibration in one place.
 
 ### Installation
@@ -177,7 +181,7 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf setup` | Install optional dependencies | [sf-setup.md](sf-setup.md) |
 | `sf build` | Build firmware | [sf-build.md](sf-build.md) |
 | `sf flash` | Flash firmware to device | [sf-flash.md](sf-flash.md) |
-| `sf flasher` | Manage the native StampFly Flasher GUI app | [sf-flasher.md](sf-flasher.md) |
+| `sf flasher` | Manage the native StampFly Flasher GUI app (under test; flash with `sf flash`) | [sf-flasher.md](sf-flasher.md) |
 | `sf monitor` | Open serial monitor | [sf-monitor.md](sf-monitor.md) |
 | `sf hub` | Control USB hub port power (uhubctl) | [sf-hub.md](sf-hub.md) |
 | `sf telemetry` | Live 50Hz telemetry — terminal dashboard, or browser with `--web` | `sf telemetry --help` |

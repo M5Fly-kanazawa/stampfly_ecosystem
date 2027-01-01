@@ -1,5 +1,7 @@
 # Tools ガイド
 
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+
 StampFly開発支援ツールの使い方ガイドです。
 
 > **重要:** ツールは全て **sf CLI** 経由で使用してください。`tools/` 配下の Python スクリプトは

@@ -15,8 +15,8 @@
 | `log_analyzer/` | `sf log`（wifi / convert / analyze / viz / video） | UDP 取得の `udp_capture.py` を含む。`replay_video/` は `sf log video`（3D 動画。Chrome と ffmpeg を外部プログラムとして使い、出力は既定で `logs/videos/`）|
 | `params_audit/` | `sf params check` / `generate` | 物理パラメータ（C_T/C_Q/κ/慣性 等）の整合検査・生成 |
 | `sysid/` | `sf sysid` | 同定・自動チューニング |
-| `flasher_gui/` | `sf flasher` | GUI 書き込み。書き込み処理の本体は `lib/sfcli/commands/flash.py` |
-| `installer_gui/` | StampFly Setup | GUI インストーラ |
+| `flasher_gui/` | `sf flasher` | GUI 書き込み（試験中）。書き込み処理の本体は `lib/sfcli/commands/flash.py` |
+| `installer_gui/` | StampFly Setup | GUI インストーラ（試験中） |
 | `stampfly_py/` | — | 配布用 Python SDK サンプル（Tello 互換） |
 | `ci/` | — | CI 補助スクリプト |
 
@@ -54,8 +54,8 @@ commands; standalone scripts meant to be run on their own are not added here.
 | `log_analyzer/` | `sf log` (wifi / convert / analyze / viz / video) | Includes `udp_capture.py` for UDP capture. `replay_video/` is `sf log video` (3D video; uses Chrome and ffmpeg as external programs; output goes to `logs/videos/` by default) |
 | `params_audit/` | `sf params check` / `generate` | Checks/generates consistency of physical parameters (C_T/C_Q/κ/inertia, etc.) |
 | `sysid/` | `sf sysid` | System identification and auto-tuning |
-| `flasher_gui/` | `sf flasher` | GUI flashing. The flashing logic itself lives in `lib/sfcli/commands/flash.py` |
-| `installer_gui/` | StampFly Setup | GUI installer |
+| `flasher_gui/` | `sf flasher` | GUI flashing (under test). The flashing logic itself lives in `lib/sfcli/commands/flash.py` |
+| `installer_gui/` | StampFly Setup | GUI installer (under test) |
 | `stampfly_py/` | — | Distributed Python SDK sample (Tello-compatible) |
 | `ci/` | — | CI helper scripts |
 

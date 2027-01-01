@@ -318,8 +318,8 @@ tools/
 ├── log_analyzer/      # sf log（wifi / convert / analyze / viz / video / list / info / stats。stats の実体は lib/sflog/stats.py）。UDP 取得 udp_capture.py を含む。replay_video/ = sf log video（出力は logs/videos/）
 ├── params_audit/      # sf params check / generate
 ├── sysid/             # sf sysid（同定・自動調整）
-├── flasher_gui/       # sf flasher（GUI 書き込み）。書き込み処理の本体は lib/sfcli/commands/flash.py
-├── installer_gui/     # StampFly Setup（GUI インストーラ）
+├── flasher_gui/       # sf flasher（GUI 書き込み、試験中）。書き込み処理の本体は lib/sfcli/commands/flash.py
+├── installer_gui/     # StampFly Setup（GUI インストーラ、試験中）
 ├── stampfly_py/       # 配布用 Python SDK サンプル（Tello 互換）
 ├── ci/                # CI 補助スクリプト
 ├── slides/            # docs/events のスライド HTML 化（sf 非経由、docs/events/Makefile から）

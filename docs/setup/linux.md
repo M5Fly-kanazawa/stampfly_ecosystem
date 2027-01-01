@@ -4,44 +4,35 @@
 
 ## 1. 概要
 
-Linux（Ubuntu/Debian）でのStampFly開発環境セットアップ手順です。既定のインストールでは、
-このエコシステム専用のPython 3.12とESP-IDF v5.5.2が `~/.stampfly` 配下に自己完結導入され、
-このPCに既にあるPythonやESP-IDFには一切依存しません。
+StampFly の開発環境を Linux（Ubuntu、Debian）に入れ、機体に書き込めるようにする手順です。上から順に、ターミナルで実行します。
 
-### 方法A: GUI インストーラ（ターミナル不要。動作の安定性は確認中）
+この環境だけで使う Python 3.12 と ESP-IDF v5.5.2、`sf` コマンドが自動で入ります。PC にもとからある Python や ESP-IDF には依存しません。
 
-ターミナル操作に不慣れな場合は、GUI 版「StampFly Setup」もあります。
+## 2. 用意する
 
-- Linux 用の実行ファイル（拡張子なし）をダウンロードし、実行権限を付与して起動するだけ
-- 5画面のウィザードでインストール先やオプションを選択
-- 中身は本ガイドの CLI インストーラ（`./install.sh`）と同じロジックなので、機能差はない
-
-詳細手順は **[GUI インストーラガイド](../guides/gui-installer.md)** を参照してください。
-
-### 方法B: CLI（推奨。このガイドの手順）
-
-ターミナル操作に抵抗がなければ、以下の手順で依存パッケージのインストールから進めることも
-できます。
-
-## 2. 前提条件
-
-| 項目 | 要件 |
+| 項目 | 内容 |
 |------|------|
-| Ubuntu | 22.04 LTS 以降 |
-| または Debian | 11 以降 |
-| Python | **不要**（専用のPython 3.12がインストーラによって自動導入される） |
+| OS | Ubuntu 22.04 LTS 以降、または Debian 11 以降 |
+| 空き容量 | 約 4〜6 GB |
+| Python | 用意しなくてよい |
 
-## 3. 依存パッケージのインストール
+**① Git とビルドに必要な道具を入れる。** パスワードを求められたら入力します。
 
 ```bash
 sudo apt update
-sudo apt install -y git curl tar cmake ninja-build wget flex bison gperf ccache \
+sudo apt install -y git curl tar build-essential cmake ninja-build wget flex bison gperf ccache \
     libffi-dev libssl-dev dfu-util libusb-1.0-0
 ```
 
-`curl` と `tar` は専用Pythonの取得に、その他はESP-IDFのビルドツールチェーンに使われます。
+**② USB のシリアルポートを使えるようにする**（一度だけ）。反映するには、ログインし直します。
 
-## 4. インストーラの実行
+```bash
+sudo usermod -a -G dialout $USER
+```
+
+<a id="install-ja"></a>
+
+## 3. インストールする
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
@@ -49,16 +40,57 @@ cd stampfly_ecosystem
 ./install.sh
 ```
 
-既定では、このエコシステム専用のPython 3.12とESP-IDF v5.5.2を `SF_HOME`
-（`~/.stampfly`。環境変数 `SF_HOME` で上書き可）の下に自己完結インストールし、
-続けて sf CLI をセットアップします。末尾の「Step 4/4: GUI Flasher」では、
-GUIフラッシャ「StampFly Flasher」をネイティブアプリとしてインストールするかどうかの
-確認が表示されます（既定 Yes、`--no-flasher` でスキップ可）。インストールすると
-`~/.local/opt/stampfly/` に置かれ、アプリケーションメニューから起動できます。
+途中で、USB 機器を使うための設定（udev ルール）を入れるために `sudo` のパスワードを求められます。
+
+### 途中の質問への答え方
+
+質問は終わり近くに 2 つ出ます。次のように答えます。
+
+| 質問 | 答え |
+|------|------|
+| `Install the GUI Flasher as a desktop app? [Y/n]` | **`n` を入力して Enter。** 画面で操作する書き込みアプリは試験中で、OS ごとの確認はまだです。書き込みには `sf flash` を使います |
+| `Install the SILS development toolchain ...? [Y/n]` | **そのまま Enter。** 自分の制御を PC の中で試す `sf app sils` に使います。Linux では、ここで追加のダウンロードはありません。2 章で入れた C++ の道具を使います |
+
+`Installation Complete!` と出たら、インストールは終わりです。
+
+## 4. 開発環境を有効にして診断する
+
+`stampfly_ecosystem` の中で実行します。
+
+```bash
+source setup_env.sh
+sf doctor
+```
+
+**こう見えたら成功:** 最後の `Summary` に、次のどちらかが出ます。
+
+| 最後の行 | 意味 |
+|------|------|
+| `[OK] All checks passed!` | 問題なし |
+| `[WARN] Environment has warnings but should work.` | これも成功。入れたばかりの PC では、`ffmpeg not found` のような警告が出ることがある。ビルドと書き込みには使わない物なので、そのままでよい |
+
+直すのは `[ERROR]` の行だけです。このときは、最後に `Environment has critical issues. Please fix before proceeding.` と出ます。ただし、警告に `ESP-IDF not found` があるときはビルドできません。[3 章](#install-ja)のインストーラをもう一度実行してください。
+
+専用の環境が使われていれば、`Dedicated environment: /home/<ユーザー名>/.stampfly` という行も出ます。
+
+**次からの始め方:** 新しいターミナルを開くたびに `source setup_env.sh` が要ります。インストーラが作る「**StampFly Terminal**」（アプリ一覧）を開けば、有効になった端末がすぐに出るので、このコマンドは要りません。
+
+## 5. ビルドして書き込む
+
+機体をデータ通信用の USB-C ケーブルで PC につなぎ、次を実行します。ドライバは要りません。
+
+```bash
+sf build vehicle
+sf flash vehicle
+```
+
+送信機に書き込むときは、`vehicle` を `controller` に替えます。組み合わせ方と飛ばし方は[はじめて飛ばす](../guides/first-flight.md)に続きます。
+
+## 6. 入る場所と、既存の環境を使う方法
 
 ### 何が、どこに入るか
 
-既定の `SF_HOME` は `~/.stampfly` です。合計の容量は約4〜6 GBです。
+`SF_HOME` という場所の下にまとめて入ります。既定は `~/.stampfly` で、環境変数 `SF_HOME` で変えられます。
 
 | フォルダ／ファイル | 内容 |
 |--------------------|------|
@@ -98,57 +130,38 @@ cd esp-idf
 > を使いますが、StampFly Ecosystem での日常的な開発では（旧来モードでも）
 > `source setup_env.sh` を使用してください。
 
-## 5. シリアルポートの権限設定
+## 7. トラブルシューティング
 
-dialoutグループにユーザーを追加します。
+### シリアルポートが出てこない、権限がないと出る
+
+データ通信用の USB-C ケーブルか、別の差し込み口ではどうかを確かめます。つないだ直後に次を実行し、`/dev/ttyACM0` のような名前を探します。
 
 ```bash
-sudo usermod -a -G dialout $USER
+ls -la /dev/ttyACM*
+dmesg | tail -20
 ```
 
-反映には再ログインが必要です。すぐに反映したい場合は以下を実行します。
+名前は出るのに書き込めないときは、2 章の②の後にログインし直したかを確かめます。今開いている端末だけに反映するには、`newgrp dialout` を実行します。
+
+udev ルールが入っていないときは、`stampfly_ecosystem` の中で手動で入れます。
 
 ```bash
-newgrp dialout
-```
-
-## 6. udevルールの設定（オプション）
-
-ESP32デバイス用のルールを作成します。
-
-```bash
-sudo tee /etc/udev/rules.d/99-esp32.rules << 'EOF'
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0666"
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", MODE="0666"
-EOF
-```
-
-ルールを再読み込みします。
-
-```bash
+sudo cp tools/udev/99-stampfly.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-## 7. 開発環境の有効化と動作確認
+### pyserial がないと出る
 
-プロジェクトディレクトリに移動し、開発環境を有効にします。
-
-```bash
-cd path/to/stampfly_ecosystem
-source setup_env.sh
-```
-
-環境診断とシリアルポートの確認を行います。
+開発環境を有効にした端末で入れます。
 
 ```bash
-sf doctor
-ls /dev/ttyUSB* /dev/ttyACM*
+pip3 install pyserial
 ```
 
-`sf doctor` の「Checking environment」の項目に
-`Dedicated environment: /home/<ユーザー名>/.stampfly` のように表示されれば、
-専用環境が正しく使われています。
+### そのほか
+
+`SF_HOME` のパスに警告が出る、`Dedicated environment is incomplete` と出る、`sf doctor` が別の Python で動いていると警告する、といった問題は、[トラブルシューティングガイドの「7. 環境（専用環境）」](../guides/troubleshooting.md)にあります。
 
 ## 8. アンインストール
 
@@ -156,91 +169,53 @@ ls /dev/ttyUSB* /dev/ttyACM*
 ./install.sh --uninstall
 ```
 
-sf CLI と設定ファイルが環境から削除されます（GUIフラッシャも導入済みなら
-一緒に削除）。専用環境（`SF_HOME`、約4〜6 GB）も含めて完全に削除したい場合は
-`--purge` を付けます（確認なしで削除されるため注意）。
+sf CLI と設定ファイルが消えます。書き込みアプリを入れていれば、それも消えます。専用環境（`SF_HOME`、約 4〜6 GB）も消すときは `--purge` を付けます。確認なしで消えるので注意してください。
 
 ```bash
 ./install.sh --uninstall --purge
 ```
 
-## 9. トラブルシューティング
+## 9. 画面で操作するインストーラ
 
-Linux固有ではない問題（SF_HOMEのパスに関する警告、「Dedicated environment is
-incomplete」、`sf doctor` が「別のPythonで動いている」と警告する等）は
-**[トラブルシューティングガイド「7. 環境（専用環境）」](../guides/troubleshooting.md)**
-にまとめてあります。
-
-### シリアルポートが見つからない
-
-デバイスの接続状況をカーネルログで確認します。
-
-```bash
-dmesg | tail -20
-```
-
-権限を確認します。
-
-```bash
-ls -la /dev/ttyACM0
-```
-
-### Python関連エラー
-
-pyserialが無いというエラーが出た場合はインストールしてください。
-
-```bash
-pip3 install pyserial
-```
+「StampFly Setup」というインストーラもありますが、試験中で、OS ごとの確認はまだです（[GUI インストーラガイド](../guides/gui-installer.md)）。上の手順を使ってください。
 
 ---
 
 <a id="english"></a>
 
+# Linux Setup
+
 ## 1. Overview
 
-Setup instructions for StampFly development environment on Linux (Ubuntu/Debian). The
-default install self-contains a private Python 3.12 and ESP-IDF v5.5.2 for this
-ecosystem alone under `~/.stampfly`, independent of any Python or ESP-IDF already on
-this machine.
+How to install the StampFly development environment on Linux (Ubuntu, Debian) and get ready to flash the drone. Run the steps from top to bottom in a terminal.
 
-### Method A: GUI Installer (no terminal needed; stability not yet confirmed)
+A Python 3.12 and ESP-IDF v5.5.2 used only by this environment, and the `sf` command, are installed automatically. They do not depend on any Python or ESP-IDF already on the PC.
 
-If you're not comfortable with the terminal, the GUI version "StampFly Setup" is the easier
-path.
+## 2. Prepare
 
-- Download the extension-less Linux executable, mark it executable, and launch it
-- A 5-screen wizard walks you through the install location and options
-- Runs the exact same logic as this guide's CLI installer (`./install.sh`) internally — no
-  feature difference
+| Item | Details |
+|------|---------|
+| OS | Ubuntu 22.04 LTS or later, or Debian 11 or later |
+| Free disk space | About 4-6 GB |
+| Python | Nothing to prepare |
 
-See the **[GUI Installer Guide](../guides/gui-installer.md)** for details.
-
-### Method B: CLI (recommended; this guide's steps)
-
-If you're comfortable with the terminal, you can also start from installing the dependency
-packages below.
-
-## 2. Prerequisites
-
-| Item | Requirement |
-|------|-------------|
-| Ubuntu | 22.04 LTS or later |
-| or Debian | 11 or later |
-| Python | **Not required** (a private Python 3.12 is installed automatically) |
-
-## 3. Install Dependencies
+**1. Install Git and the build tools.** Type your password when asked.
 
 ```bash
 sudo apt update
-sudo apt install -y git curl tar cmake ninja-build wget flex bison gperf ccache \
+sudo apt install -y git curl tar build-essential cmake ninja-build wget flex bison gperf ccache \
     libffi-dev libssl-dev dfu-util libusb-1.0-0
 ```
 
-`curl` and `tar` fetch the private Python; the rest are ESP-IDF's own build
-toolchain dependencies.
+**2. Allow access to the USB serial port** (once). Log out and back in to apply it.
 
-## 4. Run the Installer
+```bash
+sudo usermod -a -G dialout $USER
+```
+
+<a id="install-en"></a>
+
+## 3. Install
 
 ```bash
 git clone https://github.com/M5Fly-kanazawa/stampfly_ecosystem.git
@@ -248,16 +223,57 @@ cd stampfly_ecosystem
 ./install.sh
 ```
 
-By default, this installs a private Python 3.12 and ESP-IDF v5.5.2 for this
-ecosystem alone, self-contained under `SF_HOME` (`~/.stampfly`; override with the
-`SF_HOME` environment variable), then sets up sf CLI. The final "Step 4/4: GUI
-Flasher" prompt offers to install the GUI flasher "StampFly Flasher" as a native app
-(default Yes; skip with `--no-flasher`). Once installed, it lands at
-`~/.local/opt/stampfly/` and appears in your applications menu.
+On the way it asks for your `sudo` password, to install the settings for USB devices (udev rules).
 
-### What Gets Installed Where
+### How to answer the questions
 
-The default `SF_HOME` is `~/.stampfly`. Total disk space is about 4-6 GB.
+Two questions appear near the end. Answer them like this.
+
+| Question | Answer |
+|----------|--------|
+| `Install the GUI Flasher as a desktop app? [Y/n]` | **Type `n` and press Enter.** The graphical flashing app is under test and not yet checked on each OS. You flash with `sf flash` |
+| `Install the SILS development toolchain ...? [Y/n]` | **Just press Enter.** `sf app sils`, which tries your own control inside the PC, needs it. Nothing more is downloaded here on Linux. It uses the C++ tools from section 2 |
+
+The installation is finished when you see `Installation Complete!`.
+
+## 4. Activate the environment and check it
+
+Run this inside `stampfly_ecosystem`.
+
+```bash
+source setup_env.sh
+sf doctor
+```
+
+**It works when** the final `Summary` shows one of these.
+
+| Last line | Meaning |
+|-----------|---------|
+| `[OK] All checks passed!` | No problems |
+| `[WARN] Environment has warnings but should work.` | This is also a success. A freshly set up PC may show warnings such as `ffmpeg not found`. Building and flashing do not use it, so you can leave it |
+
+Only `[ERROR]` lines need fixing. In that case the last line is `Environment has critical issues. Please fix before proceeding.` One exception: with the warning `ESP-IDF not found` you cannot build. Run the installer in [section 3](#install-en) again.
+
+When the dedicated environment is in use, a line `Dedicated environment: /home/<you>/.stampfly` also appears.
+
+**From the next time:** every new terminal needs `source setup_env.sh`. Or open "**StampFly Terminal**", which the installer creates (your application list). It opens a terminal with the environment already active, so you do not need the command.
+
+## 5. Build and flash
+
+Connect the drone to the PC with a USB-C data cable and run the following. No driver is needed.
+
+```bash
+sf build vehicle
+sf flash vehicle
+```
+
+For the transmitter, use `controller` in place of `vehicle`. Pairing and flying continue in [First Flight](../guides/first-flight.md#english).
+
+## 6. Where it is installed, and using an existing environment
+
+### What gets installed where
+
+Everything goes under a place called `SF_HOME`. The default is `~/.stampfly`, and the environment variable `SF_HOME` changes it.
 
 | Folder / File | Contents |
 |----------------|----------|
@@ -298,57 +314,38 @@ Finally, go back to the repository folder and run the installer with
 > but for day-to-day StampFly Ecosystem development (legacy mode included), use
 > `source setup_env.sh` instead.
 
-## 5. Serial Port Permissions
+## 7. Troubleshooting
 
-Add your user to the dialout group.
+### The serial port does not appear, or access is denied
+
+Check that you use a USB-C data cable, and try another USB socket. Run this just after connecting and look for a name like `/dev/ttyACM0`.
 
 ```bash
-sudo usermod -a -G dialout $USER
+ls -la /dev/ttyACM*
+dmesg | tail -20
 ```
 
-This takes effect after a re-login. To apply it immediately instead, run:
+If the name appears but flashing fails, check that you logged out and back in after step 2 of section 2. To apply it only to the open terminal, run `newgrp dialout`.
+
+If the udev rules are missing, install them by hand inside `stampfly_ecosystem`.
 
 ```bash
-newgrp dialout
-```
-
-## 6. udev Rules (Optional)
-
-Create rules for ESP32 devices.
-
-```bash
-sudo tee /etc/udev/rules.d/99-esp32.rules << 'EOF'
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0666"
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", MODE="0666"
-EOF
-```
-
-Reload the rules.
-
-```bash
+sudo cp tools/udev/99-stampfly.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-## 7. Activate and Verify
+### pyserial is missing
 
-Navigate to the project and activate the development environment.
-
-```bash
-cd path/to/stampfly_ecosystem
-source setup_env.sh
-```
-
-Run diagnostics and a serial port check.
+Install it in a terminal where the environment is active.
 
 ```bash
-sf doctor
-ls /dev/ttyUSB* /dev/ttyACM*
+pip3 install pyserial
 ```
 
-`sf doctor`'s "Checking environment" section should show something like
-`Dedicated environment: /home/<you>/.stampfly`, confirming the dedicated environment
-is in use.
+### Other problems
+
+Warnings about the `SF_HOME` path, `Dedicated environment is incomplete`, or `sf doctor` warning that it runs under a different Python: see ["7. Environment (Dedicated)" in the Troubleshooting Guide](../guides/troubleshooting.md#english).
 
 ## 8. Uninstall
 
@@ -356,37 +353,12 @@ is in use.
 ./install.sh --uninstall
 ```
 
-Removes sf CLI and its config from the environment (also removes the GUI Flasher if
-installed). To also delete the dedicated environment (`SF_HOME`, about 4-6 GB)
-entirely, add `--purge` (this deletes without asking, so use it deliberately).
+This removes the sf CLI and its config file, and the flashing app if you installed it. To also delete the dedicated environment (`SF_HOME`, about 4-6 GB), add `--purge`. It deletes without asking, so be careful.
 
 ```bash
 ./install.sh --uninstall --purge
 ```
 
-## 9. Troubleshooting
+## 9. Graphical installer
 
-Issues that are not Linux-specific (warnings about the SF_HOME path, "Dedicated
-environment is incomplete", `sf doctor` warning it is "running under a different
-Python", etc.) are covered in
-**["7. Environment (Dedicated)" in the Troubleshooting Guide](../guides/troubleshooting.md)**.
-
-### Serial Port Not Found
-
-Check the kernel log for the connection.
-
-```bash
-dmesg | tail -20
-```
-
-Check permissions.
-
-```bash
-ls -la /dev/ttyACM0
-```
-
-### Python-related Errors
-
-```bash
-pip3 install pyserial
-```
+An installer called "StampFly Setup" also exists, but it is under test and not yet checked on each OS ([GUI Installer Guide](../guides/gui-installer.md#english)). Use the steps above.

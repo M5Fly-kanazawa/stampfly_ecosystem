@@ -1,6 +1,8 @@
 # ACROモードのPID制御をゼロから組み立てる
 
 > **Note:** [English version follows after the Japanese section.](#english) / 日本語の後に英語版があります。
+>
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
 
 ## 1. この記事で作るもの・対象読者・前提
 
@@ -94,7 +96,7 @@ sf_actuator が自動でミキシング（4本のモータへのduty配分に変
 
 ## 4. 開発環境の準備
 
-自分のプロジェクトを作るところから始める。
+自分のプロジェクトを作るところから始める（Windows では、次の行の代わりに `setup_env.bat`）。
 
 ```bash
 source setup_env.sh
@@ -981,6 +983,8 @@ ACROモード（角速度制御）は、vehicle ファームが持つ制御則�
 
 ## 1. What You Are Building, Who This Guide Is For, and Prerequisites
 
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
+
 ### The Goal of This Guide
 
 Deflect a transmitter stick and the craft rotates in that direction, at that speed — ACRO mode (rate control mode). This guide builds ACRO mode's control program from the very first line, **without relying at all on the existing `PidController`** (the cascade PID controller already built into this project).
@@ -1071,7 +1075,7 @@ As noted in section 2, this guide's code reads values (e.g. `sf::api::estimate_l
 
 ## 4. Setting Up Your Development Environment
 
-Start by creating your own project.
+Start by creating your own project (on Windows, run `setup_env.bat` instead of the next line).
 
 ```bash
 source setup_env.sh

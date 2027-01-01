@@ -2,6 +2,8 @@
 
 > **Note:** [English follows the Japanese section.](#english) / 日本語の後に英語版があります。
 >
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+>
 > **設計の正は [`../../docs/architecture/simulation-policy.md`](../../docs/architecture/simulation-policy.md)。** ここはその実装。旧 `RESET_PLAN.md` は 2026-09-13 に削除（タグ `archive/2026-09-13`）、立ち上げ期の経緯は同書 §10 に要約。
 
 ## 1. 概要
@@ -165,6 +167,8 @@ P0（既存コードの削除）→ P1（骨格）→ P2（差し替え実証）
 <a id="english"></a>
 
 ## 1. Overview
+
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
 
 A physics-based, MuJoCo, algorithm-independent SILS (Software-in-the-Loop) bench. It verifies the vehicle firmware on a PC without risking hardware: it compiles the unmodified firmware and runs it on a deterministic emulated RTOS (the "faithful" approach). Design source of truth: [`../../docs/architecture/simulation-policy.md`](../../docs/architecture/simulation-policy.md). The former `RESET_PLAN.md` was deleted 2026-09-13 (tag `archive/2026-09-13`); its startup history is summarized in simulation-policy.md §10.
 

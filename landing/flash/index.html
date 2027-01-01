@@ -371,17 +371,20 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
   <div class="wrap">
     <span class="eyebrow">Browser-based firmware flashing</span>
     <h1 data-i18n="heroH1"><span class="grad-text">Web Flasher</span> / Web書き込み</h1>
-    <p class="pitch" data-i18n="heroPitch">ビルド環境不要 — ブラウザとUSBケーブルだけで最新ファームウェアを書き込み。</p>
+    <div class="notice notice-warn" style="margin-top:18px">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/></svg></span>
+      <p data-i18n="trialNotice"><strong>このページは試験中です。OS ごとの確認はまだです。</strong>おすすめは、<a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener">開発環境を入れて</a> <code>sf flash</code> で書き込む方法です。</p>
+    </div>
+    <p class="pitch" data-i18n="heroPitch">ブラウザとUSBケーブルで、最新のファームウェアを書き込むページです。</p>
     <div class="hero-chips">
       <span class="chip">Chrome / Edge</span>
       <span class="chip">USB-C</span>
       <span class="chip">ESP32-S3</span>
-      <span class="chip" data-i18n="badgeNoInstall">インストール不要</span>
-      <span class="chip" data-i18n="badgeMinutes">数分で完了</span>
+      <span class="chip" data-i18n="badgeTrial">試験中</span>
     </div>
     <div class="btns">
-      <a class="btn btn-primary" href="#flash" data-i18n="btnGoFlash">書き込みへ進む</a>
-      <a class="btn btn-ghost" href="../docs/" data-i18n="btnGoDocs">ドキュメントを見る</a>
+      <a class="btn btn-primary" href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener" data-i18n="btnGoSetup">開発環境を入れる（おすすめ）</a>
+      <a class="btn btn-ghost" href="#flash" data-i18n="btnGoFlash">ブラウザからの書き込みを試す</a>
     </div>
   </div>
 </section>
@@ -391,7 +394,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
   <div class="wrap">
     <div class="section-head">
       <h2 class="section-title" data-i18n="compatTitle">対応環境</h2>
-      <p class="section-lead" data-i18n="compatLead">Web Serial API に対応したブラウザが必要です。以下の組み合わせで動作を確認しています。</p>
+      <p class="section-lead" data-i18n="compatLead">Web Serial API に対応したブラウザが必要です。以下は仕組みの上で対応する組み合わせで、OS ごとの確認はまだです。</p>
     </div>
     <div class="compat-grid">
       <div class="compat-card ok">
@@ -413,7 +416,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
       </div>
     </div>
     <p class="compat-note" data-i18n="compatNote">スマートフォン・タブレットは非対応です。パソコン（Chromebook可）でお使いください。</p>
-    <p class="compat-note" data-i18n="compatDesktopAlt">ブラウザ非対応環境（Safari・Firefox・iPad等）での代替手段は<a href="#desktop">デスクトップ版 StampFly Flasher</a>です。</p>
+    <p class="compat-note" data-i18n="compatDesktopAlt">ブラウザ非対応環境（Safari・Firefox・iPad等）では、開発環境の <code>sf flash</code> を使ってください。<a href="#desktop">デスクトップ版 StampFly Flasher</a>もありますが、これも試験中です。</p>
   </div>
 </section>
 
@@ -433,7 +436,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
     <div class="notice notice-warn" id="macCrashNotice" hidden>
       <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/></svg></span>
       <p>
-        <span data-i18n="macCrashWarn">既知の問題（macOS）: macOS の Chrome/Edge では、書き込み中にブラウザごとクラッシュする既知の不具合があります（Chromium の Web Serial 実装のバグ）。機体側のファームウェアが壊れることはありませんが、Mac では esptool / sf CLI での書き込みを推奨します。Windows・Chromebook・Linux では報告されていません。どのOSでも使える<a href="#desktop">デスクトップ版 StampFly Flasher</a>もあります。</span>
+        <span data-i18n="macCrashWarn">既知の問題（macOS）: macOS の Chrome/Edge では、書き込み中にブラウザごとクラッシュする既知の不具合があります（Chromium の Web Serial 実装のバグ）。機体側のファームウェアが壊れることはありませんが、Mac では esptool / sf CLI での書き込みを推奨します。Windows・Chromebook・Linux では報告されていません。<a href="#desktop">デスクトップ版 StampFly Flasher</a>もありますが、これも試験中です。</span>
         <!-- Issue links are language-independent, so they live outside the
              i18n-swapped span rather than being duplicated in all three
              dictionaries. / Issueリンクは言語に依存しないため、3言語分の
@@ -515,7 +518,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
   <div class="wrap">
     <div class="section-head">
       <h2 class="section-title" data-i18n="desktopTitle">デスクトップ版 StampFly Flasher / Desktop App</h2>
-      <p class="section-lead" data-i18n="desktopLead">ブラウザが使えない環境・macOSでのChrome問題の回避・オフライン教室向けに、Python不要の単体アプリでも書き込めます。</p>
+      <p class="section-lead" data-i18n="desktopLead">Python なしで動く単体の書き込みアプリです。これも試験中で、OS ごとの確認はまだです。</p>
     </div>
 
     <!-- Download links container. The markup below is the FALLBACK and is
@@ -649,7 +652,7 @@ footer{padding:44px 0 34px;border-top:1px solid var(--panel-border);margin-top:2
         <ul>
           <li data-i18n="troubleQ4a">既知の Chromium の不具合（Web Serial 実装のバグ）です。転送が始まるまで書き込みは行われないため機体側のファームウェアが壊れることはなく、途中で失敗しても復旧できます</li>
           <li data-i18n="troubleQ4b">再試行する場合は、上の「書き込みが何度も失敗する」と同じ手順（BOOT ボタンを押しながら USB を挿し直す）で Install をやり直してください</li>
-          <li data-i18n="troubleQ4c">Mac では esptool や sf CLI、またはどのOSでも使える<a href="#desktop">デスクトップ版 StampFly Flasher</a>での書き込みを推奨します（この不具合が再発する可能性があるため）</li>
+          <li data-i18n="troubleQ4c">Mac では sf CLI または esptool での書き込みを推奨します（この不具合が再発する可能性があるため）</li>
         </ul>
       </details>
     </div>
@@ -686,19 +689,20 @@ const I18N = {
   en: {
     navHome:'Home', navDocs:'Docs',
     heroH1:'<span class="grad-text">Web Flasher</span>',
-    heroPitch:'No build environment needed — flash the latest firmware with just your browser and a USB cable.',
-    badgeNoInstall:'No install required', badgeMinutes:'Done in minutes',
-    btnGoFlash:'Go to flashing', btnGoDocs:'Read the docs',
+    trialNotice:'<strong>This page is under test and not yet checked on each OS.</strong> The recommended way is to <a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener">install the development environment</a> and flash with <code>sf flash</code>.',
+    heroPitch:'Flash the latest firmware with a browser and a USB cable.',
+    badgeTrial:'Under test',
+    btnGoSetup:'Install the development environment (recommended)', btnGoFlash:'Try flashing from the browser',
     compatTitle:'Supported Environments',
-    compatLead:'Requires a browser that supports the Web Serial API. Verified with the following combinations.',
+    compatLead:'Requires a browser that supports the Web Serial API. The combinations below should work by design, but are not yet checked on each OS.',
     compatOkTitle:'Supported', compatOk1:'Chrome / Edge (latest)', compatOk2:'Windows / macOS / Linux',
     compatOk3:'ChromeOS (school Chromebooks work too)',
     compatNoTitle:'Not supported', compatNo1:'Safari', compatNo2:'Firefox', compatNo3:'iPhone / iPad', compatNo4:'Android',
     compatNote:'Phones and tablets are not supported. Please use a computer (a Chromebook is fine).',
-    compatDesktopAlt:'If your browser is not supported (Safari, Firefox, iPad, etc.), the alternative is the <a href="#desktop">desktop StampFly Flasher app</a>.',
+    compatDesktopAlt:'If your browser is not supported (Safari, Firefox, iPad, etc.), use <code>sf flash</code> in the development environment. There is also a <a href="#desktop">desktop StampFly Flasher app</a>, which is under test as well.',
     flashTitle:'Flash the firmware',
     flashLead:'Connect the board to your computer with a USB cable, then pick the target to flash below.',
-    macCrashWarn:'Known issue (macOS): On macOS, Chrome/Edge may crash entirely while flashing (a Chromium Web Serial bug). The device firmware is not damaged, but on Mac we recommend flashing with esptool / the sf CLI. Not reported on Windows, Chromebook, or Linux. A desktop app, <a href="#desktop">StampFly Flasher</a>, works on every OS.',
+    macCrashWarn:'Known issue (macOS): On macOS, Chrome/Edge may crash entirely while flashing (a Chromium Web Serial bug). The device firmware is not damaged, but on Mac we recommend flashing with esptool / the sf CLI. Not reported on Windows, Chromebook, or Linux. There is also a desktop app, <a href="#desktop">StampFly Flasher</a>, which is under test as well.',
     cardVehicleTitle:'StampFly (vehicle)',
     cardVehicleDesc:'The flight controller firmware for the aircraft itself. Includes ACRO, STABILIZE, ALT HOLD, and POS HOLD modes.',
     cardControllerTitle:'Controller',
@@ -709,7 +713,7 @@ const I18N = {
     notAllowedMsg:'Please open this page over HTTPS or localhost.',
     releaseLinkText:'View GitHub release →',
     desktopTitle:'Desktop App',
-    desktopLead:'For environments without a usable browser, to sidestep the Chrome-on-macOS crash, or for offline classrooms, a standalone app (no Python required) can flash too.',
+    desktopLead:'A standalone flashing app that runs without Python. It is under test as well, and not yet checked on each OS.',
     desktopFallbackLink:'Download from the Releases page',
     desktopFallbackNote:'Executables are attached to releases from v2026.07.1 onward (not included in earlier releases).',
     desktopGatekeeper:'On macOS the first launch shows a security warning. Instead of double-clicking, right-click (or Control-click) the app and choose "Open" — this is due to Apple\'s Gatekeeper.',
@@ -739,26 +743,27 @@ const I18N = {
     troubleQ4:'The whole browser crashed (macOS)',
     troubleQ4a:'This is a known Chromium bug (in its Web Serial implementation). No data is written until the transfer starts, so the device firmware is not damaged, and a failed partial write is recoverable.',
     troubleQ4b:'To retry, follow the same steps as "Flashing keeps failing" above (unplug and replug USB while holding BOOT), then try Install again.',
-    troubleQ4c:'On Mac we recommend flashing with esptool, the sf CLI, or the <a href="#desktop">desktop StampFly Flasher app</a> instead, since this bug can recur.',
+    troubleQ4c:'On Mac we recommend flashing with the sf CLI or esptool instead, since this bug can recur.',
     footNote:'An education & research platform to learn, build, and experiment with drone control.',
     footHome:'Home', footDocs:'Docs',
   },
   zh:{
     navHome:'首页', navDocs:'文档',
     heroH1:'<span class="grad-text">Web Flasher</span>',
-    heroPitch:'无需搭建编译环境——只需浏览器和 USB 数据线即可刷入最新固件。',
-    badgeNoInstall:'无需安装', badgeMinutes:'几分钟完成',
-    btnGoFlash:'前往刷机', btnGoDocs:'查看文档',
+    trialNotice:'<strong>本页面仍在测试中，尚未在各操作系统上逐一确认。</strong>推荐的方法是<a href="https://github.com/M5Fly-kanazawa/stampfly_ecosystem/blob/main/docs/setup/README.md" target="_blank" rel="noopener">安装开发环境</a>，然后用 <code>sf flash</code> 烧录。',
+    heroPitch:'用浏览器和 USB 数据线刷入最新固件。',
+    badgeTrial:'测试中',
+    btnGoSetup:'安装开发环境（推荐）', btnGoFlash:'试用浏览器烧录',
     compatTitle:'支持的环境',
-    compatLead:'需要支持 Web Serial API 的浏览器。以下组合已验证可用。',
+    compatLead:'需要支持 Web Serial API 的浏览器。以下组合在原理上支持，尚未在各操作系统上逐一确认。',
     compatOkTitle:'支持', compatOk1:'Chrome / Edge（最新版）', compatOk2:'Windows / macOS / Linux',
     compatOk3:'ChromeOS（学校的 Chromebook 也可以）',
     compatNoTitle:'不支持', compatNo1:'Safari', compatNo2:'Firefox', compatNo3:'iPhone / iPad', compatNo4:'Android',
     compatNote:'不支持手机和平板电脑，请使用电脑（Chromebook 也可以）。',
-    compatDesktopAlt:'如果浏览器不受支持（Safari、Firefox、iPad 等），可以使用<a href="#desktop">桌面版 StampFly Flasher</a>作为替代方案。',
+    compatDesktopAlt:'如果浏览器不受支持（Safari、Firefox、iPad 等），请使用开发环境中的 <code>sf flash</code>。另有<a href="#desktop">桌面版 StampFly Flasher</a>，同样处于测试中。',
     flashTitle:'刷写固件',
     flashLead:'用 USB 数据线将主板连接到电脑，然后在下面选择要刷写的目标。',
-    macCrashWarn:'已知问题（macOS）：在 macOS 上，Chrome/Edge 在刷写过程中可能会整个浏览器崩溃（这是 Chromium Web Serial 实现的已知缺陷）。设备固件本身不会损坏，但在 Mac 上建议使用 esptool / sf CLI 进行刷写。Windows、Chromebook、Linux 上未见此类报告。也有一个可在任何操作系统上使用的桌面应用<a href="#desktop">StampFly Flasher</a>。',
+    macCrashWarn:'已知问题（macOS）：在 macOS 上，Chrome/Edge 在刷写过程中可能会整个浏览器崩溃（这是 Chromium Web Serial 实现的已知缺陷）。设备固件本身不会损坏，但在 Mac 上建议使用 esptool / sf CLI 进行刷写。Windows、Chromebook、Linux 上未见此类报告。另有桌面应用<a href="#desktop">StampFly Flasher</a>，同样处于测试中。',
     cardVehicleTitle:'StampFly 机体',
     cardVehicleDesc:'机体侧的飞行控制固件，包含 ACRO、STABILIZE、ALT HOLD、POS HOLD 四种模式。',
     cardControllerTitle:'遥控器',
@@ -769,7 +774,7 @@ const I18N = {
     notAllowedMsg:'请通过 HTTPS 或 localhost 打开此页面。',
     releaseLinkText:'查看 GitHub 发行版 →',
     desktopTitle:'桌面版应用',
-    desktopLead:'针对无法使用浏览器的环境、想避开 macOS 上 Chrome 的崩溃问题、或需要离线使用的教室，也可以使用无需 Python 的独立应用进行刷写。',
+    desktopLead:'无需 Python 即可运行的独立刷写应用。同样处于测试中，尚未在各操作系统上逐一确认。',
     desktopFallbackLink:'从 Releases 页面下载',
     desktopFallbackNote:'可执行文件从 v2026.07.1 起的发行版开始附带（更早的发行版中不包含）。',
     desktopGatekeeper:'在 macOS 上首次启动会出现安全警告。请不要双击，而是右键点击（或按住 Control 点击）应用后选择"打开"——这是 Apple 的 Gatekeeper 机制所致。',
@@ -799,7 +804,7 @@ const I18N = {
     troubleQ4:'整个浏览器崩溃了（macOS）',
     troubleQ4a:'这是一个已知的 Chromium 缺陷（Web Serial 实现的问题）。由于传输开始之前不会写入任何数据，因此不会损坏机体固件，写入过程中失败也是可以恢复的。',
     troubleQ4b:'如需重试，请按照上方"刷写反复失败"相同的步骤（按住 BOOT 按钮重新插拔 USB），然后再次尝试 Install。',
-    troubleQ4c:'在 Mac 上建议改用 esptool、sf CLI，或可在任何操作系统上使用的<a href="#desktop">桌面版 StampFly Flasher</a>进行刷写，因为该问题可能再次出现。',
+    troubleQ4c:'在 Mac 上建议改用 sf CLI 或 esptool 进行刷写，因为该问题可能再次出现。',
     footNote:'一个用于学习、实现和实验无人机控制的教育与研究平台。',
     footHome:'首页', footDocs:'文档',
   },

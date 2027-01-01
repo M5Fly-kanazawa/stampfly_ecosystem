@@ -1,5 +1,9 @@
 # Lesson 12: Python SDK Flight
 
+> **前提:** `sf` コマンドを使います。まだなら、先に[開発環境を入れて](../../../../docs/setup/README.md)ください。新しい端末では、最初に `source setup_env.sh`（Windows は `setup_env.bat`）を実行します。
+>
+> **Before you start:** This page uses the `sf` command. If you have not done so yet, [install the development environment](../../../../docs/setup/README.md#english) first. In every new terminal, run `source setup_env.sh` (Windows: `setup_env.bat`).
+
 > **Note:** The `stampfly_edu` package this lesson imports below was removed on 2026-09-13 (tag `archive/2026-09-13`). This procedure will be rewritten when the Workshop is upgraded to the current architecture.
 > **注記:** このレッスンが下記でインポートしている `stampfly_edu` は 2026-09-13（タグ `archive/2026-09-13`）に削除された。Workshop の現行基盤へのアップグレード時に手順を作り直す。
 
