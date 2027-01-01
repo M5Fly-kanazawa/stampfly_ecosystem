@@ -19,12 +19,12 @@
 
 ファームウェア（機体の中で動くプログラム）を書き込むと、手を離してもその場に浮く飛行ができます。絵つきの手順書 **[はじめて飛ばす](docs/guides/first-flight.md)** を、上から順に進めてください。
 
-| 段階 | すること | こう見えたら成功 |
-|---|---|---|
-| **1. 開発環境を入れる** | [電池の充電](docs/guides/first-flight.md#prepare)を始めてから、自分の PC の手順を開く: **[Windows](docs/setup/README.md#windows)**、**[macOS](docs/setup/README.md#macos)**、**[Ubuntu](docs/setup/README.md#ubuntu)** | 診断（`sf doctor`）の最後に `All checks passed!` か `Environment has warnings but should work.` |
-| **2. [書き込む](docs/guides/first-flight.md#parts)** | 機体と送信機を順に USB でつなぎ、段階 1 で入る `sf` コマンドで書き込む | `Flash successful` |
-| **3. [組み合わせる](docs/guides/first-flight.md#pairing)** | 送信機の画面で、自分の機体を選ぶ（初回だけ） | 送信機が飛行用の画面に変わる |
-| **4. [飛ばす](docs/guides/first-flight.md#stop)** | 床に置き、位置保持（POS HOLD）を選んで、左スティックをカチッと押し込む。もう一度押し込むと着陸する | 50 cm の高さで、手を離しても浮いている |
+| 段階と、すること | こう見えたら成功 |
+|---|---|
+| **1. 開発環境を入れる**<br>[電池の充電](docs/guides/first-flight.md#prepare)を始めてから、自分の PC の手順を開く: **[Windows](docs/setup/README.md#windows)**、**[macOS](docs/setup/README.md#macos)**、**[Ubuntu](docs/setup/README.md#ubuntu)** | 診断（`sf doctor`）の最後に `All checks passed!` か `Environment has warnings but should work.` |
+| **2. [書き込む](docs/guides/first-flight.md#parts)**<br>機体と送信機を順に USB でつなぎ、段階 1 で入る `sf` コマンドで書き込む | `Flash successful` |
+| **3. [組み合わせる](docs/guides/first-flight.md#pairing)**<br>送信機の画面で、自分の機体を選ぶ（初回だけ） | 送信機が飛行用の画面に変わる |
+| **4. [飛ばす](docs/guides/first-flight.md#stop)**<br>床に置き、位置保持（POS HOLD）を選んで、左スティックをカチッと押し込む。もう一度押し込むと着陸する | 50 cm の高さで、手を離しても浮いている |
 
 - **用意する物:** [機体](https://www.switch-science.com/products/11202)と[送信機](https://www.switch-science.com/products/9819)（電池つきで合わせて約 16,500 円、2026 年 10 月の国内価格）、データ通信用の USB-C ケーブル、空きが約 4〜6 GB（Windows は約 6〜8 GB）の PC。ソフトは無料です。
 - **時間:** 充電に約 55 分（1 回で約 4 分飛べます）。導入は、回線の速さで数分から数十分と変わります。
@@ -109,12 +109,12 @@ It is for people who want to learn, teach or research control and embedded progr
 
 Once you flash the firmware (the program that runs inside the drone), it can stay in place with your hands off the sticks. Follow the illustrated guide **[First Flight](docs/guides/first-flight.md#english)** from top to bottom.
 
-| Stage | What you do | It works when |
-|---|---|---|
-| **1. Install the development environment** | [Start charging the battery](docs/guides/first-flight.md#prepare-en), then open the steps for your PC: **[Windows](docs/setup/README.md#windows-en)**, **[macOS](docs/setup/README.md#macos-en)**, **[Ubuntu](docs/setup/README.md#ubuntu-en)** | The check (`sf doctor`) ends with `All checks passed!` or `Environment has warnings but should work.` |
-| **2. [Flash](docs/guides/first-flight.md#parts-en)** | Connect the drone, then the transmitter, by USB and flash them with the `sf` command from stage 1 | `Flash successful` |
-| **3. [Pair](docs/guides/first-flight.md#pairing-en)** | Choose your drone on the transmitter's screen (once only) | The transmitter changes to the flight screen |
-| **4. [Fly](docs/guides/first-flight.md#stop-en)** | Put the drone on the floor, choose position hold (POS HOLD) and press the left stick in until it clicks. Press it again to land | It stays in the air at 50 cm with your hands off |
+| Stage and what you do | It works when |
+|---|---|
+| **1. Install the development environment**<br>[Start charging the battery](docs/guides/first-flight.md#prepare-en), then open the steps for your PC: **[Windows](docs/setup/README.md#windows-en)**, **[macOS](docs/setup/README.md#macos-en)**, **[Ubuntu](docs/setup/README.md#ubuntu-en)** | The check (`sf doctor`) ends with `All checks passed!` or `Environment has warnings but should work.` |
+| **2. [Flash](docs/guides/first-flight.md#parts-en)**<br>Connect the drone, then the transmitter, by USB and flash them with the `sf` command from stage 1 | `Flash successful` |
+| **3. [Pair](docs/guides/first-flight.md#pairing-en)**<br>Choose your drone on the transmitter's screen (once only) | The transmitter changes to the flight screen |
+| **4. [Fly](docs/guides/first-flight.md#stop-en)**<br>Put the drone on the floor, choose position hold (POS HOLD) and press the left stick in until it clicks. Press it again to land | It stays in the air at 50 cm with your hands off |
 
 - **You need:** the [drone](https://www.switch-science.com/products/11202) and [transmitter](https://www.switch-science.com/products/9819) (about 16,500 yen together in Japan, batteries included, October 2026), a USB-C data cable, and a PC with about 4-6 GB free (about 6-8 GB on Windows). The software is free.
 - **Time:** charging takes about 55 minutes and gives about 4 minutes of flight. The installation takes from a few minutes to several tens of minutes, depending on your connection.
