@@ -79,6 +79,7 @@ sf app sils my_ctrl
 | PC の中で、送信機を使って操縦を練習する | [シミュレータの使い方](docs/next_step.md#simulator) |
 | 飛行を記録して、グラフや 3D 動画で調べる | [フライトログ可視化](docs/guides/flight-log-viz.md) |
 | 授業や講習で使う（高校の教員向け 2 時間、研究者・教育者向け 1 日、大学生向け 5 日の資料） | [講習の資料](docs/events/README.md) |
+| 電池を充電する、機体に付ける | [充電](docs/guides/first-flight.md#charge)、[付け方](docs/guides/first-flight.md#battery) |
 | 送信機のボタンとメニューを知る | [送信機の使い方](docs/guides/controller.md) |
 | 安全に飛ばす | [安全ガイド](docs/guides/safety.md) |
 | `sf` コマンドを引く | [コマンド一覧](docs/commands/README.md) |
@@ -169,6 +170,7 @@ Left: a photo of the real drone. Right: a real flight record (2026-06-27) replay
 | Practise piloting in simulation with the transmitter | [Using the Simulator](docs/next_step.md#simulator-en) |
 | Record a flight and study it as graphs or a 3D video | [Flight Log Visualization](docs/guides/flight-log-viz.md#english) |
 | Use it in a class or course (2 hours for high-school teachers, 1 day for researchers and educators, 5 days for university students) | [Course material](docs/events/README.md#english) (mostly in Japanese) |
+| Charge the battery and put it in the drone | [Charging](docs/guides/first-flight.md#charge-en), [putting it in](docs/guides/first-flight.md#battery-en) |
 | Learn the transmitter's buttons and menu | [Controller Guide](docs/guides/controller.md#english) |
 | Fly safely | [Safety Guide](docs/guides/safety.md#english) |
 | Look up an `sf` command | [Command reference](docs/commands/README.md#english) |

@@ -183,7 +183,9 @@ ESP-NOW（Espressif社の無線直接通信方式）でのペアリング手順�
 
 フリップの方向は、押した瞬間のロール/ピッチスティックの倒し方向（大きく倒している方）で決まり、両方とも中立に近ければ機体側の既定方向になる。押しっぱなしでも1回しか起動しない（離してもう一度押すと次の1回）。
 
-## 10. 電池警告
+## 10. 電池の充電と警告
+
+送信機は、上の溝に入れた電池で動きます。充電には下の USB-C の口を使います。やり方は[電池を充電する](first-flight.md#charge)にあります。
 
 メニューの「Batt: X.XV」で、送信機の警告電圧のしきい値（3.0V〜4.0V、0.1V刻み、既定3.3V）を設定・保存できます。
 
@@ -405,7 +407,9 @@ Change the mode only after landing, with the motors stopped.
 
 The flip direction is chosen from whichever roll/pitch stick is deflected the most at the moment of the press; with both sticks near centre it falls back to the vehicle's default direction. Holding the button down still fires only once — release and press again for the next flip.
 
-## 10. Battery Warning
+## 10. Battery Charging and Warning
+
+The transmitter runs on the battery in its upper slots. Charge it through the lower USB-C socket, as shown in [Charge the battery](first-flight.md#charge-en).
 
 The "Batt: X.XV" menu item sets and saves the controller's warning-voltage threshold (3.0V-4.0V in 0.1V steps, default 3.3V).
 

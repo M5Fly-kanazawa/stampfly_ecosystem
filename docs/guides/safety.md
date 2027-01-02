@@ -77,7 +77,7 @@ drone.emergency()
 
 ### 充電時の注意
 
-- 専用充電器を使用
+- 専用充電器を使う。StampFly の電池は、[送信機で充電できる](first-flight.md#charge)
 - 充電中は目を離さない
 - 高温・直射日光を避ける
 
@@ -162,6 +162,12 @@ drone.emergency()
 | Warning | 3.4 V or less | The drone's lamp blinks light blue. Land at once |
 | No take-off | Below 3.3 V | Charge the battery |
 | Automatic landing | 3.0 V | The drone starts landing by itself |
+
+### Charging
+
+- Use a charger made for the battery. The [transmitter can charge](first-flight.md#charge-en) the StampFly battery
+- Keep an eye on the battery while it charges
+- Avoid high temperature and direct sunlight
 
 ## 5. Accident Response
 
