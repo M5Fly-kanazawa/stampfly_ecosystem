@@ -24,6 +24,7 @@ localhost only. `sf sils gui` から起動。localhost のみ。
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,12 @@ PARAMS_CPP = ROOT / "firmware/vehicle/components/sf_core/params.cpp"
 # The 3D view renders the SAME STL meshes the MuJoCo model uses (the sim's authoritative
 # StampFly geometry). 3D は MuJoCo モデルと同じ STL（sim 権威の StampFly 形状）を描く。
 MESH_DIR = ROOT / "simulator/shared/assets/meshes/parts"
+# three.js and Plotly from the repository, so the page works without internet (on the
+# vehicle's own Wi-Fi). Plotly is the copy `sf log viz` already uses.
+# three.js と Plotly はリポジトリ内のものを配信し、インターネットなし（機体の Wi-Fi だけ）でも
+# 表示できるようにする。Plotly は `sf log viz` が使うものと同じファイル。
+THREE_DIR = ROOT / "simulator/shared/assets/vendor/three"
+PLOTLY_JS = ROOT / "tools/log_analyzer/vendor/plotly.min.js"
 
 # lib/sflog reads the flight-log v1 bundles the SILS emulator now writes per run
 # (docs/plans/flight-log-format-plan.md section 3.3, replacing the old flat per-run
@@ -464,10 +471,18 @@ class Handler(BaseHTTPRequestHandler):
             # Serve a StampFly STL part for the 3D view. Whitelist the name (no traversal).
             # 3D 用 STL パーツを配信。名前を制限しパストラバーサルを防ぐ。
             name = path[len("/mesh/"):]
-            import re as _re
-            if not _re.fullmatch(r"[a-z0-9_]+\.stl", name):
+            if not re.fullmatch(r"[a-z0-9_]+\.stl", name):
                 return self.send_error(400, "bad mesh name")
             return self._send_file(MESH_DIR / name, "model/stl")
+        if path == "/vendor/plotly.min.js":
+            return self._send_file(PLOTLY_JS, "text/javascript; charset=utf-8")
+        if path.startswith("/vendor/three/"):
+            # Serve a vendored script. Whitelist the path (no traversal).
+            # 同梱のスクリプトを配信。パスを制限しトラバーサルを防ぐ。
+            rel = path[len("/vendor/three/"):]
+            if not re.fullmatch(r"[A-Za-z0-9_./-]+\.js", rel) or ".." in rel.split("/"):
+                return self.send_error(400, "bad vendor path")
+            return self._send_file(THREE_DIR / rel, "text/javascript; charset=utf-8")
         if path == "/api/scenarios":
             return self._send_json(list_scenarios())
         if path == "/api/scenario":

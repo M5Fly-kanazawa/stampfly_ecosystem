@@ -24,7 +24,7 @@ sf flash [target] [options]
 
 | オプション | 説明 |
 |-----------|------|
-| `-p, --port` | シリアルポート（自動検出） |
+| `-p, --port` | シリアルポート（省略時の選び方は 4 章） |
 | `-b, --baud` | ボーレート |
 | `-m, --monitor` | 書き込み後にモニタを開く |
 
@@ -52,6 +52,18 @@ sf flash controller
 # ビルドして書き込み、モニタを開く
 sf build vehicle && sf flash vehicle -m
 ```
+
+### 書き込み先の選び方
+
+`-p` を付けないとき、`sf flash` は USB の識別番号（VID `303a`、Espressif）で書き込み先を選びます。`sf monitor`、`sf app flash`、`sf lesson flash`、`sf cal` も同じです。
+
+| つながっている機器 | 動作 |
+|---|---|
+| Espressif の機器が 1 台 | その機器を使う |
+| Espressif の機器が 2 台以上（機体と送信機など） | 一覧を出し、番号で選んでもらう。端末から動かしていないときは止まる |
+| Espressif の機器がない | 書き込まずに止まる。正しいポートが分かっていれば `-p` で指定する |
+
+機体と送信機は USB では同じ種類の機器に見えます。見分けにくいときは、書き込まない方を抜いてください。
 
 ### リセット方式
 
@@ -83,7 +95,7 @@ sf flash [target] [options]
 
 | Option | Description |
 |--------|-------------|
-| `-p, --port` | Serial port (auto-detect) |
+| `-p, --port` | Serial port (section 4 explains the choice when omitted) |
 | `-b, --baud` | Baud rate |
 | `-m, --monitor` | Open monitor after flash |
 
@@ -99,6 +111,18 @@ sf flash vehicle -m
 # Build and flash workflow
 sf build vehicle && sf flash vehicle -m
 ```
+
+### How the port is chosen
+
+Without `-p`, `sf flash` chooses the port by its USB ID (VID `303a`, Espressif). `sf monitor`, `sf app flash`, `sf lesson flash` and `sf cal` do the same.
+
+| Connected devices | What happens |
+|---|---|
+| One Espressif device | It is used |
+| Two or more Espressif devices (such as the vehicle and the controller) | They are listed and you choose by number. Outside a terminal the command stops |
+| No Espressif device | The command stops without writing. If you know the right port, give it with `-p` |
+
+The vehicle and the controller look like the same kind of device over USB. If you cannot tell them apart, unplug the one you do not want to write.
 
 ### Reset method
 

@@ -14,7 +14,7 @@ import sys
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Optional, Tuple
-from ..utils import console, espidf, paths, platform, plotting
+from ..utils import console, espidf, paths, platform, plotting, serial_port
 from . import sils as sils_cmd
 
 COMMAND_NAME = "doctor"
@@ -1018,10 +1018,10 @@ def run(args: argparse.Namespace) -> int:
     # Check serial ports
     console.print()
     console.info("Checking serial ports...")
-    ports = platform.serial_ports()
+    ports = serial_port.list_serial_ports()
     if ports:
         for port in ports:
-            console.success(f"  {port}")
+            console.success(f"  {port.label()}")
     else:
         if platform.is_wsl():
             console.warning("  No serial ports found")

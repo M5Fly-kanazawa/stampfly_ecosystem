@@ -49,6 +49,22 @@ FetchContent_Declare(
   GIT_SHALLOW TRUE
 )
 
+# MuJoCo links with lld whenever the compiler accepts -fuse-ld=lld (cmake/MujocoLinkOptions.cmake),
+# and builds with link-time optimization. lld cannot read GCC's LTO objects, so on a Linux PC that
+# has both gcc and lld every mj_* symbol was undefined at link time (Ubuntu 24.04, GCC 13, lld 18,
+# seen on 2027-01-02). Answering MuJoCo's check in advance makes it use gold or the default linker.
+# FORCE (implied by INTERNAL) also repairs a build directory that already recorded lld. Clang keeps
+# lld, and Windows uses another check (SUPPORTS_LLD_LINK), so neither changes.
+# MuJoCo は、コンパイラが -fuse-ld=lld を受け付けると lld（リンカの一種）でリンクし
+# （cmake/MujocoLinkOptions.cmake）、リンク時最適化（LTO）も使う。lld は GCC の LTO オブジェクトを
+# 読めないため、gcc と lld の両方がある Linux PC では mj_* がすべて未定義になった（Ubuntu 24.04、
+# GCC 13、lld 18。2027-01-02 に確認）。MuJoCo の検査に先に答えておき、gold か既定のリンカを使わせる。
+# INTERNAL は FORCE を兼ねるので、すでに lld と記録されたビルドフォルダも直る。Clang は lld のまま、
+# Windows は別の検査（SUPPORTS_LLD_LINK）なので、どちらも変わらない。
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
+  set(SUPPORTS_LLD OFF CACHE INTERNAL "lld cannot link GCC LTO objects")
+endif()
+
 FetchContent_MakeAvailable(mujoco)
 
 # MuJoCo builds its own sources with warnings as errors. A newer compiler than the one MuJoCo

@@ -77,7 +77,7 @@ sf sils gui            # ブラウザが自動で開く（http://127.0.0.1:8765�
 | 画面 | `gui/static/{index.html,app.js,style.css}` | Plotly（グラフ）＋ three.js（3D、ENU→Y上写像＋FLU機体にquat適用） |
 
 API: `GET /api/scenarios` `GET /api/scenario?name=` `GET /api/params` `POST /api/run` `POST /api/save`。
-依存ゼロ（Python 標準ライブラリ）。three.js / Plotly は CDN（プロジェクトの landing page と同様）。
+依存ゼロ（Python 標準ライブラリ）。three.js（`simulator/shared/assets/vendor/three/`）と Plotly（`tools/log_analyzer/vendor/`）はリポジトリ内のものを配信するので、インターネットにつながっていなくても使える。
 
 ---
 
@@ -128,4 +128,6 @@ with a worldGroup that
 maps ENU (z-up) to the three.js Y-up frame and applies the body framequat (FLU→ENU). The
 `.scn` round-trip and parameter metadata are parsed from the firmware SSOT so the GUI never
 drifts from the firmware. Almost no Python dependencies (stdlib plus `lib/sflog`, which
-needs pandas/numpy); three.js/Plotly via CDN.
+needs pandas/numpy). three.js (`simulator/shared/assets/vendor/three/`) and Plotly
+(`tools/log_analyzer/vendor/`) are served from the repository, so the GUI works without
+internet access.

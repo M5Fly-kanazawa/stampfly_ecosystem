@@ -140,7 +140,8 @@ sf flash controller
 | 見えること | すること |
 |---|---|
 | `No serial port detected` | 別のケーブルと別の差し込み口を試す |
-| つながらない、書き込みに失敗する（ほかの USB 機器や Bluetooth がある PC） | 別のポートを選んでいることがある。つなぐ物を抜き差しして増減するポートを調べ、`sf flash vehicle -p COM5`、`sf flash controller -p /dev/cu.usbmodem101` のように指定する。Windows はデバイスマネージャーの「ポート (COM と LPT)」、macOS は `ls /dev/cu.*`、Ubuntu は `ls /dev/ttyACM*` で見られる |
+| `Espressif devices are connected` | 機体と送信機が両方つながっている。書き込まない方を抜いて、もう一度動かす |
+| つながらない、書き込みに失敗する | つなぐ物を抜き差しして増減するポートを調べ、`sf flash vehicle -p COM5`、`sf flash controller -p /dev/cu.usbmodem101` のように指定する。Windows はデバイスマネージャーの「ポート (COM と LPT)」、macOS は `ls /dev/cu.*`、Ubuntu は `ls /dev/ttyACM*` で見られる |
 
 Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/README.md#ubuntu)の後に、ログインし直したかを確かめます。
 
@@ -422,7 +423,8 @@ sf flash controller
 | What you see | What to do |
 |---|---|
 | `No serial port detected` | Try another cable and another USB socket |
-| It cannot connect, or flashing fails (on a PC with other USB or Bluetooth devices) | It may have chosen another port. Unplug the device and plug it in again to see which port comes and goes, then name it, for example `sf flash vehicle -p COM5` or `sf flash controller -p /dev/cu.usbmodem101`. Ports are listed under "Ports (COM & LPT)" in Device Manager on Windows, by `ls /dev/cu.*` on macOS and `ls /dev/ttyACM*` on Ubuntu |
+| `Espressif devices are connected` | The drone and the transmitter are both connected. Unplug the one you are not flashing and run the command again |
+| It cannot connect, or flashing fails | Unplug the device and plug it in again to see which port comes and goes, then name it, for example `sf flash vehicle -p COM5` or `sf flash controller -p /dev/cu.usbmodem101`. Ports are listed under "Ports (COM & LPT)" in Device Manager on Windows, by `ls /dev/cu.*` on macOS and `ls /dev/ttyACM*` on Ubuntu |
 
 If Ubuntu says `Permission denied`, check that you logged out and back in after the [USB setting](../setup/README.md#ubuntu-en).
 
