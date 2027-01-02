@@ -31,7 +31,7 @@
 **先に充電を始めます。** 電池は送信機で充電します。送信機も電池で動くので、機体用と送信機用の 2 本を用意し、いっしょに充電します。
 
 1. 電池を、送信機の 2 本の溝（3）に入れる。溝の左の端にある口に、電池の端子を奥まで差し込む。
-2. 送信機の**下の USB-C の口（1）**に、USB の充電器（コンセントにつなぐアダプタ）をつなぐ。画面のすぐ下にある口（2）は書き込み用で、つないでも充電できない。
+2. 送信機の**下の USB-C の口**（1）に、USB の充電器（コンセントにつなぐアダプタ）をつなぐ。画面のすぐ下にある口（2）は書き込み用で、つないでも充電できない。
 
 ![下の USB-C の口にケーブルを差した送信機のCG。1 が下の充電用の口、2 が画面のすぐ下の書き込み用の口、3 が 2 本の電池](../assets/readme/cg_battery_charge.jpg)
 
@@ -224,7 +224,7 @@ Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/REA
 **場所:** 人のいない、2 m 四方より広い屋内を選びます。床は、模様があるほうが場所を保ちやすくなります。機体は、下向きのカメラで床の模様の動きを見ているためです。プロペラとガードに傷がないことも確かめます。
 
 1. 送信機の電源を入れる。5 章から続けるときは、送信機も機体も入れたままでよい。
-2. 機体に[電池を付け](#battery)、前（前の基板の側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
+2. 機体に[電池を付け](#battery)、前（「M5」と書かれた基板の側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
 3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-`（画面のつづりのまま）の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
 
    ![床に置いた StampFly を後ろから見たCG。状態のランプが緑、モードのランプが赤紫に光っている](../assets/readme/cg_ready.jpg)
@@ -506,7 +506,7 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 **Place:** choose an indoor area larger than 2 m x 2 m with nobody in it. A floor with a pattern helps the drone stay in place, because it watches the floor with a camera facing down. Check that the propellers and guards are not damaged.
 
 1. Switch on the transmitter. If you come straight from chapter 5, leave both the transmitter and the drone on.
-2. [Put the battery in the drone](#battery-en), put it on a flat floor with its front (the side with the front board) pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
+2. [Put the battery in the drone](#battery-en), put it on a flat floor with its front (the side with the plate marked "M5") pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
 3. Press the **left yellow button twice** on the transmitter until the screen shows `-Pos HOLD-` (position hold). Each press moves through `-Auto ALT-`, `-Pos HOLD-` and `-Mnual ALT-`, so keep pressing if you go past it. The mode lamp turns magenta.
 
    ![CG of the StampFly on the floor from behind. The status lamp is green and the mode lamp is magenta](../assets/readme/cg_ready.jpg)
