@@ -9,6 +9,7 @@ process, so the page shows what the terminal would show.
 端末と同じ内容が出る。
 """
 
+import ipaddress
 import json
 import os
 import queue
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 from . import experiment as xp
-from . import agents, assistant, workspace
+from . import agents, assistant, vehicle, workspace
 from .judge import judge
 
 NOISE = ("off", "n0", "n1", "n2")
@@ -258,6 +259,8 @@ class Engine:
         self.message: Optional[dict] = None
         self.agents: List[agents.Agent] = []
         self.signed_out: List[str] = []
+        self.vehicles = vehicle.Vehicles(runs / "devices.json")
+        self.link: Optional[dict] = None
         self.new_chat()
         self.target = "vehicle"
         self.code = {"fingerprint": "", "files": [], "diff": "", "head": ""}
@@ -289,7 +292,7 @@ class Engine:
         with self._cond:
             start = max(log_from, self._log_start)
             return {"version": self._version, "job": self.job, "stages": dict(self.stages), "message": self.message,
-                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "chat": self.chat, "history": self.history,
+                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "chat": self.chat, "devices": self.vehicles.devices, "link": self.link, "history": self.history,
                     "agents": [{"id": a.id, "label": a.label, "files_only": a.files_only, "signed_out": a.id in self.signed_out} for a in self.agents],
                     "log": {"from": start, "lines": self._log[start - self._log_start:]}}
 
@@ -302,7 +305,7 @@ class Engine:
                 stamp = (target, workspace.stamp(self.root, target))
                 if stamp == self._stamp:
                     return
-                code = {"fingerprint": workspace.fingerprint(self.root, target), **workspace.changes(self.root, target)}
+                code = {"fingerprint": workspace.fingerprint(self.root, target), "config": workspace.local_config(self.root), **workspace.changes(self.root, target)}
             except OSError:
                 return          # a file vanished while reading; try again next time / 読む間に消えた。次回また見る
             self._stamp, self.code = stamp, code
@@ -395,12 +398,17 @@ class Engine:
         self._changed()
         return True
 
-    def cancel(self) -> None:
-        if self._runner and self.job:
-            self._runner.cancel()
+    def cancel(self, at_once: bool = False) -> None:
+        with self._cond:        # writing must not begin between the question and the stop / 確かめてから止めるまでの間に、書き込みを始めさせない
+            if self.stages.get("write") == "run" and not at_once:
+                raise xp.ExperimentError("書き込みの途中では止められません。機体の中身が途中までになるためです",
+                                         "Flashing cannot be stopped halfway: the vehicle would hold only part of the firmware")
+            if self._runner and self.job:
+                self._runner.cancel()
 
     def _stage(self, name: str, state: str) -> None:
-        self.stages = {**self.stages, name: state}
+        with self._cond:
+            self.stages = {**self.stages, name: state}
         self._changed()
 
     def start_check(self, exp: dict, noise: str) -> bool:
@@ -415,6 +423,56 @@ class Engine:
             self.log(f"--- {out.name} ---")
             self._add_run(out, check(self.root, exp, target, noise, out, runner, self._stage))
         return self._start("check", work)
+
+    # --- the real vehicle / 実機 ---
+
+    def refresh_devices(self) -> None:
+        """Called every few seconds. A device that restarts vanishes for a moment, so
+        not while we are the ones restarting it.
+        数秒ごとに呼ばれる。再起動する機器は一瞬消えるので、自分が再起動させている間は見ない。"""
+        if self.job not in ("look", "flash") and self.vehicles.refresh():
+            self._changed()
+
+    def start_look(self) -> bool:
+        def work(runner: Runner) -> None:
+            self.stages = {}
+            if not vehicle.look(self, runner):
+                raise xp.ExperimentError("USB に機体も送信機も見つかりません", "No vehicle or controller on USB")
+        return self._start("look", work)
+
+    def tell_role(self, port: str, serial: str, role: str) -> None:
+        """The user says what a device is, when its firmware does not
+        中身から分からない機器が何かを、利用者が教える"""
+        device = self.vehicles.find(port, serial)
+        if self.job or device is None or device["role"] or not device["looked"] or role not in ("vehicle", "controller"):
+            raise xp.ExperimentError("先に機器を調べてください", "Look at the device first")
+        self.vehicles.learn(port, serial, told=role)
+        self._changed()
+
+    def start_flash(self, port: str, serial: str) -> bool:
+        device, target = self.vehicles.find(port, serial), self.target
+        if device is None or vehicle.role(device) != "vehicle":
+            raise xp.ExperimentError("書き込めるのは、機体だと分かっている機器だけです", "Only a device known to be the vehicle can be flashed")
+        if not serial:
+            raise xp.ExperimentError("USB のシリアル番号を読めない機器です。取り違えを防げないので、端末で sf flash を使ってください",
+                                     "This device gives no USB serial number, so a mix-up could not be ruled out. Use sf flash in the terminal")
+
+        def work(runner: Runner) -> None:
+            self.stages = {}
+            vehicle.flash(self, target, device["port"], serial, runner)
+            self.message = _say("機体に書き込みました。機体は再起動しています", "The vehicle is flashed and is restarting")
+        return self._start("flash", work)
+
+    def start_link(self, address: str) -> bool:
+        try:
+            address = str(ipaddress.IPv4Address(address.strip() or vehicle.AP_ADDRESS))
+        except ValueError:
+            raise xp.ExperimentError("IP アドレスの形が正しくありません（例 192.168.10.1）", "Not an IP address (for example 192.168.10.1)")
+
+        def work(runner: Runner) -> None:
+            self.stages = {}
+            self.link = vehicle.listen(address, runner)
+        return self._start("link", work)
 
     # --- the AI / AI ---
 

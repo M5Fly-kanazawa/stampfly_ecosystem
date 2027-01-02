@@ -15,6 +15,7 @@ from ..utils import serial_port
 
 COMMAND_NAME = "flash"
 COMMAND_HELP = "Flash firmware to device"
+WRITE_MARK = "sf-flash: writing"     # printed when writing starts, for programs / 書き込みの開始を知らせる行。プログラム用
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
@@ -34,6 +35,12 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "-p", "--port",
         default=None,
         help="Serial port (auto-detect if not specified)",
+    )
+    parser.add_argument(
+        "--serial",
+        default=None,
+        metavar="NUMBER",
+        help="Write only to the device with this USB serial number ('sf devices' shows it); looked up right before writing",
     )
     parser.add_argument(
         "-b", "--baud",
@@ -102,7 +109,7 @@ def _flash_legacy(args: argparse.Namespace) -> int:
 
     # Detect or use specified port
     # シリアルポートの検出または指定ポートの使用
-    port = serial_port.resolve_port(args.port, f"flash {args.target}")
+    port = serial_port.port_of(args.serial) if args.serial else serial_port.resolve_port(args.port, f"flash {args.target}")
     if not port:
         return 1
 
@@ -178,6 +185,21 @@ def _read_chip(build_dir: Path) -> str:
     return "esp32s3"
 
 
+def write_command(build_dir: Path, port: str, baud: int) -> list:
+    """esptool command that writes what was built; run it in build_dir. For the
+    reasons behind it see run().
+    ビルドしたものを書き込む esptool のコマンド。build_dir で動かす。理由は run() を参照。"""
+    return [
+        sys.executable, "-m", "esptool",
+        "--chip", _read_chip(build_dir),
+        "-p", port,
+        "-b", str(baud),
+        "--before", "default_reset",
+        "--after", "watchdog_reset",
+        "write_flash", "@flash_args",
+    ]
+
+
 def _launch_gui(args: argparse.Namespace) -> int:
     """Launch the StampFly Flasher GUI and return its exit code, instead
     of running the console build/flash flow.
@@ -250,6 +272,7 @@ def make_run_args(**overrides) -> argparse.Namespace:
     defaults = dict(
         target="vehicle",
         port=None,
+        serial=None,
         baud=460800,
         legacy=False,
         build=False,
@@ -293,9 +316,12 @@ def run(args: argparse.Namespace) -> int:
         console.error("ESP-IDF not found. Please install ESP-IDF first.")
         return 1
 
-    # Detect or use specified port
-    port = serial_port.resolve_port(args.port, f"flash {args.target}")
-    if not port:
+    # Detect or use specified port. With --serial the device is looked up after
+    # the build instead: its port may change while we build.
+    # ポートの検出または指定。--serial のときは、ビルドの間にポートが変わりうるので、
+    # ビルドの後で探す。
+    port = None if args.serial else serial_port.resolve_port(args.port, f"flash {args.target}")
+    if not port and not args.serial:
         return 1
 
     # Build if requested
@@ -345,7 +371,11 @@ def run(args: argparse.Namespace) -> int:
         console.error(f"flash_args not found: {build_dir / 'flash_args'}")
         console.print("  Build first, e.g. 'sf build' or 'sf flash --build'")
         return 1
-    chip = _read_chip(build_dir)
+    if args.serial:
+        port = serial_port.port_of(args.serial)
+        if not port:
+            console.error(f"No device with serial number {args.serial} on USB. Nothing was written")
+            return 1
 
     # Flash with esptool directly (not `idf.py flash`) so that the chip is
     # reset with --after watchdog_reset. After entering ROM download mode
@@ -362,21 +392,15 @@ def run(args: argparse.Namespace) -> int:
     # 起動する。ESP-IDF の Kconfig（CONFIG_ESPTOOLPY_AFTER）は
     # hard_reset/no_reset しか選べず、idf.py flash では指定できない。
     # sys.executable 経由で起動する理由は _flash_legacy() と同じ。
-    cmd = [
-        sys.executable, "-m", "esptool",
-        "--chip", chip,
-        "-p", port,
-        "-b", str(args.baud),
-        "--before", "default_reset",
-        "--after", "watchdog_reset",
-        "write_flash", "@flash_args",
-    ]
+    cmd = write_command(build_dir, port, args.baud)
 
     console.info(f"Flashing {args.target} firmware...")
     console.print(f"  Port: {port}")
     console.print(f"  Baud: {args.baud}")
     console.print()
 
+    if args.serial:
+        print(WRITE_MARK, flush=True)
     # Execute flash (cwd = build dir so flash_args' relative paths resolve)
     # 書き込み実行（flash_args の相対パスを解決するため cwd は build ディレクトリ）
     result = subprocess.run(cmd, cwd=build_dir, env=env)

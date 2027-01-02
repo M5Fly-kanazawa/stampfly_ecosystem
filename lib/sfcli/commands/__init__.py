@@ -34,6 +34,7 @@ _COMMAND_MODULE_NAMES: Tuple[str, ...] = (
     "setup",
     "build",
     "flash",
+    "devices",
     "flasher",
     "monitor",
     "hub",

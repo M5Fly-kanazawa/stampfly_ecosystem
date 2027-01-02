@@ -153,6 +153,14 @@ class Handler(BaseHTTPRequestHandler):
             if engine.job or engine.talk["patch"]:
                 raise xp.ExperimentError("AI の変更を採用するかどうかを先に決めてください", "Decide on the AI's change first")
             engine.new_chat()
+        elif path == "/api/look":
+            started = engine.start_look()
+        elif path == "/api/role":
+            engine.tell_role(str(body.get("port", "")), str(body.get("serial", "")), str(body.get("role", "")))
+        elif path == "/api/flash":
+            started = engine.start_flash(str(body.get("port", "")), str(body.get("serial", "")))
+        elif path == "/api/link":
+            started = engine.start_link(str(body.get("address", "")))
         elif path == "/api/cancel":
             engine.cancel()
         elif path == "/api/adopt":
@@ -196,7 +204,11 @@ def serve(port: int, open_browser: bool, agent: str = "") -> int:
     def watch():
         while True:
             time.sleep(1.5)
-            engine.refresh_code()
+            try:
+                engine.refresh_code()
+                engine.refresh_devices()
+            except Exception as e:      # the page would go on showing old code as the current one / 画面が古いコードを今のものとして出し続けてしまう
+                engine.log(f"watch: {e!r}")
     threading.Thread(target=watch, daemon=True).start()
 
     url = f"http://127.0.0.1:{httpd.server_port}/"
@@ -210,6 +222,6 @@ def serve(port: int, open_browser: bool, agent: str = "") -> int:
         print()
         console.info("Stopped")
     finally:
-        engine.cancel()
+        engine.cancel(at_once=True)
         httpd.server_close()
     return 0

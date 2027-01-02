@@ -151,6 +151,7 @@ nav:
       - sf upgrade: docs/commands/sf-upgrade.md
       - sf build: docs/commands/sf-build.md
       - sf flash: docs/commands/sf-flash.md
+      - sf devices: docs/commands/sf-devices.md
       - sf flasher: docs/commands/sf-flasher.md
       - sf monitor: docs/commands/sf-monitor.md
       - sf log: docs/commands/sf-log.md

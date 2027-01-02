@@ -34,8 +34,9 @@
 | [commands/sf-setup.md](commands/sf-setup.md) | `sf setup` - 依存パッケージインストール |
 | [commands/sf-build.md](commands/sf-build.md) | `sf build` - ファームウェアビルド |
 | [commands/sf-flash.md](commands/sf-flash.md) | `sf flash` - ファームウェア書き込み |
+| [commands/sf-devices.md](commands/sf-devices.md) | `sf devices` - 機体と送信機の見分け |
 | [commands/sf-monitor.md](commands/sf-monitor.md) | `sf monitor` - シリアルモニタ |
-| [commands/sf-dashboard.md](commands/sf-dashboard.md) | `sf dashboard` - 機体なしの開発を 1 つの画面で行う |
+| [commands/sf-dashboard.md](commands/sf-dashboard.md) | `sf dashboard` - 開発を 1 つの画面で行う |
 | [commands/sf-hub.md](commands/sf-hub.md) | `sf hub` - USB ハブのポート電源制御 |
 | [commands/sf-log.md](commands/sf-log.md) | `sf log` - ログキャプチャ・解析 |
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - シミュレータ |
@@ -277,8 +278,9 @@ POS_HOLD 位置制御の実機検証を機に `firmware/vehicle_new` が `firmwa
 | [commands/sf-setup.md](commands/sf-setup.md) | `sf setup` - Install dependencies |
 | [commands/sf-build.md](commands/sf-build.md) | `sf build` - Build firmware |
 | [commands/sf-flash.md](commands/sf-flash.md) | `sf flash` - Flash firmware |
+| [commands/sf-devices.md](commands/sf-devices.md) | `sf devices` - tell the vehicle and the controller apart |
 | [commands/sf-monitor.md](commands/sf-monitor.md) | `sf monitor` - Serial monitor |
-| [commands/sf-dashboard.md](commands/sf-dashboard.md) | `sf dashboard` - develop without a vehicle on one page |
+| [commands/sf-dashboard.md](commands/sf-dashboard.md) | `sf dashboard` - develop on one page |
 | [commands/sf-hub.md](commands/sf-hub.md) | `sf hub` - USB hub port power control |
 | [commands/sf-log.md](commands/sf-log.md) | `sf log` - Log capture and analysis |
 | [commands/sf-sim.md](commands/sf-sim.md) | `sf sim` - Simulator |

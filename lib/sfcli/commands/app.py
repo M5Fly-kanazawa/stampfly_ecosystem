@@ -251,6 +251,12 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         help="Serial port (auto-detect if not specified)",
     )
     flash_parser.add_argument(
+        "--serial",
+        default=None,
+        metavar="NUMBER",
+        help="Write only to the device with this USB serial number ('sf devices' shows it)",
+    )
+    flash_parser.add_argument(
         "-b", "--baud",
         type=int,
         default=460800,
@@ -697,7 +703,7 @@ def _build_embedded_app(name: str, clean: bool, verbose: bool) -> int:
     return result.returncode
 
 
-def _flash_embedded_app(name: str, port: Optional[str], baud: int, monitor: bool) -> int:
+def _flash_embedded_app(name: str, port: Optional[str], baud: int, monitor: bool, serial: Optional[str] = None) -> int:
     """Flash an embedded-type app's vehicle build: `idf.py -B
     firmware/apps/<name>/build -D SF_APP_DIR=<abs app dir> -p <port> -b
     <baud> flash [monitor]`, run with cwd=firmware/vehicle (same rationale
@@ -713,8 +719,8 @@ def _flash_embedded_app(name: str, port: Optional[str], baud: int, monitor: bool
         console.error("ESP-IDF not found. Please install ESP-IDF first.")
         return 1
 
-    resolved_port = serial_port.resolve_port(port, f"flash {name}")
-    if not resolved_port:
+    resolved_port = None if serial else serial_port.resolve_port(port, f"flash {name}")
+    if not resolved_port and not serial:
         return 1
 
     env = espidf.prepare_idf_env(idf_path)
@@ -724,6 +730,26 @@ def _flash_embedded_app(name: str, port: Optional[str], baud: int, monitor: bool
         return 1
 
     common_flags = _embedded_app_common_flags(app_dir)
+    if serial:
+        # Build first, then look the device up and write at once, as `sf flash` does
+        # 先にビルドし、機器を探してすぐに書き込む（`sf flash` と同じ）
+        from . import flash as flash_cmd
+        build_dir = app_dir / "build"
+        result = subprocess.run(espidf.idf_command(common_flags + ["build"]), cwd=vehicle_dir, env=env)
+        if result.returncode != 0:
+            console.error(f"Build failed, aborting flash: {name}")
+            return result.returncode
+        resolved_port = serial_port.port_of(serial)
+        if not resolved_port:
+            console.error(f"No device with serial number {serial} on USB. Nothing was written")
+            return 1
+        print(flash_cmd.WRITE_MARK, flush=True)
+        result = subprocess.run(flash_cmd.write_command(build_dir, resolved_port, baud), cwd=build_dir, env=env)
+        (console.success if result.returncode == 0 else console.error)(f"Flash {'successful' if result.returncode == 0 else 'failed'}: {name}")
+        if result.returncode == 0 and monitor:
+            return subprocess.run(espidf.idf_command(common_flags + ["-p", resolved_port, "monitor"]), cwd=vehicle_dir, env=env).returncode
+        return result.returncode
+
     cmd = espidf.idf_command(common_flags + ["-p", resolved_port, "-b", str(baud)])
     cmd.append("flash")
     if monitor:
@@ -786,7 +812,7 @@ def run_flash(args: argparse.Namespace) -> int:
 
     manifest = load_app_manifest(project_dir)
     if manifest.get("type") == "embedded":
-        return _flash_embedded_app(args.name, port=args.port, baud=args.baud, monitor=args.monitor)
+        return _flash_embedded_app(args.name, port=args.port, baud=args.baud, monitor=args.monitor, serial=args.serial)
 
     from . import flash as flash_cmd
 
@@ -798,6 +824,7 @@ def run_flash(args: argparse.Namespace) -> int:
     flash_args = flash_cmd.make_run_args(
         target=f"apps/{args.name}",
         port=args.port,
+        serial=args.serial,
         baud=args.baud,
         monitor=args.monitor,
     )

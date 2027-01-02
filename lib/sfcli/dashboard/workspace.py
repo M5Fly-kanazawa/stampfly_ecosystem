@@ -60,8 +60,24 @@ def _source_files(root: Path, target: str):
             skip = SIM_SKIP if d in SIM_DIRS and Path(here) == root / d else {"build"}
             folders[:] = sorted(f for f in folders if f not in skip)
             for name in sorted(files):
-                if os.path.splitext(name)[1] in SOURCE_SUFFIXES:
+                if os.path.splitext(name)[1] in SOURCE_SUFFIXES or name.startswith("Kconfig") or name == "idf_component.yml":
                     yield Path(here, name)
+    yield from (root / f for f in VEHICLE_SETTINGS if (root / f).is_file())
+
+
+# Not C, but it changes what is built for the vehicle / C ではないが、機体用にビルドされるものを変える
+VEHICLE_SETTINGS = ("firmware/vehicle/CMakeLists.txt", "firmware/vehicle/sdkconfig.defaults", "firmware/vehicle/partitions.csv")
+
+
+def local_config(root: Path) -> str:
+    """Names the local `sdkconfig`, which menuconfig edits and a build may complete.
+    It is not part of the fingerprint, since the SILS does not use it.
+    手元の `sdkconfig` に名前を付ける。menuconfig が編集し、ビルドが書き足すことがある。SILS は
+    使わないので、ソースの版には含めない。"""
+    try:
+        return hashlib.sha256((root / "firmware/vehicle/sdkconfig").read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:10]
+    except OSError:
+        return ""
 
 
 def stamp(root: Path, target: str) -> int:
@@ -72,7 +88,7 @@ def stamp(root: Path, target: str) -> int:
         head = git(root, "rev-parse", "HEAD")
     except (GitError, OSError):
         head = b""
-    return hash((head,) + tuple((str(p), s.st_mtime_ns, s.st_size) for p in _source_files(root, target) for s in [p.stat()]))
+    return hash((head, local_config(root)) + tuple((str(p), s.st_mtime_ns, s.st_size) for p in _source_files(root, target) for s in [p.stat()]))
 
 
 def fingerprint(root: Path, target: str) -> str:

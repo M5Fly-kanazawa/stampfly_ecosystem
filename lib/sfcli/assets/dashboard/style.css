@@ -46,6 +46,9 @@ pre { margin: 0; font: 12px/1.5 ui-monospace, Consolas, Menlo, "IPAGothic", mono
 .diff span, .diff b { display: block; } .diff .a { background: var(--add); } .diff .d { background: var(--del); } .diff .h { color: var(--ink2); }
 #files li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
 
+#devices li { display: flex; gap: 4px 14px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 7px 0; } #devices li:first-child { border-top: 0; } #devices .what { flex: 1; min-width: 220px; font-size: 14px; } #devices .what small { display: block; color: var(--ink2); overflow-wrap: anywhere; }
+#d-vehicle h3:first-of-type { margin-top: 2px; } #linkResult { margin: 8px 0 4px; } #linkResult b { font-size: 16px; }
+
 #ai { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; height: calc(100vh - 210px); min-height: 480px; }
 #ai.idle { height: auto; min-height: 0; } #ai.idle #talk { display: none; }
 #talk { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 80px; } #talk > * { overflow-wrap: anywhere; }

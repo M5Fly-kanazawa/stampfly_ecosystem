@@ -13,6 +13,7 @@ asks the user (or stops) otherwise.
 """
 
 import sys
+import time
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -76,6 +77,30 @@ def list_serial_ports() -> List[SerialPort]:
             serial_number=getattr(p, "serial_number", None),
         ))
     return ports
+
+
+def port_of(serial_number: str, wait_s: float = 10.0) -> Optional[str]:
+    """The port where this very device is now, or None.
+
+    A device that restarts leaves USB for a moment and may return under another
+    name (on Linux the lowest free ttyACM number), so wait for it and go by its
+    serial number, never by the name it had before.
+
+    その機器そのものが今いるポート。いなければ None。再起動した機器は USB から一瞬消え、別の
+    名前で戻ることがある（Linux では空いている一番小さい ttyACM）。だから戻るのを待ち、前の
+    名前ではなくシリアル番号で探す。"""
+    end = time.monotonic() + wait_s
+    while True:
+        try:
+            ports = list_serial_ports()
+        except Exception:       # listing can fail while a device vanishes / 機器が消える瞬間は、一覧を取れないことがある
+            ports = []
+        for p in ports:
+            if p.is_espressif and serial_number and p.serial_number == serial_number:
+                return p.device
+        if time.monotonic() >= end:
+            return None
+        time.sleep(0.25)
 
 
 def resolve_port(requested: Optional[str], purpose: str) -> Optional[str]:

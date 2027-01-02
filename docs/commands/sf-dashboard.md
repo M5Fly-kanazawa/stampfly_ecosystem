@@ -6,7 +6,7 @@
 
 ## 1. 概要
 
-機体のコードを変えてから合否を見るまでを、ブラウザの 1 つの画面で行います。機体は使いません。実機と同じファームウェアを PC の中で飛ばす SILS（[説明](../../simulator/sils/README.md)）で確かめます。
+機体のコードを変えてから合否を見るまでを、ブラウザの 1 つの画面で行います。確かめるのに機体は要りません。実機と同じファームウェアを PC の中で飛ばす SILS（[説明](../../simulator/sils/README.md)）を使います。合格したコードは、同じ画面から機体に書き込めます。
 
 ![ダッシュボード。一番上に合否と次にすること、その下に飛行のグラフと条件ごとの値、右にAIに頼む欄](../assets/dashboard.png)
 
@@ -14,10 +14,10 @@
 
 - **結論と、次にすること:** 合格か不合格か、何がどれだけ外れたか、次に押すボタン
 - **その根拠:** 飛行のグラフと、条件ごとの値。合格の範囲も一緒に出る
-- **細部:** コードの変更、これまでの実行、実行の記録。見出しを押すと開く
+- **細部:** 機体への書き込みとつながりの確認、コードの変更、これまでの実行、実行の記録。見出しを押すと開く
 - **AI に頼む（右）:** この PC にある AI エージェントに、質問や変更を頼む欄
 
-赤は異常だけに使います。機体への書き込みと飛行は、この画面ではできません。書き込みは [`sf flash`](sf-flash.md) で行います。
+赤は異常だけに使います。この画面から機体を飛ばすことはできません。
 
 ## 2. 構文
 
@@ -63,6 +63,26 @@ sf dashboard check <実験> [--target vehicle] [--noise n1]
 
 最初から入っている `hover_step` と `square` の合格の条件は、書き方の例です。自分の目的に合わせて変えてください。
 
+### 機体に書き込む
+
+**機体** の見出しを開くと、USB につながっている機器が出ます。
+
+1. USB で見えるだけでは、機体か送信機か分かりません。**中身を調べる** を押すと、中のファームウェアを読んで見分けます。このとき機器は 1 回再起動します。端末だけで調べるときは [`sf devices`](sf-devices.md) です。
+2. **今のコードを機体に書き込む** を押すと、機体用にビルドし、相手の中身をもう一度読んで機体だと確かめてから、[`sf flash`](sf-flash.md) で書き込みます。送信機のファームウェアが入った機器には書き込みません。どれかが確かめられなければ、書き込まずに止まります。
+
+- 書き込んだ後は「今のコードを（時刻）に書き込みました」と出ます。これはこの画面の記録です。ほかの方法で書き込んだかもしれないときは、**中身を調べる** で確かめてください。
+- 保存してある実験がすべて合格していないコードも書き込めますが、ボタンに「合格を確かめていない」と出ます。
+- USB のシリアル番号を読めない機器には、この画面からは書き込めません。取り違えを防げないためです。
+- 中身から見分けられない機器（ほかのファームウェアを入れたもの、消去したもの）は、どちらなのかを画面で指定します。自信がなければ、片方の USB ケーブルを抜いて確かめてください。
+- 書き込みの途中では止められません。機体の中身が途中までになるためです。
+- 送信機への書き込みは、端末で `sf flash controller` を使います。
+
+### Wi-Fi のつながりを確かめる
+
+**つながりを確かめる** を押すと、機体のテレメトリを 3 秒間受け取り、電池の電圧、毎秒の記録の数、欠けたパケットの数を出します。届かないときは、PC が別のネットワークにいる、macOS の許可がない、機体が応えない、のどれかを示します。機体の Wi-Fi は既定では切れているので、先に[一度だけ入れて](../next_step.md#wifi)ください。機体をルータにつないでいるときは、機体の IP アドレスを入れます。
+
+機体がデータを送る相手は 1 つだけです。ほかの PC で `sf log wifi` が飛行を記録している間に押すと、その記録が止まります。同じ PC で記録中のときは、確かめずに知らせます。
+
 ### AI に頼む
 
 AI エージェントがこの PC に入っていてサインインしてあれば、右の欄から質問や変更を頼めます。不合格のときは、一番上のボタンで原因の調査と直しを頼めます。返事も同じ欄に出て、続けてやり取りできます。各サービスの利用枠を使います。
@@ -95,6 +115,7 @@ SILS での合格は、その実験の条件を満たしたという意味だけ
 
 - 画面を開けるのは、ダッシュボードを動かしている PC だけです。
 - 同時に動かせる処理は 1 つです。止めるときは **止める** を押します。
+- 調べた機器の記録（USB のシリアル番号と中身）は、この PC の `logs/dashboard/devices.json` にだけ残ります。
 - 試験したコードは、SILS で PC のプログラムとして動きます。信用できないコードは試験しないでください。
 
 ---
@@ -105,16 +126,16 @@ SILS での合格は、その実験の条件を満たしたという意味だけ
 
 ## 1. Overview
 
-Go from a change in the vehicle code to a verdict on one page in the browser. No vehicle is used: the code is checked on the SILS ([description](../../simulator/sils/README.md)), which flies the real firmware inside the PC.
+Go from a change in the vehicle code to a verdict on one page in the browser. Checking needs no vehicle: it is done on the SILS ([description](../../simulator/sils/README.md)), which flies the real firmware inside the PC. Code that passed can be flashed to the vehicle from the same page.
 
 From top to bottom, the page shows:
 
 - **How things stand and what to do next:** passed or failed, what is off and by how much, and the button to press
 - **The grounds:** the charts of the flight and the value of each criterion, with its passing range
-- **Details:** code changes, earlier runs, output. Press a heading to open it
+- **Details:** flashing and checking the connection of the vehicle, code changes, earlier runs, output. Press a heading to open it
 - **Ask the AI (right):** ask an AI agent on this PC a question or for a change
 
-Red is used only for what is wrong. This page cannot flash or fly a vehicle. Use [`sf flash`](sf-flash.md#english) to flash.
+Red is used only for what is wrong. This page cannot fly a vehicle.
 
 ## 2. Syntax
 
@@ -160,6 +181,26 @@ Experiments outside these limits are refused before anything flies: 100 cm per m
 
 The criteria of the included `hover_step` and `square` are examples. Change them to suit your purpose.
 
+### Flashing the vehicle
+
+Open **Vehicle** to see the devices on USB.
+
+1. Over USB the vehicle and the controller look the same. Press **Look inside** to read their firmware and tell them apart. Each device restarts once. In the terminal, [`sf devices`](sf-devices.md#english) does the same.
+2. Press **Flash the current code to the vehicle**. The dashboard builds for the vehicle, reads the device once more to make sure it is the vehicle, and writes with [`sf flash`](sf-flash.md#english). It does not write to a device that holds the firmware of the controller. If anything is in doubt, it stops without writing.
+
+- After flashing, the page says “The current code was flashed at (time)”. This is the record of this page. If the vehicle may have been flashed some other way since, press **Look inside** to make sure.
+- Code for which not all saved experiments have passed can be flashed too; the button says so.
+- A device that gives no USB serial number cannot be flashed from this page, because a mix-up could not be ruled out.
+- When the firmware does not tell what a device is (another firmware, or an erased one), you say which one it is on the page. If you are not sure, unplug one of the USB cables and see which one goes.
+- Flashing cannot be stopped halfway, because the vehicle would hold only part of the firmware.
+- To flash the controller, run `sf flash controller` in the terminal.
+
+### Checking the Wi-Fi connection
+
+**Check the connection** receives the telemetry of the vehicle for 3 seconds and shows the battery voltage, the number of samples per second and the packets lost. When nothing arrives, it tells whether the PC is on another network, macOS has not given permission, or the vehicle does not answer. The Wi-Fi of the vehicle is off by default, so [switch it on once](../next_step.md#wifi-en) first. If the vehicle is on a router, enter its IP address.
+
+The vehicle sends its data to one receiver only. Pressing the button while `sf log wifi` on another PC records a flight ends that recording. While this PC is recording, the page says so instead of checking.
+
 ### Asking the AI
 
 With an AI agent installed and signed in on this PC, you can ask it questions or for changes on the right side. After a failure, the button at the top asks it to find the cause and fix it. The answers appear in the same place, and you can go on talking. This uses your plan of that service.
@@ -192,4 +233,5 @@ Each run makes `logs/dashboard/<time>_<experiment>/` with the flight-log bundle 
 
 - Only the PC that runs the dashboard can open the page.
 - One job runs at a time. Press **Stop** to stop it.
+- What was learned about a device (its USB serial number and firmware) stays on this PC, in `logs/dashboard/devices.json`.
 - Code under test runs on the SILS as a program on your PC. Do not test code you do not trust.

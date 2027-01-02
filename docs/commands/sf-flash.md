@@ -25,6 +25,7 @@ sf flash [target] [options]
 | オプション | 説明 |
 |-----------|------|
 | `-p, --port` | シリアルポート（省略時の選び方は 4 章） |
+| `--serial` | USB のシリアル番号（[`sf devices`](sf-devices.md) で分かる）。ビルドの後、書き込む直前に、この番号の機器を探す。機体と送信機を両方つないでいるときに確実 |
 | `-b, --baud` | ボーレート |
 | `-m, --monitor` | 書き込み後にモニタを開く |
 
@@ -96,6 +97,7 @@ sf flash [target] [options]
 | Option | Description |
 |--------|-------------|
 | `-p, --port` | Serial port (section 4 explains the choice when omitted) |
+| `--serial` | USB serial number (shown by [`sf devices`](sf-devices.md#english)). The device is looked up by this number after the build, right before writing. The sure way when the vehicle and the controller are both connected |
 | `-b, --baud` | Baud rate |
 | `-m, --monitor` | Open monitor after flash |
 

@@ -1,5 +1,5 @@
 """
-sf dashboard - change, build, fly on the SILS, judge and fix, on one page
+sf dashboard - change, build, fly on the SILS, judge, fix and flash, on one page
 
 Opens a page in the browser (this PC only) that runs the development loop
 without a vehicle: it shows the code changes, builds the real vehicle firmware

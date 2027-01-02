@@ -348,7 +348,7 @@ lib/
 
 - 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
 
-- `sf dashboard` の本体は `lib/sfcli/dashboard/`、画面は `lib/sfcli/assets/dashboard/`。ビルドと SILS は既存の `sf` コマンドを子プロセスで動かし、同じ処理を別に持たない。合否の判定（`judge.py`）は SILS と実機で共通のフライトログ一式を読む。画面は上から「結論と次にすること、その根拠の飛行、開いて見る細部」の順に置き、赤は異常だけに使う。AI エージェントとのつなぎ方は `agents.py` に集める。Claude Code はファイルの道具だけで起動し、ほかは Agent Client Protocol（ACP）で話してコマンドの許可を断る。AI の作業は別の作業ツリー（`<クローン名>.wt/dashboard-fix`）で行い、ダッシュボードが SILS で確かめ、利用者が採用したときだけ手元に入れる
+- `sf dashboard` の本体は `lib/sfcli/dashboard/`、画面は `lib/sfcli/assets/dashboard/`。ビルドと SILS は既存の `sf` コマンドを子プロセスで動かし、同じ処理を別に持たない。合否の判定（`judge.py`）は SILS と実機で共通のフライトログ一式を読む。画面は上から「結論と次にすること、その根拠の飛行、開いて見る細部」の順に置き、赤は異常だけに使う。AI エージェントとのつなぎ方は `agents.py` に集める。Claude Code はファイルの道具だけで起動し、ほかは Agent Client Protocol（ACP）で話してコマンドの許可を断る。AI の作業は別の作業ツリー（`<クローン名>.wt/dashboard-fix`）で行い、ダッシュボードが SILS で確かめ、利用者が採用したときだけ手元に入れる。実機は `vehicle.py` が扱い、`sf devices` で中身を読んで機体だと確かめた機器にだけ、`sf flash` で書き込む。画面から機体は飛ばさない
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。

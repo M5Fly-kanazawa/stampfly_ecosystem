@@ -37,6 +37,12 @@
         <p id="runInfo" class="hint"></p>
       </div>
     </section>
+    <details id="d-vehicle"><summary></summary>
+      <h3 data-t="usb"></h3><ul id="devices"></ul><p id="usbNote" class="hint"></p><button id="look" data-t="look"></button>
+      <h3 data-t="wifi"></h3>
+      <form id="link" class="row"><label class="hint"><span data-t="address"></span> <input id="address" size="14" maxlength="15" spellcheck="false" placeholder="192.168.10.1"></label><button id="listen" data-t="listen"></button></form>
+      <div id="linkResult"></div><p class="hint" data-t="wifiNote"></p>
+    </details>
     <details id="d-code"><summary></summary><div><ul id="files"></ul><pre id="diff" class="diff"></pre><button id="edit" data-t="edit"></button></div></details>
     <details id="d-history"><summary></summary><ul id="history"></ul></details>
     <details id="d-log"><summary></summary><pre id="log"></pre></details>
