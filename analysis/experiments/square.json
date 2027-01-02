@@ -1,0 +1,20 @@
+{
+  "name": "square",
+  "title": "50 cmの四角を1周して戻る",
+  "steps": [
+    ["takeoff"],
+    ["hold", 3],
+    ["forward", 50],
+    ["right", 50],
+    ["back", 50],
+    ["left", 50],
+    ["hold", 3],
+    ["land"]
+  ],
+  "criteria": [
+    {"label": "1周した後のずれ", "signal": "drift", "stat": "mean", "step": 7, "from": 0, "to": 3, "min": 0, "max": 0.35},
+    {"label": "途中で離れた距離", "signal": "drift", "stat": "max", "step": 3, "from": 0, "to": 22, "min": 0.6, "max": 1.0},
+    {"label": "移動中の最低の高さ", "signal": "height", "stat": "min", "step": 3, "from": 0, "to": 22, "min": 0.4, "max": 0.7},
+    {"label": "移動中の最大の傾き", "signal": "tilt", "stat": "max", "step": 3, "from": 0, "to": 22, "min": 0, "max": 20}
+  ]
+}

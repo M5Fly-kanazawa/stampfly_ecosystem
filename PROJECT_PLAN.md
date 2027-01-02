@@ -299,6 +299,7 @@ analysis/
 ├── README.md
 ├── notebooks/   # 探索的解析（大学講義用の 15 本は 2026-09-13 に削除。§11）
 ├── scripts/     # 再現性重視の解析処理・指標算出（案件別のサブディレクトリを持つ）
+├── experiments/ # 自動実験の定義（手順と合格の条件、1 実験 1 JSON）。`sf dashboard` が読み書きする
 ├── datasets/    # 小規模なサンプルログ（flightlog/, sysid/, motor_sweep_*/）
 ├── notes/       # 調査ノート
 └── reports/     # 生成された図・結果。git 管理しない。以前の out/ は統合
@@ -346,6 +347,8 @@ lib/
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
 
 - 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
+
+- `sf dashboard` の本体は `lib/sfcli/dashboard/`、画面は `lib/sfcli/assets/dashboard/`。ビルドと SILS は既存の `sf` コマンドを子プロセスで動かし、同じ処理を別に持たない。合否の判定（`judge.py`）は SILS と実機で共通のフライトログ一式を読む。AI による直しは、コマンドを動かす道具を渡さず、別の作業ツリー（`<クローン名>.wt/dashboard-fix`）で行い、ダッシュボードが SILS で確かめ、利用者が採用したときだけ手元に入れる
 
 - `pyproject.toml` の `package-dir = {"" = "lib"}` により `pip install -e .` で導入される
 - sf CLI は開発・書き込み・診断・ログ・シミュレーション・自作プロジェクト・講習の一貫した入口。

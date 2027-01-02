@@ -1,0 +1,17 @@
+{
+  "name": "hover_step",
+  "title": "0.5 mで浮いてから30 cm上がる",
+  "steps": [
+    ["takeoff"],
+    ["hold", 6],
+    ["up", 30],
+    ["hold", 5],
+    ["land"]
+  ],
+  "criteria": [
+    {"label": "離陸後の高さ", "signal": "height", "stat": "mean", "step": 2, "from": 2, "to": 6, "min": 0.4, "max": 0.6},
+    {"label": "上昇後の高さ", "signal": "height", "stat": "mean", "step": 4, "from": 0, "to": 5, "min": 0.7, "max": 0.9},
+    {"label": "飛行中の最大の傾き", "signal": "tilt", "stat": "max", "step": 1, "from": 2, "to": 23, "min": 0, "max": 15},
+    {"label": "離陸点からのずれ", "signal": "drift", "stat": "max", "step": 2, "from": 0, "to": 16, "min": 0, "max": 0.5}
+  ]
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Page of `sf dashboard` (lib/sfcli/dashboard/server.py). Everything is served from this PC; no internet needed.
+     `sf dashboard` の画面。すべてこの PC から配信し、インターネットは要らない。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sf-token" content="{{TOKEN}}">
+<title>StampFly Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/vendor/plotly.min.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <label><span data-t="target"></span> <select id="target"></select></label>
+  <label><span data-t="noise"></span> <select id="noise"></select></label>
+  <span class="grow"></span>
+  <button id="cancel" class="stop" data-t="cancel" hidden></button>
+  <button id="check" class="primary" data-t="check"></button>
+  <select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
+</header>
+<ol id="stages"></ol>
+<p id="message" role="status" hidden></p>
+<main>
+  <section id="experiment">
+    <div class="head"><h2 data-t="experiment"></h2><select id="expSelect" data-tl="experiment"></select></div>
+    <label class="field"><span data-t="expTitle"></span><input id="expTitle" maxlength="120"></label>
+    <h3 data-t="steps"></h3>
+    <ol id="steps"></ol>
+    <button id="addStep" class="small" data-t="addStep"></button>
+    <h3 data-t="criteria"></h3>
+    <div id="criteria"></div>
+    <button id="addCriterion" class="small" data-t="addCriterion"></button>
+    <div class="save"><label class="field"><span data-t="expName"></span><input id="expName" maxlength="40" spellcheck="false"></label>
+      <button id="save" class="small" data-t="save"></button></div>
+    <p class="hint" data-t="saveHint"></p>
+  </section>
+  <section id="result">
+    <div class="head"><h2 id="verdict"></h2><span id="runInfo" class="hint"></span></div>
+    <div id="empty" data-t="empty"></div>
+    <div id="shown" hidden>
+      <div class="head"><div id="signals" class="tabs"></div>
+        <label class="hint"><span data-t="compare"></span> <select id="compare"></select></label></div>
+      <div id="chart"></div>
+      <p id="chartNote" class="hint"></p>
+      <table id="checks"></table>
+    </div>
+    <h3 data-t="history"></h3>
+    <ul id="history"></ul>
+  </section>
+  <section id="side">
+    <div id="sideTabs" class="tabs"></div>
+    <div id="pane-code"><p id="codeInfo" class="hint"></p><ul id="files"></ul><pre id="diff" class="diff"></pre>
+      <button id="edit" class="small" data-t="edit"></button></div>
+    <div id="pane-log" hidden><pre id="log"></pre></div>
+    <div id="pane-fix" hidden>
+      <p id="fixIntro" class="hint"></p>
+      <div id="fixAsk"><label class="field"><span data-t="hint"></span><textarea id="hint" rows="3" maxlength="2000"></textarea></label>
+        <button id="fix" class="primary" data-t="fix"></button></div>
+      <div id="fixState"></div><div id="fixSummary"></div>
+      <div id="fixButtons" hidden><button id="adopt" class="primary" data-t="adopt"></button> <button id="discard" class="small" data-t="discard"></button></div>
+      <pre id="fixDiff" class="diff" hidden></pre>
+      <details id="fixWork" hidden><summary data-t="fixWork"></summary><ul id="events"></ul></details>
+    </div>
+  </section>
+</main>
+</body>
+</html>
