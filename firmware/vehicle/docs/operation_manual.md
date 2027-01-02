@@ -447,7 +447,7 @@ ImuTask: over-budget cycles 142: flow+tof=88 flow+baro=21 flow=19 tof+mag=9 none
 
 ```bash
 sf telemetry              # ターミナルのライブダッシュボード
-sf telemetry --web        # ブラウザ表示（http://localhost:5006、グラフ付き）
+sf telemetry --web        # ブラウザ表示（http://127.0.0.1:5006、グラフ付き）
 sf telemetry --csv f.csv  # CSV 記録（ターミナル/--web どちらでも併用可）
 ```
 

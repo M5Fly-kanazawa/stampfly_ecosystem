@@ -185,8 +185,12 @@ def serve(http_port: int, telemetry_port: int, open_browser: bool,
     UDP→SSE プロキシ＋ページサーバを起動（Ctrl-C まで実行）。"""
     threading.Thread(target=_udp_listener, args=(telemetry_port, csv_path),
                      daemon=True).start()
-    httpd = ThreadingHTTPServer(("", http_port), _Handler)
-    url = f"http://localhost:{http_port}/"
+    # This PC only, like `sf sils gui` and `sf blocks`: others on the same network
+    # must not see the flight data.
+    # この PC だけで受け付ける（`sf sils gui`・`sf blocks` と同じ）。同じネットワークの
+    # ほかの PC に飛行データを見せない。
+    httpd = ThreadingHTTPServer(("127.0.0.1", http_port), _Handler)
+    url = f"http://127.0.0.1:{http_port}/"
     console.info(f"Telemetry web view: {url}  (UDP :{telemetry_port} -> SSE)")
     console.info("Ctrl-C to stop")
     if open_browser:
