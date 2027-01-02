@@ -93,6 +93,12 @@ class Vehicles:
                 facts["told"] = ""              # the firmware knows better / 中身のほうが確か
         self.learn(found["port"], found["serial"], looked=True, **facts)
 
+    def only_flashed_code(self) -> str:
+        """The code flashed from this page, when there is no doubt which vehicle it is
+        この画面から書き込んだコード。どの機体のことか迷わないときだけ"""
+        codes = [v["flashed"]["code"] for v in self._known.values() if v.get("flashed")]
+        return codes[0] if len(codes) == 1 and sum(role(v) == identity.VEHICLE for v in self._known.values()) == 1 else ""
+
     def known(self, serial: str) -> dict:
         return self._known.get(serial, {})
 
@@ -101,7 +107,7 @@ class Vehicles:
 
 
 def role(device: dict) -> str:
-    return device["role"] or device["told"]
+    return device.get("role") or device.get("told") or ""
 
 
 def look(engine, runner, port: str = "") -> List[dict]:

@@ -1183,6 +1183,16 @@ class UDPTelemetryCapture:
                     data, addr = self.sock.recvfrom(2048)
                 except socket.timeout:
                     continue
+                except OSError as exc:
+                    # The Wi-Fi went away, or Windows reports an earlier send that nobody took. Only a
+                    # stop_request that watches for silence itself may go on (see run_capture_session).
+                    # Wi-Fi が切れたか、Windows が前の送信の失敗を返した。続けてよいのは、途切れを自分で見張る
+                    # stop_request のときだけ（run_capture_session を参照）。
+                    if not getattr(stop_request, 'survives_socket_errors', False):
+                        raise
+                    stop_request.socket_error = str(exc)
+                    time.sleep(0.02)
+                    continue
 
                 if raw_writer is not None:
                     raw_writer.write(time.time(), data)
@@ -2034,7 +2044,7 @@ def _keep_or_remove_raw(raw_path: Path, output: Path, keep_raw: bool, emit) -> N
 
 def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw: bool = False,
                         fetch_firmware: bool = False, tool_name: str = 'udp_capture.py',
-                        progress_cb=None, emit=_emit_print) -> int:
+                        progress_cb=None, emit=_emit_print, stop_request=None) -> int:
     """One capture from start to a saved bundle -- shared by `sf log wifi` and `python udp_capture.py`.
 
     Order: (1) refuse to start over a leftover `<output>.partial`; (2) open the raw file (so an unwritable
@@ -2051,6 +2061,15 @@ def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw
     構造検査を通してから、初めて生ファイルを消す。終了コード: 0 完了、1 失敗（生ファイルは残る）、
     シグナルで止められ途中までの一式を保存したときは 128 + シグナル番号。`output` が None は
     `--no-save`（統計のみ、ファイルは作らない）。
+
+    `stop_request`: another object with `signum` and `name` may end the capture instead of the signals
+    (`sf dashboard` ends one at the landing). Its `attach(capture)` is called before the capture starts,
+    and `complete` true means that ending there was the plan, not an interruption. With
+    `survives_socket_errors` true a failed receive does not end the capture; the object ends it itself.
+    `stop_request`: シグナルの代わりに、`signum` と `name` を持つ別のものが取得を終わらせてもよい（`sf dashboard`
+    は着陸で終わらせる）。取得を始める前に `attach(capture)` を呼ぶ。`complete` が真なら、そこで終わるのは
+    予定どおりで、中断ではない。`survives_socket_errors` が真なら、受信の失敗では取得を終えず、終わりは
+    そのものが決める。
     """
     raw_path = None
     writer = None
@@ -2102,9 +2121,12 @@ def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw
                           '(choose a writable folder with -o).')
             return 1
 
-    stop_request = StopRequest()
-    stop_request.install()
     capture = UDPTelemetryCapture(ip, port)
+    if stop_request is None:
+        stop_request = StopRequest()
+        stop_request.install()
+    else:
+        stop_request.attach(capture)
     try:
         try:
             success = capture.capture(duration, progress_cb, raw_writer=writer, stop_request=stop_request)
@@ -2131,7 +2153,7 @@ def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw
             return 0
 
         elapsed = (capture.end_time or time.time()) - capture.start_time
-        interrupted = capture.stop_signum is not None
+        interrupted = capture.stop_signum is not None and not getattr(stop_request, 'complete', False)
         capture_info = {
             'requested_duration_s': duration,
             'completion': 'interrupted' if interrupted else 'complete',
@@ -2153,7 +2175,8 @@ def run_capture_session(ip: str, port: int, duration: float, output, *, keep_raw
             return 128 + capture.stop_signum
         return 0
     finally:
-        stop_request.restore()
+        if isinstance(stop_request, StopRequest):
+            stop_request.restore()
 
 
 def default_recover_output(raw_path) -> Path:

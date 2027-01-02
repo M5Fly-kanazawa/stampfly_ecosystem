@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from ..utils import console, editor
+from ..utils import console, editor, platform
 from ..utils.paths import paths
 from . import agents, experiment as xp, workspace
 from .engine import NOISE, Engine
@@ -161,6 +161,13 @@ class Handler(BaseHTTPRequestHandler):
             started = engine.start_flash(str(body.get("port", "")), str(body.get("serial", "")))
         elif path == "/api/link":
             started = engine.start_link(str(body.get("address", "")))
+        elif path == "/api/record":
+            seconds = body.get("seconds", 0)
+            started = engine.start_record(str(body.get("address", "")), float(seconds) if isinstance(seconds, (int, float)) else -1, str(body.get("memo", "")))
+        elif path == "/api/memo":
+            engine.set_memo(str(body.get("id", "")), str(body.get("memo", "")))
+        elif path == "/api/folder":
+            threading.Thread(target=platform.open_file_manager, args=(engine.folder_of(str(body.get("id", ""))),), daemon=True).start()
         elif path == "/api/cancel":
             engine.cancel()
         elif path == "/api/adopt":
@@ -201,6 +208,8 @@ def serve(port: int, open_browser: bool, agent: str = "") -> int:
         console.error(f"Port {port} is not available ({e}). Try `sf dashboard --port <other>`")
         return 1
 
+    engine.recover_recordings()
+
     def watch():
         while True:
             time.sleep(1.5)
@@ -223,5 +232,8 @@ def serve(port: int, open_browser: bool, agent: str = "") -> int:
         console.info("Stopped")
     finally:
         engine.cancel(at_once=True)
+        end = time.time() + 30
+        while engine.job == "record" and time.time() < end:     # let it save the flight / 飛行を保存させる
+            time.sleep(0.1)
         httpd.server_close()
     return 0

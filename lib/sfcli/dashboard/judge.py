@@ -83,15 +83,93 @@ def judge(bundle: Path, exp: dict, starts: List[float]) -> dict:
         checks.append({**c, "key": "criterion", "value": value, "unit": SIGNALS[c["signal"]],
                        "ok": value is not None and c["min"] <= value <= c["max"]})
 
-    curves = {}
+    curves = _curves(used, estimate)
+    return {"ok": all(c["ok"] for c in checks), "checks": checks, "curves": curves,
+            "source": "truth" if used is not estimate else "estimate", "text": _text_log(streams)}
+
+
+def _curves(used: Dict[str, tuple], estimate: Dict[str, tuple]) -> dict:
+    import numpy as np
+    curves: dict = {}
     for name, source in (("used", used), ("estimate", estimate)):
         for signal, (t, v) in source.items():
             k = max(1, len(t) // CURVE_POINTS)
             curves.setdefault(signal, {})[name] = {
                 "t": [round(float(a), 3) for a in t[::k]],
                 "v": [round(float(b), 4) if np.isfinite(b) else None for b in v[::k]]}
-    return {"ok": all(c["ok"] for c in checks), "checks": checks, "curves": curves,
-            "source": "truth" if used is not estimate else "estimate", "text": _text_log(streams)}
+    return curves
+
+
+AIRBORNE = (4, 5, 6, 7)         # TAKEOFF, FLYING, LANDING, FLIP of flight_state.hpp
+LOW_BATTERY_V = 3.4             # LOW_BATTERY_THRESHOLD_V of power_monitor.hpp
+
+
+def describe(bundle: Path) -> dict:
+    """What a recording of the real vehicle holds: curves and the main values. There
+    is no verdict, because nobody said what the flight should have been.
+    実機の記録に入っているもの: 波形と主な値。どう飛ぶべきだったかは決めていないので、合否はない。"""
+    import numpy as np
+    import sflog
+
+    log = sflog.load(bundle)
+    streams = log.streams
+    _unwrap(streams)
+    signals = _signals(streams.get("posvel"), streams.get("attitude"))
+    if not signals:
+        return {"ok": False, "checks": [], "curves": {}, "source": "estimate", "text": _text_log(streams), "starts": [0.0], "flew": False}
+    start, end = float(min(t[0] for t, _ in signals.values())), float(max(t[-1] for t, _ in signals.values()))
+    states = streams.get("flight_phase")
+    if states is None or not len(states):
+        states = streams.get("status")
+    took_off, landed = None, None
+    if states is not None and len(states):
+        up = states["timestamp_us"].to_numpy()[np.isin(states["flight_state"].to_numpy(), AIRBORNE)] * 1e-6
+        if len(up):
+            took_off, landed = float(up[0]), float(up[-1])
+    flew = took_off is not None
+    window = (took_off, landed) if flew else (start, end)
+
+    def top(signal: str) -> Optional[float]:
+        t, v = signals.get(signal, (np.array([]), np.array([])))
+        v = v[(t >= window[0]) & (t <= window[1])]
+        return float(np.nanmax(v)) if len(v) and np.isfinite(v).any() else None
+    checks = [_check("finite", all(np.isfinite(v).all() for _, v in signals.values())), _check("f_time" if flew else "f_length", True, window[1] - window[0] if window[1] >= window[0] else None, "s")]
+    checks += [_check("f_" + s, True, top(s), u) for s, u in (("height", "m"), ("drift", "m"), ("tilt", "deg"), ("speed", "m/s")) if flew or s == "tilt"]
+    status = streams.get("status")
+    if status is not None and len(status):
+        v = status["voltage"].to_numpy()
+        checks.append(_check("f_battery", np.nanmin(v) >= LOW_BATTERY_V, float(np.nanmin(v)), "V"))
+    checks.append(_check("f_lost", True, _lost(streams.get("posvel")), "%"))
+    return {"ok": checks[0]["ok"], "checks": checks, "curves": _curves(signals, {}), "source": "estimate", "text": _text_log(streams),
+            "starts": [took_off if flew else start], "flew": flew,
+            "in_air_at_start": flew and took_off - start < 0.2}
+
+
+def _unwrap(streams) -> None:
+    """The vehicle's clock counts microseconds in 32 bits and starts again after 71.6 minutes
+    機体の時計は 32 ビットのマイクロ秒で、71.6 分で 0 に戻る"""
+    import numpy as np
+    first = next((int(streams[s]["timestamp_us"].iloc[0]) for s in ("posvel", "attitude") if s in streams and len(streams[s])), None)
+    for name, rows in streams.items():
+        if first is None or "timestamp_us" not in rows:
+            continue
+        t = rows["timestamp_us"].to_numpy().astype(np.int64)
+        again = t < first - 2 ** 31
+        if again.any():
+            rows = rows.assign(timestamp_us=np.where(again, t + 2 ** 32, t))
+            streams[name] = rows.sort_values("timestamp_us", kind="stable").reset_index(drop=True)
+
+
+def _lost(posvel) -> Optional[float]:
+    """Share of packets that never came, from their 16-bit numbers. One that came late is not lost.
+    届かなかったパケットの割合。16 ビットの番号から求める。遅れて届いたものは数えない。"""
+    import numpy as np
+    if posvel is None or "seq" not in posvel or not len(posvel):
+        return None
+    n = posvel["seq"].to_numpy().astype(np.int64) // 8
+    step = (np.diff(n) + 2 ** 15) % 2 ** 16 - 2 ** 15
+    n = np.unique(np.concatenate([[0], np.cumsum(step)]))
+    return 100 * (1 - len(n) / float(n[-1] - n[0] + 1))
 
 
 def _text_log(streams) -> List[str]:

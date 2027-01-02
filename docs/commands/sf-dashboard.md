@@ -6,7 +6,7 @@
 
 ## 1. 概要
 
-機体のコードを変えてから合否を見るまでを、ブラウザの 1 つの画面で行います。確かめるのに機体は要りません。実機と同じファームウェアを PC の中で飛ばす SILS（[説明](../../simulator/sils/README.md)）を使います。合格したコードは、同じ画面から機体に書き込めます。
+機体のコードを変えてから合否を見るまでを、ブラウザの 1 つの画面で行います。確かめるのに機体は要りません。実機と同じファームウェアを PC の中で飛ばす SILS（[説明](../../simulator/sils/README.md)）を使います。合格したコードは、同じ画面から機体に書き込み、実機の飛行も記録できます。
 
 ![ダッシュボード。一番上に合否と次にすること、その下に飛行のグラフと条件ごとの値、右にAIに頼む欄](../assets/dashboard.png)
 
@@ -83,6 +83,19 @@ sf dashboard check <実験> [--target vehicle] [--noise n1]
 
 機体がデータを送る相手は 1 つだけです。ほかの PC で `sf log wifi` が飛行を記録している間に押すと、その記録が止まります。同じ PC で記録中のときは、確かめずに知らせます。
 
+### 実機の飛行を記録する
+
+PC を機体の Wi-Fi につなぎ、右上の **飛行を記録** を押します。操縦は、いつもどおり送信機で行います。画面は受け取るだけで、機体を動かしません。
+
+- **飛行を待って記録する:** 一度押せば、飛ぶたびに、離陸の 5 秒以上前から着陸の 3 秒後までを 1 つのファイルに保存し、次の離陸を待ちます。離陸と判定されなくても、モータが 3 秒より長く回れば保存します。終わりは **記録を終える** です。着陸の後は、画面が「離陸を待っています」に戻ってから飛ばしてください。保存の間に離陸すると、その飛行の初めが欠けます。
+- **今から記録する:** 置いたままの機体などを、決めた秒数だけ記録します。
+
+保存すると、グラフ、飛行時間、最大の高さや傾き、電池の最低電圧、届かなかったパケットの割合が出ます。**比べる** で、前の記録や SILS の結果と、離陸の瞬間をそろえて重ねられます。メモは後から直せます。値はどれも機体の推定値で、外から測ったものではありません。飛行時間は機体の判定です。ACRO と STABILIZE では、床に下りてもモータを止める（DISARM）までを飛行とみなすので、止めるまでが 1 つの記録になります。
+
+途中でデータが途切れたときは、そこまでを保存して、機体を呼び直します。PC やダッシュボードが落ちたときの記録は、次に `sf dashboard` を開いたときに復元します。
+
+機体がデータを送る相手は 1 つだけなので、ほかの PC の `sf log wifi` とは同時に使えません。
+
 ### AI に頼む
 
 AI エージェントがこの PC に入っていてサインインしてあれば、右の欄から質問や変更を頼めます。不合格のときは、一番上のボタンで原因の調査と直しを頼めます。返事も同じ欄に出て、続けてやり取りできます。各サービスの利用枠を使います。
@@ -109,7 +122,7 @@ SILS での合格は、その実験の条件を満たしたという意味だけ
 
 ## 4. 記録
 
-実行ごとに `logs/dashboard/<日時>_<実験>/` ができ、フライトログ一式（`.sflog.zip`）と結果（`result.json`）が入ります。フライトログは `sf log info` などでも読めます。画面に出るのは新しい 50 回分です。古い記録は自動では消えないので、要らなくなったらフォルダごと消してください。
+実行ごとに `logs/dashboard/<日時>_<実験>/` ができ、フライトログ一式（`.sflog.zip`）と結果（`result.json`）が入ります。実機の記録は `<日時>_real/` です。フライトログは `sf log info` などでも読めます。画面に出るのは新しい 200 回分です。古い記録は自動では消えないので、要らなくなったらフォルダごと消してください。
 
 ## 5. 注意
 
@@ -126,7 +139,7 @@ SILS での合格は、その実験の条件を満たしたという意味だけ
 
 ## 1. Overview
 
-Go from a change in the vehicle code to a verdict on one page in the browser. Checking needs no vehicle: it is done on the SILS ([description](../../simulator/sils/README.md)), which flies the real firmware inside the PC. Code that passed can be flashed to the vehicle from the same page.
+Go from a change in the vehicle code to a verdict on one page in the browser. Checking needs no vehicle: it is done on the SILS ([description](../../simulator/sils/README.md)), which flies the real firmware inside the PC. Code that passed can be flashed to the vehicle from the same page, which also records real flights.
 
 From top to bottom, the page shows:
 
@@ -201,6 +214,19 @@ Open **Vehicle** to see the devices on USB.
 
 The vehicle sends its data to one receiver only. Pressing the button while `sf log wifi` on another PC records a flight ends that recording. While this PC is recording, the page says so instead of checking.
 
+### Recording flights of the real vehicle
+
+Connect the PC to the Wi-Fi of the vehicle and press **Record a flight** at the top right. Fly with the controller as usual. The page only receives; it does not move the vehicle.
+
+- **Wait for flights and record them:** press it once. Each flight becomes one file, from at least 5 seconds before the takeoff to 3 seconds after the landing, and the next takeoff is awaited. It is also saved when the motors run for more than 3 seconds without a takeoff being detected. **End recording** ends it. After a landing, take off again only when the page says “Waiting for the takeoff”; if you take off while it is saving, the beginning of that flight is missing.
+- **Record from now:** records a fixed number of seconds, for example of a vehicle that stays put.
+
+After saving you see the charts, the time in the air, the greatest height and tilt, the lowest battery voltage and the share of packets that did not arrive. **Compare with** lays an earlier recording or a SILS result over it, aligned at the takeoff. The note can be changed later. All values are estimates of the vehicle, not measured from outside. The time in the air is what the vehicle judged: in ACRO and STABILIZE it counts as flying until you stop the motors (DISARM), even on the floor, so one recording lasts until then.
+
+If the data stops, what arrived so far is saved and the vehicle is called again. A recording cut off because the PC or the dashboard went down is recovered the next time you open `sf dashboard`.
+
+The vehicle sends its data to one receiver only, so this cannot be used together with `sf log wifi` on another PC.
+
 ### Asking the AI
 
 With an AI agent installed and signed in on this PC, you can ask it questions or for changes on the right side. After a failure, the button at the top asks it to find the cause and fix it. The answers appear in the same place, and you can go on talking. This uses your plan of that service.
@@ -227,7 +253,7 @@ Passing on the SILS only means that the criteria of that experiment were met. Re
 
 ## 4. Records
 
-Each run makes `logs/dashboard/<time>_<experiment>/` with the flight-log bundle (`.sflog.zip`) and the result (`result.json`). `sf log info` and the other log commands can read the bundle. The page lists the latest 50 runs. Old records are not deleted automatically; delete their folders when you no longer need them.
+Each run makes `logs/dashboard/<time>_<experiment>/` with the flight-log bundle (`.sflog.zip`) and the result (`result.json`). `sf log info` and the other log commands can read the bundle. Recordings of the real vehicle are in `<time>_real/`. The page lists the latest 200. Old records are not deleted automatically; delete their folders when you no longer need them.
 
 ## 5. Notes
 

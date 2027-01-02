@@ -105,7 +105,7 @@ sf flash vehicle -m    # 書き込み後にモニタを開く
 | `sf cal gyro/accel/mag` | 各種キャリブレーション |
 | `sf test [vehicle]` | PC 上の単体試験（GoogleTest。`firmware/vehicle/tests/`、cmake が要る）。ビルドして ctest で全部実行する。`--list` で一覧、`--filter <正規表現>` で絞り込み、`-j N` で並列数。**ファームの変更後はコミット前に実行する**（CI の unit-tests ジョブと同じ手順）|
 | `sf sils regression` | SILS の再確認試験（変更で既存の動作が壊れていないかを自動で確かめる試験）。**既定は最重要の 30 本**（`simulator/sils/scenarios/CORE.txt`）。**全本数は `--all`（main に取り込む前だけ。CI は `--all`）**。`--list` で一覧、`--match <接頭辞>` で変更に関係する分だけ |
-| `sf dashboard [check <実験>]` | 開発を 1 つの画面で行う（コードの変更、ビルド、SILS で実験、合否、機体への書き込み、AI エージェントへの質問と変更の依頼）。`check` は同じ確認を端末で 1 回。実験は `analysis/experiments/*.json` |
+| `sf dashboard [check <実験>]` | 開発を 1 つの画面で行う（コードの変更、ビルド、SILS で実験、合否、機体への書き込み、実機の飛行の記録、AI エージェントへの質問と変更の依頼）。`check` は同じ確認を端末で 1 回。実験は `analysis/experiments/*.json` |
 | `sf sim list/run` | シミュレータ操作 |
 | `sf slam rooms/run/view/evaluate/export` | 前方・下面 ToF による SLAM のシミュレーション（SILS の中を実機と同じファームが飛ぶ）と 3D ダッシュボード。`rooms` は部屋の一覧（10 種類）、`run --room <名前>` は実行中の表示、`view` は再生（部屋を選べる）、`evaluate --all-rooms --seeds N` は部屋と乱数を変えた評価（要 `sf sils build --target vehicle`）|
 | `sf blocks` | ブロックプログラミングWeb UI（Blockly、--demo でデモモード）|

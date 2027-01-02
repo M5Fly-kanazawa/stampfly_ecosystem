@@ -17,6 +17,7 @@
 <header>
   <h1 data-t="title"></h1>
   <nav id="experiments" data-tl="experiment"></nav>
+  <button id="recordTop" data-t="record"></button>
   <button id="openSetup"></button>
   <select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
 </header>
@@ -35,6 +36,7 @@
         <div id="chart"></div>
         <table id="checks"></table>
         <p id="runInfo" class="hint"></p>
+        <div id="realTools" class="row" hidden><input id="memo" maxlength="200" data-tl="memo"><button id="folder" data-t="folder"></button></div>
       </div>
     </section>
     <details id="d-vehicle"><summary></summary>
@@ -59,6 +61,14 @@
     <form id="ask"><textarea id="askText" rows="3" maxlength="4000" data-tl="ai"></textarea><button id="send" data-t="send"></button></form>
   </section>
 </main>
+<dialog id="recorder">
+  <div class="head"><h2 data-t="record"></h2><button id="closeRecorder" class="quiet" data-t="close"></button></div>
+  <p data-t="recordHow"></p>
+  <div class="fields"><label class="wide"><span data-t="memo"></span><input id="newMemo" maxlength="200"></label>
+    <label><span data-t="address"></span><input id="recordAddress" size="14" maxlength="15" spellcheck="false" placeholder="192.168.10.1"></label></div>
+  <p id="recorderMessage" role="status" hidden></p>
+  <div class="foot"><label><span data-t="still"></span><span class="inline"><input id="seconds" type="number" min="1" max="600" value="30"> <span data-t="u_s"></span> <button id="recordNow" data-t="recordNow"></button></span></label><span class="grow"></span><button id="recordFlights" class="primary" data-t="recordFlights"></button></div>
+</dialog>
 <dialog id="setup">
   <div class="head"><h2 data-t="setup"></h2><button id="closeSetup" class="quiet" data-t="close"></button></div>
   <div class="fields"><label><span data-t="target"></span><select id="target"></select></label>

@@ -22,7 +22,7 @@ section, main details { background: var(--panel); border: 1px solid var(--line);
 header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 20px 0; }
 #experiments { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; } #experiments button { border-radius: 99px; padding: 3px 14px; }
 #experiments button[aria-pressed=true] { border-color: var(--ink); font-weight: 700; } .ng { color: var(--ng); }
-#message, #setupMessage { margin: 10px 20px 0; padding: 8px 14px; border-radius: 8px; background: var(--panel); border: 1px solid var(--ink2); } #setupMessage { margin: 10px 0 0; }
+#message, #setupMessage, #recorderMessage { margin: 10px 20px 0; padding: 8px 14px; border-radius: 8px; background: var(--panel); border: 1px solid var(--ink2); } #setupMessage, #recorderMessage { margin: 10px 0 0; }
 
 #now { display: flex; align-items: center; gap: 24px; margin: 10px 20px 0; padding: 16px 22px; min-height: 126px; }
 #now.ng { background: var(--ng-bg); border-color: var(--ng); color: inherit; } #now.ng #nowTitle { color: var(--ng); }
@@ -38,7 +38,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 12px; pa
 table { border-collapse: collapse; width: 100%; } td { padding: 4px 8px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; } td:not(:first-child) { width: 1%; } td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.ng td:not(.old) { color: var(--ng); font-weight: 700; } td { padding-left: 14px; } tr[data-signal] { cursor: pointer; } tr[data-signal]:hover { background: var(--hover); } td svg { display: block; } td button { border: 0; padding: 0; background: none; text-align: left; }
 .bar { fill: var(--line); } .good { fill: var(--band); } .mark { fill: var(--ink); } tr.ng .mark { fill: var(--ng); }
-#runInfo { margin-top: 8px; }
+#runInfo { margin-top: 8px; overflow-wrap: anywhere; } #realTools { margin-top: 8px; } #memo { flex: 1; min-width: 200px; } dialog .foot label .inline, dialog .inline span { display: inline; }
 main details { margin-top: 8px; padding: 0 16px; } main summary { padding: 7px 0; cursor: pointer; font-size: 14px; } main summary small { color: var(--ink2); margin-left: 10px; font-size: 13px; } main details[open] { padding-bottom: 12px; }
 #history { max-height: 260px; overflow: auto; } #history button { display: flex; gap: 12px; width: 100%; text-align: left; border-color: transparent; font-size: 13px; } #history button[aria-current=true] { border-color: var(--ink2); } #history code { margin-left: auto; color: var(--ink2); }
 pre { margin: 0; font: 12px/1.5 ui-monospace, Consolas, Menlo, "IPAGothic", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

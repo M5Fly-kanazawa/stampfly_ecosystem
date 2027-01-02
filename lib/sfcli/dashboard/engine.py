@@ -23,12 +23,12 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 from . import experiment as xp
-from . import agents, assistant, vehicle, workspace
+from . import agents, assistant, record, vehicle, workspace
 from .judge import judge
 
 NOISE = ("off", "n0", "n1", "n2")
 LOG_LINES = 1500
-RUNS_KEPT = 50
+RUNS_KEPT = 200
 
 
 # A group of its own, so that everything a child started can be stopped with it
@@ -261,6 +261,7 @@ class Engine:
         self.signed_out: List[str] = []
         self.vehicles = vehicle.Vehicles(runs / "devices.json")
         self.link: Optional[dict] = None
+        self.recording: Optional[dict] = None
         self.new_chat()
         self.target = "vehicle"
         self.code = {"fingerprint": "", "files": [], "diff": "", "head": ""}
@@ -292,7 +293,7 @@ class Engine:
         with self._cond:
             start = max(log_from, self._log_start)
             return {"version": self._version, "job": self.job, "stages": dict(self.stages), "message": self.message,
-                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "chat": self.chat, "devices": self.vehicles.devices, "link": self.link, "history": self.history,
+                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "chat": self.chat, "devices": self.vehicles.devices, "link": self.link, "recording": self.recording, "history": self.history,
                     "agents": [{"id": a.id, "label": a.label, "files_only": a.files_only, "signed_out": a.id in self.signed_out} for a in self.agents],
                     "log": {"from": start, "lines": self._log[start - self._log_start:]}}
 
@@ -348,7 +349,8 @@ class Engine:
         # key は計算し直す。古い記録の key は、1.0 と 1 を別の数として作ってある
         return {"id": run_id, "ok": r["ok"], "time": r["time"], "name": r["experiment"]["name"], "code": r["code"],
                 "key": workspace.experiment_key(r["experiment"], r["noise"]), "noise": r["noise"], "target": r["target"],
-                "failed_at": r["failed_at"], "fix": r.get("fix", False), "adopted": r.get("adopted", False)}
+                "failed_at": r["failed_at"], "fix": r.get("fix", False), "adopted": r.get("adopted", False),
+                "real": r.get("real", False), "memo": r.get("memo", "")}
 
     def run_result(self, run_id: str) -> Optional[dict]:
         if run_id not in {h["id"] for h in self.history}:
@@ -463,16 +465,66 @@ class Engine:
             self.message = _say("機体に書き込みました。機体は再起動しています", "The vehicle is flashed and is restarting")
         return self._start("flash", work)
 
-    def start_link(self, address: str) -> bool:
+    @staticmethod
+    def _address(text: str) -> str:
         try:
-            address = str(ipaddress.IPv4Address(address.strip() or vehicle.AP_ADDRESS))
+            return str(ipaddress.IPv4Address(text.strip() or vehicle.AP_ADDRESS))
         except ValueError:
             raise xp.ExperimentError("IP アドレスの形が正しくありません（例 192.168.10.1）", "Not an IP address (for example 192.168.10.1)")
+
+    def start_link(self, address: str) -> bool:
+        address = self._address(address)
 
         def work(runner: Runner) -> None:
             self.stages = {}
             self.link = vehicle.listen(address, runner)
         return self._start("link", work)
+
+    # --- recording / 記録 ---
+
+    def set_recording(self, **now) -> None:
+        self.recording = {**(self.recording or {}), **now}
+        self._changed()
+
+    def start_record(self, address: str, seconds: float, memo: str) -> bool:
+        """seconds 0: one file for each flight, until stopped / 0 なら、止められるまで飛行ごとに 1 つ"""
+        address = self._address(address)
+        if not (seconds == 0 or 1 <= seconds <= 600):
+            raise xp.ExperimentError("長さは 1〜600 秒にしてください", "The length must be 1 to 600 seconds")
+
+        def work(runner: Runner) -> None:
+            self.stages, self.recording = {}, {"state": "calling", "saved": 0, "height": None, "voltage": None, "seconds": seconds}
+            try:
+                n = record.record(self, address, seconds, memo.strip()[:200], runner)
+            finally:
+                self.recording = None
+            self.message = _say(f"{n}つの記録を保存しました", f"{n} recording(s) saved") if n else _say("飛行がなかったので、保存した記録はありません", "There was no flight, so nothing was saved")
+        return self._start("record", work)
+
+    def recover_recordings(self) -> bool:
+        """Once at the start / 起動のときに 1 回"""
+        if not record.left_over(self.runs_dir) and not record.unlisted(self.runs_dir):
+            return False
+
+        def work(runner: Runner) -> None:
+            n = record.recover(self, runner)
+            self.message = _say(f"前に途中で終わった記録を{n}つ復元しました", f"Recovered {n} recording(s) that had been cut off")
+        return self._start("recover", work)
+
+    def set_memo(self, run_id: str, memo: str) -> None:
+        r = self.run_result(run_id)
+        if r is None or not r.get("real"):
+            raise xp.ExperimentError("記録がありません", "No such recording")
+        memo = memo.strip()[:200]
+        (self.runs_dir / run_id / "result.json").write_text(json.dumps({**r, "memo": memo}, ensure_ascii=False), encoding="utf-8")
+        with self._cond:
+            self.history = [{**h, "memo": memo} if h["id"] == run_id else h for h in self.history]
+        self._changed()
+
+    def folder_of(self, run_id: str) -> Path:
+        if run_id not in {h["id"] for h in self.history} or not (self.runs_dir / run_id).is_dir():
+            raise xp.ExperimentError("記録がありません", "No such recording")
+        return self.runs_dir / run_id
 
     # --- the AI / AI ---
 
