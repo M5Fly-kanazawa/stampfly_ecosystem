@@ -8,7 +8,7 @@ Opens serial monitor to connected device.
 import argparse
 import subprocess
 from pathlib import Path
-from ..utils import console, paths, platform, espidf
+from ..utils import console, paths, platform, espidf, serial_port
 
 COMMAND_NAME = "monitor"
 COMMAND_HELP = "Open serial monitor"
@@ -58,17 +58,9 @@ def run(args: argparse.Namespace) -> int:
         return 1
 
     # Detect or use specified port
-    port = args.port
+    port = serial_port.resolve_port(args.port, "monitor")
     if not port:
-        port = platform.default_serial_port()
-        if not port:
-            console.error("No serial port detected. Please specify with -p/--port")
-            available = platform.serial_ports()
-            if available:
-                console.print("Available ports:")
-                for p in available:
-                    console.print(f"  {p}")
-            return 1
+        return 1
 
     console.info(f"Opening monitor for {args.target}...")
     console.print(f"  Port: {port}")

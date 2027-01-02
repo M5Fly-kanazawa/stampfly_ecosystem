@@ -30,7 +30,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..utils import console, editor, espidf, paths, platform
+from ..utils import console, editor, espidf, paths, platform, serial_port
 
 COMMAND_NAME = "app"
 COMMAND_HELP = "Manage your own drone-firmware projects"
@@ -713,18 +713,9 @@ def _flash_embedded_app(name: str, port: Optional[str], baud: int, monitor: bool
         console.error("ESP-IDF not found. Please install ESP-IDF first.")
         return 1
 
-    resolved_port = port
+    resolved_port = serial_port.resolve_port(port, f"flash {name}")
     if not resolved_port:
-        resolved_port = platform.default_serial_port()
-        if not resolved_port:
-            console.error("No serial port detected. Please specify with -p/--port")
-            available = platform.serial_ports()
-            if available:
-                console.print("Available ports:")
-                for p in available:
-                    console.print(f"  {p}")
-            return 1
-        console.info(f"Auto-detected port: {resolved_port}")
+        return 1
 
     env = espidf.prepare_idf_env(idf_path)
     env_error = espidf.verify_idf_env(env)

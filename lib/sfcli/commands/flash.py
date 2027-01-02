@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 from ..utils import console, paths, platform, espidf, flasher_install
+from ..utils import serial_port
 
 COMMAND_NAME = "flash"
 COMMAND_HELP = "Flash firmware to device"
@@ -101,18 +102,9 @@ def _flash_legacy(args: argparse.Namespace) -> int:
 
     # Detect or use specified port
     # シリアルポートの検出または指定ポートの使用
-    port = args.port
+    port = serial_port.resolve_port(args.port, f"flash {args.target}")
     if not port:
-        port = platform.default_serial_port()
-        if not port:
-            console.error("No serial port detected. Please specify with -p/--port")
-            available = platform.serial_ports()
-            if available:
-                console.print("Available ports:")
-                for p in available:
-                    console.print(f"  {p}")
-            return 1
-        console.info(f"Auto-detected port: {port}")
+        return 1
 
     # Check ESP-IDF for esptool
     idf_path = platform.esp_idf_path()
@@ -302,18 +294,9 @@ def run(args: argparse.Namespace) -> int:
         return 1
 
     # Detect or use specified port
-    port = args.port
+    port = serial_port.resolve_port(args.port, f"flash {args.target}")
     if not port:
-        port = platform.default_serial_port()
-        if not port:
-            console.error("No serial port detected. Please specify with -p/--port")
-            available = platform.serial_ports()
-            if available:
-                console.print("Available ports:")
-                for p in available:
-                    console.print(f"  {p}")
-            return 1
-        console.info(f"Auto-detected port: {port}")
+        return 1
 
     # Build if requested
     if args.build:

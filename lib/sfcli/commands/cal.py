@@ -15,15 +15,13 @@ Subcommands:
 """
 
 import argparse
-import glob
 import sys
 import time
 from pathlib import Path
-from typing import Optional
 
 import sflog
 
-from ..utils import console, paths
+from ..utils import console, paths, serial_port
 
 COMMAND_NAME = "cal"
 COMMAND_HELP = "Sensor calibration"
@@ -194,9 +192,8 @@ def run_list(args: argparse.Namespace) -> int:
 
 def run_gyro(args: argparse.Namespace) -> int:
     """Run gyroscope calibration"""
-    port = args.port or _find_serial_port()
+    port = serial_port.resolve_port(args.port, "calibrate")
     if not port:
-        console.error("No serial port found. Please specify with --port")
         return 1
 
     console.info("Gyroscope Bias Calibration")
@@ -210,9 +207,8 @@ def run_gyro(args: argparse.Namespace) -> int:
 
 def run_accel(args: argparse.Namespace) -> int:
     """Run accelerometer calibration"""
-    port = args.port or _find_serial_port()
+    port = serial_port.resolve_port(args.port, "calibrate")
     if not port:
-        console.error("No serial port found. Please specify with --port")
         return 1
 
     console.info("Accelerometer Calibration")
@@ -226,9 +222,8 @@ def run_accel(args: argparse.Namespace) -> int:
 
 def run_mag(args: argparse.Namespace) -> int:
     """Run magnetometer calibration"""
-    port = args.port or _find_serial_port()
+    port = serial_port.resolve_port(args.port, "calibrate")
     if not port:
-        console.error("No serial port found. Please specify with --port")
         return 1
 
     action = args.action
@@ -251,9 +246,8 @@ def run_mag(args: argparse.Namespace) -> int:
 
 def run_level(args: argparse.Namespace) -> int:
     """Run level calibration"""
-    port = args.port or _find_serial_port()
+    port = serial_port.resolve_port(args.port, "calibrate")
     if not port:
-        console.error("No serial port found. Please specify with --port")
         return 1
 
     console.info("Level Calibration (Attitude Reference)")
@@ -270,9 +264,8 @@ def run_level(args: argparse.Namespace) -> int:
 
 def run_status(args: argparse.Namespace) -> int:
     """Show calibration status"""
-    port = args.port or _find_serial_port()
+    port = serial_port.resolve_port(args.port, "calibrate")
     if not port:
-        console.error("No serial port found. Please specify with --port")
         return 1
 
     console.info("Calibration Status")
@@ -338,23 +331,6 @@ def run_plot(args: argparse.Namespace) -> int:
 
 
 # --- Helper functions ---
-
-def _find_serial_port() -> Optional[str]:
-    """Find StampFly serial port"""
-    patterns = [
-        "/dev/tty.usbmodem*",
-        "/dev/tty.usbserial*",
-        "/dev/ttyUSB*",
-        "/dev/ttyACM*",
-    ]
-
-    for pattern in patterns:
-        ports = glob.glob(pattern)
-        if ports:
-            return ports[0]
-
-    return None
-
 
 def _send_calibration_command(port: str, command: str) -> int:
     """Send command to device via serial and show response"""

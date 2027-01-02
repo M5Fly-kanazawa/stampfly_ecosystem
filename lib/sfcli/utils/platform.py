@@ -6,6 +6,7 @@ Cross-platform support utilities.
 """
 
 import os
+import re
 import sys
 import shutil
 import subprocess
@@ -193,14 +194,10 @@ class Platform:
             for pattern in patterns:
                 ports.extend(glob.glob(pattern))
 
-        return sorted(ports)
-
-    def default_serial_port(self) -> Optional[str]:
-        """Get default serial port"""
-        ports = self.serial_ports()
-        if ports:
-            return ports[0]
-        return None
+        # Numeric order, so COM3 comes before COM10
+        # 番号順に並べる（COM3 を COM10 より先に）
+        return sorted(ports, key=lambda p: [
+            int(s) if s.isdigit() else s for s in re.split(r"(\d+)", p)])
 
     def open_file_manager(self, path: Path) -> None:
         """Open file manager at path"""
