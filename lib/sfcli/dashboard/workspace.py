@@ -8,17 +8,19 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".txt", ".cmake", ".xml", ".yaml", ".scn"}
+SHARED_DIR = "firmware/common"     # the protocol headers the vehicle is built with / 機体のビルドに使う通信の定義
 VEHICLE_DIRS = ("firmware/vehicle/main", "firmware/vehicle/tasks", "firmware/vehicle/components")
 # A fix may touch C and C++ only: build scripts can run any command on the PC
 # 直しで変えてよいのは C と C++ だけ。ビルドの定義は PC で任意のコマンドを動かせる
 FIX_SUFFIXES = (".c", ".cc", ".cpp", ".h", ".hpp")
 SIM_DIRS = ("simulator/sils",)
-SIM_SKIP = {"build", "viz", "gui", "tests", "scenarios", "docs", "__pycache__"}
+SIM_SKIP = {"build", "build-mingw", "_deps", "viz", "gui", "tests", "scenarios", "docs", "__pycache__"}
 DIFF_MAX_CHARS = 200_000
 
 
@@ -40,7 +42,7 @@ def fixable_dirs(target: str) -> Tuple[str, ...]:
 
 
 def _source_files(root: Path, target: str):
-    dirs = list(VEHICLE_DIRS) + list(SIM_DIRS) + ([f"firmware/{target}"] if target != "vehicle" else [])
+    dirs = list(VEHICLE_DIRS) + [SHARED_DIR] + list(SIM_DIRS) + ([f"firmware/{target}"] if target != "vehicle" else [])
     for d in dirs:
         for here, folders, files in os.walk(root / d):
             # Build output holds tens of thousands of files: do not even enter it
@@ -53,9 +55,14 @@ def _source_files(root: Path, target: str):
 
 
 def stamp(root: Path, target: str) -> int:
-    """Cheap value that changes when a source file does (times and sizes only)
-    ソースが変わると変わる軽い値（更新時刻と大きさだけを見る）"""
-    return hash(tuple((str(p), s.st_mtime_ns, s.st_size) for p in _source_files(root, target) for s in [p.stat()]))
+    """Cheap value that changes when a source file or the commit does (times and
+    sizes only)
+    ソースかコミットが変わると変わる軽い値（更新時刻と大きさだけを見る）"""
+    try:
+        head = git(root, "rev-parse", "HEAD")
+    except (GitError, OSError):
+        head = b""
+    return hash((head,) + tuple((str(p), s.st_mtime_ns, s.st_size) for p in _source_files(root, target) for s in [p.stat()]))
 
 
 def fingerprint(root: Path, target: str) -> str:
@@ -89,8 +96,13 @@ def git(root: Path, *args: str, data: Optional[bytes] = None, env: Optional[dict
     return r.stdout
 
 
+# The user's git settings (colour, no a/ b/ prefix, external tools) must not change a patch
+# 利用者の git の設定（色、a/ b/ の有無、外部ツール）で差分の形が変わらないようにする
+_DIFF = ("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/")
+
+
 def _paths(target: str) -> List[str]:
-    return ["firmware/vehicle", "simulator/sils"] + ([f"firmware/{target}"] if target != "vehicle" else [])
+    return ["firmware/vehicle", SHARED_DIR, "simulator/sils"] + ([f"firmware/{target}"] if target != "vehicle" else [])
 
 
 def _untracked(root: Path, paths: List[str]) -> List[str]:
@@ -102,7 +114,7 @@ def changes(root: Path, target: str) -> dict:
     試験するソースの、コミットしていない変更"""
     try:
         existing = [p for p in _paths(target) if (root / p).exists()]
-        diff = git(root, "diff", "HEAD", "--", *existing).decode("utf-8", "replace")
+        diff = git(root, *_DIFF, "HEAD", "--", *existing).decode("utf-8", "replace")
         files = []
         for line in git(root, "diff", "HEAD", "--numstat", "-z", "--no-renames", "--", *existing).decode("utf-8", "replace").split("\0"):
             if line.count("\t") == 2:
@@ -132,7 +144,7 @@ def snapshot(root: Path, target: str) -> str:
 
 def diff_snapshots(root: Path, before: str, after: str) -> str:
     try:
-        return git(root, "diff", before, after).decode("utf-8", "replace")[:DIFF_MAX_CHARS]
+        return git(root, *_DIFF, before, after).decode("utf-8", "replace")[:DIFF_MAX_CHARS]
     except (GitError, OSError):
         return ""       # git has pruned an old tree / 古いツリーは git が片付けることがある
 
@@ -146,6 +158,58 @@ def fix_tree_path(root: Path) -> Path:
     return base / "dashboard-fix"
 
 
+class _Lock:
+    """Held by one process while it uses the fix tree: the clone and all its
+    worktrees share that tree. The OS drops it when the process ends.
+    直し用の作業ツリーを使う間、1 つのプロセスだけが持つ。クローンとその作業ツリーは
+    すべて同じ直し用の作業ツリーを使うため。プロセスが終われば OS が外す。"""
+
+    def __init__(self, path: Path):
+        self._file = open(path, "a+")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                self._file.seek(0)
+                msvcrt.locking(self._file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self._file.close()
+            raise GitError("別のダッシュボードが直しを試しています / another dashboard is working on a fix")
+
+    def release(self) -> None:
+        self._file.close()
+
+
+def _git_path(tree: Path, which: str) -> Path:
+    return Path(git(tree, "rev-parse", "--path-format=absolute", which).decode("utf-8", "replace").strip())
+
+
+def lock_fix_tree(root: Path) -> _Lock:
+    return _Lock(_git_path(root, "--git-common-dir") / "sf-dashboard.lock")
+
+
+_WORKING = "working"
+
+
+def _marker(tree: Path) -> Path:
+    """Kept in git's own folder for this worktree, so it is never part of a fix
+    この作業ツリーの git の管理フォルダに置くので、直しには混ざらない"""
+    return _git_path(tree, "--git-dir") / "sf-dashboard"
+
+
+def _content(tree: Path) -> str:
+    git(tree, "add", "-A")
+    return git(tree, "write-tree").decode().strip()
+
+
+def leave_fix_tree(tree: Path) -> None:
+    """Note how the dashboard left the tree, to notice edits made there by hand
+    ダッシュボードが手を離したときの中身を控える。後で、人が編集したかが分かる"""
+    _marker(tree).write_text(_content(tree), encoding="utf-8")
+
+
 def prepare_fix_tree(root: Path) -> Path:
     """Make the fix tree equal to the sources now on the user's disk, and
     commit that state there (on no branch) so that a fix shows as a diff.
@@ -156,28 +220,39 @@ def prepare_fix_tree(root: Path) -> Path:
     ビルドフォルダは残すので、2 回目からのビルドは数秒で済む。"""
     tree = fix_tree_path(root)
     head = git(root, "rev-parse", "HEAD").decode().strip()
+    if tree.resolve() == root.resolve():
+        raise GitError(f"ここは直し用の作業ツリーです。元のクローンで sf dashboard を動かしてください / this is the fix tree itself: {tree}")
     if tree.exists():
-        # Never reset a folder this function did not make
-        # この関数が作ったものではないフォルダは、決して元に戻さない
+        # Never reset a folder this function did not make, nor one edited by hand since
+        # この関数が作ったものでないフォルダと、その後に人が編集したフォルダは、決して元に戻さない
         ours = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
         theirs = git(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
         top = Path(git(tree, "rev-parse", "--show-toplevel").decode().strip())
         if ours != theirs or top.resolve() != tree.resolve():
             raise GitError(f"{tree} is not a worktree of this repository")
-        if git(tree, "branch", "--show-current").strip():
-            raise GitError(f"{tree} has a branch checked out; it is not the dashboard's")
+        marker = _marker(tree)
+        left = marker.read_text(encoding="utf-8") if marker.exists() else ""
+        if git(tree, "branch", "--show-current").strip() or left not in (_WORKING, _content(tree)):
+            raise GitError(f"{tree} に、ダッシュボードが行ったのではない変更があります。要る分を別の所に移し、"
+                           f"git worktree remove --force で消してからやり直してください / it holds changes the dashboard did not make")
         git(tree, "reset", "-q", "--hard")
         git(tree, "clean", "-fdq")
         git(tree, "checkout", "-q", "--detach", head)
     else:
-        git(root, "worktree", "prune")
-        git(root, "worktree", "add", "-q", "--detach", str(tree), head)
+        # --force: git may still list a tree of this name whose folder was deleted.
+        # No `worktree prune`: it would also forget other trees that are only unplugged.
+        # --force: フォルダだけ消された同名の作業ツリーが、git の一覧に残っていることがある。
+        # `worktree prune` は使わない。外したドライブにあるほかの作業ツリーまで忘れてしまう
+        git(root, "worktree", "add", "-q", "--force", "--detach", str(tree), head)
+    _marker(tree).write_text(_WORKING, encoding="utf-8")
 
     scope = [p for p in ("firmware", "simulator", "lib", "analysis/experiments") if (root / p).exists()]
-    patch = git(root, "diff", "--binary", "HEAD", "--", *scope)
+    patch = git(root, *_DIFF, "--binary", "HEAD", "--", *scope)
     if patch:
         git(tree, "apply", "--whitespace=nowarn", "-", data=patch)
     for name in _untracked(root, scope):
+        if name.endswith("/"):
+            raise GitError(f"中に別の git リポジトリがあるので、写しを作れません / a git repository inside this one: {name}")
         (tree / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / name, tree / name)
     git(tree, "add", "-A")
@@ -192,7 +267,7 @@ def fix_patch(tree: Path, target: str) -> Tuple[bytes, List[str]]:
     git(tree, "add", "-A")
     names = [n for n in git(tree, "diff", "--cached", "--name-only", "--no-renames", "-z").decode("utf-8", "replace").split("\0") if n]
     allowed = tuple(d + "/" for d in fixable_dirs(target))
-    return git(tree, "diff", "--cached", "--binary"), [
+    return git(tree, *_DIFF, "--cached", "--binary"), [
         n for n in names if not (n.startswith(allowed) and n.endswith(FIX_SUFFIXES))]
 
 

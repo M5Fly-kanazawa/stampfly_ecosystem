@@ -126,6 +126,11 @@ def check(root: Path, exp: dict, target: str, noise: str, out: Path, runner: Run
     if runner.run(cmd, root, env, on_line=line) != 0:
         stage("build", "ng")
         return finish("build")
+    if workspace.fingerprint(root, target) != result["code"]:
+        # The verdict would be recorded for code that was not the one flown
+        # 飛ばしたものと違うコードの合否として記録してしまう
+        raise xp.ExperimentError("ビルドの間にコードが変わりました。もう一度確かめてください",
+                                 "The code changed during the build. Check again")
     stage("build", "ok")
 
     stage("fly", "run")
@@ -244,7 +249,10 @@ class Engine:
     def run_result(self, run_id: str) -> Optional[dict]:
         if run_id not in {h["id"] for h in self.history}:
             return None
-        return json.loads((self.runs_dir / run_id / "result.json").read_text(encoding="utf-8"))
+        try:
+            return json.loads((self.runs_dir / run_id / "result.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None         # the user deleted the record / 利用者が記録を消した
 
     def _new_run(self, exp: dict, suffix: str = "") -> Path:
         base = f"{time.strftime('%Y%m%d_%H%M%S')}_{exp['name']}{suffix}"
@@ -329,7 +337,7 @@ class Engine:
         この実験が最後に合格してから何が変わったか（分かる場合）"""
         for h in reversed(self.history):
             if h["ok"] and h["key"] == result["key"] and h["target"] == result["target"]:
-                before = self.run_result(h["id"]).get("tree")
+                before = (self.run_result(h["id"]) or {}).get("tree")
                 return workspace.diff_snapshots(self.root, before, result["tree"]) if before and result["tree"] else ""
         return ""
 

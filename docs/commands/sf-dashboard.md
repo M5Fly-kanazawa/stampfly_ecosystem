@@ -29,7 +29,7 @@ sf dashboard check <実験> [--target vehicle] [--noise n1]
 | コマンド | 動作 |
 |---|---|
 | `sf dashboard` | 画面を開く。止めるときは端末で Ctrl-C |
-| `sf dashboard check <実験>` | 同じ確認を端末で 1 回行う。合格なら終了コード 0、不合格は 1、指定の誤りは 2 |
+| `sf dashboard check <実験>` | 同じ確認を端末で 1 回行う。合格なら終了コード 0、不合格は 1、指定の誤りや、ビルドの間にコードが変わったときは 2 |
 
 | オプション | 説明 |
 |---|---|
@@ -70,8 +70,8 @@ sf dashboard check <実験> [--target vehicle] [--noise n1]
 
 Claude Code ができることは、次のとおり絞ってあります。
 
-- 作業の場所は別の作業ツリー（クローンの隣の `<クローン名>.wt/dashboard-fix`）です。採用するまで、手元のファイルは変わりません。
-- 使えるのはファイルを読む・探す・編集する道具だけです。コマンドは動かせないので、書き込みも飛行もできません。
+- 作業の場所は別の作業ツリー（クローンの隣の `<クローン名>.wt/dashboard-fix`）です。採用するまで、手元のファイルは変わりません。この作業ツリーは、次に頼んだときに作り直します。手で変えた跡があれば、消さずに止まります。
+- 使えるのはファイルを読む・探す・編集する道具だけです。コマンドは動かせないので、書き込みも飛行もできません。ただし、直した C / C++ のコードは、SILS で PC のプログラムとして、読む前に動きます。
 - 変えてよいのは、機体のファームウェア（自作の app が対象なら、その app）の C と C++ のファイルだけです。それ以外を変えた直しは採用できません。
 
 SILS での合格は、その実験の条件を満たしたという意味だけです。採用の前に差分を読み、実機で飛ばす前には `sf sils regression` も行ってください。
@@ -115,7 +115,7 @@ sf dashboard check <experiment> [--target vehicle] [--noise n1]
 | Command | What it does |
 |---|---|
 | `sf dashboard` | Opens the page. Press Ctrl-C in the terminal to stop |
-| `sf dashboard check <experiment>` | Does the same check once in the terminal. Exit code 0 = passed, 1 = failed, 2 = wrong arguments |
+| `sf dashboard check <experiment>` | Does the same check once in the terminal. Exit code 0 = passed, 1 = failed, 2 = wrong arguments, or the code changed during the build |
 
 | Option | Description |
 |---|---|
@@ -156,8 +156,8 @@ With [Claude Code](https://code.claude.com/docs/en/overview) 2.1.248 or later in
 
 What Claude Code can do is limited:
 
-- It works in a separate worktree (`<clone name>.wt/dashboard-fix` beside the clone). Your files do not change until you adopt the fix.
-- It only has tools to read, search and edit files. It cannot run commands, so it cannot flash or fly.
+- It works in a separate worktree (`<clone name>.wt/dashboard-fix` beside the clone). Your files do not change until you adopt the fix. This worktree is reset at the next request; if it holds changes made by hand, the dashboard stops instead of erasing them.
+- It only has tools to read, search and edit files. It cannot run commands, so it cannot flash or fly. The C and C++ code it writes does run on your PC, in the SILS, before you have read it.
 - It may change only C and C++ files of the vehicle firmware (or of your app, when that is the target). A fix that changes anything else cannot be adopted.
 
 Passing on the SILS only means that the criteria of that experiment were met. Read the difference before you adopt it, and also run `sf sils regression` before you fly a real vehicle.

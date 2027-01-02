@@ -139,13 +139,16 @@ def fix(engine, run_id: str, result: dict, hint: str, runner) -> None:
     """Runs as a job of the engine and leaves its outcome in engine.fix
     Engine の処理として動き、結果を engine.fix に残す"""
     from .engine import Cancelled, check
+    from .experiment import ExperimentError
     root, target = engine.root, result["target"]
 
     def update(**kw) -> None:
         engine.fix = {**engine.fix, **kw}
         engine._changed()
 
+    lock = tree = None
     try:
+        lock = workspace.lock_fix_tree(root)
         tree = workspace.prepare_fix_tree(root)
         diff = engine.last_pass_diff(result)
         _write_notes(tree, result, diff)
@@ -192,3 +195,13 @@ def fix(engine, run_id: str, result: dict, hint: str, runner) -> None:
     except (workspace.GitError, OSError) as e:
         update(state="error", summary=str(e))
         raise
+    except ExperimentError:
+        update(state="error", summary="")
+        raise
+    finally:
+        if lock:
+            try:
+                if tree:
+                    workspace.leave_fix_tree(tree)
+            finally:
+                lock.release()

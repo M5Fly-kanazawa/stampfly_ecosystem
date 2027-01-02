@@ -13,6 +13,7 @@ Host ヘッダを確かめ（よその Web ページが自分の名前を 127.0.
 
 import json
 import secrets
+import sys
 import threading
 import time
 import webbrowser
@@ -32,6 +33,9 @@ TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # On Windows this option would let a second server share the port
+    # Windows でこれを有効にすると、2 つ目のサーバが同じポートを使えてしまう
+    allow_reuse_address = sys.platform != "win32"
 
     def __init__(self, port: int, engine: Engine):
         super().__init__(("127.0.0.1", port), Handler)
@@ -151,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise xp.ExperimentError("実行中は変えられません", "Busy")
             engine.set_target(str(body.get("target", "")))
         elif path == "/api/save":
-            xp.save(body.get("experiment"))
+            xp.save(body.get("experiment"), str(body.get("opened_as", "")))
         elif path == "/api/edit":
             self._open_editor()
         else:

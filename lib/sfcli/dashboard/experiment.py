@@ -178,7 +178,9 @@ def load(name_or_path: str) -> dict:
         p = folder() / f"{name_or_path}.json"
     try:
         return validate(json.loads(p.read_text(encoding="utf-8")))
-    except (OSError, json.JSONDecodeError) as e:
+    except ExperimentError:
+        raise
+    except (OSError, ValueError) as e:      # also a file that is not UTF-8 / UTF-8 でないファイルも
         raise ExperimentError(f"実験の定義を読めません: {e}", f"Cannot read the experiment: {e}")
 
 
@@ -193,8 +195,13 @@ def load_all() -> List[dict]:
     return found
 
 
-def save(exp: dict) -> Path:
+def save(exp: dict, opened_as: str = "") -> Path:
+    """opened_as: the experiment the user opened; only that one may be replaced
+    opened_as: 利用者が開いた実験。上書きしてよいのはそれだけ"""
     validate(exp)
+    if exp["name"] != opened_as and (folder() / f"{exp['name']}.json").exists():
+        raise ExperimentError("同じ名前の実験がすでにあります。別の名前にしてください",
+                              "An experiment with this name exists. Choose another name")
     folder().mkdir(parents=True, exist_ok=True)
     p = folder() / f"{exp['name']}.json"
     keep = {k: exp[k] for k in ("name", "title", "steps", "criteria")}

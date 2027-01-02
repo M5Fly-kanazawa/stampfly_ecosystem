@@ -257,6 +257,99 @@ def test_a_folder_that_is_not_ours_is_left_alone(engine, clone, monkeypatch):
     assert engine.fix["state"] == "error" and (tree / "notes.txt").read_text(encoding="utf-8") == "mine"
 
 
+def _ask_for_a_good_fix(engine, clone, monkeypatch):
+    (clone / GAIN).write_text("float kp = 0.02f;\n", encoding="utf-8")
+    engine.refresh_code()
+    engine.start_check(EXP, "n1")
+    _finish(engine)
+    _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"))
+    engine.start_fix(engine.history[-1]["id"], "")
+    _finish(engine)
+    return engine.fix["state"]
+
+
+def test_hand_edits_in_the_fix_tree_are_not_erased(engine, clone, monkeypatch):
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"       # its own changes are no obstacle / 自分の変更では止まらない
+    mine = workspace.fix_tree_path(clone) / "firmware/vehicle/main/mine.cpp"
+    mine.write_text("// mine\n", encoding="utf-8")
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "error" and mine.exists()
+
+
+def test_the_fix_tree_is_not_its_own_fix_tree(engine, clone, monkeypatch):
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
+    with pytest.raises(workspace.GitError):
+        workspace.prepare_fix_tree(workspace.fix_tree_path(clone))
+
+
+def test_a_worktree_that_is_away_is_not_forgotten(engine, clone, monkeypatch, tmp_path):
+    _git(clone, "worktree", "add", "-q", "-b", "other", str(tmp_path / "usb"))
+    (tmp_path / "usb").rename(tmp_path / "away")
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
+    (tmp_path / "away").rename(tmp_path / "usb")
+    assert _git(tmp_path / "usb", "branch", "--show-current").strip() == "other"
+
+
+def test_only_one_dashboard_uses_the_fix_tree(engine, clone, monkeypatch):
+    lock = workspace.lock_fix_tree(clone)
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "error"
+    lock.release()
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
+
+
+def test_git_settings_do_not_change_the_patch(engine, clone, monkeypatch):
+    for key, value in (("diff.noprefix", "true"), ("color.ui", "always"), ("diff.mnemonicPrefix", "true")):
+        _git(clone, "config", key, value)
+    assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
+    engine.adopt_fix()
+    assert "0.85f" in (clone / GAIN).read_text(encoding="utf-8")
+
+
+def test_a_deleted_record_and_a_commit_are_noticed(engine, clone):
+    failed = _break_and_check(engine, clone)
+    result = engine.run_result(failed)
+    for p in engine.runs_dir.glob("*/result.json"):
+        p.unlink()
+    assert engine.run_result(failed) is None and engine.last_pass_diff(result) == ""
+    assert engine.code["files"]
+    _git(clone, "commit", "-q", "-a", "-m", "keep")
+    engine.refresh_code()
+    assert not engine.code["files"]
+
+
+def test_build_output_does_not_name_the_code(clone):
+    before = workspace.fingerprint(clone, "vehicle")
+    for folder in ("build", "build-mingw"):
+        p = clone / "simulator/sils" / folder / "_deps" / "x.h"
+        p.parent.mkdir(parents=True)
+        p.write_text("x", encoding="utf-8")
+    assert workspace.fingerprint(clone, "vehicle") == before
+    shared = clone / "firmware/common/protocol/include/udp_protocol.hpp"
+    shared.parent.mkdir(parents=True)
+    shared.write_text("x", encoding="utf-8")
+    assert workspace.fingerprint(clone, "vehicle") != before
+
+
+def test_code_changed_during_the_build_gets_no_verdict(clone, tmp_path):
+    class Builder:
+        def run(self, cmd, cwd, env=None, data=None, on_line=None):
+            assert "build" in cmd
+            (clone / GAIN).write_text("float kp = 0.5f;\n", encoding="utf-8")
+            return 0
+    with pytest.raises(xp.ExperimentError):
+        engine_module.check(clone, EXP, "vehicle", "n1", tmp_path / "out", Builder())
+
+
+def test_save_does_not_replace_another_experiment(tmp_path, monkeypatch):
+    monkeypatch.setattr(xp, "folder", lambda root=None: tmp_path)
+    xp.save(EXP)
+    with pytest.raises(xp.ExperimentError):
+        xp.save(_with(title="other"))
+    xp.save(_with(title="other"), opened_as="up_once")
+    (tmp_path / "sjis.json").write_bytes("{\"title\": \"高さ\"}".encode("shift_jis"))
+    assert [e["title"] for e in xp.load_all()] == ["other"]
+
+
 def test_claude_code_gets_no_tool_that_runs_commands():
     cmd = fixer._command("claude", "vehicle", None)
     assert cmd[cmd.index("--tools") + 1] == "Read,Grep,Glob,Edit"

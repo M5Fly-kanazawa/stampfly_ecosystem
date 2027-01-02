@@ -62,6 +62,9 @@ def run_check(args: argparse.Namespace) -> int:
     runner = engine.Runner(print)
     try:
         result = engine.check(root, exp, args.target, args.noise, out, runner)
+    except experiment.ExperimentError as e:
+        console.error(str(e))
+        return 2
     except KeyboardInterrupt:
         runner.cancel()
         console.warning("Stopped")
