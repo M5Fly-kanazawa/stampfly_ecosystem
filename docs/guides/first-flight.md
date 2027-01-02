@@ -162,21 +162,21 @@ Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/REA
 
 1. 機体の USB ケーブルを抜く。前の基板をつまみ、前へまっすぐ抜く。
 
-   ![StampFly の前から、M5 と書かれた前の基板を手前へ抜くCG](../assets/readme/cg_battery_1_remove.jpg)
+    ![StampFly の前から、M5 と書かれた前の基板を手前へ抜くCG](../assets/readme/cg_battery_1_remove.jpg)
 
 2. 電池は、**黒い面を上、明るい印刷の面を下**にする。端子は片側が丸く、口と形が合う向きにだけ入る。
 
-   ![電池の両面のCG。1 が明るい印刷の面、2 が黒い面](../assets/readme/cg_battery_sides.jpg)
+    ![電池の両面のCG。1 が明るい印刷の面、2 が黒い面](../assets/readme/cg_battery_sides.jpg)
 
-   *1 の面を下、2 の面を上にします。*
+    *1 の面を下、2 の面を上にします。*
 
-3. 抜いた前の基板の裏にある**下側の口**に、電池の端子を奥まで差し込む。
+3. 抜いた前の基板の裏にある**下側の白い口**に、電池の端子を奥まで差し込む。
 
-   ![前の基板の裏を見たCG。2 つある口のうち、下側の口に電池の端子を差し込む](../assets/readme/cg_battery_2_attach.jpg)
+    ![前の基板の裏を見たCG。2 つある口のうち、下側の白い口に電池の端子を差し込む](../assets/readme/cg_battery_2_attach.jpg)
 
 4. 電池を、機体の前方から基板の下へ滑り込ませる。前の基板の上側の口を、機体の 8 本のピンにまっすぐ合わせて、奥まで押し込む。
 
-   ![前の基板を付けた電池を、StampFly の前から差し込むCG](../assets/readme/cg_battery_3_insert.jpg)
+    ![前の基板を付けた電池を、StampFly の前から差し込むCG](../assets/readme/cg_battery_3_insert.jpg)
 
 *CG。機体の配線は省き、電池の模様は簡単にしています。電池は 320 mAh の例です。*
 
@@ -227,9 +227,9 @@ Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/REA
 2. 機体に[電池を付け](#battery)、前（「M5」と書かれた基板の側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
 3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-`（画面のつづりのまま）の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
 
-   ![床に置いた StampFly を後ろから見たCG。状態のランプが緑、モードのランプが赤紫に光っている](../assets/readme/cg_ready.jpg)
+    ![床に置いた StampFly を後ろから見たCG。状態のランプが緑、モードのランプが赤紫に光っている](../assets/readme/cg_ready.jpg)
 
-   *CG。離陸の前は、状態のランプが緑、モードのランプが赤紫です。*
+    *CG。離陸の前は、状態のランプが緑、モードのランプが赤紫です。*
 
 4. 手の届かない所まで機体から離れ、**左スティックを、カチッと押し込む**。
 5. 機体が 50 cm の高さまで、自動で上がる。スティックから手を離す。
@@ -444,21 +444,21 @@ The battery goes in **from the front**. Its socket is on the back of the small p
 
 1. Unplug the USB cable from the drone. Hold the front board and pull it straight out to the front.
 
-   ![CG of pulling the front board, marked M5, off the front of the StampFly](../assets/readme/cg_battery_1_remove.jpg)
+    ![CG of pulling the front board, marked M5, off the front of the StampFly](../assets/readme/cg_battery_1_remove.jpg)
 
 2. Turn the battery so that its **black side is up and the brightly printed side is down**. The connector is round on one side and goes into the socket only one way.
 
-   ![CG of both sides of the battery. 1 is the brightly printed side, 2 is the black side](../assets/readme/cg_battery_sides.jpg)
+    ![CG of both sides of the battery. 1 is the brightly printed side, 2 is the black side](../assets/readme/cg_battery_sides.jpg)
 
-   *Side 1 faces down and side 2 faces up.*
+    *Side 1 faces down and side 2 faces up.*
 
-3. Push the battery's connector all the way into the **lower socket** on the back of the front board.
+3. Push the battery's connector all the way into the **lower, white socket** on the back of the front board.
 
-   ![CG of the back of the front board. The battery's connector goes into the lower of its two sockets](../assets/readme/cg_battery_2_attach.jpg)
+    ![CG of the back of the front board. The battery's connector goes into the lower, white one of its two sockets](../assets/readme/cg_battery_2_attach.jpg)
 
 4. Slide the battery under the main board from the front of the drone. Line up the upper socket of the front board with the 8 pins on the drone and push it all the way in.
 
-   ![CG of sliding the battery, with the front board on it, into the front of the StampFly](../assets/readme/cg_battery_3_insert.jpg)
+    ![CG of sliding the battery, with the front board on it, into the front of the StampFly](../assets/readme/cg_battery_3_insert.jpg)
 
 *CG. The wires of the drone are left out and the pattern on the battery is simplified. The battery is a 320 mAh example.*
 
@@ -509,9 +509,9 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 2. [Put the battery in the drone](#battery-en), put it on a flat floor with its front (the side with the plate marked "M5") pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
 3. Press the **left yellow button twice** on the transmitter until the screen shows `-Pos HOLD-` (position hold). Each press moves through `-Auto ALT-`, `-Pos HOLD-` and `-Mnual ALT-`, so keep pressing if you go past it. The mode lamp turns magenta.
 
-   ![CG of the StampFly on the floor from behind. The status lamp is green and the mode lamp is magenta](../assets/readme/cg_ready.jpg)
+    ![CG of the StampFly on the floor from behind. The status lamp is green and the mode lamp is magenta](../assets/readme/cg_ready.jpg)
 
-   *CG. Before take-off, the status lamp is green and the mode lamp is magenta.*
+    *CG. Before take-off, the status lamp is green and the mode lamp is magenta.*
 
 4. Step back out of arm's reach and **push down the left stick until it clicks**.
 5. The drone climbs to 50 cm by itself. Take your hands off the sticks.
