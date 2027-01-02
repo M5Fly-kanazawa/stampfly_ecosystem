@@ -926,40 +926,40 @@ void AppController::onLanding()
 
 1. **SILSで確認する。**
 
-   ```bash
-   sf app sils my_acro simulator/sils/scenarios/acro_flight.scn
-   ```
+    ```bash
+    sf app sils my_acro simulator/sils/scenarios/acro_flight.scn
+    ```
 
-   終了コード0（PASS）になることを確認する。
+    終了コード0（PASS）になることを確認する。
 
 2. **実機向けにビルドし、書き込む。**
 
-   ```bash
-   sf app build my_acro
-   sf app flash my_acro -m
-   ```
+    ```bash
+    sf app build my_acro
+    sf app flash my_acro -m
+    ```
 
 3. **飛行前チェックリスト**（詳細は `docs/guides/safety.md`）を必ず確認する。
 
-   | # | 確認項目 |
-   |---|---------|
-   | 1 | プロペラガードに破損・変形がない |
-   | 2 | プロペラに損傷がない |
-   | 3 | バッテリーが十分に充電されている（30%以上） |
-   | 4 | 飛行エリアが確保されている（2m×2m以上、障害物なし） |
-   | 5 | 周囲に人がいない |
-   | 6 | 緊急停止方法（送信機のスティックの押し込み、PC からは `sf emergency`）を確認した |
+    | # | 確認項目 |
+    |---|---------|
+    | 1 | プロペラガードに破損・変形がない |
+    | 2 | プロペラに損傷がない |
+    | 3 | バッテリーが十分に充電されている（30%以上） |
+    | 4 | 飛行エリアが確保されている（2m×2m以上、障害物なし） |
+    | 5 | 周囲に人がいない |
+    | 6 | 緊急停止方法（送信機のスティックの押し込み、PC からは `sf emergency`）を確認した |
 
 4. 初回飛行は、想定外の挙動が起きやすい。安定して飛ぶと確認できるまでは、緊急停止をすぐに実行できる態勢で臨む。
 
 5. 飛行後はログを取得して確認する。
 
-   ```bash
-   sf log wifi -d 30
-   sf log analyze
-   ```
+    ```bash
+    sf log wifi -d 30
+    sf log analyze
+    ```
 
-   `sf log analyze` はジャイロ統計・入力と応答の相関・振動の周波数解析などを表示する。グラフで見たい場合は `sf log viz` を使う。
+    `sf log analyze` はジャイロ統計・入力と応答の相関・振動の周波数解析などを表示する。グラフで見たい場合は `sf log viz` を使う。
 
 ## 13. ゲインを自分で調整するには・次のステップ
 
@@ -1905,40 +1905,40 @@ Don't test this landing law by cutting the transmitter's power mid-flight during
 
 1. **Confirm in SILS.**
 
-   ```bash
-   sf app sils my_acro simulator/sils/scenarios/acro_flight.scn
-   ```
+    ```bash
+    sf app sils my_acro simulator/sils/scenarios/acro_flight.scn
+    ```
 
-   Confirm the exit code is 0 (PASS).
+    Confirm the exit code is 0 (PASS).
 
 2. **Build for real hardware and flash it.**
 
-   ```bash
-   sf app build my_acro
-   sf app flash my_acro -m
-   ```
+    ```bash
+    sf app build my_acro
+    sf app flash my_acro -m
+    ```
 
 3. **Always run the pre-flight checklist** (see `docs/guides/safety.md` for details).
 
-   | # | Check Item |
-   |---|-----------|
-   | 1 | Propeller guards undamaged |
-   | 2 | No propeller damage |
-   | 3 | Battery sufficiently charged (above 30%) |
-   | 4 | Flight area secured (at least 2m x 2m, no obstacles) |
-   | 5 | No people nearby |
-   | 6 | Emergency-stop method confirmed (pressing the throttle stick in, or `sf emergency` from the PC) |
+    | # | Check Item |
+    |---|-----------|
+    | 1 | Propeller guards undamaged |
+    | 2 | No propeller damage |
+    | 3 | Battery sufficiently charged (above 30%) |
+    | 4 | Flight area secured (at least 2m x 2m, no obstacles) |
+    | 5 | No people nearby |
+    | 6 | Emergency-stop method confirmed (pressing the throttle stick in, or `sf emergency` from the PC) |
 
 4. A first flight is more likely to behave unexpectedly than usual. Until you've confirmed stable flight, stay ready to execute the emergency stop immediately.
 
 5. After flying, capture and inspect the log.
 
-   ```bash
-   sf log wifi -d 30
-   sf log analyze
-   ```
+    ```bash
+    sf log wifi -d 30
+    sf log analyze
+    ```
 
-   `sf log analyze` prints gyro statistics, input/response correlation, and oscillation-frequency analysis. Use `sf log viz` if you'd rather see it as a graph.
+    `sf log analyze` prints gyro statistics, input/response correlation, and oscillation-frequency analysis. Use `sf log viz` if you'd rather see it as a graph.
 
 ## 13. Tuning Your Own Gains, and Next Steps
 
