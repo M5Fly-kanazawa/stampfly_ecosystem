@@ -11,12 +11,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StampFly SILS GUI</title>
 <link rel="stylesheet" href="/style.css" />
-<!-- Plotly (interactive graphs) + three.js (live 3D). CDN, like the project landing page. -->
-<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.30.0/plotly.min.js"></script>
+<!-- Plotly (interactive graphs) + three.js (live 3D), served from this repository so the page works
+     offline (on the vehicle's own Wi-Fi). Plotly と three.js はリポジトリ内のものを使う（機体の Wi-Fi だけでも表示できる）。 -->
+<script src="/vendor/plotly.min.js"></script>
 <script type="importmap">
 { "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    "three": "/vendor/three/three.module.min.js",
+    "three/addons/": "/vendor/three/addons/"
 } }
 </script>
 </head>
