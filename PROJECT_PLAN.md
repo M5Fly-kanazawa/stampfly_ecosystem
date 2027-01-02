@@ -347,6 +347,7 @@ lib/
 （`stampfly_edu/`（大学講義用ヘルパ）は 2026-09-13 に削除。§11）
 
 - 機体への飛行・問い合わせ（`sf takeoff/land/up/down/forward/back/left/right/cw/ccw/stop/emergency`・`sf rc`・`sf battery/height/tof/baro/attitude/acceleration/speed`）は、UDP 8889 の Tello 風テキスト API で通信する `lib/sfcli/utils/vehicle_api.py` を通る。TCP 23 の CLI（`lib/sfcli/utils/vehicle_connection.py`）は台上・デバッグ用で、使うのは `sf motor` だけ。機体に WebSocket・HTTP サーバは無い
+- 演技ファイル（`.sfshow`、軌道のデータ）の転送と開始（`sf show`）も同じ API を通る。形式の仕様はこのリポジトリの外（ドローンショーのプロジェクト）が正で、`firmware/vehicle/components/sf_show/include/show_protocol.hpp` はそこから生成したファイルの写し。ここでは手で直さない
 
 - `sf dashboard` の本体は `lib/sfcli/dashboard/`、画面は `lib/sfcli/assets/dashboard/`。ビルドと SILS は既存の `sf` コマンドを子プロセスで動かし、同じ処理を別に持たない。合否の判定（`judge.py`）は SILS と実機で共通のフライトログ一式を読む。画面は上から「結論と次にすること、その根拠の飛行、開いて見る細部」の順に置き、赤は異常だけに使う。AI エージェントとのつなぎ方は `agents.py` に集める。Claude Code はファイルの道具だけで起動し、ほかは Agent Client Protocol（ACP）で話してコマンドの許可を断る。AI の作業は別の作業ツリー（`<クローン名>.wt/dashboard-fix`）で行い、ダッシュボードが SILS で確かめ、利用者が採用したときだけ手元に入れる
 

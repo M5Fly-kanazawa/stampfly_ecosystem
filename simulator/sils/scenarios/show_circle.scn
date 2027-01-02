@@ -1,0 +1,24 @@
+# show_circle.scn — the craft stores a show file and flies its track: a 1 m radius circle at 0.5 m/s, two laps
+#                   機体が演技ファイルを保存し、その軌道を飛ぶ: 半径 1 m の円を 0.5 m/s で 2 周
+#
+# The file goes through the real upload lines and the real flash API (a host stand-in for the partition). No transmitter:
+# a show craft flies alone. `show start` takes off by itself, waits at keyframe 0 until show time 8 s, flies the track for
+# 27 s and lands below its end. UWB corrects the position, as in the show: without it the drift of the optical flow during
+# the takeoff adds up to about 0.2 m (docs/show_flight.md, chapter 5).
+# ファイルは実際の転送の行と、実際のフラッシュの API（区画はホストの代用）を通る。送信機は無い: ショーの機体は単独で飛ぶ。
+# `show start` は自分で離陸し、演技時刻 8 s まで最初の点で待ち、27 s の軌道を飛び、その終わりの真下に着陸する。
+# ショーと同じく UWB で位置を補正する: 補正が無いと、離陸中のオプティカルフローのずれが最大 0.2 m ほど加わる
+# （docs/show_flight.md の 5 章）。
+#
+# Run: sf sils scenario simulator/sils/scenarios/show_circle.scn --target vehicle --noise n2 --duration 50000000
+#
+   0     param eskf.use_uwb 1
+   0     uwb  on
+   6000  api  "command"
+   +     show_upload "shows/circle_1m_0p5mps.sfshow"
+   +100  api  "show?"
+   +100  api  "show start"
+   +3000 api  "forward 50"      # refused while the show runs / 演技中は拒否される
+   +     api  "show begin 400"  # the flash is not written in flight / 飛行中はフラッシュに書かない
+   +     api  "battery?"        # queries still work / 問い合わせは使える
+   +36000 api "show result?"

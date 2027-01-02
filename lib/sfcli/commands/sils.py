@@ -1067,6 +1067,46 @@ def _position_estimate_error(log, truth, name: str):
     return float(np.max(error)) if name == "position_est_err_max" else float(error[-1])
 
 
+def _show_track_error(bundle_path: Optional[Path], show_path: Path, axis: str, how: str):
+    """Distance [m] between the TRUE position and the track of a show file, for the `show_track` assertion: `axis` is
+    horizontal or vertical, `how` is rms or max, over the whole track. Show time 0 is the time of the ShowTask log line
+    "Show ... started". The room frame is fixed by where the craft stands on the floor: keyframe 0 (x, y) is its true
+    position in the first row, room +X its true heading. Errors of the estimate count, as they would for an audience.
+    None without the bundle, the log line, or truth up to the end of the track.
+    真の位置と演技ファイルの軌道の距離 [m]（`show_track` 検査用）。`axis` は horizontal か vertical、`how` は rms か max で、
+    軌道の全体について求める。演技時刻 0 は ShowTask のログの行 "Show ... started" の時刻。部屋座標は、機体が床に置かれた
+    場所で決める: 最初の行の真の位置が最初のキーフレームの x, y、真の機首の向きが部屋の +X。推定の誤差も、観客から見た
+    とおりに含む。一式・ログの行・軌道の終わりまでの真値が無ければ None。
+    """
+    import numpy as np
+    from ..utils import show_file
+    log = _load_bundle_for_metric(bundle_path) if bundle_path else None
+    if log is None or "truth" not in log.streams or "text_log" not in log.streams:
+        return None
+    text = log.streams["text_log"]
+    started = text[text["text"].astype(str).str.contains(r"Show \w+ role \d+ started")]
+    if started.empty:
+        return None
+    show = show_file.load(show_path)
+    truth = log.streams["truth"].sort_values("timestamp_us")
+    first = truth.iloc[0]
+    yaw = float(_quat_to_euler(first["quat_w"], first["quat_x"], first["quat_y"], first["quat_z"])[2])
+    time_ms = (truth["timestamp_us"].to_numpy() - float(started.iloc[0]["timestamp_us"])) / 1000.0
+    if time_ms[-1] < show.track_end_ms:
+        return None
+    on_track = (time_ms >= show.track_start_ms) & (time_ms <= show.track_end_ms)
+    target = show.position_at(time_ms[on_track])
+    forward, left = target[:, 0] - show.position[0, 0], target[:, 1] - show.position[0, 1]
+    north = float(first["pos_x"]) + np.cos(yaw) * forward + np.sin(yaw) * left
+    east = float(first["pos_y"]) + np.sin(yaw) * forward - np.cos(yaw) * left
+    craft = truth[on_track]
+    if axis == "vertical":
+        error = np.abs(-craft["pos_z"].to_numpy() - target[:, 2])
+    else:
+        error = np.hypot(craft["pos_x"].to_numpy() - north, craft["pos_y"].to_numpy() - east)
+    return float(np.max(error)) if how == "max" else float(np.sqrt(np.mean(error**2)))
+
+
 def _bundle_metric(bundle_path: Optional[Path], name: str, t0=None, t1=None):
     """Compute a physical-truth metric from a StampFly flight-log v1 bundle
     for the numerical gates (G2 estimate tracking, G3 bounded attitude/
@@ -1502,6 +1542,9 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
                                               tof_diagnostics.bottom_signal_rate max > 0.5);
                                               op ∈ < <= > >= == ; optional "in t0 t1" in seconds.
                                               A missing stream / column fails the check.
+      show_track "<file.sfshow>" <horizontal|vertical> <rms|max> <op> <value>
+                                              distance [m] of the TRUE position from the track of the
+                                              show file (path relative to the .expect), over the track
     """
     merged = out_text + err_text
     streams = {"out": out_text, "err": err_text, "any": merged}
@@ -1596,6 +1639,14 @@ def _eval_expect(expect_path: Path, out_text: str, err_text: str, exit_code: int
             else:
                 checks.append({"name": name, "pass": bool(_BUNDLE_VALUE_OPS[op](got, want)),
                                "detail": f"{how}={got:.6g}"})
+        elif kind == "show_track" and len(toks) >= 6 and toks[2] in ("horizontal", "vertical") \
+                and toks[3] in ("rms", "max") and toks[4] in _METRIC_OPS:
+            axis, how, op, want = toks[2], toks[3], toks[4], float(toks[5])
+            got = _show_track_error(bundle_path, expect_path.parent / toks[1], axis, how)
+            checks.append({"name": f"show_track {toks[1]} {axis} {how} {op} {want}",
+                           "pass": got is not None and bool(_METRIC_OPS[op](got, want)),
+                           "detail": "no bundle / show not started / track not finished" if got is None
+                           else f"{how}={got:.4f} m"})
         elif kind == "metric" and len(toks) >= 4:
             # metric <name> <op> <value> [in <t0> <t1>]
             # Numerical physical-truth gate from the flight-log bundle (G2/G3/G4).

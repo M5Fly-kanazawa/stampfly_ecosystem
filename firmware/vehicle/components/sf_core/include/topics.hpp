@@ -118,6 +118,8 @@ extern Topic<ApiCommand,      Queue,  4>      api_command;       // ApiTask, CLI
 extern Topic<SysidCommand,    Queue,  2>      sysid_command;     // ApiTask → ControlTask (rate excitation)
 extern Topic<SysidFreqResult, Latest, 1>      sysid_result;      // controller → ApiTask (stepped-sine I/Q)
 extern Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command; // ApiTask → ControlTask (thrust excitation: start / cancel)
+extern Topic<ShowCommand,     Queue,  2>      show_command;      // ApiTask → ShowTask (fly the stored show file)
+extern Topic<ShowStatus,      Latest, 1>      show_status;       // ShowTask → ApiTask (state, result, track error)
 extern Topic<MagCalStatus,    Latest, 1>      mag_cal_status;    // MagTask → CLI (magcal progress/result)
 
 // =============================================================================
@@ -146,7 +148,7 @@ extern Topic<SensorHealth,      Latest, 1>    sensor_health;       // PowerTask 
 // 予約トピック — ガイダンス/ナビゲーション（R11、未発行）
 // =============================================================================
 
-extern Topic<GuidanceTarget,    Latest, 1>    command_target;      // RESERVED (M4+)
+extern Topic<GuidanceTarget,    Latest, 1>    command_target;      // ApiTask, ShowTask → ControlTask
 extern Topic<NavigationPath,    Queue, 4>     nav_path;            // RESERVED (Phase 6)
 
 }  // namespace sf

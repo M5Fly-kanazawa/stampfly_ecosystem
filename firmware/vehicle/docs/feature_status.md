@@ -33,7 +33,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | Pub-Sub トピック通信 | Latest / Queue / RingBuffer の3種、約30トピック | SILS＋実機 |
 | BSP（sf_board） | バス所有（I2C/SPI/LEDC/RMT/netif）、Critical/Optional/Recoverable 起動分類 | 実機 |
 | パラメータシステム | params.cpp = SSOT、NVS 永続化（FNV-1aキー）、ReloadParams によるライブ反映 | 実機 |
-| タスク構成 | 16タスク（IMU/Control 400Hz、State、センサ群、Comm、Telemetry、Log、CLI、Notify ほか）、コア分担 | 実機（負荷 watermark 毎分ログ） |
+| タスク構成 | 17タスク（IMU/Control 400Hz、State、センサ群、Comm、Telemetry、Log、CLI、Notify ほか）、コア分担 | 実機（負荷 watermark 毎分ログ） |
 
 ### センサ・推定・制御
 
@@ -46,6 +46,7 @@ vehicle の開発状況を把握したい開発者・教材利用者。次に何
 | 制御器差し替え | IController、カスケード PID（ACRO/STABILIZE/ALT_HOLD/POS_HOLD） | SILS 16シナリオ |
 | 研究用 SNN（推定器・制御器） | ビルド時の選択。既定のビルドには入らず、`CONFIG_SF_ENABLE_SNN=y` で有効にしたビルドでだけ `estimator.type` = 2・`controller.type` = 1 を選べる（重みは未学習の仮置き。有効にすると内蔵 RAM を約 31 KB 使う）。有効にする方法: `idf.py menuconfig` の「StampFly Research Features」、または `firmware/vehicle/sdkconfig` に `CONFIG_SF_ENABLE_SNN=y` を 1 行足してから `sf build vehicle`。無効のビルドで保存済みの値が SNN を指していても、警告を 1 行出して ESKF・PID で起動する。SILS は常に有効 | ビルド（有効・無効とも）、SILS（有効。未学習のため墜落が想定どおり） |
 | UWB 測位による水平位置の補正（段階 1）と、実機での測位の記録（段階 2） | ビルド時の選択 `CONFIG_SF_ENABLE_UWB`（既定 n）と `eskf.use_uwb`（既定 0）。取り込みの経路・部屋座標との位置合わせ・位置の補正まで。実機のドライバと UwbTask は**記録専用**で、測った位置は推定器に渡さない。`docs/plans/uwb-positioning.md` | ホスト試験＋SILS（`uwb_*` 5 本）。実機は未確認 |
+| 演技の飛行（軌道の追従） | 演技ファイル（`.sfshow`）の転送・保存・検査、自動離陸、速度と加速度のフィードフォワードによる追従、着陸。灯りと複数機の時刻合わせは未実装。[`show_flight.md`](show_flight.md) | ホスト試験＋SILS（`show_*` 2 本）。実機は未確認 |
 | POS_HOLD 実機検証 | roadmap Phase 4 | **実機検証済み**（保持精度 ±6-7cm, RMS 16mm） |
 | ミキサー | B⁻¹ 制御配分（物理単位 Nm/N）＋モータ曲線＋ライブ電池電圧補償 | SILS＋実機 |
 | 起動校正 | ジャイロ/加速度バイアス測定→推定器の初期値設定、完了まで ARM 判定 | 実機（§4 の静止判定で強化） |
@@ -162,8 +163,9 @@ vehicle is a redesign of the legacy vehicle_old firmware (87 real flights) aimed
 
 | Area | Highlights | Verified |
 |------|-----------|----------|
-| Architecture | 4-layer access + rules R1–R16, Pub-Sub topics (~30), BSP (sf_board) with Critical/Optional/Recoverable boot classes, params.cpp SSOT + NVS + live reload, 16 tasks (IMU/Control 400 Hz) | Full code review + hardware |
+| Architecture | 4-layer access + rules R1–R16, Pub-Sub topics (~30), BSP (sf_board) with Critical/Optional/Recoverable boot classes, params.cpp SSOT + NVS + live reload, 17 tasks (IMU/Control 400 Hz) | Full code review + hardware |
 | Sensors | BMI270 (SPI 1600 Hz, OSR4) / PMW3901 / BMM150 (25 Hz, DRDY-gated) / BMP280 / VL53L3CX / INA3221 — all at design rates (confirmed via Data Stream) | Hardware E2E |
+| Show flight (track following) | upload, storage and check of a show file (`.sfshow`), automatic takeoff, following with velocity and acceleration feedforward, landing; lights and a common time of several craft not yet. [`show_flight.md`](show_flight.md) | Host tests + SILS (`show_*`, 2 scenarios); not on hardware |
 | Estimation | 15-state ESKF (chi2 gates, active_mask P isolation, sparse predict), swappable IEstimator (ESKF/complementary), ToF-only vertical + ground anchoring + takeoff handoff | SILS G2 + hardware |
 | Control | Swappable IController, cascade PID (ACRO/STAB/ALT/POS), B^-1 mixer in physical units + motor curve + live battery compensation | SILS 16 scenarios |
 | Research SNN (estimator and controller) | A build-time choice. Not in the default build; `estimator.type` = 2 and `controller.type` = 1 can be selected only in a build with `CONFIG_SF_ENABLE_SNN=y` (weights are an untrained placeholder; enabling it uses about 31 KB of internal RAM). To enable: `idf.py menuconfig`, "StampFly Research Features", or add the line `CONFIG_SF_ENABLE_SNN=y` to `firmware/vehicle/sdkconfig` and then run `sf build vehicle`. In a build without it, a stored value that points to the SNN makes the firmware log one warning line and boot with ESKF / PID. SILS always enables it | Build (enabled and disabled), SILS (enabled; a crash is expected because it is untrained) |

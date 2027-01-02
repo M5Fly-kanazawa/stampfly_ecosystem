@@ -32,7 +32,9 @@ idf_component_register(
         "../tasks/notify_task.cpp"
         "../tasks/cli_task.cpp"
         "../tasks/log_task.cpp"
-         "../tasks/api_task.cpp"
+        "../tasks/api_task.cpp"
+        "../tasks/api_show.cpp"
+        "../tasks/show_task.cpp"
         "../tasks/uwb_task.cpp"   # empty unless CONFIG_SF_ENABLE_UWB / CONFIG_SF_ENABLE_UWB でなければ空
         ${SF_APP_SRCS}
     INCLUDE_DIRS "." "../tasks" ${SF_APP_INCS}
@@ -83,4 +85,5 @@ idf_component_register(
         sf_hal_button
         sf_hal_power
         sf_hal_uwb
+        sf_show
 )

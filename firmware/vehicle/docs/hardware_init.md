@@ -129,7 +129,7 @@ extern "C" void app_main() {
   sf::params::init();
 
   // ===== Phase 4: tasks =====
-  // 16 タスクを優先度付きで生成、ImuTask が pipeline を駆動
+  // 17 タスクを優先度付きで生成、ImuTask が pipeline を駆動
   sf::tasks::start_all();
 
   // ===== Phase 5: application (L1 app hook) =====

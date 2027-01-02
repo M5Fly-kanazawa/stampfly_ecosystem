@@ -1,0 +1,21 @@
+# show_interrupt.scn — a show in progress gives way at once: to `stop` (flight 1) and to the pilot's stick (flight 2)
+#                      進行中の演技はすぐに終わる: `stop`（飛行 1）と、操縦者のスティック（飛行 2）
+#
+# After either, the craft holds where it is and the show never takes it back. The stored file is flown twice.
+# どちらの後も、機体はその場を保持し、演技は再開しない。保存したファイルを 2 回飛ばす。
+#
+# Run: sf sils scenario simulator/sils/scenarios/show_interrupt.scn --target vehicle --noise n2 --duration 62000000
+#
+#  <t>   ch  <thr> <roll> <pitch> <yaw> <arm> <hold_ms> <rate_hz>
+   6000  api  "command"
+   +     show_upload "shows/circle_1m_0p5mps.sfshow"
+   +100  api  "show start"
+   +15000 api "stop"                                       # on the track at 0.5 m/s / 軌道の上、0.5 m/s
+   +500  api  "show result?"
+   +5000 api  "land"
+   +7000 api  "show start"
+   +     rc   2048  2048  2048  2048  0  15000  50         # a pilot stands by / 操縦者が待機
+   +     rc   2048  3000  2048  2048  0  400    50         # roll stick / ロールのスティック
+   +     rc   2048  2048  2048  2048  0  5000   50
+   +     api  "land"
+   +     rc   2048  2048  2048  2048  0  5000   50

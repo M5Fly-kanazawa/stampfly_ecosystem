@@ -55,6 +55,7 @@ Tello 実機の映像ポート（UDP 11111）は StampFly には無い（カメ�
 |---|---|---|
 | `autotune` | `autotune <roll\|pitch\|yaw> [ωc rad/s] [PM deg]`（既定 roll/pitch: ωc=25・PM=60、yaw: ωc=18・PM=60） | オンボードで①ステップドサイン9点掃引（2〜35Hz）②プラント同定 ③位相余裕仕様を満たすPID設計 ④ライブ適用（NVS 未保存）を行う。FLYING時のみ |
 | `sysid` | `sysid <roll\|pitch\|yaw> <doublet\|chirp> <amp_dps> <dur_s>` | レートループ同定用の励振をホバー中に1軸へ注入。励振完了までブロックしてから `ok` |
+| `show` | `show begin/data/commit/start`、`show?`、`show result?` | 演技ファイルの転送・保存と、軌道の飛行。演技中は `land`・`stop`・`emergency` と問い合わせのほかを拒否する。[演技の飛行](../../firmware/vehicle/docs/show_flight.md) |
 
 ### クエリ（`?` を含む行）
 
@@ -239,6 +240,7 @@ Movement, rotation, `go`, and `rc` return `"error not flying"` unless FLYING wit
 |---|---|---|
 | `autotune` | `autotune <roll\|pitch\|yaw> [wc rad/s] [PM deg]` (default roll/pitch: wc=25, PM=60; yaw: wc=18, PM=60) | Onboard: (1) a 9-point stepped-sine sweep (2–35 Hz), (2) plant identification, (3) PID design meeting the phase-margin spec, (4) live application (not saved to NVS). FLYING only |
 | `sysid` | `sysid <roll\|pitch\|yaw> <doublet\|chirp> <amp_dps> <dur_s>` | Injects a rate-loop identification excitation on one axis while hovering; blocks until the excitation finishes, then replies `ok` |
+| `show` | `show begin/data/commit/start`, `show?`, `show result?` | Uploads and stores a show file and flies its track; while it flies, only `land`, `stop`, `emergency` and the queries are accepted. [Show flight](../../firmware/vehicle/docs/show_flight.md#english) |
 
 ### Queries (lines containing `?`)
 

@@ -71,6 +71,7 @@
 #include "flight_state.hpp"
 #include "tof_silence_policy.hpp"   // sf::flightModeNeedsAltitude (ALT_HOLD / POS_HOLD)
 #include "params.hpp"        // autotune applies gains live / 自動チューンのライブ適用
+#include "api_show.hpp"      // `show ...`: upload, check, report / 転送・検査・報告
 #include "autotune.hpp"      // onboard fit + tune / オンボード同定＋設計
 #include "tello_state.hpp"   // UDP:8890 state-string builder / 状態文字列ビルダ
 #include "api_arguments.hpp" // range checks of the parsed numbers / 解析した数の範囲検査
@@ -889,6 +890,29 @@ void cmdRotate(float delta_yaw_rad, float speed_unused)
     reply(reached ? "ok" : waitFailureText("error rotate timeout"));
 }
 
+// True while ShowTask flies a show file. / ShowTask が演技ファイルを飛ばしている間 true。
+bool isShowRunning()
+{
+    return static_cast<sf::ShowState>(sf::show_status.latest().state) != sf::ShowState::Idle;
+}
+
+// Send a command to ShowTask and wait until it has been carried out. Returns false when ShowTask does not answer.
+// ShowTask へ命令を送り、実行されるまで待つ。ShowTask が応答しなければ false。
+bool commandShow(bool start)
+{
+    constexpr int kAnswerPolls  = 50;
+    constexpr int kAnswerPollMs = 10;   // 500 ms in all = 25 cycles of ShowTask / 合計 500 ms = ShowTask の 25 周期
+    static uint32_t sequence = 0;
+    sf::show_command.publish({start, ++sequence, static_cast<uint32_t>(esp_timer_get_time())});
+    for (int poll = 0; poll < kAnswerPolls; ++poll) {
+        vTaskDelay(pdMS_TO_TICKS(kAnswerPollMs));
+        if (sf::show_status.latest().sequence == sequence) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Returns true when the stop was accepted (the target was re-set), false when rejected.
 // 停止を受理した（目標を置き直した）とき true、拒否したとき false。
 bool cmdStop()
@@ -899,9 +923,16 @@ bool cmdStop()
     // move/rotate と同様に有効な API 目標を要求する: パイロットが誘導を解除（またはモード
     // 変更で解除）した後、API が stop/hover で通知なしに制御を取り戻してはならない — 操縦者が
     // takeoff/go で明示的に再係合する (M-3)。
-    if (currentState() != sf::FlightState::FLYING || !g_target_valid) {
+    // A show has no target here, but it may be stopped. ShowTask must let go first: both publish command_target, and its
+    // next sample would overwrite the new target.
+    // 演技中はここに目標が無いが、止めてよい。先に ShowTask が手を離す必要がある: どちらも command_target を発行するので、
+    // ShowTask の次の標本が新しい目標を上書きしてしまう。
+    if (currentState() != sf::FlightState::FLYING || (!g_target_valid && !isShowRunning())) {
         reply("error not flying or guidance released - takeoff/go to re-engage");
         return false;
+    }
+    if (isShowRunning()) {
+        (void)commandShow(false);
     }
     // Halt: re-target the spot AND heading we are at right now (the cascade brakes for us).
     // The heading matters when stop interrupts a rotate: left alone, the old target yaw
@@ -2170,6 +2201,54 @@ bool handleFixedVerbLine(const char* line)
     return false;
 }
 
+// Ask ShowTask to fly the stored file. Answers as soon as the show has begun; `show result?` tells how it went.
+// 保存したファイルを飛ばすよう ShowTask に求める。演技が始まったらすぐに応答する。結果は `show result?` で分かる。
+// @design detailed_design.md §9 — show flight   [OK]
+void cmdShowStart()
+{
+    const char* refusal = takeoffRefusalText();
+    if (refusal != nullptr) {
+        reply(refusal);
+        return;
+    }
+    const char* problem = api_show::storedFileProblem();
+    if (problem != nullptr) {
+        char text[96];
+        std::snprintf(text, sizeof(text), "error show file: %s", problem);
+        reply(text);
+        return;
+    }
+    g_target_valid = false;   // ShowTask owns the guidance now / ここからは ShowTask が誘導を持つ
+    if (!commandShow(true)) {
+        reply("error show not available");
+        return;
+    }
+    reply(isShowRunning() ? "ok" : "error show not started");
+}
+
+// Lines about the show file, and the lines that are refused while a show runs: everything that would move the craft.
+// `land`, `stop`, `emergency` and the queries are handled before this. Returns true when the line was answered.
+// 演技ファイルに関する行と、演技中に拒否する行（機体を動かす全ての行）。`land`・`stop`・`emergency` と問い合わせは、これより
+// 前で処理する。応答したとき true。
+bool handleShowLine(const char* line)
+{
+    char answer[112];
+    const bool may_write = !isArmedState(currentState()) && !isShowRunning();
+    if (api_show::handleLine(line, may_write, answer, sizeof(answer))) {
+        reply(answer);
+        return true;
+    }
+    if (isShowRunning()) {
+        reply("error show running");
+        return true;
+    }
+    if (std::strcmp(line, "show start") == 0) {
+        cmdShowStart();
+        return true;
+    }
+    return false;
+}
+
 // -----------------------------------------------------------------------------
 // processLine — parse + execute one command line (shared HW / SILS path).
 // processLine — 1 コマンド行の解析＋実行（実機 / SILS 共通経路）。
@@ -2193,10 +2272,12 @@ void processLine(char* line)
         return;
     }
 
-    if (std::strcmp(line, "takeoff") == 0) { cmdTakeoff(); return; }
+    const bool is_show_line = std::strncmp(line, "show", 4) == 0;
     if (std::strcmp(line, "land") == 0)    { cmdLand();    return; }
     if (std::strcmp(line, "stop") == 0)    { (void)cmdStop(); return; }
-    if (std::strchr(line, '?') != nullptr) { cmdQuery(line); return; }
+    if (!is_show_line && std::strchr(line, '?') != nullptr) { cmdQuery(line); return; }
+    if (handleShowLine(line)) { return; }
+    if (std::strcmp(line, "takeoff") == 0) { cmdTakeoff(); return; }
 
     if (handleFixedVerbLine(line) || handleSpeedLine(line) || handleRcLine(line)) {
         return;
@@ -2244,6 +2325,7 @@ extern "C" void sf_api_inject_line(const char* line)
 void ApiTask(void* /*pvParameters*/)
 {
     ESP_LOGI(TAG, "ApiTask started");
+    api_show::init();
 
     // UDP server socket (non-blocking; the loop also drains SILS injections).
     // On the SILS host the shim socket simply never delivers datagrams.
@@ -2317,7 +2399,7 @@ void ApiTask(void* /*pvParameters*/)
             } else {
                 const int64_t now_us = esp_timer_get_time();
                 if (flying_since_us == 0) flying_since_us = now_us;
-                if (!sched_fired) {
+                if (!sched_fired && !isShowRunning()) {
                     int32_t ax    = -1;    sf::params::get_int("autotune.sched.axis", ax);
                     float   delay = 20.0f; sf::params::get_float("autotune.sched.delay", delay);
                     if (ax >= 0 && ax <= 2 &&

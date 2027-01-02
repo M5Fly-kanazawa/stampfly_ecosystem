@@ -108,6 +108,7 @@ sf flash vehicle -m    # 書き込み後にモニタを開く
 | `sf dashboard [check <実験>]` | 機体なしの開発を 1 つの画面で行う（コードの変更、ビルド、SILS で実験、合否、AI エージェントへの質問と変更の依頼）。`check` は同じ確認を端末で 1 回。実験は `analysis/experiments/*.json` |
 | `sf sim list/run` | シミュレータ操作 |
 | `sf slam rooms/run/view/evaluate/export` | 前方・下面 ToF による SLAM のシミュレーション（SILS の中を実機と同じファームが飛ぶ）と 3D ダッシュボード。`rooms` は部屋の一覧（10 種類）、`run --room <名前>` は実行中の表示、`view` は再生（部屋を選べる）、`evaluate --all-rooms --seeds N` は部屋と乱数を変えた評価（要 `sf sils build --target vehicle`）|
+| `sf show upload/start/status/circle` | 演技ファイル（`.sfshow`、軌道のデータ）の転送・開始・結果の表示と、試験用の円の作成（`firmware/vehicle/docs/show_flight.md`）|
 | `sf blocks` | ブロックプログラミングWeb UI（Blockly、--demo でデモモード）|
 
 ### Genesis Simulator

@@ -32,7 +32,7 @@ CLI コマンド**をまとめた実機運用マニュアル。UI（LED/ブザ�
 | Phase 1 | BSP（sf_board）: I2C/SPI/LEDC バス | — | — |
 | Phase 2 | Pub-Sub トピック初期化 | — | — |
 | Phase 3 | パラメータ読込（NVS or 既定） | — | — |
-| Phase 4 | 16 タスク起動 → NotifyTask 起動 | **白 常灯**（INIT） | **startTone**（ドミソ: C5→E5→G5）|
+| Phase 4 | 17 タスク起動 → NotifyTask 起動 | **白 常灯**（INIT） | **startTone**（ドミソ: C5→E5→G5）|
 | Phase 5 | アプリフック `sf::app::start()`（自作アプリの追加タスク起動。アプリ無しなら何もしない） | — | — |
 | — | INIT → IDLE_GROUND（IMU が有効値を出す）| 白 → 緑/マゼンタへ | — |
 | 校正 | 起動バイアス校正（静止確認済 2.5 秒分を平均。動かすとやり直し）| **マゼンタ 低速点滅** | （無音）|
@@ -429,7 +429,7 @@ ImuTask: over-budget cycles 142: flow+tof=88 flow+baro=21 flow=19 tof+mag=9 none
 
 **内蔵メモリの空きの見方**（`status` の `heap` 行）: `heap    : internal free A B, minimum since boot M B, largest block L B`。単位はバイト。`internal free` は今の内蔵 RAM の空きの合計、`minimum since boot` は起動以降で空きが最も少なくなった値、`largest block` は今確保できる最大の連続した 1 塊。内蔵 RAM は小さく、`minimum since boot` が小さいと、新しいタスクの生成や通信（WiFi など）の確保が失敗しうる。`largest block` が小さいと、空きの合計が足りていても大きな確保（タスクのスタックなど）は失敗する。合否の目安の数値はまだ無い（実測待ち）。
 
-**スタック使用量の見方**（`stack` コマンド）: 1 タスク 1 行で `name  size  min free  used max  core  prio` を出す。単位はすべてバイト。`size` は確保したスタックの大きさ（自前のタスクは `config.hpp` の値。ESP-IDF が作るタスクは取得できないので `-`）、`min free` は起動以降にスタックの空きが最も少なくなったときの残り（`uxTaskGetStackHighWaterMark()` の値。ESP-IDF ではワードではなくバイト）、`used max` は `size − min free`（`size` が分かるタスクだけ）、`core` は動くコア（固定でなければ `-`）、`prio` は優先度。最後の行は、`size` が分かるタスクの `size` の合計と、表示した全タスクの `min free` の合計。表示するのは自前の 16 タスクと、名前で引けた ESP-IDF のタスク（`main`、`esp_timer`、`ipc0`、`ipc1`、`IDLE0`、`IDLE1`、`Tmr Svc`、`wifi`、`sys_evt`、`tiT`、`console_repl`）で、引けない名前の行は出ない。`min free` が小さいタスクはスタックのあふれに近い。値は起動以降の最悪値なので、ARM・飛行・WiFi 接続・`param save` などを一通り行った後に、DISARM して読む。合否の目安の数値はまだ無い（実測待ち）。
+**スタック使用量の見方**（`stack` コマンド）: 1 タスク 1 行で `name  size  min free  used max  core  prio` を出す。単位はすべてバイト。`size` は確保したスタックの大きさ（自前のタスクは `config.hpp` の値。ESP-IDF が作るタスクは取得できないので `-`）、`min free` は起動以降にスタックの空きが最も少なくなったときの残り（`uxTaskGetStackHighWaterMark()` の値。ESP-IDF ではワードではなくバイト）、`used max` は `size − min free`（`size` が分かるタスクだけ）、`core` は動くコア（固定でなければ `-`）、`prio` は優先度。最後の行は、`size` が分かるタスクの `size` の合計と、表示した全タスクの `min free` の合計。表示するのは自前の 17 タスクと、名前で引けた ESP-IDF のタスク（`main`、`esp_timer`、`ipc0`、`ipc1`、`IDLE0`、`IDLE1`、`Tmr Svc`、`wifi`、`sys_evt`、`tiT`、`console_repl`）で、引けない名前の行は出ない。`min free` が小さいタスクはスタックのあふれに近い。値は起動以降の最悪値なので、ARM・飛行・WiFi 接続・`param save` などを一通り行った後に、DISARM して読む。合否の目安の数値はまだ無い（実測待ち）。
 
 **USB ケーブルなしで診断を読む（WiFi 取得）**: 飛行中は USB ケーブルを付けないので、`status` の `loop` 行・`finite` 行も、USB コンソールのログ（状態遷移・「Landing detected (...)」・フェイルセーフ・拒否の理由）も見えない。同じ内容は WiFi 取得（`sf log wifi`）の一式に入る。飛ばす前に飛行時間より長い取得を始め（`sf log wifi -d 120 -o flight1`）、着陸後に次のように読む。
 
@@ -522,7 +522,7 @@ After power-on the firmware runs Phase 0–5 in order, signalling state via LED 
 | Phase 1 | BSP (sf_board): I2C/SPI/LEDC buses | — | — |
 | Phase 2 | Pub-Sub topics | — | — |
 | Phase 3 | Parameters (NVS or defaults) | — | — |
-| Phase 4 | 16 tasks start → NotifyTask | **white solid** (INIT) | **startTone** (C5→E5→G5) |
+| Phase 4 | 17 tasks start → NotifyTask | **white solid** (INIT) | **startTone** (C5→E5→G5) |
 | Phase 5 | App hook `sf::app::start()` (starts the user application's extra tasks; does nothing without an app) | — | — |
 | — | INIT → IDLE_GROUND (IMU valid) | white → green/magenta | — |
 | Calib | Boot bias calibration (averages 2.5 s of VERIFIED-still samples; motion restarts it) | **magenta slow blink** | (silent) |
@@ -816,7 +816,7 @@ How to check: (1) After boot, run `status` and see that `late` of `imu all` and 
 
 **Reading the free internal memory** (the `heap` line of `status`): `heap    : internal free A B, minimum since boot M B, largest block L B`. Units are bytes. `internal free` is the total free internal RAM now, `minimum since boot` is the lowest the free amount has been since boot, and `largest block` is the largest single contiguous block that can be allocated now. Internal RAM is small: when `minimum since boot` is small, allocations for a new task or for communication (WiFi etc.) can fail; when `largest block` is small, a large allocation (a task stack, for example) fails even if the total is enough. No pass/fail figure exists yet (awaiting measurements).
 
-**Reading the stack usage** (the `stack` command): one row per task: `name  size  min free  used max  core  prio`. All sizes are in bytes. `size` is the allocated stack (for our own tasks the value in `config.hpp`; `-` for ESP-IDF's tasks, which cannot be read), `min free` is the smallest remaining free stack since boot (the value of `uxTaskGetStackHighWaterMark()`; in ESP-IDF it is bytes, not words), `used max` is `size - min free` (only where `size` is known), `core` is the core it runs on (`-` if not pinned) and `prio` is the priority. The last line gives the sum of `size` over the tasks whose size is known and the sum of `min free` over all the rows shown. It lists our 16 tasks and the ESP-IDF tasks that can be found by name (`main`, `esp_timer`, `ipc0`, `ipc1`, `IDLE0`, `IDLE1`, `Tmr Svc`, `wifi`, `sys_evt`, `tiT`, `console_repl`); a name that cannot be found prints no row. A task with a small `min free` is close to overflowing its stack. The value is the worst case since boot, so read it after exercising ARM, flight, a WiFi connection, `param save` and so on, with the craft disarmed. No pass/fail figure exists yet (awaiting measurements).
+**Reading the stack usage** (the `stack` command): one row per task: `name  size  min free  used max  core  prio`. All sizes are in bytes. `size` is the allocated stack (for our own tasks the value in `config.hpp`; `-` for ESP-IDF's tasks, which cannot be read), `min free` is the smallest remaining free stack since boot (the value of `uxTaskGetStackHighWaterMark()`; in ESP-IDF it is bytes, not words), `used max` is `size - min free` (only where `size` is known), `core` is the core it runs on (`-` if not pinned) and `prio` is the priority. The last line gives the sum of `size` over the tasks whose size is known and the sum of `min free` over all the rows shown. It lists our 17 tasks and the ESP-IDF tasks that can be found by name (`main`, `esp_timer`, `ipc0`, `ipc1`, `IDLE0`, `IDLE1`, `Tmr Svc`, `wifi`, `sys_evt`, `tiT`, `console_repl`); a name that cannot be found prints no row. A task with a small `min free` is close to overflowing its stack. The value is the worst case since boot, so read it after exercising ARM, flight, a WiFi connection, `param save` and so on, with the craft disarmed. No pass/fail figure exists yet (awaiting measurements).
 
 **Reading the diagnostics without a USB cable (WiFi capture):** in flight there is no USB cable, so neither the `loop` and `finite` lines of `status` nor the USB console log (state transitions, "Landing detected (...)", failsafe, reasons for refusals) can be seen. The same content is in the bundle of a WiFi capture (`sf log wifi`). Before the flight start a capture longer than the flight (`sf log wifi -d 120 -o flight1`) and read it after landing as follows.
 

@@ -521,6 +521,7 @@ ControlOutput PidController::compute(
     output.timestamp = state.timestamp;
     reference_velocity_command_   = 0.0f;   // the references of the 50 Hz log are set again below where an altitude loop runs / 50 Hz の記録用の制御目標。高さのループが動く下の分岐で改めて設定する
     reference_climb_rate_command_ = 0.0f;
+    feedforward_ = TrajectoryPoint{};   // set below only while a trajectory is followed / 軌道を追っている間だけ下で設定する
 
     // Link-liveness and rc-guidance staleness (R16): observed by observeLinks(). The control
     // task already calls it every cycle in every flight state (compute() runs only while armed,
@@ -624,9 +625,7 @@ ControlOutput PidController::compute(
         const float dt_ = fabsf(setpoint.throttle - stick_snapshot_[3]);
         if (dr > stick_move_cancel_ || dp > stick_move_cancel_ ||
             dy > stick_move_cancel_ || dt_ > stick_move_cancel_) {
-            guidance_active_ = false;
-            capture_pos_ = true;   // hold where we are now / いまの位置で保持し直す
-            capture_alt_ = true;
+            endGuidanceAndHold();   // hold where we are now / いまの位置で保持し直す
             ESP_LOGW(TAG, "Guidance cancelled by pilot stick");
         }
     }
@@ -728,6 +727,10 @@ ControlOutput PidController::compute(
                     guide_vx_ = guide_vy_ = guide_vz_ = guide_vyaw_ = 0.0f;
                 }
                 rate_sp_yaw = guide_vyaw_;
+            } else if (guide_mode_ == 3) {
+                followTrajectory(state.timestamp);
+                rate_sp_yaw = shortestPathYawRate(guide_yaw_, euler.z,
+                                                  guide_yaw_kp_, guide_yaw_rate_max_);
             } else {
                 // Position guidance (mode 1): walk the setpoints toward the target.
                 // 位置誘導（mode 1）: 設定点を目標へ歩かせる。
@@ -993,7 +996,10 @@ ControlOutput PidController::compute(
             // stick centered, the position loop holds alt_setpoint (closed-loop).
             // カスケード: 高度誤差 → 速度目標 → 推力補正。中央では位置ループが
             // alt_setpoint を閉ループで保持する。
-            float vel_sp_z = alt_pos_.compute(alt_setpoint_, altitude, dt);
+            // A trajectory adds its own climb rate and acceleration (feedforward, 0 otherwise).
+            // 軌道は自身の上昇率と加速度を足す（フィードフォワード。それ以外では 0）。
+            const float trajectory_climb_rate = -feedforward_.velocity[2];   // NED down → up / NED 下向き → 上向き
+            float vel_sp_z = alt_pos_.compute(alt_setpoint_, altitude, dt) + trajectory_climb_rate;
             if (climb_rate_sp != 0) vel_sp_z = climb_rate_sp;
             vel_sp_z = limitClimbAboveCeiling(vel_sp_z, altitude);   // no climb command above the ceiling + margin / 上限 + 余裕を超えたら上昇の指令を出さない
             reference_velocity_command_   = vel_sp_z;       // for the 50 Hz log / 50 Hz の記録用
@@ -1006,7 +1012,7 @@ ControlOutput PidController::compute(
             // anyway; clamping here keeps the published control_output honest.
             // ホバー推力 + 補正。物理推力範囲にクランプする。ミキサーは duty 段で負/
             // 過大推力を黙ってクリップするが、ここでクランプして出力を正直に保つ。
-            thrust = hover_thrust_ + thrust_correction;
+            thrust = hover_thrust_ + thrust_correction - hover_thrust_ * feedforward_.acceleration[2] / gravity_;
 
             // Acceleration-based disturbance observer (DOB, opt-in, this branch is
             // ALREADY Airborne-only — INV-1: a phase may change only the vertical
@@ -1054,7 +1060,7 @@ ControlOutput PidController::compute(
             // 常時ホバー推力学習: 速度ループ定常出力をゆっくり hover_thrust_ に畳み込み FF を
             // 真のホバー推力へ追従（モータ劣化/電圧低下にロバスト）。上の推力出力の後に呼ぶので
             // 同サイクル影響ゼロ（純粋な低速バックグラウンド適応）。INV-1: 鉛直のみ。
-            learnHoverThrust(thrust_correction, vel_up, climb_rate_sp, dt);
+            learnHoverThrust(thrust_correction, vel_up, climb_rate_sp + trajectory_climb_rate, dt);
         }
     }
 
@@ -1831,14 +1837,18 @@ void PidController::computePositionHold(const StateEstimate& state,
         }
         // Outer loop (NED): position error → desired horizontal velocity.
         // 外ループ（NED）: 位置誤差 → 目標水平速度。
-        vx_sp = pos_x_.compute(pos_setpoint_x_, state.position[0], dt);
-        vy_sp = pos_y_.compute(pos_setpoint_y_, state.position[1], dt);
+        // While a trajectory is followed its velocity is added (feedforward, 0 otherwise).
+        // 軌道を追っている間は、その速度を足す（フィードフォワード。それ以外では 0）。
+        vx_sp = pos_x_.compute(pos_setpoint_x_, state.position[0], dt) + feedforward_.velocity[0];
+        vy_sp = pos_y_.compute(pos_setpoint_y_, state.position[1], dt) + feedforward_.velocity[1];
     }
 
     // Inner loop (NED): velocity error → desired horizontal acceleration.
     // 内ループ（NED）: 速度誤差 → 目標水平加速度。
-    const float ax_ned = vel_x_.compute(vx_sp, state.velocity[0], dt);
-    const float ay_ned = vel_y_.compute(vy_sp, state.velocity[1], dt);
+    // plus the acceleration of the trajectory (feedforward, 0 otherwise).
+    // さらに軌道の加速度を足す（フィードフォワード。それ以外では 0）。
+    const float ax_ned = vel_x_.compute(vx_sp, state.velocity[0], dt) + feedforward_.acceleration[0];
+    const float ay_ned = vel_y_.compute(vy_sp, state.velocity[1], dt) + feedforward_.acceleration[1];
 
     // Rotate the desired NED acceleration into the body frame (yaw only).
     // 目標 NED 加速度を機体座標へ回転（ヨーのみ）。
@@ -2057,6 +2067,7 @@ void PidController::onLanding()
     // 速度誘導（Tello `rc`）は着陸の命令で終わる: その鮮度減衰は Airborne でしか動かないので、残した速度は、LANDING でも位置保持が動くようになったいま、降下の間も機体を動かし続ける
     // （保持の目標はそのまま。位置誘導（mode 1）は今の点で歩くのをやめる）。
     guide_vx_ = guide_vy_ = guide_vz_ = guide_vyaw_ = 0.0f;
+    trajectory_.end();   // a trajectory ends with it too; the landing holds its last point / 軌道も終わる。着陸は最後の点を保持する
     blind_descent_.stop();   // the descent without a ToF starts fresh too / ToF なしの降下も仕切り直し
     blind_descent_.beginLanding();   // ... and so does the late-fall time of this LANDING / ... この LANDING の後半の低下の時間も数え直す
 
@@ -2155,6 +2166,12 @@ void PidController::setGuidanceTarget(const GuidanceTarget& target,
         return;
     }
 
+    if (target.mode == 3) {
+        if (setTrajectoryTarget(target, current_sticks)) guide_mode_ = 3;
+        return;
+    }
+    trajectory_.end();   // any other target takes over from a trajectory / ほかの目標が来たら軌道を終える
+
     // Were we ALREADY engaged in velocity (rc) mode before this call? Capture it
     // BEFORE overwriting guide_mode_ — it decides whether to re-snapshot the sticks.
     // 本呼び出し前に既に速度（rc）モードで係合していたか? guide_mode_ を上書きする前に捕捉
@@ -2198,10 +2215,7 @@ void PidController::setGuidanceTarget(const GuidanceTarget& target,
     // 毎回取り直すとパイロットのゆっくりしたスティック・クリープを解除閾値以下でマスクしてしまう
     // （絶対変位の判定は元の係合姿勢と比較する必要がある）。
     if (!velocity_refresh) {
-        stick_snapshot_[0] = current_sticks.roll;
-        stick_snapshot_[1] = current_sticks.pitch;
-        stick_snapshot_[2] = current_sticks.yaw;
-        stick_snapshot_[3] = current_sticks.throttle;
+        snapshotSticks(current_sticks);
     }
     guidance_active_ = true;
     if (target.mode == 2) {
@@ -2214,6 +2228,60 @@ void PidController::setGuidanceTarget(const GuidanceTarget& target,
                  static_cast<double>(guide_pos_[2]), static_cast<double>(guide_yaw_),
                  static_cast<double>(guide_speed_));
     }
+}
+
+void PidController::snapshotSticks(const CommandSetpoint& current_sticks)
+{
+    stick_snapshot_[0] = current_sticks.roll;
+    stick_snapshot_[1] = current_sticks.pitch;
+    stick_snapshot_[2] = current_sticks.yaw;
+    stick_snapshot_[3] = current_sticks.throttle;
+}
+
+/// Take a sample of a trajectory (mode 3). The sticks are noted only when a session starts, so a slow stick movement is not
+/// hidden by the refreshes. Returns false when the sample was ignored.
+/// 軌道（mode 3）の標本を受け取る。スティックはセッションの始まりでだけ控えるので、ゆっくりしたスティックの動きが更新で
+/// 隠れない。標本を無視したとき false を返す。
+bool PidController::setTrajectoryTarget(const GuidanceTarget& target, const CommandSetpoint& current_sticks)
+{
+    const uint32_t previous_session = trajectory_.session();
+    if (!trajectory_.accept(target)) {
+        return false;
+    }
+    guide_yaw_   = target.yaw;
+    guide_stamp_ = target.timestamp;
+    if (trajectory_.session() != previous_session) {
+        snapshotSticks(current_sticks);
+        ESP_LOGI(TAG, "Trajectory %lu engaged", static_cast<unsigned long>(target.session));
+    }
+    guidance_active_ = true;
+    return true;
+}
+
+/// Put the hold setpoints on the trajectory and set the feedforward of this cycle. When the source has stopped, hold here.
+/// 保持の設定点を軌道の上に置き、この周期のフィードフォワードを設定する。発行元が止まっていたら、その場で保持する。
+void PidController::followTrajectory(uint32_t now_us)
+{
+    if (guide_watch_.isSilent(TrajectoryGuidance::kStaleUs)) {
+        endGuidanceAndHold();
+        ESP_LOGW(TAG, "Trajectory samples stopped - holding here");
+        return;
+    }
+    feedforward_    = trajectory_.at(now_us);
+    pos_setpoint_x_ = feedforward_.position[0];
+    pos_setpoint_y_ = feedforward_.position[1];
+    alt_setpoint_   = -feedforward_.position[2];   // NED z → altitude / NED z → 高度
+    capture_pos_ = false;   // the setpoints belong to the trajectory / 設定点は軌道のもの
+    capture_alt_ = false;
+}
+
+/// Let go of guidance and hold the present position and altitude. / 誘導を終え、いまの位置と高度を保持する。
+void PidController::endGuidanceAndHold()
+{
+    guidance_active_ = false;
+    trajectory_.end();
+    capture_pos_ = true;
+    capture_alt_ = true;
 }
 
 bool PidController::positionHoldTarget(float& north_m, float& east_m) const
@@ -2309,6 +2377,7 @@ bool PidController::guidanceStill(const StateEstimate& state) const
     const float horizontal_speed = std::hypot(state.velocity[0], state.velocity[1]);
     if (horizontal_hold && horizontal_speed > limits::kThrustExciteStartHorizontalSpeedMaxMps) return false;
     if (!guidance_active_) return true;
+    if (guide_mode_ == 3) return false;   // a trajectory drives the craft / 軌道が機体を動かしている
     if (guide_mode_ == 2) {
         return guide_vx_ == 0.0f && guide_vy_ == 0.0f && guide_vz_ == 0.0f && guide_vyaw_ == 0.0f;
     }
@@ -2403,6 +2472,7 @@ void PidController::fillDiagnostics(ControllerStatus& status) const
     const bool hold_valid = altitude_loop && current_mode_ >= FlightMode::POS_HOLD && !capture_pos_;
     status.reference_position_ned[0] = hold_valid ? pos_setpoint_x_ : 0.0f;
     status.reference_position_ned[1] = hold_valid ? pos_setpoint_y_ : 0.0f;
+    status.trajectory_session = trajectory_.session();
 }
 
 bool PidController::fetchSysidResult(SysidFreqResult& out)
@@ -2432,6 +2502,7 @@ void PidController::reset()
     blind_descent_.beginLanding();       // the late-fall time of the descent without a ToF restarts / ToF なしの降下の後半の低下の時間も数え直す
     support_filter_.reset();             // the support-thrust window opens again when the next take-off leaves the floor / 支持推力の窓は次の離陸で床を離れたときに開き直す
     guidance_active_ = false;            // guidance dies with the flight / 誘導も飛行と共に終了
+    trajectory_.end();
     reposition_active_ = false;          // stick repositioning state clears / スティック再配置状態クリア
     excite_active_   = false;            // so does the excitation / 励振も同様
     thrust_excitation_.reset();          // the thrust excitation stops at once (the motors stop) / 推力励振も即時に止まる（モータは止まる）
@@ -2488,6 +2559,7 @@ void PidController::onModeChange(FlightMode new_mode)
             pos_x_.reset(); pos_y_.reset();
             vel_x_.reset(); vel_y_.reset();
             guidance_active_ = false;   // mode change revokes guidance / モード切替で誘導解除
+            trajectory_.end();
         }
         // Capture the current horizontal position as the hold target on entry.
         // POS_HOLD 進入時、現在の水平位置を保持目標として捕捉する。
@@ -2575,6 +2647,7 @@ void PidController::onFlip(FlipDirection dir)
     // どちらかが注入し続けることがないようにする。
     excite_active_   = false;
     guidance_active_ = false;
+    trajectory_.end();
     rate_roll_.reset();
     rate_pitch_.reset();
     rate_yaw_.reset();

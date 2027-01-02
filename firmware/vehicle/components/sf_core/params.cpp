@@ -76,6 +76,8 @@ Topic<ApiCommand,      Queue,  4>      api_command;
 Topic<SysidCommand,    Queue,  2>      sysid_command;
 Topic<ThrustExcitationCommand, Queue, 2> thrust_excitation_command;
 Topic<SysidFreqResult, Latest, 1>      sysid_result;
+Topic<ShowCommand,     Queue,  2>      show_command;
+Topic<ShowStatus,      Latest, 1>      show_status;
 Topic<MagCalStatus,    Latest, 1>      mag_cal_status;
 Topic<EstimatorCommand,  Queue, 4>     estimator_command;
 Topic<ControllerCommand, Queue, 4>     controller_command;
@@ -125,6 +127,8 @@ void topics_init()
     sysid_command.init();
     thrust_excitation_command.init();
     sysid_result.init();
+    show_command.init();
+    show_status.init();
     mag_cal_status.init();
     estimator_command.init();
     controller_command.init();

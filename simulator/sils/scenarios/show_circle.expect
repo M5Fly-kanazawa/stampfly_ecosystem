@@ -1,0 +1,15 @@
+# show_circle — stage 2 of the drone show plan: horizontal error at most 0.2 m RMS on a circle at 0.5 m/s, measured on
+# the TRUE position against the track as the audience would see it.
+# show_circle — ドローンショーの計画の段階 2: 0.5 m/s の円で、水平の誤差が RMS 0.2 m 以下。観客から見たとおり、真の位置を
+# 軌道と比べる。
+log_contains any "reply: ok show:00000001;role:0/1;"
+log_contains any "reply: error show running"
+log_contains any "reply: error disarm first"
+log_contains any "Show ended: completed"
+log_contains any "reply: ok state:idle;result:completed;"
+show_track "shows/circle_1m_0p5mps.sfshow" horizontal rms <= 0.20
+show_track "shows/circle_1m_0p5mps.sfshow" horizontal max <= 0.35
+show_track "shows/circle_1m_0p5mps.sfshow" vertical max <= 0.15
+metric tilt_max < 0.35
+# Landed at the end. / 最後は床の上。
+metric alt_max < 0.10 in 48.0 49.9

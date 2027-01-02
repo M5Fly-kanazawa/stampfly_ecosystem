@@ -687,6 +687,45 @@ void applyExtraEvent(const Event& e)
 
 }  // namespace
 
+// show_upload "<file.sfshow>" — send a show file to the craft as the API lines `show begin` / `show data` / `show commit`,
+// one line every kShowLineMs (faster than ApiTask polls would overflow its injection ring). The path is relative to the
+// scenario file. Expands into `api` events starting at `at_us`; returns the end time, or -1 on an error (reported).
+// show_upload "<file.sfshow>" — 演技ファイルを API の行（`show begin` / `show data` / `show commit`）として機体へ送る。
+// kShowLineMs ごとに 1 行（ApiTask のポーリングより速いと注入リングがあふれる）。パスはシナリオのファイルからの相対。
+// `at_us` から始まる `api` の事象に展開する。終わりの時刻を返し、エラー（報告済み）なら −1。
+int64_t expandShowUpload(const std::string& show_path, int64_t at_us, const char* scenario_path, int lineno)
+{
+    constexpr int64_t kShowLineMs = 25;
+    constexpr size_t  kChunkBytes = 20;
+    const std::string scenario(scenario_path);
+    const size_t slash = scenario.find_last_of("/\\");
+    const std::string directory = slash == std::string::npos ? "" : scenario.substr(0, slash + 1);
+    std::ifstream file(directory + show_path, std::ios::binary);
+    if (!file) { err(scenario_path, lineno, "cannot open show file '" + show_path + "'"); return -1; }
+    const std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    const auto addLine = [&at_us](const std::string& text) {
+        Event event;
+        event.ch    = Channel::Api;
+        event.at_us = at_us;
+        event.text  = text;
+        g_events.push_back(event);
+        at_us += kShowLineMs * 1000;
+    };
+    addLine("show begin " + std::to_string(bytes.size()));
+    for (size_t offset = 0; offset < bytes.size(); offset += kChunkBytes) {
+        std::string line = "show data " + std::to_string(offset) + " ";
+        for (size_t index = offset; index < bytes.size() && index < offset + kChunkBytes; ++index) {
+            char digits[3];
+            std::snprintf(digits, sizeof(digits), "%02x", static_cast<unsigned char>(bytes[index]));
+            line += digits;
+        }
+        addLine(line);
+    }
+    addLine("show commit");
+    return at_us;
+}
+
 extern "C" {
 
 int sils_scenario_load(const char* path)
@@ -873,6 +912,14 @@ int sils_scenario_load(const char* path)
             std::getline(iss, rest);
             if (!parse_quoted(rest, e.text)) { err(path, lineno, "api needs a quoted \"...\" string"); return -1; }
             e.ch = Channel::Api;
+
+        } else if (ch == "show_upload") {
+            std::string rest;
+            std::getline(iss, rest);
+            if (!parse_quoted(rest, e.text)) { err(path, lineno, "show_upload needs a quoted \"...\" path"); return -1; }
+            prev_end_us = expandShowUpload(e.text, at_us, path, lineno);
+            if (prev_end_us < 0) return -1;
+            continue;   // its events are already in the list / 事象はもう一覧に入っている
 
         } else if (ch == "cli") {
             // cli "<command line>" — run one firmware CLI command (the `stampfly>` console) as if typed:
