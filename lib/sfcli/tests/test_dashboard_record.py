@@ -277,6 +277,7 @@ def test_a_packet_that_comes_late_is_not_lost(air):
 def test_losses_while_waiting_are_not_those_of_the_flight(air):
     air.engine.start_record("127.0.0.1", 0, "")
     _until(lambda: _state(air) == "waiting")
+    _until(lambda: air.engine.recording.get("trace"))        # drawn on the page while it waits / 待つ間、画面に描く
     air.skip = 10
     time.sleep(1.2)
     assert _value(_fly(air), "f_lost") == 0

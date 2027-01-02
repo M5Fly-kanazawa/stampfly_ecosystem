@@ -483,7 +483,12 @@ class Engine:
     # --- recording / 記録 ---
 
     def set_recording(self, **now) -> None:
-        self.recording = {**(self.recording or {}), **now}
+        # The page draws the last minute while it records / 記録の間、画面は直前の 1 分を描く
+        clock, old = time.time(), self.recording or {}
+        trace = [p for p in old.get("trace", []) if clock - p[0] < 60]
+        if now.get("height") is not None:
+            trace.append([round(clock, 2), now["height"]])
+        self.recording = {**old, **now, "trace": trace, "now": round(clock, 2)}
         self._changed()
 
     def start_record(self, address: str, seconds: float, memo: str) -> bool:

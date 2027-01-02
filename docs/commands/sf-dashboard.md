@@ -87,7 +87,7 @@ sf dashboard check <実験> [--target vehicle] [--noise n1]
 
 PC を機体の Wi-Fi につなぎ、右上の **飛行を記録** を押します。操縦は、いつもどおり送信機で行います。画面は受け取るだけで、機体を動かしません。
 
-- **飛行を待って記録する:** 一度押せば、飛ぶたびに、離陸の 5 秒以上前から着陸の 3 秒後までを 1 つのファイルに保存し、次の離陸を待ちます。離陸と判定されなくても、モータが 3 秒より長く回れば保存します。終わりは **記録を終える** です。着陸の後は、画面が「離陸を待っています」に戻ってから飛ばしてください。保存の間に離陸すると、その飛行の初めが欠けます。
+- **飛行を待って記録する:** 一度押せば、飛ぶたびに、離陸の 5 秒以上前から着陸の 3 秒後までを 1 つのファイルに保存し、次の離陸を待ちます。離陸と判定されなくても、モータが 3 秒より長く回れば保存します。終わりは **記録を終える** です。記録の間は、グラフに今の高さが出ます。着陸の後は、画面が「離陸を待っています」に戻ってから飛ばしてください。保存の間に離陸すると、その飛行の初めが欠けます。
 - **今から記録する:** 置いたままの機体などを、決めた秒数だけ記録します。
 
 保存すると、グラフ、飛行時間、最大の高さや傾き、電池の最低電圧、届かなかったパケットの割合が出ます。**比べる** で、前の記録や SILS の結果と、離陸の瞬間をそろえて重ねられます。メモは後から直せます。値はどれも機体の推定値で、外から測ったものではありません。飛行時間は機体の判定です。ACRO と STABILIZE では、床に下りてもモータを止める（DISARM）までを飛行とみなすので、止めるまでが 1 つの記録になります。
@@ -218,7 +218,7 @@ The vehicle sends its data to one receiver only. Pressing the button while `sf l
 
 Connect the PC to the Wi-Fi of the vehicle and press **Record a flight** at the top right. Fly with the controller as usual. The page only receives; it does not move the vehicle.
 
-- **Wait for flights and record them:** press it once. Each flight becomes one file, from at least 5 seconds before the takeoff to 3 seconds after the landing, and the next takeoff is awaited. It is also saved when the motors run for more than 3 seconds without a takeoff being detected. **End recording** ends it. After a landing, take off again only when the page says “Waiting for the takeoff”; if you take off while it is saving, the beginning of that flight is missing.
+- **Wait for flights and record them:** press it once. Each flight becomes one file, from at least 5 seconds before the takeoff to 3 seconds after the landing, and the next takeoff is awaited. It is also saved when the motors run for more than 3 seconds without a takeoff being detected. **End recording** ends it. While it records, the chart shows the height right now. After a landing, take off again only when the page says “Waiting for the takeoff”; if you take off while it is saving, the beginning of that flight is missing.
 - **Record from now:** records a fixed number of seconds, for example of a vehicle that stays put.
 
 After saving you see the charts, the time in the air, the greatest height and tilt, the lowest battery voltage and the share of packets that did not arrive. **Compare with** lays an earlier recording or a SILS result over it, aligned at the takeoff. The note can be changed later. All values are estimates of the vehicle, not measured from outside. The time in the air is what the vehicle judged: in ACRO and STABILIZE it counts as flying until you stop the motors (DISARM), even on the floor, so one recording lasts until then.

@@ -34,7 +34,7 @@ header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding
 main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 12px; padding: 12px 20px 24px; align-items: start; }
 #result { padding: 10px 16px 12px; } #empty { padding: 90px 20px; text-align: center; color: var(--ink2); }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; } .tabs button { border-color: transparent; color: var(--ink2); } .tabs button[aria-pressed=true] { border-color: var(--line); background: var(--soft); color: var(--ink); font-weight: 700; }
-#chart { height: 330px; }
+#chart, #liveChart { height: 330px; }
 table { border-collapse: collapse; width: 100%; } td { padding: 4px 8px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; } td:not(:first-child) { width: 1%; } td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.ng td:not(.old) { color: var(--ng); font-weight: 700; } td { padding-left: 14px; } tr[data-signal] { cursor: pointer; } tr[data-signal]:hover { background: var(--hover); } td svg { display: block; } td button { border: 0; padding: 0; background: none; text-align: left; }
 .bar { fill: var(--line); } .good { fill: var(--band); } .mark { fill: var(--ink); } tr.ng .mark { fill: var(--ng); }
