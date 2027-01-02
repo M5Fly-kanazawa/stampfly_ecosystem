@@ -4,13 +4,15 @@ sf dashboard - change, build, fly on the SILS, judge and fix, on one page
 Opens a page in the browser (this PC only) that runs the development loop
 without a vehicle: it shows the code changes, builds the real vehicle firmware
 for the PC, flies an experiment on the SILS, judges it against its criteria,
-and can have Claude Code look for the cause of a failure.
+and passes questions and change requests to an AI agent on this PC.
 
   sf dashboard                     open the page
+  sf dashboard --agent "x --acp"   also offer an agent that speaks ACP (Agent Client Protocol)
   sf dashboard check hover_step    the same check in the terminal (exit code 0 = passed)
 
 機体なしでできる開発の流れ（コードを変える、ビルド、SILS で実験、合否、直す）を
-ブラウザの 1 つの画面で行う。画面はこの PC だけで開ける。
+ブラウザの 1 つの画面で行う。この PC にある AI エージェントに、質問や変更を頼める。
+画面はこの PC だけで開ける。
 """
 
 import argparse
@@ -30,6 +32,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"HTTP port (default: {DEFAULT_PORT})")
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser")
+    parser.add_argument("--agent", default="", metavar="COMMAND",
+                        help="Command line of one more AI agent, one that speaks the Agent Client Protocol on stdin/stdout")
     parser.set_defaults(func=run)
 
     sub = parser.add_subparsers(dest="dashboard_command", metavar="[check]")
@@ -43,7 +47,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 def run(args: argparse.Namespace) -> int:
     """Open the page / 画面を開く"""
     from ..dashboard import server
-    return server.serve(args.port, open_browser=not args.no_browser)
+    return server.serve(args.port, open_browser=not args.no_browser, agent=args.agent)
 
 
 def run_check(args: argparse.Namespace) -> int:

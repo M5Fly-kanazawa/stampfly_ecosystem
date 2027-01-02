@@ -23,8 +23,8 @@ from urllib.parse import parse_qs, urlparse
 
 from ..utils import console, editor
 from ..utils.paths import paths
-from . import experiment as xp
-from .engine import Engine
+from . import agents, experiment as xp, workspace
+from .engine import NOISE, Engine
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets" / "dashboard"
 BODY_MAX = 200_000
@@ -62,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _json(self, value, code: int = 200) -> None:
-        self._send(json.dumps(value, ensure_ascii=False).encode("utf-8"), "application/json", code)
+        self._send(json.dumps(value).encode("ascii"), "application/json", code)
 
     def _error(self, code: int, ja: str, en: str) -> None:
         self._json({"error": {"ja": ja, "en": en}}, code)
@@ -80,6 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         engine = self.server.engine
         if url.path == "/":
+            threading.Thread(target=engine.find_agents, daemon=True).start()     # asks Claude Code, which takes a second / Claude Code に聞くので 1 秒ほどかかる
             page = (ASSETS / "index.html").read_text(encoding="utf-8").replace("{{TOKEN}}", self.server.token)
             return self._send(page.encode("utf-8"), "text/html")
         if url.path in ("/app.js", "/style.css"):
@@ -90,7 +91,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/state":
             return self._json(engine.snapshot())
         if url.path == "/api/experiments":
-            return self._json({"experiments": xp.load_all(), "verbs": xp.VERBS, "signals": xp.SIGNALS, "stats": xp.STATS})
+            saved = xp.load_all()
+            return self._json({"experiments": saved, "keys": {e["name"]: {n: workspace.experiment_key(e, n) for n in NOISE} for e in saved}, "verbs": xp.VERBS, "signals": xp.SIGNALS, "stats": xp.STATS})
         if url.path == "/api/run":
             result = engine.run_result(query.get("id", ""))
             return self._json(result) if result else self._error(404, "記録がありません", "No such run")
@@ -112,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     state = engine.snapshot(log_from)
                     version, log_from = state["version"], state["log"]["from"] + len(state["log"]["lines"])
-                    self.wfile.write(f"data: {json.dumps(state, ensure_ascii=False)}\n\n".encode("utf-8"))
+                    self.wfile.write(f"data: {json.dumps(state)}\n\n".encode("ascii"))
                 self.wfile.flush()
                 time.sleep(0.15)        # a build prints many lines; send them together / ビルドの行はまとめて送る
         except OSError:
@@ -142,14 +144,21 @@ class Handler(BaseHTTPRequestHandler):
         started = None
         if path == "/api/check":
             started = engine.start_check(body.get("experiment"), str(body.get("noise", "n1")))
-        elif path == "/api/fix":
-            started = engine.start_fix(str(body.get("run", "")), str(body.get("hint", "")))
+        elif path == "/api/ask":
+            started = engine.start_ask(str(body.get("text", "")), body.get("experiment"), str(body.get("noise", "n1")),
+                                       str(body.get("agent", "")), str(body.get("lang", "ja")))
+        elif path == "/api/recheck":
+            started = engine.start_recheck(body.get("experiment"), str(body.get("noise", "n1")))
+        elif path == "/api/newchat":
+            if engine.job or engine.talk["patch"]:
+                raise xp.ExperimentError("AI の変更を採用するかどうかを先に決めてください", "Decide on the AI's change first")
+            engine.new_chat()
         elif path == "/api/cancel":
             engine.cancel()
         elif path == "/api/adopt":
-            engine.adopt_fix()
+            engine.adopt()
         elif path == "/api/discard":
-            engine.discard_fix()
+            engine.discard()
         elif path == "/api/target":
             if engine.job:
                 raise xp.ExperimentError("実行中は変えられません", "Busy")
@@ -173,8 +182,11 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(target=editor.launch, args=(found[1] + [str(folder)],), daemon=True).start()
 
 
-def serve(port: int, open_browser: bool) -> int:
-    engine = Engine(paths.root(), paths.root() / "logs" / "dashboard")
+def serve(port: int, open_browser: bool, agent: str = "") -> int:
+    engine = Engine(paths.root(), paths.root() / "logs" / "dashboard", agent)
+    if agent and not any(a.id == "custom" for a in agents.find(agent)):
+        console.error(f"--agent: no such program: {agent}")
+        return 1
     try:
         httpd = Server(port, engine)
     except OSError as e:

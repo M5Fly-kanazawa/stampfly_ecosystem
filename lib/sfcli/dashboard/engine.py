@@ -1,6 +1,6 @@
 """
-Jobs of the dashboard: check the code on the SILS, have it fixed, adopt the fix
-ダッシュボードの処理: コードを SILS で確かめる、直してもらう、直しを採用する
+Jobs of the dashboard: check the code on the SILS, ask the AI, adopt its change
+ダッシュボードの処理: コードを SILS で確かめる、AI に頼む、その変更を採用する
 
 One job runs at a time. Every step is an existing `sf` command in a child
 process, so the page shows what the terminal would show.
@@ -11,6 +11,7 @@ process, so the page shows what the terminal would show.
 
 import json
 import os
+import queue
 import shutil
 import signal
 import subprocess
@@ -21,12 +22,17 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 from . import experiment as xp
-from . import fixer, workspace
+from . import agents, assistant, workspace
 from .judge import judge
 
 NOISE = ("off", "n0", "n1", "n2")
 LOG_LINES = 1500
 RUNS_KEPT = 50
+
+
+# A group of its own, so that everything a child started can be stopped with it
+# 子プロセスが始めたものも一緒に止められるよう、別のグループで動かす
+_GROUP = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
 
 
 class Cancelled(Exception):
@@ -51,42 +57,117 @@ class Runner:
 
     def run(self, cmd: List[str], cwd: Path, env: Optional[dict] = None, data: Optional[str] = None,
             on_line: Optional[Callable[[str], None]] = None) -> int:
-        group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32"
-                 else {"start_new_session": True})
         with self._lock:
             if self.cancelled:
                 raise Cancelled()
             self._proc = proc = subprocess.Popen(
                 cmd, cwd=cwd, env=env, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **group)
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **_GROUP)
         if data is not None:
             try:
                 proc.stdin.write(data)
                 proc.stdin.close()
             except OSError:
                 pass        # the child ended early; its exit code tells / 子が先に終わった。終了コードで分かる
-        for line in proc.stdout:
-            (on_line or self.on_line)(line.rstrip("\r\n"))
-        code = proc.wait()
+        try:
+            for line in self._lines(proc):
+                (on_line or self.on_line)(line)
+        finally:
+            code = self._end(proc)
+        return code
+
+    def _lines(self, proc: subprocess.Popen):
+        """Lines of the output. Ends when asked to stop, and soon after the program
+        itself has ended, even if something it started still holds the output open.
+        出力の行。止めるよう言われたら終わる。プログラム自身が終わった後は、それが始めた
+        ものが出力を開いたままでも、少しして終わる。"""
+        arrived: queue.Queue = queue.Queue()
+
+        def read() -> None:
+            for text in proc.stdout:
+                arrived.put(text.rstrip("\r\n"))
+            arrived.put(None)
+        threading.Thread(target=read, daemon=True).start()
+        quiet = 0
+        while not self.cancelled:
+            try:
+                line = arrived.get(timeout=0.5)
+            except queue.Empty:
+                quiet = quiet + 1 if proc.poll() is not None else 0
+                if quiet >= 4:
+                    return
+                continue
+            if line is None:
+                return
+            quiet = 0
+            yield line
+
+    def _end(self, proc: subprocess.Popen, patience: float = 3600) -> int:
+        """Leave nothing running, whatever happened / 何が起きても、動いたままにしない"""
+        try:
+            code = proc.wait(timeout=0.1 if self.cancelled or sys.exc_info()[0] else patience)
+        except subprocess.TimeoutExpired:
+            code = None
+        self._kill(proc)
+        code = proc.wait() if code is None else code
         with self._lock:
             self._proc = None
             if self.cancelled:
                 raise Cancelled()
         return code
 
+    def talk(self, cmd: List[str], cwd: Path, other, noise: Callable[[str], None],
+             env: Optional[dict] = None) -> int:
+        """Run a program that answers as we write to it, until other.done.
+        `other` has start(send) and line(text); `noise` gets the lines of stderr.
+        こちらが書くと答えるプログラムを、other.done になるまで動かす。`other` は
+        start(send) と line(text) を持つ。標準エラーの行は `noise` に渡す。"""
+        with self._lock:
+            if self.cancelled:
+                raise Cancelled()
+            self._proc = proc = subprocess.Popen(
+                cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", errors="replace", **_GROUP)
+        listener = threading.Thread(target=lambda: [noise(x.rstrip("\r\n")) for x in proc.stderr if x.strip()], daemon=True)
+        listener.start()
+
+        def send(text: str) -> None:
+            try:
+                proc.stdin.write(text)
+                proc.stdin.flush()
+            except OSError:
+                pass            # it ended; reading below tells / 相手が終わった。下の読み取りで分かる
+        try:
+            other.start(send)
+            for line in self._lines(proc):
+                other.line(line)
+                if other.done:
+                    break
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        finally:
+            code = self._end(proc, patience=3)      # most agents wait for more / 多くのエージェントは次を待ち続ける
+        listener.join(timeout=3)
+        return code
+
+    @staticmethod
+    def _kill(proc: subprocess.Popen) -> None:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass            # nothing is left / もう何も残っていない
+
     def cancel(self) -> None:
         with self._lock:
             self.cancelled = True
             proc = self._proc
-            if proc is None or proc.poll() is not None:
-                return
-            if sys.platform == "win32":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
-            else:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+            if proc is not None:
+                self._kill(proc)        # also when it ended by itself: what it started may not have / 自分で終わっていても、それが始めたものが残りうる
 
 
 def sf(root: Path, *args: str) -> tuple:
@@ -162,8 +243,9 @@ class Engine:
     """State shown by the page, and the jobs that change it
     画面に出す状態と、それを変える処理"""
 
-    def __init__(self, root: Path, runs: Path):
+    def __init__(self, root: Path, runs: Path, agent: str = ""):
         self.root, self.runs_dir = root, runs
+        self._extra_agent = agent
         self._cond = threading.Condition()
         self._reading = threading.Lock()
         self._runner: Optional[Runner] = None
@@ -174,7 +256,9 @@ class Engine:
         self.job: Optional[str] = None
         self.stages = {}
         self.message: Optional[dict] = None
-        self.fix: Optional[dict] = None
+        self.agents: List[agents.Agent] = []
+        self.signed_out: List[str] = []
+        self.new_chat()
         self.target = "vehicle"
         self.code = {"fingerprint": "", "files": [], "diff": "", "head": ""}
         self.history = self._load_history()
@@ -205,8 +289,8 @@ class Engine:
         with self._cond:
             start = max(log_from, self._log_start)
             return {"version": self._version, "job": self.job, "stages": dict(self.stages), "message": self.message,
-                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "fix": self.fix,
-                    "history": self.history, "claude": fixer.find_claude() is not None,
+                    "target": self.target, "targets": workspace.targets(self.root), "code": self.code, "chat": self.chat, "history": self.history,
+                    "agents": [{"id": a.id, "label": a.label, "files_only": a.files_only, "signed_out": a.id in self.signed_out} for a in self.agents],
                     "log": {"from": start, "lines": self._log[start - self._log_start:]}}
 
     def refresh_code(self) -> None:
@@ -224,9 +308,23 @@ class Engine:
             self._stamp, self.code = stamp, code
         self._changed()
 
+    def find_agents(self) -> None:
+        """Called when a page opens, so that one installed meanwhile appears
+        画面が開いたときに呼ばれる。その間に入れたエージェントも出る"""
+        found = agents.find(self._extra_agent)
+        out = [a.id for a in found if a.files_only and not agents.claude_signed_in(a)]
+        if (found, out) != (self.agents, self.signed_out):
+            self.agents, self.signed_out = found, out
+            self._changed()
+
     def set_target(self, target: str) -> None:
         if not workspace.is_valid_target(target, self.root):
             raise xp.ExperimentError("対象が見つかりません", "Unknown target")
+        if target != self.target:
+            if self.talk["patch"]:
+                raise xp.ExperimentError("AI の変更が残っています。採用するかどうかを先に決めてください",
+                                         "A change by the AI is waiting. Decide on it first")
+            self.new_chat()
         self.target = target
         self.refresh_code()
 
@@ -243,15 +341,19 @@ class Engine:
 
     @staticmethod
     def _summary(run_id: str, r: dict) -> dict:
+        # The key is worked out anew: older records hold one made from 1.0 and 1 as different numbers
+        # key は計算し直す。古い記録の key は、1.0 と 1 を別の数として作ってある
         return {"id": run_id, "ok": r["ok"], "time": r["time"], "name": r["experiment"]["name"], "code": r["code"],
-                "key": r["key"], "noise": r["noise"], "target": r["target"], "failed_at": r["failed_at"], "fix": r.get("fix", False)}
+                "key": workspace.experiment_key(r["experiment"], r["noise"]), "noise": r["noise"], "target": r["target"],
+                "failed_at": r["failed_at"], "fix": r.get("fix", False), "adopted": r.get("adopted", False)}
 
     def run_result(self, run_id: str) -> Optional[dict]:
         if run_id not in {h["id"] for h in self.history}:
             return None
         try:
-            return json.loads((self.runs_dir / run_id / "result.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            r = json.loads((self.runs_dir / run_id / "result.json").read_text(encoding="utf-8"))
+            return {**r, "key": workspace.experiment_key(r["experiment"], r["noise"])}
+        except (OSError, ValueError, KeyError):
             return None         # the user deleted the record / 利用者が記録を消した
 
     def _new_run(self, exp: dict, suffix: str = "") -> Path:
@@ -309,28 +411,67 @@ class Engine:
 
         def work(runner: Runner) -> None:
             self.stages = {}
-            if self.fix and self.fix["state"] != "ready":
-                self.fix = None     # a new check opens a new question / 確かめ直したら、前の直しの話は終わり
             out = self._new_run(exp)
             self.log(f"--- {out.name} ---")
             self._add_run(out, check(self.root, exp, target, noise, out, runner, self._stage))
         return self._start("check", work)
 
-    def start_fix(self, run_id: str, hint: str) -> bool:
-        result = self.run_result(run_id)
-        if result is None or result["ok"]:
-            raise xp.ExperimentError("直す対象は、不合格だった実行です", "Choose a run that failed")
-        if result["code"] != self.code["fingerprint"] or result["target"] != self.target:
-            raise xp.ExperimentError("コードがその後に変わっています。もう一度確かめてから頼んでください",
-                                     "The code changed since. Check again first")
-        if fixer.find_claude() is None:
-            raise xp.ExperimentError("Claude Code が見つかりません", "Claude Code was not found")
+    # --- the AI / AI ---
+
+    def new_chat(self) -> None:
+        # chat goes to the page; talk is what the next turn needs
+        # chat は画面に出すもの、talk は次のやり取りに要るもの
+        self.chat = {"agent": "", "state": "", "events": [], "round": 0, "diff": "", "outside": [], "verdict": "", "check": None, "base": "", "experiment": None}
+        self.talk = {"session": None, "patch": b"", "checked": "", "news": ""}
+        self._changed()
+
+    def set_chat(self, **kw) -> None:
+        self.chat = {**self.chat, **kw}
+        self._changed()
+
+    def note(self, kind: str, **kw) -> None:
+        self.set_chat(events=(self.chat["events"] + [{"kind": kind, **kw}])[-assistant.EVENTS_MAX:])
+
+    def start_ask(self, text: str, exp: dict, noise: str, agent_id: str, language: str) -> bool:
+        xp.validate(exp)
+        if noise not in NOISE:
+            raise xp.ExperimentError("ノイズの指定が正しくありません", "Unknown noise level")
+        text = text.strip()[:4000]
+        if not text:
+            raise xp.ExperimentError("頼みたいことを書いてください", "Write what you want to ask")
+        agent = next((a for a in self.agents if a.id == agent_id), None)
+        if agent is None:
+            raise xp.ExperimentError("そのエージェントが見つかりません", "That agent was not found")
 
         def work(runner: Runner) -> None:
-            self.fix = {"run": run_id, "state": "work", "events": [], "rounds": 0, "summary": "", "diff": "",
-                        "files": [], "check": None, "outside": []}
-            fixer.fix(self, run_id, result, hint[:2000], runner)
-        return self._start("fix", work)
+            self.stages = {}
+            if agent.id != self.chat["agent"]:
+                self.talk["session"] = None         # another one goes on from the written talk / 別のエージェントは、書かれたやり取りから続ける
+            self.set_chat(agent=agent.id, state="work", round=1)
+            self.note("you", text=text)
+            assistant.ask(self, agent, text, exp, noise, "日本語" if language == "ja" else "英語", runner)
+        return self._start("ask", work)
+
+    def start_recheck(self, exp: dict, noise: str) -> bool:
+        """Fly the waiting change again, on top of the code now on the user's disk
+        採用を待っている変更を、利用者の手元の今のコードに重ねて、もう一度飛ばす"""
+        xp.validate(exp)
+        if noise not in NOISE:
+            raise xp.ExperimentError("ノイズの指定が正しくありません", "Unknown noise level")
+        if not self.talk["patch"]:
+            raise xp.ExperimentError("確かめる変更がありません", "There is no change to check")
+
+        def work(runner: Runner) -> None:
+            self.stages = {}
+            assistant.recheck(self, exp, noise, runner)
+        return self._start("recheck", work)
+
+    def latest_result(self, exp: dict, noise: str, code: str) -> Optional[dict]:
+        key = workspace.experiment_key(exp, noise)
+        for h in reversed(self.history):
+            if h["key"] == key and h["code"] == code and h["target"] == self.target:
+                return self.run_result(h["id"])
+        return None
 
     def last_pass_diff(self, result: dict) -> str:
         """What changed since this experiment last passed, if that is known
@@ -341,20 +482,38 @@ class Engine:
                 return workspace.diff_snapshots(self.root, before, result["tree"]) if before and result["tree"] else ""
         return ""
 
-    def adopt_fix(self) -> None:
-        f = self.fix
-        if self.job or not f or f["state"] != "ready":
-            raise xp.ExperimentError("採用できる直しがありません", "There is no fix to adopt")
-        try:
-            workspace.apply_patch(self.root, (self.runs_dir / f["check"] / "fix.patch").read_bytes())
-        except workspace.GitError as e:
-            raise xp.ExperimentError(f"今のコードに入れられません（その後に編集したところと重なっています）: {e}",
-                                     f"It does not fit the current code (edited meanwhile): {e}")
-        self.fix, self.stages = {**f, "state": "adopted"}, {}   # the adopted code is unchecked here / 手元ではまだ確かめていない
-        self._changed()
+    def adopt(self) -> None:
+        """Put the change into the user's files. One that failed on the SILS can be
+        adopted too (the page says so); one that did not build cannot.
+        変更を利用者のファイルに入れる。SILS で不合格だったものも採用できる（画面に
+        そう出す）。ビルドできなかったものはできない。"""
+        self.refresh_code()
+        with self._cond:        # no job may start meanwhile / その間に処理を始めさせない
+            if self.job or not self.talk["patch"] or self.chat["verdict"] not in ("ready", "failed"):
+                raise xp.ExperimentError("採用できる変更がありません", "There is no change to adopt")
+            if self.chat["base"] != self.code["fingerprint"]:
+                raise xp.ExperimentError("確かめた後で、手元のコードが変わりました。もう一度確かめてください",
+                                         "Your code changed after the check. Check the change again")
+            try:
+                workspace.apply_patch(self.root, self.talk["patch"])
+            except workspace.GitError as e:
+                raise xp.ExperimentError(f"今のコードに入れられません: {e}", f"It does not fit the current code: {e}")
+            run = self.runs_dir / self.chat["check"] / "result.json"
+            try:                # from now on it is a run of the user's own code / これからは、利用者自身のコードの実行として扱う
+                run.write_text(json.dumps({**json.loads(run.read_text(encoding="utf-8")), "adopted": True}, ensure_ascii=False), encoding="utf-8")
+            except (OSError, ValueError):
+                pass
+            self.history = [{**h, "adopted": True} if h["id"] == self.chat["check"] else h for h in self.history]
+            self._settled("adopted", "前の変更は採用され、利用者の手元のコードに入りました。")
         self.refresh_code()
 
-    def discard_fix(self) -> None:
-        if not self.job:
-            self.fix = None
-            self._changed()
+    def discard(self) -> None:
+        with self._cond:
+            if not self.job and self.talk["patch"]:
+                self._settled("discarded", "前の変更は採用されず、取り消しました。")
+
+    def _settled(self, how: str, news: str) -> None:
+        self.talk.update(patch=b"", checked="", news=news)
+        self.stages = {}
+        self.set_chat(state=how, diff="", verdict="", check=None, experiment=None)
+        self.note(how, text="")

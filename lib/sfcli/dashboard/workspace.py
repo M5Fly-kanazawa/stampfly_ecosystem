@@ -41,6 +41,16 @@ def fixable_dirs(target: str) -> Tuple[str, ...]:
     return (f"firmware/{target}",) if target.startswith("apps/") else VEHICLE_DIRS
 
 
+def may_change(name: str, target: str) -> bool:
+    """Whether a fix may touch this file (a path inside the repository)
+    直しで変えてよいファイルか（リポジトリの中のパス）"""
+    return name.startswith(tuple(d + "/" for d in fixable_dirs(target))) and name.endswith(FIX_SUFFIXES)
+
+
+def is_ignored(tree: Path, path: Path) -> bool:
+    return subprocess.run(["git", "check-ignore", "-q", "--", str(path)], cwd=tree, capture_output=True).returncode == 0
+
+
 def _source_files(root: Path, target: str):
     dirs = list(VEHICLE_DIRS) + [SHARED_DIR] + list(SIM_DIRS) + ([f"firmware/{target}"] if target != "vehicle" else [])
     for d in dirs:
@@ -77,7 +87,11 @@ def fingerprint(root: Path, target: str) -> str:
 
 def experiment_key(exp: dict, noise: str) -> str:
     """Names what was asked of the flight / 何を試したかに名前を付ける"""
-    text = json.dumps([exp["steps"], exp["criteria"], noise], sort_keys=True, ensure_ascii=False)
+    def same(x):        # a browser sends 1.0 as 1 / ブラウザは 1.0 を 1 として送る
+        if isinstance(x, dict):
+            return {k: same(v) for k, v in x.items()}
+        return [same(v) for v in x] if isinstance(x, list) else float(x) if isinstance(x, int) and not isinstance(x, bool) else x
+    text = json.dumps(same([exp["steps"], exp["criteria"], noise]), sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()[:10]
 
 
@@ -265,10 +279,11 @@ def fix_patch(tree: Path, target: str) -> Tuple[bytes, List[str]]:
     """The fix as a patch, and the changed files that a fix may not touch
     直しの差分と、直しで変えてはいけないのに変わったファイル"""
     git(tree, "add", "-A")
-    names = [n for n in git(tree, "diff", "--cached", "--name-only", "--no-renames", "-z").decode("utf-8", "replace").split("\0") if n]
-    allowed = tuple(d + "/" for d in fixable_dirs(target))
-    return git(tree, *_DIFF, "--cached", "--binary"), [
-        n for n in names if not (n.startswith(allowed) and n.endswith(FIX_SUFFIXES))]
+    # Each change comes as ":oldmode newmode ..." and a name. A link is never a source file
+    # 変更は 1 つずつ「:前の種類 後の種類 ...」と名前で出る。リンクはソースファイルとみなさない
+    words = git(tree, "diff", "--cached", "--raw", "--no-renames", "-z").decode("utf-8", "replace").split("\0")
+    names = [(name, head.split()[1] in ("100644", "100755", "000000")) for head, name in zip(words[::2], words[1::2])]
+    return git(tree, *_DIFF, "--cached", "--binary"), [n for n, plain in names if not (plain and may_change(n, target))]
 
 
 def apply_patch(root: Path, patch: bytes) -> None:

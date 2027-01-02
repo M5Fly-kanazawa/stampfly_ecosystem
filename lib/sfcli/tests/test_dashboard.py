@@ -1,9 +1,9 @@
 """
-sf dashboard: experiment limits, the verdict, the fix loop and who may use the API
-sf dashboard の試験: 実験の上限、合否の判定、直しの流れ、API を使える相手
+sf dashboard: experiment limits, the verdict, the talk with an AI agent and who may use the API
+sf dashboard の試験: 実験の上限、合否の判定、AI エージェントとのやり取り、API を使える相手
 
-Nothing here builds the firmware or calls Claude Code: both are replaced.
-ファームウェアのビルドと Claude Code は、どちらも代役に置き換える。
+Nothing here builds the firmware or calls a real agent: both are replaced.
+ファームウェアのビルドと AI エージェントは、どちらも代役に置き換える。
 """
 
 import copy
@@ -20,7 +20,7 @@ import pytest
 
 from sfcli.dashboard import engine as engine_module
 from sfcli.dashboard import experiment as xp
-from sfcli.dashboard import fixer, server, workspace
+from sfcli.dashboard import agents, assistant, server, workspace
 
 EXP = {"name": "up_once", "title": "浮いて上がる",
        "steps": [["takeoff"], ["hold", 6], ["up", 30], ["hold", 5], ["land"]],
@@ -117,7 +117,7 @@ def test_invalid_numbers_fail_and_stay_readable(monkeypatch):
     json.dumps(r, allow_nan=False)      # a browser cannot read NaN / ブラウザは NaN を読めない
 
 
-# --- The fix loop, on a small repository / 直しの流れ（小さなリポジトリで） ---
+# --- The AI, on a small repository / AI とのやり取り（小さなリポジトリで） ---
 
 GAIN = "firmware/vehicle/main/gain.cpp"
 
@@ -155,23 +155,25 @@ def engine(clone, monkeypatch):
         (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
         return result
     monkeypatch.setattr(engine_module, "check", check)
-    monkeypatch.setattr(fixer, "find_claude", lambda: "claude")
-    return engine_module.Engine(clone, clone / "logs" / "dashboard")
+    monkeypatch.setattr(agents, "claude_signed_in", lambda agent: True)
+    made = engine_module.Engine(clone, clone / "logs" / "dashboard")
+    made.agents = [agents.Agent("claude", "Claude Code", ("claude",), True)]
+    return made
 
 
 def _claude(monkeypatch, *edits):
-    """Claude Code that makes one edit a round / 1 回ごとに 1 つ編集する代役の Claude Code"""
+    """Claude Code that makes one edit a turn / 1 回ごとに 1 つ編集する代役の Claude Code"""
     edits, seen = list(edits), []
 
-    def command(claude, target, session):
+    def command(agent, target, session):
         seen.append(session)
         name, text = edits.pop(0)
         done = {"type": "result", "subtype": "success", "session_id": "s1", "result": "直しました"}
-        code = ("import sys, pathlib; sys.stdin.read(); "
+        code = ("import sys, pathlib; pathlib.Path('logs').mkdir(exist_ok=True); pathlib.Path('logs/prompt.txt').write_bytes(sys.stdin.buffer.read()); "
                 + (f"pathlib.Path({name!r}).write_text({text!r}, encoding='utf-8'); " if name else "")
                 + f"print({json.dumps(done)!r})")
         return [sys.executable, "-c", code]
-    monkeypatch.setattr(fixer, "_command", command)
+    monkeypatch.setattr(agents, "_claude_command", command)
     return seen
 
 
@@ -181,6 +183,16 @@ def _finish(engine):
             return
         time.sleep(0.05)
     raise AssertionError("the job did not end / 処理が終わらない")
+
+
+def _say(engine, text="直して", agent="claude"):
+    assert engine.start_ask(text, EXP, "n1", agent, "ja")
+    _finish(engine)
+    return engine.chat["state"]
+
+
+def _prompt(clone):
+    return (workspace.fix_tree_path(clone) / "logs/prompt.txt").read_text(encoding="utf-8")
 
 
 def _break_and_check(engine, clone):
@@ -195,30 +207,55 @@ def _break_and_check(engine, clone):
     return engine.history[-1]["id"]
 
 
-def test_a_fix_reaches_the_user_only_when_adopted(engine, clone, monkeypatch):
+def test_a_change_reaches_the_user_only_when_adopted(engine, clone, monkeypatch):
     failed = _break_and_check(engine, clone)
     assert "-float kp = 0.85f;" in engine.last_pass_diff(engine.run_result(failed))
     # Wrong at first, right in the second round, in the same conversation
     # 1 回目は外れ、2 回目で直る。2 回目は同じ会話の続き
     seen = _claude(monkeypatch, (GAIN, "float kp = 0.1f;\n"), (GAIN, "float kp = 0.85f;\n"))
-    engine.start_fix(failed, "")
-    _finish(engine)
-    assert engine.fix["state"] == "ready" and engine.fix["rounds"] == 2 and seen == [None, "s1"]
+    assert _say(engine) == "ready"
+    assert engine.chat["round"] == 2 and seen == [None, "s1"]
+    assert [e["kind"] for e in engine.chat["events"]] == ["you", "verdict", "verdict"]
     assert "0.02f" in (clone / GAIN).read_text(encoding="utf-8")
     before = _git(clone, "log", "--format=%H", "--all")
-    engine.adopt_fix()
-    assert "0.85f" in (clone / GAIN).read_text(encoding="utf-8")
+    engine.adopt()
+    assert "0.85f" in (clone / GAIN).read_text(encoding="utf-8") and not engine.chat["diff"]
     assert _git(clone, "log", "--format=%H", "--all") == before     # nothing was committed to a branch / コミットはしない
 
 
-def test_an_edit_made_meanwhile_is_not_overwritten(engine, clone, monkeypatch):
-    failed = _break_and_check(engine, clone)
-    _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"))
-    engine.start_fix(failed, "")
-    _finish(engine)
+def test_the_talk_goes_on_from_the_change_in_hand(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
+    seen = _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"), (None, None), ("firmware/vehicle/main/more.cpp", "int x;\n"), (None, None), (None, None))
+    assert _say(engine, "直して") == "ready"
+    assert "直して" in _prompt(clone) and "不合格" in _prompt(clone)
+    runs = len(engine.history)
+    assert _say(engine, "なぜ？") == "ready" and len(engine.history) == runs        # only an answer: no new flight / 返事だけなら、飛ばし直さない
+    assert _prompt(clone).startswith("利用者:\nなぜ？")
+    assert _say(engine, "もう一つ") == "ready"
+    assert "0.85f" in engine.chat["diff"] and "more.cpp" in engine.chat["diff"]     # both changes together / 2 つの変更を合わせたもの
+    engine.discard()
+    assert not engine.chat["diff"] and "0.02f" in (clone / GAIN).read_text(encoding="utf-8")
+    assert _say(engine, "では") == "answered" and "採用されず" in _prompt(clone)
+    assert seen == [None] + ["s1"] * 3
+    engine.new_chat()
+    _say(engine, "はじめから")
+    assert seen[-1] is None and "これまで" not in _prompt(clone)
+
+
+def test_my_edits_and_the_change_in_hand_come_together(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
+    _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"), (None, None), (None, None))
+    _say(engine)
+    mine = clone / "firmware/vehicle/main/mine.cpp"
+    mine.write_text("int mine;\n", encoding="utf-8")
+    engine.refresh_code()
+    runs = len(engine.history)
+    assert _say(engine, "続けて") == "ready" and len(engine.history) == runs + 1       # the earlier verdict was for other code / 前の合否は別のコードのもの
+    assert (workspace.fix_tree_path(clone) / "firmware/vehicle/main/mine.cpp").exists() and "mine" not in engine.chat["diff"]
     (clone / GAIN).write_text("float kp = 0.5f;  // mine\n", encoding="utf-8")
+    assert _say(engine, "続けて") == "error" and engine.chat["diff"]
     with pytest.raises(xp.ExperimentError):
-        engine.adopt_fix()
+        engine.adopt()
     assert "mine" in (clone / GAIN).read_text(encoding="utf-8")
 
 
@@ -226,35 +263,210 @@ def test_an_edit_made_meanwhile_is_not_overwritten(engine, clone, monkeypatch):
     (("simulator/sils/CMakeLists.txt", "x"), "outside"),
     (("firmware/vehicle/main/CMakeLists.txt", "x"), "outside"),     # build scripts run commands / ビルドの定義はコマンドを動かせる
     (("firmware/vehicle_tool.cpp", "x"), "outside"),
-    ((None, None), "nothing"),
+    ((None, None), "answered"),
 ])
-def test_a_fix_in_the_wrong_place_is_not_offered(engine, clone, monkeypatch, edit, state):
-    failed = _break_and_check(engine, clone)
+def test_a_change_in_the_wrong_place_is_not_offered(engine, clone, monkeypatch, edit, state):
+    _break_and_check(engine, clone)
     _claude(monkeypatch, edit)
-    engine.start_fix(failed, "")
-    _finish(engine)
-    assert engine.fix["state"] == state
+    runs = len(engine.history)
+    assert _say(engine) == state and len(engine.history) == runs     # never built / ビルドもしない
     with pytest.raises(xp.ExperimentError):
-        engine.adopt_fix()
+        engine.adopt()
 
 
-def test_three_rounds_at_most(engine, clone, monkeypatch):
-    failed = _break_and_check(engine, clone)
+def test_three_rounds_at_most_and_a_failed_change_says_so(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
     seen = _claude(monkeypatch, *[(GAIN, f"float kp = 0.{n}f;\n") for n in (1, 2, 3, 4)])
-    engine.start_fix(failed, "")
-    _finish(engine)
-    assert engine.fix["state"] == "failed" and len(seen) == fixer.ROUNDS
+    assert _say(engine) == "failed" and len(seen) == assistant.ROUNDS
+    assert engine.chat["verdict"] == "failed"
+    engine.adopt()          # the user may still want it / それでも要るかどうかは利用者が決める
+    assert "0.3f" in (clone / GAIN).read_text(encoding="utf-8")
 
 
 def test_a_folder_that_is_not_ours_is_left_alone(engine, clone, monkeypatch):
     tree = workspace.fix_tree_path(clone)
     tree.mkdir(parents=True)
     (tree / "notes.txt").write_text("mine", encoding="utf-8")
-    failed = _break_and_check(engine, clone)
+    _break_and_check(engine, clone)
     _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"))
-    engine.start_fix(failed, "")
+    assert _say(engine) == "error" and (tree / "notes.txt").read_text(encoding="utf-8") == "mine"
+
+
+ACP = """
+import json, sys
+def out(m): print(json.dumps({"jsonrpc": "2.0", **m}), flush=True)
+def ask(method, **params):
+    out({"id": 77, "method": method, "params": params})
+    while True:
+        m = json.loads(sys.stdin.readline())
+        if m.get("id") == 77: return m
+def up(**u): out({"method": "session/update", "params": {"sessionId": "a1", "update": u}})
+choices = [{"optionId": "yes", "name": "x", "kind": "allow_once"}, {"optionId": "no", "name": "x", "kind": "reject_once"}]
+def may(kind, **call): return ask("session/request_permission", toolCall={"toolCallId": "t", "kind": kind, **call}, options=choices)["result"]["outcome"]["optionId"]
+print("hello from my log", file=sys.stderr)
+for line in sys.stdin:
+    m = json.loads(line); p = m.get("params", {})
+    if m["method"] == "initialize": out({"id": m["id"], "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": LOAD}}})
+    elif m["method"] == "session/new":
+        cwd = p["cwd"]
+        if SIGNED: out({"id": m["id"], "result": {"sessionId": "a1"}})
+        else: out({"id": m["id"], "error": {"code": -32000, "message": "Authentication required"}})
+    elif m["method"] == "session/load":
+        cwd = p["cwd"]; up(sessionUpdate="agent_message_chunk", content={"type": "text", "text": "OLD"}); out({"id": m["id"], "result": None})
+    elif m["method"] == "session/prompt":
+        gain = cwd + "/firmware/vehicle/main/gain.cpp"
+        got = [may("execute", title="idf.py flash"), may("read", rawInput={"command": ["sh", "-c", "cat x; idf.py flash"]}, locations=[{"path": gain}]), may("read"), may("edit", locations=[{"path": gain}]), may("edit"), may("edit", locations=[{"path": cwd + "/simulator/sils/CMakeLists.txt"}]),
+               may("read", locations=[{"path": cwd + "/README.md"}]), may("read", locations=[{"path": "/etc/passwd"}]), may("fetch")]
+        got += ["error" in ask("fs/read_text_file", path=cwd + "/../secret.txt"), "error" in ask("fs/write_text_file", path=cwd + "/firmware/vehicle/main/CMakeLists.txt", content="x"),
+                "error" in ask("terminal/create", command="ls")]
+        text = ask("fs/read_text_file", path=gain)["result"]["content"]
+        ask("fs/write_text_file", path=gain, content=text.replace("0.02f", "0.85f"))
+        for word in ("a", "b"): up(sessionUpdate="agent_message_chunk", content={"type": "text", "text": word})
+        up(sessionUpdate="tool_call", toolCallId="t2", kind="edit", title="Edit gain.cpp")
+        up(sessionUpdate="agent_message_chunk", content={"type": "text", "text": json.dumps(got)})
+        up(sessionUpdate="agent_message_chunk", content={"type": "text", "text": "|" + p["prompt"][0]["text"][:60]})
+        out({"id": m["id"], "result": {"stopReason": "end_turn"}})
+"""
+
+
+def _acp(engine, load=True, signed=True):
+    code = ACP.replace("LOAD", str(load)).replace("SIGNED", str(signed))
+    engine.agents = [agents.Agent("custom", "x", (sys.executable, "-c", code), False)]
+
+
+@pytest.mark.parametrize("load", [True, False])
+def test_any_agent_that_speaks_acp(engine, clone, load):
+    (clone.parent / "clone.wt").mkdir()
+    (clone.parent / "clone.wt" / "secret.txt").write_text("secret", encoding="utf-8")
+    _break_and_check(engine, clone)
+    _acp(engine, load)
+    assert _say(engine, agent="custom") == "ready"
+    said = [e["text"] for e in engine.chat["events"] if e["kind"] == "ai"]
+    assert said[0] == "ab"
+    # Commands, build scripts, places outside and unnamed edits are refused
+    # コマンド、ビルドの定義、外の場所、場所を言わない編集は断る
+    assert json.loads(said[1].split("|")[0]) == ["no", "no", "no", "yes", "no", "no", "yes", "no", "no", True, True, True]
+    assert _say(engine, "つづき", agent="custom") == "ready"
+    said = "".join(e["text"] for e in engine.chat["events"] if e["kind"] == "ai")
+    assert "OLD" not in said        # a replay is not a new answer / 再生された古い言葉は、新しい返事ではない
+    assert engine.talk["session"] == ("a1" if load else None)
+    last = [e["text"] for e in engine.chat["events"] if e["kind"] == "ai"][-1]
+    # An agent that forgets is told everything again / 覚えていないエージェントには、初めから伝え直す
+    assert ("StampFly の開発ダッシュボードからの依頼です" in last) == (not load)
+
+
+ONE = """
+import json, subprocess, sys, time
+def out(m): print(json.dumps({"jsonrpc": "2.0", **m}), flush=True)
+def say(text): out({"method": "session/update", "params": {"sessionId": "a1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}}})
+for line in sys.stdin:
+    m = json.loads(line)
+    if m["method"] == "initialize": out({"id": str(m["id"]), "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True}}})
+    elif m["method"] == "session/new": out({"id": m["id"], "result": {"sessionId": "a1"}})
+    elif m["method"] == "session/load": out({"id": m["id"], "error": {"code": -32002, "message": "gone"}})
+    else:
+        text = m["params"]["prompt"][0]["text"]
+        BODY
+        out({"id": m["id"], "result": {"stopReason": "end_turn"}})
+"""
+
+
+def _one(engine, body):
+    engine.agents = [agents.Agent("custom", "x", (sys.executable, "-c", ONE.replace("BODY", body)), False)]
+
+
+def test_half_a_character_does_not_break_the_page(engine, clone):
+    _one(engine, r'say("\ud83d"); say("\ude00"); say("\ud83d")')
+    assert _say(engine, agent="custom") == "answered"
+    assert engine.chat["events"][-1]["text"][0] == "\U0001f600"
+    json.dumps(engine.snapshot()).encode("ascii")
+
+
+def test_a_forgotten_session_starts_with_everything(engine, clone):
+    _one(engine, "say(text)")
+    _say(engine, "はじめの話", agent="custom")
+    _say(engine, "つぎの話", agent="custom")
+    last = engine.chat["events"][-1]["text"]
+    assert "守ること" in last and "はじめの話" in last and "つぎの話" in last
+
+
+@pytest.mark.parametrize("junk", ['{"jsonrpc": "2.0", "id": [1], "result": 1}', '{"jsonrpc": "2.0", "id": 3, "error": "x"}', '{"jsonrpc": "2.0", "id": 9, "method": "fs/read_text_file", "params": [1]}'])
+def test_an_unreadable_message_ends_the_turn_and_the_agent(engine, clone, junk):
+    _one(engine, f"print({junk!r}, flush=True); time.sleep(60)")
+    began = time.time()
+    assert _say(engine, agent="custom") == "error" and time.time() - began < 20
+    _one(engine, "say('ok')")
+    assert _say(engine, agent="custom") == "answered"
+
+
+def test_stop_works_when_only_a_child_is_left(engine, clone):
+    _one(engine, "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=False); sys.exit()")
+    began = time.time()
+    assert _say(engine, agent="custom") == "error" and time.time() - began < 20
+
+
+def test_an_earlier_change_survives_a_turn_that_ends_badly(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
+    _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"), ("simulator/sils/CMakeLists.txt", "x"), (GAIN, "float kp = 0.85f;  // 2\n"))
+    _say(engine)
+    diff = engine.chat["diff"]
+    assert _say(engine) == "outside" and engine.chat["diff"] == diff and engine.chat["verdict"] == "ready"
+    real = engine_module.check
+
+    def stopped(*args):
+        engine.cancel()
+        raise engine_module.Cancelled()
+    monkeypatch.setattr(engine_module, "check", stopped)
+    assert _say(engine) == "stopped" and engine.chat["diff"] == diff
+    monkeypatch.setattr(engine_module, "check", real)
+    engine.adopt()
+    assert (clone / GAIN).read_text(encoding="utf-8") == "float kp = 0.85f;\n" and engine.history[-1]["adopted"]
+
+
+def test_a_change_is_adopted_only_on_the_code_it_was_checked_with(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
+    _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"))
+    _say(engine)
+    (clone / "firmware/vehicle/main/mine.cpp").write_text("broken", encoding="utf-8")
+    with pytest.raises(xp.ExperimentError):
+        engine.adopt()
+    engine.start_recheck(EXP, "n1")
     _finish(engine)
-    assert engine.fix["state"] == "error" and (tree / "notes.txt").read_text(encoding="utf-8") == "mine"
+    engine.adopt()
+    assert "0.85f" in (clone / GAIN).read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege on Windows")
+def test_a_link_is_not_a_source_file(engine, clone, monkeypatch):
+    _break_and_check(engine, clone)
+    monkeypatch.setattr(agents, "_claude_command", lambda *a: [sys.executable, "-c", (
+        "import os, json; os.symlink('/etc/passwd', 'firmware/vehicle/main/l.h'); "
+        "print(json.dumps({'type': 'result', 'subtype': 'success', 'session_id': 's'}))")])
+    assert _say(engine) == "outside"
+
+
+def test_a_browser_and_a_file_name_the_same_experiment():
+    one = _with(criteria=[{**EXP["criteria"][0], "max": 1.0}])
+    assert workspace.experiment_key(one, "n1") == workspace.experiment_key(_with(criteria=[{**EXP["criteria"][0], "max": 1}]), "n1")
+
+
+def test_an_agent_that_is_not_signed_in_or_ends_early(engine, clone):
+    _break_and_check(engine, clone)
+    _acp(engine, signed=False)
+    assert _say(engine, agent="custom") == "error" and engine.chat["events"][-1]["kind"] == "signed_out"
+    engine.agents = [agents.Agent("custom", "x", (sys.executable, "-c", "import sys; sys.exit('broken')"), False)]
+    assert _say(engine, agent="custom") == "error" and "broken" in engine.chat["events"][-1]["text"]
+
+
+def test_agents_are_found_by_name(tmp_path, monkeypatch):
+    for name in ("claude", "gemini", "mine"):
+        p = tmp_path / (name + (".bat" if sys.platform == "win32" else ""))
+        p.write_text("", encoding="utf-8")
+        p.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    found = agents.find("mine --acp")
+    assert [(a.id, a.files_only) for a in found] == [("custom", False), ("claude", True), ("gemini", False)]
+    assert found[0].command[1:] == ("--acp",) and found[2].command[1:] == ("--acp",)
 
 
 def _ask_for_a_good_fix(engine, clone, monkeypatch):
@@ -263,9 +475,8 @@ def _ask_for_a_good_fix(engine, clone, monkeypatch):
     engine.start_check(EXP, "n1")
     _finish(engine)
     _claude(monkeypatch, (GAIN, "float kp = 0.85f;\n"))
-    engine.start_fix(engine.history[-1]["id"], "")
-    _finish(engine)
-    return engine.fix["state"]
+    engine.new_chat()
+    return _say(engine)
 
 
 def test_hand_edits_in_the_fix_tree_are_not_erased(engine, clone, monkeypatch):
@@ -301,7 +512,7 @@ def test_git_settings_do_not_change_the_patch(engine, clone, monkeypatch):
     for key, value in (("diff.noprefix", "true"), ("color.ui", "always"), ("diff.mnemonicPrefix", "true")):
         _git(clone, "config", key, value)
     assert _ask_for_a_good_fix(engine, clone, monkeypatch) == "ready"
-    engine.adopt_fix()
+    engine.adopt()
     assert "0.85f" in (clone / GAIN).read_text(encoding="utf-8")
 
 
@@ -351,7 +562,7 @@ def test_save_does_not_replace_another_experiment(tmp_path, monkeypatch):
 
 
 def test_claude_code_gets_no_tool_that_runs_commands():
-    cmd = fixer._command("claude", "vehicle", None)
+    cmd = agents._claude_command(agents.Agent("claude", "", ("claude",), True), "vehicle", None)
     assert cmd[cmd.index("--tools") + 1] == "Read,Grep,Glob,Edit"
     allowed = cmd[cmd.index("--allowedTools") + 1].split(",")
     assert [a for a in allowed if a.startswith("Edit")] == [f"Edit(/{d}/**)" for d in workspace.VEHICLE_DIRS]
@@ -406,5 +617,5 @@ def test_only_this_pc_and_only_our_page(site, engine):
 
 def test_the_page_reads_nothing_from_outside():
     for p in server.ASSETS.iterdir():
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")      # a name, not an address / 名前であって、読みに行く先ではない
         assert "http://" not in text and "https://" not in text, p.name

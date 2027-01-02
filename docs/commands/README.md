@@ -42,7 +42,7 @@ sf <command> [subcommand] [options]
 | `sf log` | ログ取得・解析 | [sf-log.md](sf-log.md) |
 | `sf sim` | フライトシミュレータ実行 | [sf-sim.md](sf-sim.md) |
 | `sf sils`（`sf sil`） | SILS 試験環境（閉ループホバー・レビュー動画・合否判定）。`sf sils regression` の既定は最重要の 30 本、全本数は `--all`（main に取り込む前・CI）、`--list` で一覧、`--match <接頭辞>` で絞り込み | `sf sils --help` |
-| `sf dashboard` | 機体なしの開発を 1 つの画面で行う（コードの変更、ビルド、SILS で実験、合否、AI による直し） | [sf-dashboard.md](sf-dashboard.md) |
+| `sf dashboard` | 機体なしの開発を 1 つの画面で行う（コードの変更、ビルド、SILS で実験、合否、AI エージェントへの質問と変更の依頼） | [sf-dashboard.md](sf-dashboard.md) |
 | `sf slam` | 前方・下面 ToF による SLAM のシミュレーションと 3D ダッシュボード（`run`・`view`・`evaluate`・`export`） | [README](../../simulator/slam/README.md) |
 | `sf test` | PC 上の単体テスト（GoogleTest + CTest）。`sf test` で vehicle の全テスト、`--list` で一覧、`--filter <正規表現>` で絞り込み、`-j N` で並列数 | `sf test --help` |
 | `sf cal` | センサキャリブレーション | [sf-cal.md](sf-cal.md) |
@@ -190,7 +190,7 @@ command with no dedicated page, run `sf <command> --help` for details.
 | `sf log` | Log capture and analysis | [sf-log.md](sf-log.md) |
 | `sf sim` | Run flight simulator | [sf-sim.md](sf-sim.md) |
 | `sf sils` (`sf sil`) | Software-in-the-Loop bench (closed-loop hover, review video, gate). `sf sils regression` defaults to the 30 core scenarios; `--all` runs everything (before merging into main, and CI), `--list` shows the set, `--match <prefix>` narrows by name | `sf sils --help` |
-| `sf dashboard` | Develop without a vehicle on one page (code changes, build, experiments on the SILS, verdict, fixes by AI) | [sf-dashboard.md](sf-dashboard.md#english) |
+| `sf dashboard` | Develop without a vehicle on one page (code changes, build, experiments on the SILS, verdict, questions and change requests to an AI agent) | [sf-dashboard.md](sf-dashboard.md#english) |
 | `sf slam` | SLAM with the front and bottom ToF in simulation, with a 3D dashboard (`run`, `view`, `evaluate`, `export`) | [README](../../simulator/slam/README.md) |
 | `sf test` | Host-PC unit tests (GoogleTest + CTest). `sf test` runs every vehicle test, `--list` lists them, `--filter <regex>` narrows by name, `-j N` sets the parallel jobs | `sf test --help` |
 | `sf cal` | Sensor calibration | [sf-cal.md](sf-cal.md) |
