@@ -21,6 +21,8 @@
 
 | 問題 | 原因 | 解決策 |
 |------|------|--------|
+| 機体に電池が入らない | 前にある距離センサの基板を付けたまま入れようとしている | その基板を抜き、電池を基板の裏に差してから、一緒に前方から差し込む（[絵つきの手順](first-flight.md#battery)） |
+| 電池が充電されない | 画面に近い USB の口につないでいる | 送信機の下の USB-C の口につなぐ（[手順](first-flight.md#charge)） |
 | モータが回らない、離陸しない（低い音が 1 回鳴る） | USB から電気が来ている、電池が少ない（3.3 V 未満）、起動後の準備が終わっていない | USB を抜き、電池を確かめ、水平な床に置いて「ピッピッピッ」と鳴るまで待つ。理由は `sf monitor` の `status` で見られる |
 | 位置保持なのに流れていく | 床に模様がない、暗い、画面が `-Pos HOLD-` でない | 模様のある明るい床で飛ばす。画面の表示を確かめる |
 | どのモードでも一方向に流れる | 送信機のスティックの中央がずれている | 送信機のメニューの Calibration を行う（[送信機の使い方](controller.md)） |
@@ -95,6 +97,8 @@ If you are stuck at flashing, pairing or the first flight, see "When it does not
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
+| The battery does not go into the drone | The distance sensor board at the front is still on | Pull the board off, plug the battery into its back, then slide both in from the front ([steps with pictures](first-flight.md#battery-en)) |
+| The battery does not charge | The cable is in the USB socket near the screen | Use the lower USB-C socket of the transmitter ([steps](first-flight.md#charge-en)) |
 | The motors do not start, no take-off (one low sound) | Power from USB, a low battery (below 3.3 V), or the start-up is not finished | Unplug the USB cable, check the battery, put the drone on a level floor and wait for the three beeps. `status` in `sf monitor` shows the reason |
 | Drifts away in position hold | A plain floor, a dark room, or the screen does not show `-Pos HOLD-` | Fly over a bright floor with a pattern. Check the screen |
 | Drifts one way in every mode | The centre of the transmitter's sticks is off | Run Calibration in the transmitter's menu ([Controller Guide](controller.md#english)) |

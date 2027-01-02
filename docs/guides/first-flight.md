@@ -18,13 +18,28 @@
 | 物 | 説明 | 価格の目安 |
 |---|---|---|
 | StampFly（機体） | [M5Stamp Fly v1.1](https://www.switch-science.com/products/11202) など。電池 1 本つき | 10,439 円 |
-| 送信機 | [M5Atom Joystick](https://www.switch-science.com/products/9819)（AtomS3 つき）。機体の電池の充電もできる | 6,083 円 |
+| 送信機 | [M5Atom Joystick](https://www.switch-science.com/products/9819)（AtomS3 つき）。電池 1 本つき。電池の充電もできる | 6,083 円 |
 | USB-C ケーブル | データ通信用。充電専用のケーブルでは書き込めない | |
 | PC | Windows、macOS、Ubuntu。空きが約 4〜6 GB（Windows は約 6〜8 GB） | |
 
 価格はスイッチサイエンスの税込価格です（2026 年 10 月時点）。
 
-**先に充電を始めます。** 機体の電池を、送信機の電池の場所（[3 章](#parts)の送信機の絵の 6）に差し、送信機を USB-C ケーブルで電源につなぎます。空の状態から約 55 分かかり、1 本で約 4 分飛べます（[M5Stack の仕様](https://docs.m5stack.com/ja/app/StampFly_v1.1)）。待つ間に、2 章へ進みます。ケーブルが 1 本なら、充電が終わってから 4 章で使います。
+<a id="charge"></a>
+
+### 電池を充電する
+
+**先に充電を始めます。** 電池は送信機で充電します。送信機も電池で動くので、機体用と送信機用の 2 本を用意し、いっしょに充電します。
+
+1. 電池を、送信機の 2 本の溝（3）に入れる。溝の左の端にある口に、電池の端子を奥まで差し込む。
+2. 送信機の**下の USB-C の口（1）**に、USB の充電器（コンセントにつなぐアダプタ）をつなぐ。画面のすぐ下にある口（2）は書き込み用で、つないでも充電できない。
+
+![下の USB-C の口にケーブルを差した送信機のCG。1 が下の充電用の口、2 が画面のすぐ下の書き込み用の口、3 が 2 本の電池](../assets/readme/cg_battery_charge.jpg)
+
+*CG。電池の模様は例です。*
+
+**こう見えたら成功:** 電池の前のランプが、充電中は赤、終わると緑になります。
+
+空の状態から約 55 分かかり、1 本で約 4 分飛べます（[M5Stack の仕様](https://docs.m5stack.com/ja/app/Atom_JoyStick_v1.1)）。充電中は目を離さないでください。待つ間に、2 章へ進みます。ケーブルが 1 本なら、充電が終わってから 4 章で使います。
 
 <a id="setup"></a>
 
@@ -66,8 +81,8 @@
 | 3 | 左スティック | 上下と向き。**カチッと押し込むと離陸、着陸** |
 | 4 | 画面 | 画面そのものが押しボタンになっている |
 | 5 | 右スティック | 前後と左右 |
-| 6 | 電池の場所 | 機体の電池もここで充電する |
-| 7 | USB-C の差し込み口 | 書き込み。2 つ並ぶうちの、画面に近いほう |
+| 6 | 電池の溝 | 送信機を動かす電池を入れる。機体の電池も[ここで充電する](#charge) |
+| 7 | USB-C の差し込み口 | 書き込み。2 つ並ぶうちの、画面に近いほう。下の口は充電用 |
 
 スティックの割り当ては、初めの設定（Mode 2）の場合です。左右を入れ替えた設定（Mode 3）では、3 と 5 の働きが逆になります。切り替え方は[送信機の使い方](controller.md)にあります。
 
@@ -139,7 +154,41 @@ Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/REA
 
 初回だけの作業です（ペアリングと呼びます）。2 回目からは、電源を入れるだけでつながります。
 
-1. USB ケーブルを抜き、機体に電池をつなぐ。機体の電源が入り、組み合わせる送信機を探し始める。
+<a id="battery"></a>
+
+### 機体に電池を付ける
+
+電池は、機体の**前方から**差し込みます。電池をつなぐ口は、機体の前にある「M5」と書かれた小さな板（距離センサの基板。以下「前の基板」）の裏にあります。この板を付けたままでは、電池は入りません。
+
+1. 機体の USB ケーブルを抜く。前の基板をつまみ、前へまっすぐ抜く。
+
+   ![StampFly の前から、M5 と書かれた前の基板を手前へ抜くCG](../assets/readme/cg_battery_1_remove.jpg)
+
+2. 電池は、**黒い面を上、明るい印刷の面を下**にする。端子は片側が丸く、口と形が合う向きにだけ入る。
+
+   ![電池の両面のCG。1 が明るい印刷の面、2 が黒い面](../assets/readme/cg_battery_sides.jpg)
+
+   *1 の面を下、2 の面を上にします。*
+
+3. 抜いた前の基板の裏にある**下側の口**に、電池の端子を奥まで差し込む。
+
+   ![前の基板の裏を見たCG。2 つある口のうち、下側の口に電池の端子を差し込む](../assets/readme/cg_battery_2_attach.jpg)
+
+4. 電池を、機体の前方から基板の下へ滑り込ませる。前の基板の上側の口を、機体の 8 本のピンにまっすぐ合わせて、奥まで押し込む。
+
+   ![前の基板を付けた電池を、StampFly の前から差し込むCG](../assets/readme/cg_battery_3_insert.jpg)
+
+*CG。機体の配線は省き、電池の模様は簡単にしています。電池は 320 mAh の例です。*
+
+**こう見えたら成功:** 電源スイッチはありません。奥まで差し込むと、すぐに電源が入り、状態のランプが光ります。
+
+- **入らないとき:** 力で押し込まず、いったん抜いて、ピンと口がずれていないかを見ます。配線の束が電池の通り道をふさいでいるときは、左右に分けて、その間に電池を通します。
+- **外すとき:** 前の基板をつまみ、電池ごと前へまっすぐ抜きます。
+- **USB より電池が先:** USB を先につなぐと、電源を入れ直すまで、前の距離センサが働きません。
+
+### 送信機とつなぐ
+
+1. 機体に[電池を付ける](#battery)。機体の電源が入り、組み合わせる送信機を探し始める。
 2. 送信機の電源を切り、**画面（送信機の 4）を押しながら**電源を入れる。画面そのものがボタンで、横の小さなボタンではない。`=== PAIRING ===` と出たら、画面から指を離す。
 3. 見つけた機体の番号が一覧に出る。右スティックの上下で自分の機体を選び、画面を押して決める。
 
@@ -175,7 +224,7 @@ Ubuntu で `Permission denied` と出るときは、[USB の設定](../setup/REA
 **場所:** 人のいない、2 m 四方より広い屋内を選びます。床は、模様があるほうが場所を保ちやすくなります。機体は、下向きのカメラで床の模様の動きを見ているためです。プロペラとガードに傷がないことも確かめます。
 
 1. 送信機の電源を入れる。5 章から続けるときは、送信機も機体も入れたままでよい。
-2. 機体に電池をつなぎ、前（USB の反対側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
+2. 機体に[電池を付け](#battery)、前（前の基板の側）を自分と反対に向けて平らな床に置き、触らずに待つ。「ピッピッピッ」と鳴ったら準備完了。動かすと、やり直しになる。
 3. 送信機の**左の黄色いボタンを 2 回**押し、画面の表示を `-Pos HOLD-`（位置保持）にする。押すたびに `-Auto ALT-`、`-Pos HOLD-`、`-Mnual ALT-`（画面のつづりのまま）の順に変わるので、行きすぎたら `-Pos HOLD-` に戻るまで押す。機体のモードのランプは、マゼンタ（赤紫）になる。
 
    ![床に置いた StampFly を後ろから見たCG。状態のランプが緑、モードのランプが赤紫に光っている](../assets/readme/cg_ready.jpg)
@@ -251,13 +300,28 @@ This guide starts from a PC with nothing installed and takes you to a flight tha
 | Item | Notes | Price |
 |---|---|---|
 | StampFly (the drone) | For example [M5Stamp Fly v1.1](https://www.switch-science.com/products/11202). One battery included | 10,439 yen |
-| Transmitter | [M5Atom Joystick](https://www.switch-science.com/products/9819) (AtomS3 included). It also charges the drone's battery | 6,083 yen |
+| Transmitter | [M5Atom Joystick](https://www.switch-science.com/products/9819) (AtomS3 included). One battery included. It also charges the batteries | 6,083 yen |
 | USB-C cable | A data cable. A charge-only cable cannot flash | |
 | PC | Windows, macOS or Ubuntu with about 4-6 GB free (about 6-8 GB on Windows) | |
 
 Prices are Switch Science (Japan), tax included, as of October 2026.
 
-**Start charging first.** Insert the drone's battery into a battery slot of the transmitter (number 6 in the transmitter picture in [chapter 3](#parts-en)) and connect the transmitter to a USB power source with the USB-C cable. A full charge takes about 55 minutes and flies for about 4 minutes ([M5Stack specification](https://docs.m5stack.com/ja/app/StampFly_v1.1)). Go on to chapter 2 while you wait. If you have only one cable, use it for chapter 4 when charging is done.
+<a id="charge-en"></a>
+
+### Charge the battery
+
+**Start charging first.** The transmitter charges the batteries. It also runs on a battery itself, so prepare two, one for the drone and one for the transmitter, and charge them together.
+
+1. Put the batteries into the two slots of the transmitter (3). Push the battery's connector all the way into the socket at the left end of the slot.
+2. Connect a USB charger (the kind that goes into a wall outlet) to the **lower USB-C socket (1)** of the transmitter. The socket right below the screen (2) is for flashing and cannot charge.
+
+![CG of the transmitter with a cable in its lower USB-C socket. 1 is the lower socket for charging, 2 is the socket for flashing right below the screen, 3 is the two batteries](../assets/readme/cg_battery_charge.jpg)
+
+*CG. The pattern on the batteries is an example.*
+
+**It works when:** the lamp in front of the battery is red while charging and turns green when it is done.
+
+A full charge takes about 55 minutes and one battery flies for about 4 minutes ([M5Stack specification](https://docs.m5stack.com/en/app/Atom_JoyStick_v1.1)). Keep an eye on the batteries while they charge. Go on to chapter 2 while you wait. If you have only one cable, use it for chapter 4 when charging is done.
 
 <a id="setup-en"></a>
 
@@ -299,8 +363,8 @@ The pictures are computer graphics (CG) made from the 3D model.
 | 3 | Left stick | Up/down and heading. **Push it down until it clicks to take off and to land** |
 | 4 | Screen | The screen itself is a push button |
 | 5 | Right stick | Forward/back and left/right |
-| 6 | Battery slots | The drone's battery is charged here as well |
-| 7 | USB-C socket | Flashing. The one closer to the screen of the two |
+| 6 | Battery slots | Holds the battery that runs the transmitter. The drone's battery is [charged here](#charge-en) as well |
+| 7 | USB-C socket | Flashing. The one closer to the screen of the two. The lower one is for charging |
 
 The sticks are described for the initial setting (Mode 2). In Mode 3 the roles of 3 and 5 are swapped. The [Controller Guide](controller.md#english) shows how to switch.
 
@@ -372,7 +436,41 @@ There is also a page for flashing from a browser, and a flashing app. Both are u
 
 You do this once. After that, they connect automatically at power-on.
 
-1. Unplug the USB cable and connect the battery to the drone. The drone starts and looks for a transmitter.
+<a id="battery-en"></a>
+
+### Put the battery in the drone
+
+The battery goes in **from the front**. Its socket is on the back of the small plate marked "M5" at the front of the drone (the distance sensor board, called the front board below). The battery does not fit while this board is on the drone.
+
+1. Unplug the USB cable from the drone. Hold the front board and pull it straight out to the front.
+
+   ![CG of pulling the front board, marked M5, off the front of the StampFly](../assets/readme/cg_battery_1_remove.jpg)
+
+2. Turn the battery so that its **black side is up and the brightly printed side is down**. The connector is round on one side and goes into the socket only one way.
+
+   ![CG of both sides of the battery. 1 is the brightly printed side, 2 is the black side](../assets/readme/cg_battery_sides.jpg)
+
+   *Side 1 faces down and side 2 faces up.*
+
+3. Push the battery's connector all the way into the **lower socket** on the back of the front board.
+
+   ![CG of the back of the front board. The battery's connector goes into the lower of its two sockets](../assets/readme/cg_battery_2_attach.jpg)
+
+4. Slide the battery under the main board from the front of the drone. Line up the upper socket of the front board with the 8 pins on the drone and push it all the way in.
+
+   ![CG of sliding the battery, with the front board on it, into the front of the StampFly](../assets/readme/cg_battery_3_insert.jpg)
+
+*CG. The wires of the drone are left out and the pattern on the battery is simplified. The battery is a 320 mAh example.*
+
+**It works when:** there is no power switch. The drone turns on and its status lamp lights up as soon as the board is all the way in.
+
+- **If it does not go in:** do not force it. Pull it out and check that the pins and the socket are lined up. If the wires block the way, part them to the left and right and pass the battery between them.
+- **To take it out:** hold the front board and pull it straight out to the front, with the battery.
+- **Battery before USB:** if you connect USB first, the front distance sensor stays off until you restart the drone.
+
+### Connect the transmitter
+
+1. [Put the battery in the drone](#battery-en). The drone starts and looks for a transmitter.
 2. Switch the transmitter off, then switch it on **while pressing the screen** (transmitter 4). The screen itself is the button, not the small button beside it. Let go when `=== PAIRING ===` appears.
 3. The drones it finds appear in a list. Choose yours by moving the right stick up or down, then press the screen.
 
@@ -408,7 +506,7 @@ The drone also starts landing by itself when it loses the transmitter, or when t
 **Place:** choose an indoor area larger than 2 m x 2 m with nobody in it. A floor with a pattern helps the drone stay in place, because it watches the floor with a camera facing down. Check that the propellers and guards are not damaged.
 
 1. Switch on the transmitter. If you come straight from chapter 5, leave both the transmitter and the drone on.
-2. Connect the battery to the drone, put it on a flat floor with its front (the side opposite the USB socket) pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
+2. [Put the battery in the drone](#battery-en), put it on a flat floor with its front (the side with the front board) pointing away from you, and do not touch it. Three beeps mean it is ready. Moving it starts the wait again.
 3. Press the **left yellow button twice** on the transmitter until the screen shows `-Pos HOLD-` (position hold). Each press moves through `-Auto ALT-`, `-Pos HOLD-` and `-Mnual ALT-`, so keep pressing if you go past it. The mode lamp turns magenta.
 
    ![CG of the StampFly on the floor from behind. The status lamp is green and the mode lamp is magenta](../assets/readme/cg_ready.jpg)
