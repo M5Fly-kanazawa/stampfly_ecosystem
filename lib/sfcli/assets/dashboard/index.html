@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Page of `sf dashboard` (lib/sfcli/dashboard/server.py). Everything is served from this PC; no internet needed.
+     Order of the page: how things stand and what to do next, then the flight behind it, then details that open on demand.
+     `sf dashboard` の画面。すべてこの PC から配信し、インターネットは要らない。
+     画面の順番: 今の状態と次にすること、その根拠の飛行、必要なときに開く細部。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sf-token" content="{{TOKEN}}">
+<title>StampFly Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/vendor/plotly.min.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <nav id="experiments" data-tl="experiment"></nav>
+  <button id="openSetup"></button>
+  <select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
+</header>
+<p id="message" role="status" hidden></p>
+<section id="now" aria-live="polite">
+  <div id="nowWords"><h2 id="nowTitle"></h2><div id="nowText"></div><ol id="stages" hidden></ol></div>
+  <div id="nowActions"></div>
+</section>
+<main>
+  <div id="left">
+    <section id="result">
+      <p id="empty" data-t="empty"></p>
+      <div id="shown" hidden>
+        <div class="head"><div id="signals" class="tabs"></div>
+          <label class="hint"><span data-t="compare"></span> <select id="compare"></select></label></div>
+        <div id="chart"></div>
+        <table id="checks"></table>
+        <p id="runInfo" class="hint"></p>
+      </div>
+    </section>
+    <details id="d-code"><summary></summary><div><ul id="files"></ul><pre id="diff" class="diff"></pre><button id="edit" data-t="edit"></button></div></details>
+    <details id="d-history"><summary></summary><ul id="history"></ul></details>
+    <details id="d-log"><summary></summary><pre id="log"></pre></details>
+  </div>
+  <section id="ai">
+    <div class="head"><h2 data-t="ai"></h2><select id="agent" data-tl="agent"></select><span class="grow"></span><button id="newChat" class="quiet" data-t="newChat"></button></div>
+    <p id="aiNote" class="hint"></p>
+    <div id="talk"></div>
+    <div id="change" hidden>
+      <b id="changeTitle"></b>
+      <details id="changeMore"><summary id="changeFiles"></summary><pre id="changeDiff" class="diff"></pre></details>
+      <div><button id="adopt"></button><button id="recheck" data-t="recheck"></button> <button id="discard" data-t="discard"></button></div>
+    </div>
+    <form id="ask"><textarea id="askText" rows="3" maxlength="4000" data-tl="ai"></textarea><button id="send" data-t="send"></button></form>
+  </section>
+</main>
+<dialog id="setup">
+  <div class="head"><h2 data-t="setup"></h2><button id="closeSetup" class="quiet" data-t="close"></button></div>
+  <div class="fields"><label><span data-t="target"></span><select id="target"></select></label>
+    <label><span data-t="noise"></span><select id="noise"></select></label>
+    <label class="wide"><span data-t="expTitle"></span><input id="expTitle" maxlength="120"></label></div>
+  <div class="columns">
+    <div><h3 data-t="steps"></h3><ol id="steps"></ol><button id="addStep" data-t="addStep"></button></div>
+    <div><h3 data-t="criteria"></h3><div id="criteria"></div><button id="addCriterion" data-t="addCriterion"></button></div>
+  </div>
+  <p id="setupMessage" role="status" hidden></p>
+  <div class="foot"><label><span data-t="expName"></span><input id="expName" maxlength="40" spellcheck="false"></label>
+    <button id="save" data-t="save"></button><span class="hint" data-t="saveHint"></span><span class="grow"></span><button id="checkSetup" class="primary" data-t="checkThis"></button></div>
+</dialog>
+</body>
+</html>

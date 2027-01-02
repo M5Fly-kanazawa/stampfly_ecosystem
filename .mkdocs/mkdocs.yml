@@ -155,6 +155,7 @@ nav:
       - sf monitor: docs/commands/sf-monitor.md
       - sf log: docs/commands/sf-log.md
       - sf sim: docs/commands/sf-sim.md
+      - sf dashboard: docs/commands/sf-dashboard.md
       - sf cal: docs/commands/sf-cal.md
       - sf blocks: docs/commands/sf-blocks.md
       - sf app: docs/commands/sf-app.md

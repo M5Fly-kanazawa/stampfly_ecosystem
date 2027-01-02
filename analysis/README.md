@@ -8,6 +8,7 @@
 ## ディレクトリ構成
 
 - `scripts/` - 再現性重視の解析処理、指標算出の自動化
+- `experiments/` - 自動実験の定義（手順と合格の条件）。[`sf dashboard`](../docs/commands/sf-dashboard.md) が読み書きする
 - `datasets/` - 小規模なサンプルログ
 - `reports/` - 生成された図・結果（原則 git 管理しない）
 
@@ -59,6 +60,7 @@ Post-experiment evaluation for research and education.
 ## Directory Structure
 
 - `scripts/` - Reproducible analysis processing, automated metric calculation
+- `experiments/` - Definitions of automatic experiments (steps and criteria), read and written by [`sf dashboard`](../docs/commands/sf-dashboard.md#english)
 - `datasets/` - Small sample logs
 - `reports/` - Generated figures and results (typically not tracked by git)
 
